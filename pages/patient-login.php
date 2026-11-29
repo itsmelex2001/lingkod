@@ -752,17 +752,39 @@ $rememberedEmail = $_COOKIE[LINGKOD_REMEMBER_EMAIL_COOKIE] ?? '';
       }
 
       .footer-links {
-        margin: 0.15rem 0;
+        margin: 0.2rem 0;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.4rem;
+        flex-wrap: wrap;
       }
 
-      .footer-links a {
+      .footer-links a,
+      .footer-legal-link {
+        background: transparent;
+        border: none;
+        padding: 0.15rem 0.25rem;
+        border-radius: 4px;
+        font-family: var(--font-sans);
+        font-size: inherit;
+        font-weight: 500;
         color: var(--color-text-body);
         text-decoration: underline;
         text-underline-offset: 2px;
+        cursor: pointer;
+        transition: color 0.15s ease, background-color 0.15s ease;
       }
 
-      .footer-links a:hover {
+      .footer-links a:hover,
+      .footer-legal-link:hover {
         color: var(--color-primary);
+        background-color: #f0fdf4;
+      }
+
+      .footer-legal-link:focus-visible {
+        outline: 2px solid var(--color-primary);
+        outline-offset: 2px;
       }
 
       .footer-help {
@@ -1166,6 +1188,283 @@ $rememberedEmail = $_COOKIE[LINGKOD_REMEMBER_EMAIL_COOKIE] ?? '';
         text-decoration: underline;
       }
 
+      /* ── Legal Modal (Privacy Policy & Terms of Use) ── */
+      .legal-modal-card {
+        position: relative;
+        background: #ffffff;
+        width: 100%;
+        max-width: 580px;
+        max-height: min(86dvh, 660px);
+        border-radius: 16px;
+        border: 1px solid rgba(15, 23, 42, 0.08);
+        box-shadow: 0 20px 50px -12px rgba(4, 32, 14, 0.28);
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        transform: translateY(10px) scale(0.985);
+        transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      .modal-backdrop.is-active .legal-modal-card {
+        transform: translateY(0) scale(1);
+      }
+
+      .legal-modal-header {
+        padding: 20px 56px 14px 24px;
+        border-bottom: 1px solid #e5e7eb;
+        background: #ffffff;
+        flex-shrink: 0;
+      }
+
+      .legal-header-top {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 14px;
+      }
+
+      .legal-header-top .modal-icon-tile {
+        margin-bottom: 0;
+        flex-shrink: 0;
+      }
+
+      .legal-modal-eyebrow {
+        display: block;
+        font-size: 0.68rem;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--color-primary);
+        margin-bottom: 2px;
+      }
+
+      .legal-modal-title {
+        font-size: 1.2rem;
+        font-weight: 700;
+        color: var(--color-text-strong);
+        line-height: 1.25;
+        letter-spacing: -0.015em;
+        margin: 0;
+      }
+
+      .legal-tabs {
+        display: inline-grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 4px;
+        width: 100%;
+        padding: 4px;
+        border-radius: 10px;
+        background: #f3f4f6;
+      }
+
+      .legal-tab-btn {
+        min-height: 38px;
+        padding: 0.45rem 0.75rem;
+        border: none;
+        border-radius: 7px;
+        background: transparent;
+        color: #4b5563;
+        font-family: var(--font-sans);
+        font-size: 0.82rem;
+        font-weight: 600;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+      }
+
+      .legal-tab-btn:hover:not(.is-active) {
+        color: var(--color-text-strong);
+      }
+
+      .legal-tab-btn.is-active {
+        background: #ffffff;
+        color: #14532d;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
+      }
+
+      .legal-tab-btn:focus-visible {
+        outline: 2px solid var(--color-primary);
+        outline-offset: 2px;
+      }
+
+      .legal-tab-btn svg {
+        width: 15px;
+        height: 15px;
+        flex-shrink: 0;
+      }
+
+      .legal-modal-body {
+        padding: 20px 24px;
+        overflow-y: auto;
+        flex: 1 1 auto;
+        min-height: 0;
+        scrollbar-width: thin;
+        scrollbar-color: #d1d5db transparent;
+      }
+
+      .legal-modal-body::-webkit-scrollbar {
+        width: 6px;
+        display: block;
+      }
+
+      .legal-modal-body::-webkit-scrollbar-thumb {
+        background: #d1d5db;
+        border-radius: 999px;
+      }
+
+      .legal-panel {
+        display: none;
+      }
+
+      .legal-panel.is-active {
+        display: block;
+      }
+
+      .legal-callout {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        padding: 12px 14px;
+        border-radius: 10px;
+        font-size: 0.82rem;
+        line-height: 1.5;
+        margin-bottom: 18px;
+      }
+
+      .legal-callout svg {
+        width: 18px;
+        height: 18px;
+        flex-shrink: 0;
+        margin-top: 1px;
+      }
+
+      .legal-callout-info {
+        background: #f0fdf4;
+        border: 1px solid #bbf7d0;
+        color: #14532d;
+      }
+
+      .legal-callout-warn {
+        background: #fef2f2;
+        border: 1px solid #fecaca;
+        color: #991b1b;
+      }
+
+      .legal-callout strong {
+        display: block;
+        font-weight: 700;
+        margin-bottom: 2px;
+      }
+
+      .legal-section {
+        padding: 14px 0;
+        border-bottom: 1px solid #f3f4f6;
+      }
+
+      .legal-section:first-of-type {
+        padding-top: 0;
+      }
+
+      .legal-section:last-of-type {
+        border-bottom: none;
+        padding-bottom: 0;
+      }
+
+      .legal-section-heading {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 0.9rem;
+        font-weight: 700;
+        color: var(--color-text-strong);
+        margin: 0 0 6px;
+      }
+
+      .legal-section-num {
+        width: 22px;
+        height: 22px;
+        border-radius: 6px;
+        background: #e8f5ec;
+        color: var(--color-primary);
+        font-size: 0.72rem;
+        font-weight: 700;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+      }
+
+      .legal-section p {
+        font-size: 0.84rem;
+        color: var(--color-text-body);
+        line-height: 1.6;
+        margin: 0;
+      }
+
+      .legal-section ul {
+        margin: 8px 0 0;
+        padding-left: 1.15rem;
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+      }
+
+      .legal-section li {
+        font-size: 0.83rem;
+        color: var(--color-text-body);
+        line-height: 1.55;
+      }
+
+      .legal-modal-footer {
+        padding: 14px 24px;
+        border-top: 1px solid #e5e7eb;
+        background: #f9fafb;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        flex-shrink: 0;
+      }
+
+      .legal-footer-meta {
+        font-size: 0.74rem;
+        color: var(--color-text-muted);
+        line-height: 1.4;
+      }
+
+      .legal-close-primary {
+        min-height: 40px;
+        padding: 0 18px;
+        border: none;
+        border-radius: 8px;
+        background: #15803d;
+        color: #ffffff;
+        font-family: var(--font-sans);
+        font-size: 0.84rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background-color 0.15s ease;
+      }
+
+      .legal-close-primary:hover {
+        background: #166534;
+      }
+
+      .legal-close-primary:focus-visible {
+        outline: 2px solid var(--color-primary);
+        outline-offset: 2px;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .legal-modal-card {
+          transition: none;
+        }
+      }
+
       @media (max-width: 600px) {
         .modal-backdrop {
           align-items: flex-end;
@@ -1182,6 +1481,29 @@ $rememberedEmail = $_COOKIE[LINGKOD_REMEMBER_EMAIL_COOKIE] ?? '';
 
         .modal-backdrop.is-active .modal-card {
           transform: translateY(0);
+        }
+
+        .legal-modal-card {
+          max-width: 100%;
+          max-height: 90dvh;
+          border-radius: 20px 20px 0 0;
+          transform: translateY(100%);
+        }
+
+        .modal-backdrop.is-active .legal-modal-card {
+          transform: translateY(0);
+        }
+
+        .legal-modal-header {
+          padding: 18px 52px 12px 18px;
+        }
+
+        .legal-modal-body {
+          padding: 16px 18px;
+        }
+
+        .legal-modal-footer {
+          padding: 12px 18px 18px;
         }
       }
 
@@ -1575,9 +1897,9 @@ $rememberedEmail = $_COOKIE[LINGKOD_REMEMBER_EMAIL_COOKIE] ?? '';
           </div>
 
           <div class="footer-links">
-            <a href="javascript:void(0)" onclick="alert('All patient data is encrypted and handled in strict accordance with Republic Act 10173.')">Privacy Policy</a>
-            &middot;
-            <a href="javascript:void(0)" onclick="alert('By accessing this portal, you agree to official MMWGH telehealth and patient consultation terms.')">Terms of Use</a>
+            <button type="button" class="footer-legal-link" id="linkPrivacyPolicy" onclick="openLegalModal('privacy', this)">Privacy Policy</button>
+            <span aria-hidden="true">&middot;</span>
+            <button type="button" class="footer-legal-link" id="linkTermsOfUse" onclick="openLegalModal('terms', this)">Terms of Use</button>
           </div>
 
           <p class="footer-help" id="footerHelp">
@@ -1668,6 +1990,152 @@ $rememberedEmail = $_COOKIE[LINGKOD_REMEMBER_EMAIL_COOKIE] ?? '';
       </div>
     </div>
 
+    <!-- ── Privacy Policy & Terms of Use Modal ── -->
+    <div id="legalModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="legalModalTitle" onclick="if (event.target === this) closeLegalModal()">
+      <div class="legal-modal-card">
+        <button type="button" class="modal-close-btn" id="btnCloseLegalModal" onclick="closeLegalModal()" aria-label="Close dialog">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+
+        <div class="legal-modal-header">
+          <div class="legal-header-top">
+            <div class="modal-icon-tile" id="legalModalIcon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                <path d="m9 12 2 2 4-4"></path>
+              </svg>
+            </div>
+            <div>
+              <span class="legal-modal-eyebrow">MMWGH LINGKOD &middot; R.A. 10173</span>
+              <h3 class="legal-modal-title" id="legalModalTitle">Privacy Policy</h3>
+            </div>
+          </div>
+
+          <div class="legal-tabs" role="tablist" aria-label="Legal documents">
+            <button
+              type="button"
+              role="tab"
+              id="tabLegalPrivacy"
+              class="legal-tab-btn is-active"
+              aria-selected="true"
+              aria-controls="panelLegalPrivacy"
+              onclick="switchLegalTab('privacy')"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+              </svg>
+              <span id="tabPrivacyLabel">Privacy Policy</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="tabLegalTerms"
+              class="legal-tab-btn"
+              aria-selected="false"
+              aria-controls="panelLegalTerms"
+              onclick="switchLegalTab('terms')"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                <polyline points="14 2 14 8 20 8"></polyline>
+                <line x1="16" y1="13" x2="8" y2="13"></line>
+                <line x1="16" y1="17" x2="8" y2="17"></line>
+              </svg>
+              <span id="tabTermsLabel">Terms of Use</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="legal-modal-body" id="legalModalBody">
+          <!-- Privacy Policy Panel -->
+          <section id="panelLegalPrivacy" class="legal-panel is-active" role="tabpanel" aria-labelledby="tabLegalPrivacy">
+            <div class="legal-callout legal-callout-info">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="11" width="18" height="11" rx="2"></rect>
+                <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+              </svg>
+              <div>
+                <strong>Data Privacy Act of 2012 (Republic Act No. 10173)</strong>
+                Mariveles Mental Wellness and General Hospital (MMWGH) safeguards all patient account and clinical records in strict compliance with Philippine data privacy laws.
+              </div>
+            </div>
+
+            <div class="legal-section">
+              <h4 class="legal-section-heading"><span class="legal-section-num">1</span> Information We Collect</h4>
+              <p>We collect only the personal and clinical information needed to deliver outpatient services, including your full name, date of birth, contact details, Hospital Record Number (HRN), appointment history, and consultation notes.</p>
+            </div>
+
+            <div class="legal-section">
+              <h4 class="legal-section-heading"><span class="legal-section-num">2</span> How We Use Your Data</h4>
+              <ul>
+                <li>Verifying patient identity and managing outpatient or teleconsultation appointments.</li>
+                <li>Supporting clinical triage, physician consultations, prescriptions, and follow-up care.</li>
+                <li>Sending appointment confirmations, reminders, and security verification codes (OTP).</li>
+                <li>Fulfilling statutory Department of Health (DOH) reporting and hospital audit requirements.</li>
+              </ul>
+            </div>
+
+            <div class="legal-section">
+              <h4 class="legal-section-heading"><span class="legal-section-num">3</span> Security &amp; Confidentiality</h4>
+              <p>Patient records are restricted to authorized MMWGH healthcare personnel via role-based access controls, encrypted password storage, optional email two-step verification, and automatic session protection. We never sell or disclose patient data to unauthorized third parties.</p>
+            </div>
+
+            <div class="legal-section">
+              <h4 class="legal-section-heading"><span class="legal-section-num">4</span> Your Rights as a Data Subject</h4>
+              <p>Under R.A. 10173, you have the right to be informed, access your personal data, request corrections to inaccurate records, and raise privacy concerns with the MMWGH Outpatient Records &amp; Data Protection Desk at <strong>(047) 935-4138</strong> (Mon&ndash;Fri, 8:00 AM &ndash; 5:00 PM).</p>
+            </div>
+          </section>
+
+          <!-- Terms of Use Panel -->
+          <section id="panelLegalTerms" class="legal-panel" role="tabpanel" aria-labelledby="tabLegalTerms">
+            <div class="legal-callout legal-callout-warn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                <line x1="12" y1="9" x2="12" y2="13"></line>
+                <line x1="12" y1="17" x2="12.01" y2="17"></line>
+              </svg>
+              <div>
+                <strong>Not for Medical Emergencies</strong>
+                This portal is strictly for scheduled, non-emergency outpatient care. For life-threatening symptoms or acute psychiatric crises, go directly to the nearest Emergency Room or call <strong>911</strong>.
+              </div>
+            </div>
+
+            <div class="legal-section">
+              <h4 class="legal-section-heading"><span class="legal-section-num">1</span> Account Responsibility &amp; Accuracy</h4>
+              <p>You agree to provide truthful, accurate demographic and health details and to keep your password and one-time verification codes confidential. Submitting falsified records or impersonating another patient may result in appointment cancellation or account suspension.</p>
+            </div>
+
+            <div class="legal-section">
+              <h4 class="legal-section-heading"><span class="legal-section-num">2</span> Scheduling, Arrival &amp; Cancellations</h4>
+              <ul>
+                <li><strong>Advance Booking:</strong> Online appointments must be scheduled at least one (1) business day ahead; same-day visits are handled in person at triage.</li>
+                <li><strong>Check-In:</strong> Arrive at the MMWGH Outpatient Reception at least 30 minutes before your confirmed slot for verification and vitals screening.</li>
+                <li><strong>Cancellations:</strong> You may cancel an appointment while it is <em>For approval</em> or <em>Confirmed</em>. Once checked in, in consultation, or completed, cancellation is no longer available online.</li>
+              </ul>
+            </div>
+
+            <div class="legal-section">
+              <h4 class="legal-section-heading"><span class="legal-section-num">3</span> Teleconsultation &amp; Portal Conduct</h4>
+              <p>Teleconsultation sessions are conducted exclusively through official MMWGH channels assigned by clinic staff. Schedule changes may occur due to physician emergencies, in which case the hospital will notify you through the portal.</p>
+            </div>
+
+            <div class="legal-section">
+              <h4 class="legal-section-heading"><span class="legal-section-num">4</span> Acceptance &amp; Assistance</h4>
+              <p>By signing in and using the MMWGH LINGKOD Patient Portal, you agree to comply with these terms and official hospital outpatient regulations. For assistance, contact <strong>(047) 935-4138</strong> (Mon&ndash;Fri, 8:00 AM &ndash; 5:00 PM).</p>
+            </div>
+          </section>
+        </div>
+
+        <div class="legal-modal-footer">
+          <span class="legal-footer-meta">Mariveles Mental Wellness and General Hospital</span>
+          <button type="button" class="legal-close-primary" id="btnLegalClosePrimary" onclick="closeLegalModal()">Close</button>
+        </div>
+      </div>
+    </div>
+
     <script>
       /* ── Localization Dictionary ── */
       let currentLang = 'en';
@@ -1695,6 +2163,9 @@ $rememberedEmail = $_COOKIE[LINGKOD_REMEMBER_EMAIL_COOKIE] ?? '';
           serverError: 'Unable to connect to the authentication server. Please try again.',
           unverified: 'Account not yet verified. Please check your email inbox.',
           dpaText: 'Protected under the Data Privacy Act of 2012 (RA 10173)',
+          privacyLabel: 'Privacy Policy',
+          termsLabel: 'Terms of Use',
+          legalClose: 'Close',
           helpText: 'Need help? Call (047) 935-4138 · Mon–Fri, 8:00 AM – 5:00 PM',
           modalTitle: 'Reset Password',
           modalDesc: "Enter your registered email and we'll send you a link to reset your password.",
@@ -1730,6 +2201,9 @@ $rememberedEmail = $_COOKIE[LINGKOD_REMEMBER_EMAIL_COOKIE] ?? '';
           serverError: 'Hindi makakonekta sa authentication server. Pakisubukan muli.',
           unverified: 'Hindi pa beripikado ang account. Pakitingnan ang iyong email.',
           dpaText: 'Protektado sa ilalim ng Data Privacy Act ng 2012 (RA 10173)',
+          privacyLabel: 'Patakaran sa Privacy',
+          termsLabel: 'Mga Tuntunin ng Paggamit',
+          legalClose: 'Isara',
           helpText: 'Kailangan ng tulong? Tumawag sa (047) 935-4138 · Lunes–Biyernes, 8:00 AM – 5:00 PM',
           modalTitle: 'I-reset ang Password',
           modalDesc: 'Ilagay ang iyong rehistradong email at magpapadala kami ng link para ma-reset ang password.',
@@ -1770,6 +2244,17 @@ $rememberedEmail = $_COOKIE[LINGKOD_REMEMBER_EMAIL_COOKIE] ?? '';
         document.getElementById('formErrorText').textContent = dict.incorrectAuth;
         document.getElementById('footerDPA').textContent = dict.dpaText;
         document.getElementById('footerHelp').textContent = dict.helpText;
+        const privLink = document.getElementById('linkPrivacyPolicy');
+        if (privLink) privLink.textContent = dict.privacyLabel;
+        const termsLink = document.getElementById('linkTermsOfUse');
+        if (termsLink) termsLink.textContent = dict.termsLabel;
+        const tabPriv = document.getElementById('tabPrivacyLabel');
+        if (tabPriv) tabPriv.textContent = dict.privacyLabel;
+        const tabTerms = document.getElementById('tabTermsLabel');
+        if (tabTerms) tabTerms.textContent = dict.termsLabel;
+        const legalCloseBtn = document.getElementById('btnLegalClosePrimary');
+        if (legalCloseBtn) legalCloseBtn.textContent = dict.legalClose;
+        if (typeof syncLegalModalTitle === 'function') syncLegalModalTitle();
         document.getElementById('modalForgotTitle').textContent = dict.modalTitle;
         document.getElementById('modalForgotDesc').textContent = dict.modalDesc;
         document.getElementById('btnForgotSubmitText').textContent = dict.modalSend;
@@ -2435,19 +2920,78 @@ $rememberedEmail = $_COOKIE[LINGKOD_REMEMBER_EMAIL_COOKIE] ?? '';
         executeForgotRequest(lastSentEmail);
       }
 
+      /* ── Legal Modal (Privacy Policy & Terms of Use) ── */
+      let activeLegalTab = 'privacy';
+      let lastLegalTrigger = null;
+
+      function syncLegalModalTitle() {
+        const titleEl = document.getElementById('legalModalTitle');
+        if (!titleEl) return;
+        const dict = i18n[currentLang] || i18n.en;
+        titleEl.textContent = activeLegalTab === 'terms' ? dict.termsLabel : dict.privacyLabel;
+      }
+
+      function switchLegalTab(tab) {
+        activeLegalTab = tab === 'terms' ? 'terms' : 'privacy';
+        const isTerms = activeLegalTab === 'terms';
+
+        const tabPriv = document.getElementById('tabLegalPrivacy');
+        const tabTerms = document.getElementById('tabLegalTerms');
+        const panelPriv = document.getElementById('panelLegalPrivacy');
+        const panelTerms = document.getElementById('panelLegalTerms');
+        const body = document.getElementById('legalModalBody');
+
+        tabPriv?.classList.toggle('is-active', !isTerms);
+        tabPriv?.setAttribute('aria-selected', String(!isTerms));
+        tabTerms?.classList.toggle('is-active', isTerms);
+        tabTerms?.setAttribute('aria-selected', String(isTerms));
+
+        panelPriv?.classList.toggle('is-active', !isTerms);
+        panelTerms?.classList.toggle('is-active', isTerms);
+
+        syncLegalModalTitle();
+        if (body) body.scrollTop = 0;
+      }
+
+      function openLegalModal(tab, triggerEl) {
+        lastLegalTrigger = triggerEl || document.activeElement;
+        switchLegalTab(tab);
+        const modal = document.getElementById('legalModal');
+        if (!modal) return;
+        modal.classList.add('is-active');
+        setTimeout(() => {
+          document.getElementById(activeLegalTab === 'terms' ? 'tabLegalTerms' : 'tabLegalPrivacy')?.focus();
+        }, 50);
+      }
+
+      function closeLegalModal() {
+        const modal = document.getElementById('legalModal');
+        if (!modal || !modal.classList.contains('is-active')) return;
+        modal.classList.remove('is-active');
+        if (lastLegalTrigger && typeof lastLegalTrigger.focus === 'function') {
+          lastLegalTrigger.focus();
+        }
+        lastLegalTrigger = null;
+      }
+
       // Keyboard Trap & Escape Handling
       document.addEventListener('keydown', (e) => {
-        const modal = document.getElementById('forgotModal');
-        if (!modal.classList.contains('is-active')) return;
+        const forgotModal = document.getElementById('forgotModal');
+        const legalModal = document.getElementById('legalModal');
+        const activeModal = legalModal?.classList.contains('is-active')
+          ? legalModal
+          : (forgotModal?.classList.contains('is-active') ? forgotModal : null);
+        if (!activeModal) return;
 
         if (e.key === 'Escape') {
           e.preventDefault();
-          closeForgotModal();
+          if (activeModal === legalModal) closeLegalModal();
+          else closeForgotModal();
           return;
         }
 
         if (e.key === 'Tab') {
-          const focusables = modal.querySelectorAll('button:not([disabled]), [href], input:not([disabled]), [tabindex]:not([tabindex="-1"])');
+          const focusables = activeModal.querySelectorAll('button:not([disabled]), [href], input:not([disabled]), [tabindex]:not([tabindex="-1"])');
           if (!focusables.length) return;
           const first = focusables[0];
           const last = focusables[focusables.length - 1];
@@ -2503,6 +3047,7 @@ $rememberedEmail = $_COOKIE[LINGKOD_REMEMBER_EMAIL_COOKIE] ?? '';
       document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
           closeForgotModal();
+          closeLegalModal();
         }
       });
 
