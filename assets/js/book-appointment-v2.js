@@ -711,7 +711,8 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('revEmail').textContent = inputEmail.value.trim() || '-';
     document.getElementById('revAddress').textContent = inputAddress.value.trim() || '-';
     document.getElementById('revCompanion').textContent = companion;
-    document.getElementById('revDept').textContent = departmentSelect.value || '-';
+    const deptOption = departmentSelect.options[departmentSelect.selectedIndex];
+    document.getElementById('revDept').textContent = (deptOption && deptOption.value) ? deptOption.text : '-';
 
     const revRelRow = document.getElementById('revRelationshipRow');
     const revRelVal = document.getElementById('revRelationship');

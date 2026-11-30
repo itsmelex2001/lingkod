@@ -186,11 +186,11 @@ body {
 
 /* ── Left Sidebar Stepper ── */
 .ba-sidebar {
-  width: calc(292px + max(40px, (100vw - 1088px) / 2));
+  width: calc(360px + max(24px, (100vw - 1200px) / 2));
   height: 100%;
   flex-shrink: 0;
   border-right: 1px solid #e5e7eb;
-  padding: 36px 48px 32px 28px;
+  padding: 40px 28px 32px 24px;
   background: #f9fafb;
   display: flex;
   justify-content: flex-end;
@@ -204,11 +204,11 @@ body {
     padding-bottom: 20px;
   }
   .ba-step-item {
-    min-height: 60px;
+    min-height: 76px;
   }
   .ba-step-track {
-    top: 30px;
-    bottom: 30px;
+    top: 38px;
+    bottom: 38px;
   }
 }
 
@@ -217,13 +217,13 @@ body {
 }
 
 .ba-stepper-panel {
-  width: 252px;
+  width: 300px;
 }
 
 .ba-stepper-progress {
-  margin: 0 0 8px;
-  padding-left: 10px;
-  font-size: 0.875rem;
+  margin: 0 0 12px;
+  padding-left: 12px;
+  font-size: 1rem;
   font-weight: 600;
   color: #374151;
   line-height: 1.4;
@@ -239,9 +239,9 @@ body {
 
 .ba-step-track {
   position: absolute;
-  left: 27px;
-  top: 34px;
-  bottom: 34px;
+  left: 35px;
+  top: 44px;
+  bottom: 44px;
   width: 2px;
   background: #e2e8f0;
   border-radius: 1px;
@@ -262,12 +262,12 @@ body {
   border: 0;
   background: transparent;
   width: 100%;
-  min-height: 68px;
+  min-height: 88px;
   margin: 0;
-  padding: 8px 10px 8px 10px;
+  padding: 10px 12px;
   display: grid;
-  grid-template-columns: 36px minmax(0, 1fr);
-  column-gap: 14px;
+  grid-template-columns: 48px minmax(0, 1fr);
+  column-gap: 16px;
   align-items: center;
   text-align: left;
   font: inherit;
@@ -282,14 +282,14 @@ body {
 }
 
 .ba-step-circle {
-  width: 36px;
-  height: 36px;
+  width: 48px;
+  height: 48px;
   border-radius: 50%;
   background: #ffffff;
   color: #374151;
   border: 1.5px solid #94a3b8;
   font-family: 'Outfit', 'Inter', sans-serif;
-  font-size: 0.95rem;
+  font-size: 1.15rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   display: flex;
@@ -303,6 +303,8 @@ body {
 
 .ba-step-check {
   display: none;
+  width: 20px;
+  height: 20px;
 }
 
 .ba-step-item.is-active .ba-step-circle {
@@ -340,14 +342,14 @@ body {
 }
 
 .ba-step-name {
-  font-size: 0.95rem;
+  font-size: 1.08rem;
   font-weight: 600;
   color: #374151;
   line-height: 1.3;
 }
 
 .ba-step-meta {
-  font-size: 0.75rem;
+  font-size: 0.84rem;
   font-weight: 600;
   line-height: 1.3;
   color: #4b5563;
@@ -1418,10 +1420,15 @@ body {
 
 /* ── Responsive Breakpoints ── */
 @media (max-width: 960px) {
-  html,
+  html {
+    height: auto;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+
   body {
     height: auto;
-    overflow: auto;
+    overflow: visible;
   }
 
   .book-navbar {
@@ -1468,6 +1475,9 @@ body {
 
   .ba-sidebar {
     display: block;
+    position: sticky;
+    top: 64px;
+    z-index: 30;
     width: 100%;
     height: auto;
     overflow: visible;
@@ -1475,6 +1485,7 @@ body {
     border-bottom: 1px solid #e2e8f0;
     padding: 12px 16px;
     background: #ffffff;
+    box-shadow: 0 8px 16px rgba(15, 23, 42, 0.04);
   }
 
   .ba-stepper-panel {

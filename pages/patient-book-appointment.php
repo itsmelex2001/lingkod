@@ -159,7 +159,7 @@ $profileBootstrap = [
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="/sdn/assets/css/book-appointment-v2.css?v=20261130e" />
+    <link rel="stylesheet" href="/sdn/assets/css/book-appointment-v2.css?v=20261130g" />
   </head>
   <body class="privacy-locked">
     <!-- Data Privacy Act (R.A. 10173) Modal Overlay -->
@@ -594,7 +594,7 @@ $profileBootstrap = [
                     <option value="" disabled <?= empty($selectedDept) ? 'selected' : '' ?>>Select an option</option>
                     <option value="General Medical" <?= $selectedDept === 'General Medical' ? 'selected' : '' ?>>General Medical</option>
                     <option value="Neurology" <?= $selectedDept === 'Neurology' ? 'selected' : '' ?>>Neurology</option>
-                    <option value="OPU Psychiatry" <?= $selectedDept === 'OPU Psychiatry' ? 'selected' : '' ?>>OPU Psychiatry</option>
+                    <option value="OPU Psychiatry" <?= $selectedDept === 'OPU Psychiatry' ? 'selected' : '' ?>>Psychiatry</option>
                   </select>
                   <svg class="chevron-arrow" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <polyline points="6 9 12 15 18 9"></polyline>
@@ -866,7 +866,7 @@ $profileBootstrap = [
       window.BA_V2_PROFILE = <?= json_encode($profileBootstrap, JSON_UNESCAPED_UNICODE) ?>;
     </script>
     <script src="/sdn/public/js/patient-slip.js?v=20261130"></script>
-    <script src="/sdn/assets/js/book-appointment-v2.js?v=20261130d"></script>
+    <script src="/sdn/assets/js/book-appointment-v2.js?v=20261130f"></script>
     <script>
       document.addEventListener('keydown', function (e) {
         if (e.key !== 'Escape') return;
