@@ -48,6 +48,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const pillBookingDependent = document.getElementById('pillBookingDependent');
   const boxRelationshipToPatient = document.getElementById('boxRelationshipToPatient');
   const selectRelationshipToPatient = document.getElementById('selectRelationshipToPatient');
+  const inputRelationshipOther = document.getElementById('inputRelationshipOther');
+  const boxRelationshipOther = document.getElementById('boxRelationshipOther');
 
   const inputFirstName = document.getElementById('inputFirstName');
   const inputLastName = document.getElementById('inputLastName');
@@ -126,11 +128,40 @@ document.addEventListener('DOMContentLoaded', () => {
     selectEl.classList.toggle('is-placeholder', !selectEl.value);
   }
 
+  function resolvedRelationship() {
+    const rel = (selectRelationshipToPatient?.value || '').trim();
+    if (rel !== 'Other') return rel;
+    return (inputRelationshipOther?.value || '').replace(/\s+/g, ' ').trim();
+  }
+
+  function syncRelationshipOther(shouldFocus) {
+    const show = selectRelationshipToPatient?.value === 'Other';
+    if (boxRelationshipOther) boxRelationshipOther.hidden = !show;
+    if (inputRelationshipOther) inputRelationshipOther.required = Boolean(show);
+    if (!show && inputRelationshipOther) {
+      inputRelationshipOther.value = '';
+      setFieldError(inputRelationshipOther, '');
+      return;
+    }
+    if (show && shouldFocus) inputRelationshipOther?.focus();
+  }
+
   [selectGender, departmentSelect, selectRelationshipToPatient].forEach((sel) => {
     if (!sel) return;
     syncSelectPlaceholder(sel);
-    sel.addEventListener('change', () => syncSelectPlaceholder(sel));
+    sel.addEventListener('change', () => {
+      syncSelectPlaceholder(sel);
+      if (sel === selectRelationshipToPatient) syncRelationshipOther(true);
+    });
   });
+
+  if (inputRelationshipOther) {
+    inputRelationshipOther.addEventListener('input', () => {
+      if (inputRelationshipOther.value.replace(/\s+/g, ' ').trim().length >= 2) {
+        setFieldError(inputRelationshipOther, '');
+      }
+    });
+  }
 
   function computeAgeFromBirthdate() {
     if (!inputBirthdate || !inputAge) return;
@@ -225,6 +256,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (selectRelationshipToPatient) {
           selectRelationshipToPatient.value = '';
           syncSelectPlaceholder(selectRelationshipToPatient);
+          syncRelationshipOther(false);
         }
       }
       syncSelectPlaceholder(selectGender);
@@ -480,6 +512,18 @@ document.addEventListener('DOMContentLoaded', () => {
       if (msg && !firstInvalid) firstInvalid = el;
     });
 
+    const bookingForOther = document.querySelector('input[name="booking_for"]:checked')?.value === 'Other Patient';
+    if (bookingForOther && selectRelationshipToPatient?.value === 'Other') {
+      const specified = (inputRelationshipOther?.value || '').replace(/\s+/g, ' ').trim();
+      const relMsg = specified.length < 2
+        ? 'Type the relationship, for example cousin or caregiver.'
+        : '';
+      setFieldError(inputRelationshipOther, relMsg);
+      if (relMsg && !firstInvalid) firstInvalid = inputRelationshipOther;
+    } else if (inputRelationshipOther) {
+      setFieldError(inputRelationshipOther, '');
+    }
+
     if (firstInvalid) {
       firstInvalid.focus();
       showAlert('Please complete all required fields highlighted below.');
@@ -588,7 +632,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const mi = inputMiddleInitial.value.trim();
     const fullName = `${inputFirstName.value.trim()} ${mi ? mi + ' ' : ''}${inputLastName.value.trim()}`.replace(/\s+/g, ' ');
     const companion = document.querySelector('input[name="with_companion"]:checked')?.value === 'no' ? 'No' : 'Yes';
-    const rel = selectRelationshipToPatient?.value || '';
+    const rel = resolvedRelationship();
 
     document.getElementById('revRecipient').textContent = recipient;
     document.getElementById('revName').textContent = fullName || '-';
@@ -776,7 +820,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const payload = {
         appointment_recipient: recipient,
         booking_for: recipient,
-        relationship_to_patient: (selectRelationshipToPatient?.value || '').trim(),
+        relationship_to_patient: resolvedRelationship(),
         department: departmentSelect.value,
         inquiry_only: isInquiryMode() ? 1 : 0,
         first_name: inputFirstName.value.trim(),

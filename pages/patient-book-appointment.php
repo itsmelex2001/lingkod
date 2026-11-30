@@ -159,7 +159,7 @@ $profileBootstrap = [
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="/sdn/assets/css/book-appointment-v2.css?v=20261130b" />
+    <link rel="stylesheet" href="/sdn/assets/css/book-appointment-v2.css?v=20261130c" />
   </head>
   <body class="privacy-locked">
     <!-- Data Privacy Act (R.A. 10173) Modal Overlay -->
@@ -547,6 +547,11 @@ $profileBootstrap = [
                     </svg>
                   </div>
                 </div>
+                <div class="ba-field ba-relationship-other" id="boxRelationshipOther" hidden>
+                  <label for="inputRelationshipOther" class="ba-label">Specify relationship <span class="req-mark">*</span></label>
+                  <input type="text" id="inputRelationshipOther" class="ba-input" maxlength="50" placeholder="e.g. Cousin, neighbor, caregiver" autocomplete="off" aria-describedby="errRelationshipOther" />
+                  <div class="ba-error-msg" id="errRelationshipOther" role="alert"><span class="ba-error-text"></span></div>
+                </div>
               </div>
 
               <!-- Row 6: Department -->
@@ -829,7 +834,7 @@ $profileBootstrap = [
       window.BA_V2_PROFILE = <?= json_encode($profileBootstrap, JSON_UNESCAPED_UNICODE) ?>;
     </script>
     <script src="/sdn/public/js/patient-slip.js?v=20261130"></script>
-    <script src="/sdn/assets/js/book-appointment-v2.js?v=20261128"></script>
+    <script src="/sdn/assets/js/book-appointment-v2.js?v=20261130c"></script>
     <script>
       document.addEventListener('keydown', function (e) {
         if (e.key !== 'Escape') return;

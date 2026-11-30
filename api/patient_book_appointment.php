@@ -118,7 +118,8 @@ $rawRecipient   = trim((string)($b['appointment_recipient'] ?? $b['booking_for']
 $isOtherPatient = in_array(strtolower($rawRecipient), ['other patient', 'someone else / dependent', 'someone_else'], true)
     || !empty($b['booking_for_someone_else']);
 $appointmentRecipient  = $isOtherPatient ? 'Other Patient' : 'Patient (Me)';
-$relationshipToPatient = trim((string)($b['relationship_to_patient'] ?? ''));
+$relationshipToPatient = strip_tags(trim((string)($b['relationship_to_patient'] ?? '')));
+$relationshipToPatient = preg_replace('/\s+/', ' ', $relationshipToPatient) ?? '';
 $withCompanion         = (!empty($b['with_companion']) && in_array(strtolower((string)$b['with_companion']), ['1', 'true', 'yes'], true)) ? 1 : 0;
 
 // Server-side identity guard: for signed-in Patient (Me) bookings, enforce verified owner identity
@@ -254,6 +255,17 @@ if ($firstName === '' || $lastName === '') {
 if ($gender === '') {
     http_response_code(422);
     echo json_encode(['success' => false, 'message' => 'Please select a gender.']);
+    exit;
+}
+
+if (strcasecmp($relationshipToPatient, 'Other') === 0) {
+    http_response_code(422);
+    echo json_encode(['success' => false, 'message' => 'Specify the relationship when Other is selected.']);
+    exit;
+}
+if (mb_strlen($relationshipToPatient) > 50) {
+    http_response_code(422);
+    echo json_encode(['success' => false, 'message' => 'Relationship must be 50 characters or fewer.']);
     exit;
 }
 

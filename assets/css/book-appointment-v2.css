@@ -892,6 +892,14 @@ body {
   display: block;
 }
 
+.ba-relationship-other {
+  margin-top: 10px;
+}
+
+.ba-relationship-other[hidden] {
+  display: none;
+}
+
 .ba-dept-field {
   max-width: 390px;
   margin-top: 14px;
