@@ -678,7 +678,7 @@
     gap: 3px;
   }
 
-  #dashUpcomingList .item-row > div:last-child {
+  #dashUpcomingList .appt-status-col {
     grid-column: 2;
     grid-row: 3;
     justify-self: start;
@@ -827,13 +827,13 @@
   }
 
   .filter-pill {
-    min-height: 34px;
+    min-height: 36px;
     padding: 5px 4px;
     border-radius: 6px;
     border: none;
     background: transparent;
     color: #475569;
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 600;
     text-align: center;
     white-space: nowrap;
@@ -988,7 +988,7 @@
     gap: 3px;
   }
 
-  #fullApptsList .item-row > div:last-child {
+  #fullApptsList .appt-status-col {
     grid-column: 1 / -1;
     grid-row: 3;
     display: flex;
@@ -997,6 +997,84 @@
     gap: 8px;
     padding-top: 12px;
     border-top: 1px solid #f1f5f9;
+  }
+
+  .visit-table,
+  .visit-table thead,
+  .visit-table tbody {
+    display: block;
+    width: 100%;
+  }
+
+  .visit-table thead {
+    display: none;
+  }
+
+  .visit-table {
+    min-width: 0;
+    background: transparent;
+  }
+
+  #dashUpcomingList tr.visit-row.item-row,
+  #fullApptsList tr.visit-row.item-row {
+    display: grid;
+  }
+
+  #dashUpcomingList tr.visit-row > td,
+  #fullApptsList tr.visit-row > td {
+    display: contents;
+    padding: 0;
+    border: none;
+    background: transparent;
+  }
+
+  #dashUpcomingList tr.visit-empty-row,
+  #fullApptsList tr.visit-empty-row {
+    display: block;
+    width: 100%;
+  }
+
+  #dashUpcomingList tr.visit-empty-row > td,
+  #fullApptsList tr.visit-empty-row > td {
+    display: block;
+    width: 100%;
+    padding: 0;
+    border: none;
+    background: transparent;
+  }
+
+  .appt-search-block {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+  }
+
+  .appt-search-block .search-input-wrap {
+    order: 0;
+    max-width: none;
+  }
+
+  .appt-sort-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    width: 100%;
+  }
+
+  .appt-sort-field select {
+    width: 100%;
+    height: 40px;
+    border: 1px solid #cbd5e1;
+    border-radius: var(--radius-control);
+    padding: 0 10px;
+    font-size: 14px;
+    font-family: inherit;
+    color: #0f172a;
+    background: #ffffff;
   }
 
   #fullApptsList .btn-outline-sm {

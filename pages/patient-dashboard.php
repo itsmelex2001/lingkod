@@ -802,26 +802,29 @@ $initials  = count($nameParts) >= 2
         color: #9ca3af;
       }
       .metric-lbl {
-        font-size: 0.78rem;
-        color: var(--text-secondary);
+        font-size: 0.8125rem;
+        color: #334155;
         font-weight: 600;
-        text-transform: uppercase;
-        letter-spacing: 0.03em;
+        letter-spacing: 0;
+        line-height: 1.4;
       }
       .metric-value {
-        font-family: 'Outfit', sans-serif;
+        font-family: inherit;
         font-size: 1.35rem;
-        font-weight: 800;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
         color: var(--text-primary);
         line-height: 1.25;
         margin: 4px 0 2px;
+        letter-spacing: 0;
         user-select: text;
         -webkit-user-select: text;
       }
       .metric-sub {
-        font-size: 0.78rem;
-        color: var(--text-secondary);
+        font-size: 0.8125rem;
+        color: #475569;
         font-weight: 500;
+        line-height: 1.45;
       }
 
       /* â”€â”€ Department Quick Booking Cards â”€â”€ */
@@ -931,9 +934,18 @@ $initials  = count($nameParts) >= 2
         justify-content: center;
       }
       .section-title {
-        font-size: 1.02rem;
-        font-weight: 700;
+        font-size: 1.0625rem;
+        font-weight: 600;
         color: var(--text-primary);
+        line-height: 1.3;
+        letter-spacing: 0;
+      }
+      .section-kicker {
+        font-size: 0.8125rem;
+        font-weight: 500;
+        color: #475569;
+        margin-top: 2px;
+        line-height: 1.45;
       }
       .section-link {
         color: var(--brand-green);
@@ -999,18 +1011,20 @@ $initials  = count($nameParts) >= 2
         flex-shrink: 0;
       }
       .date-month {
-        font-size: 0.68rem;
-        font-weight: 800;
-        color: var(--brand-green);
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: #166534;
         text-transform: uppercase;
-        letter-spacing: 0.04em;
+        letter-spacing: 0.02em;
+        line-height: 1.2;
       }
       .date-day {
-        font-family: 'Outfit', sans-serif;
-        font-size: 1.25rem;
-        font-weight: 800;
-        color: #0b5324;
-        line-height: 1.1;
+        font-family: inherit;
+        font-size: 1rem;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+        color: #14532d;
+        line-height: 1.15;
       }
       .appt-desc {
         display: flex;
@@ -1026,9 +1040,11 @@ $initials  = count($nameParts) >= 2
         flex-wrap: wrap;
       }
       .appt-title {
-        font-size: 0.95rem;
-        font-weight: 700;
-        color: var(--text-primary);
+        font-size: 0.9375rem;
+        font-weight: 600;
+        color: #0f172a;
+        line-height: 1.35;
+        letter-spacing: 0;
       }
       .appt-meta-row {
         display: flex;
@@ -1038,30 +1054,28 @@ $initials  = count($nameParts) >= 2
         margin-top: 2px;
       }
       .appt-code-tag {
-        font-size: 0.72rem;
-        font-weight: 700;
+        font-family: inherit;
+        font-size: 0.8125rem;
+        font-weight: 500;
+        font-variant-numeric: tabular-nums;
         color: #475569;
-        background: #f1f5f9;
-        padding: 2px 7px;
-        border-radius: 6px;
+        background: transparent;
+        border: none;
+        padding: 0;
+        border-radius: 0;
+        line-height: 1.4;
+        overflow-wrap: anywhere;
       }
       .appt-other-badge {
-        display: inline-flex;
-        align-items: center;
-        gap: 4px;
-        font-size: 0.72rem;
-        font-weight: 600;
-        color: #5b21b6;
-        background: #f5f3ff;
-        border: 1px solid #ddd6fe;
-        padding: 2px 8px;
-        border-radius: 999px;
-        line-height: 1.3;
-        width: fit-content;
-      }
-      .appt-other-badge svg {
-        flex-shrink: 0;
-        color: #6d28d9;
+        display: inline;
+        font-size: 0.8125rem;
+        font-weight: 500;
+        color: #334155;
+        background: transparent;
+        border: none;
+        padding: 0;
+        border-radius: 0;
+        line-height: 1.4;
       }
       .appt-doc {
         font-size: 0.82rem;
@@ -1091,10 +1105,12 @@ $initials  = count($nameParts) >= 2
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        font-size: 0.75rem;
-        font-weight: 700;
-        padding: 4px 10px;
-        border-radius: 999px;
+        font-size: 0.8125rem;
+        font-weight: 600;
+        line-height: 1.3;
+        padding: 4px 8px;
+        border-radius: 6px;
+        white-space: nowrap;
       }
       .status-dot {
         width: 6px;
@@ -1131,8 +1147,8 @@ $initials  = count($nameParts) >= 2
         align-items: center;
         padding: 2px 8px;
         border-radius: 999px;
-        font-size: 0.7rem;
-        font-weight: 700;
+        font-size: 0.75rem;
+        font-weight: 600;
         line-height: 1.3;
         background: #fef3c7;
         color: #92400e;
@@ -1142,11 +1158,11 @@ $initials  = count($nameParts) >= 2
       .appt-visit-badge {
         display: inline-flex;
         align-items: center;
-        padding: 2px 8px;
-        border-radius: 999px;
-        font-size: 0.7rem;
+        padding: 1px 6px;
+        border-radius: 4px;
+        font-size: 0.75rem;
         font-weight: 600;
-        line-height: 1.3;
+        line-height: 1.35;
         white-space: nowrap;
       }
       .appt-visit-badge.is-initial {
@@ -1198,26 +1214,28 @@ $initials  = count($nameParts) >= 2
       }
 
       .appt-sched-line {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        font-size: 0.82rem;
-        color: #334155;
+        display: block;
+        font-size: 0.875rem;
+        color: #1e293b;
         font-weight: 500;
+        line-height: 1.4;
+        font-variant-numeric: tabular-nums;
       }
 
       .appt-sched-sub {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        font-size: 0.77rem;
-        color: #64748b;
+        display: block;
+        font-size: 0.8125rem;
+        color: #475569;
+        font-weight: 500;
+        line-height: 1.45;
       }
 
       .appt-sched-line svg,
       .appt-sched-sub svg {
-        color: #94a3b8;
+        color: #64748b;
         flex-shrink: 0;
+        margin-right: 6px;
+        vertical-align: -2px;
       }
 
       .appt-status-col {
@@ -1229,9 +1247,9 @@ $initials  = count($nameParts) >= 2
       }
 
       .row-actions-btn {
-        width: 34px;
-        height: 34px;
-        border-radius: 10px;
+        width: 44px;
+        height: 44px;
+        border-radius: 8px;
         border: 1px solid transparent;
         background: #f8fafc;
         color: #0f172a;
@@ -1340,6 +1358,122 @@ $initials  = count($nameParts) >= 2
         cursor: not-allowed;
       }
 
+      .visually-hidden {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+      }
+      .visit-table {
+        width: 100%;
+        border-collapse: collapse;
+        background: #ffffff;
+      }
+      .visit-table caption {
+        caption-side: top;
+      }
+      .visit-table thead th {
+        padding: 0 16px;
+        border-bottom: 1px solid #e2e8f0;
+        background: #ffffff;
+        text-align: left;
+        font-size: 0.8125rem;
+        font-weight: 600;
+        letter-spacing: 0;
+        text-transform: none;
+        color: #334155;
+        vertical-align: middle;
+      }
+      .visit-table thead th.col-status {
+        text-align: right;
+      }
+      .th-sort {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 44px;
+        padding: 0 2px;
+        border: 0;
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+        border-radius: 6px;
+      }
+      .th-sort:hover {
+        color: #0f172a;
+      }
+      .th-sort:focus-visible {
+        outline: 2px solid #15803d;
+        outline-offset: 2px;
+      }
+      .sort-mark {
+        width: 14px;
+        height: 14px;
+        flex-shrink: 0;
+        color: #64748b;
+      }
+      .visit-table thead th[aria-sort="ascending"] .sort-down,
+      .visit-table thead th[aria-sort="descending"] .sort-up {
+        opacity: 0.28;
+      }
+      .visit-table thead th[aria-sort="ascending"] .sort-mark,
+      .visit-table thead th[aria-sort="descending"] .sort-mark {
+        color: #15803d;
+      }
+      #dashUpcomingList tr.visit-row,
+      #fullApptsList tr.visit-row {
+        display: table-row;
+      }
+      #dashUpcomingList tr.visit-row > td,
+      #fullApptsList tr.visit-row > td {
+        display: table-cell;
+        vertical-align: middle;
+        padding: 14px 16px;
+        border-bottom: 1px solid #e7edf3;
+        background: #ffffff;
+        transition: background-color 0.14s ease;
+      }
+      #dashUpcomingList tr.visit-row:last-child > td,
+      #fullApptsList tr.visit-row:last-child > td {
+        border-bottom: none;
+      }
+      #dashUpcomingList tr.visit-row:hover > td,
+      #fullApptsList tr.visit-row:hover > td {
+        background: #f8fafc;
+      }
+      #dashUpcomingList td.col-status,
+      #fullApptsList td.col-status {
+        text-align: right;
+      }
+      .visit-table.is-empty thead {
+        display: none;
+      }
+      .visit-empty-row td {
+        padding: 8px 16px 20px;
+      }
+      .appt-sort-field {
+        display: none;
+      }
+      .field-label {
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: #475569;
+        line-height: 1.3;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #dashUpcomingList tr.visit-row > td,
+        #fullApptsList tr.visit-row > td,
+        .th-sort {
+          transition: none;
+        }
+      }
+
       @media (min-width: 769px) {
       #view-appointments .view-header {
         display: flex;
@@ -1350,16 +1484,18 @@ $initials  = count($nameParts) >= 2
         margin-bottom: 0.25rem;
       }
       #view-appointments .view-header h1 {
-        font-family: 'Outfit', sans-serif;
-        font-size: 1.5rem;
-        font-weight: 700;
-        letter-spacing: -0.02em;
+        font-family: inherit;
+        font-size: 1.375rem;
+        font-weight: 600;
+        letter-spacing: -0.011em;
+        line-height: 1.25;
         color: #0f172a;
       }
       #view-appointments .view-header p {
-        font-size: 0.86rem;
-        color: #64748b;
-        margin-top: 3px;
+        font-size: 0.9375rem;
+        color: #475569;
+        margin-top: 4px;
+        line-height: 1.5;
       }
       #view-appointments .btn-primary-action {
         height: 40px;
@@ -1447,8 +1583,8 @@ $initials  = count($nameParts) >= 2
       #view-appointments .search-input-wrap {
         position: relative;
         flex: 1;
-        min-width: 220px;
-        max-width: 300px;
+        min-width: 0;
+        max-width: none;
       }
 
       #view-appointments .search-input-wrap svg {
@@ -1462,13 +1598,14 @@ $initials  = count($nameParts) >= 2
 
       #view-appointments .search-input-wrap input {
         width: 100%;
-        height: 36px;
+        height: 40px;
         padding: 0 12px 0 34px;
         border-radius: 8px;
         border: 1px solid #e2e8f0;
         background: #ffffff;
         color: #0f172a;
-        font-size: 0.82rem;
+        font-size: 0.875rem;
+        font-family: inherit;
         outline: none;
         transition: border-color 0.16s ease, box-shadow 0.16s ease;
       }
@@ -1529,11 +1666,11 @@ $initials  = count($nameParts) >= 2
       }
 
       #view-appointments .date-filter-label {
-        font-size: 0.68rem;
-        font-weight: 700;
-        text-transform: uppercase;
-        color: #94a3b8;
-        letter-spacing: 0.04em;
+        font-size: 0.75rem;
+        font-weight: 600;
+        text-transform: none;
+        color: #475569;
+        letter-spacing: 0;
       }
 
       #view-appointments .date-filter-field input[type="date"] {
@@ -1601,29 +1738,20 @@ $initials  = count($nameParts) >= 2
       }
 
       .appt-count-meta {
-        font-size: 0.77rem;
+        font-size: 0.8125rem;
         font-weight: 500;
-        color: #64748b;
+        color: #475569;
         font-variant-numeric: tabular-nums;
+        line-height: 1.4;
       }
 
-      .appt-list-header {
-        display: grid;
-        grid-template-columns: minmax(250px, 1.35fr) minmax(220px, 1.15fr) minmax(185px, auto);
+      .appt-search-block {
+        display: flex;
         align-items: center;
-        gap: 16px;
-        padding: 10px 20px;
-        border-bottom: 1px solid #f1f5f9;
-        background: #ffffff;
-        font-size: 0.7rem;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.06em;
-        color: #94a3b8;
-      }
-
-      .appt-list-header span:last-child {
-        text-align: right;
+        gap: 8px;
+        flex: 1;
+        min-width: 240px;
+        max-width: 380px;
       }
 
       #view-appointments .section-card {
@@ -1634,79 +1762,15 @@ $initials  = count($nameParts) >= 2
         box-shadow: none;
       }
 
-      #fullApptsList {
-        display: flex;
-        flex-direction: column;
-        gap: 0;
-      }
-
-      #fullApptsList .item-row {
-        display: grid;
-        grid-template-columns: minmax(250px, 1.35fr) minmax(220px, 1.15fr) minmax(185px, auto);
+      #fullApptsList .appt-info-left,
+      #dashUpcomingList .appt-info-left {
         align-items: center;
-        gap: 16px;
-        padding: 16px 20px;
-        border: none;
-        border-bottom: 1px solid #f1f5f9;
-        border-radius: 0;
-        background: #ffffff;
-        box-shadow: none;
-        transition: background 0.14s ease;
+        gap: 12px;
       }
 
-      #fullApptsList .item-row:last-child {
-        border-bottom: none;
-      }
-
-      #fullApptsList .item-row:hover {
-        background: #f8fafc;
-        border-color: #f1f5f9;
-        box-shadow: none;
-      }
-
-      #fullApptsList .appt-info-left {
-        align-items: center;
-        gap: 14px;
-      }
-
-      #fullApptsList .date-badge {
-        width: 46px;
-        height: 48px;
-        border-radius: 10px;
-        background: #f0fdf4;
-        border: 1px solid #dcfce7;
-      }
-
-      #fullApptsList .date-month {
-        font-size: 0.64rem;
-        letter-spacing: 0.06em;
-      }
-
-      #fullApptsList .date-day {
-        font-size: 1.15rem;
-        font-variant-numeric: tabular-nums;
-      }
-
-      #fullApptsList .appt-title {
-        font-size: 0.92rem;
-        font-weight: 600;
-        color: #0f172a;
-      }
-
-      #fullApptsList .appt-code-tag {
-        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-        font-size: 0.71rem;
-        font-weight: 600;
-        color: #475569;
-        background: #f8fafc;
-        border: 1px solid #e2e8f0;
-        padding: 1px 7px;
-        border-radius: 6px;
-        width: fit-content;
-      }
-
-      #fullApptsList .empty-state-box {
-        padding: 3rem 1.5rem;
+      #fullApptsList .empty-state-box,
+      #dashUpcomingList .empty-state-box {
+        padding: 2.5rem 1.5rem;
       }
       }
 
@@ -1733,11 +1797,11 @@ $initials  = count($nameParts) >= 2
         gap: 5px;
       }
       .date-filter-label {
-        font-size: 0.72rem;
-        font-weight: 700;
-        text-transform: uppercase;
-        color: var(--text-muted);
-        letter-spacing: 0.02em;
+        font-size: 0.75rem;
+        font-weight: 600;
+        text-transform: none;
+        color: #475569;
+        letter-spacing: 0;
       }
       .date-filter-field input[type="date"] {
         border: none;
@@ -1820,15 +1884,19 @@ $initials  = count($nameParts) >= 2
         gap: 1rem;
       }
       .view-header h1 {
-        font-family: 'Outfit', sans-serif;
-        font-size: 1.6rem;
-        font-weight: 800;
-        color: var(--text-primary);
+        font-family: inherit;
+        font-size: 1.375rem;
+        font-weight: 600;
+        letter-spacing: -0.011em;
+        line-height: 1.25;
+        color: #0f172a;
       }
       .view-header p {
-        font-size: 0.9rem;
-        color: var(--text-secondary);
-        margin-top: 2px;
+        font-size: 0.9375rem;
+        color: #475569;
+        margin-top: 4px;
+        line-height: 1.5;
+        max-width: 62ch;
       }
       .btn-primary-action {
         display: inline-flex;
@@ -2527,20 +2595,23 @@ $initials  = count($nameParts) >= 2
           box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04);
         }
         #view-dashboard .metric-lbl {
-          font-size: 0.72rem;
-          letter-spacing: 0.05em;
-          color: #64748b;
+          font-size: 0.8125rem;
+          letter-spacing: 0;
+          text-transform: none;
+          color: #334155;
         }
         #view-dashboard .metric-value {
-          font-size: 1.45rem;
-          font-weight: 700;
-          letter-spacing: -0.02em;
+          font-family: inherit;
+          font-size: 1.5rem;
+          font-weight: 600;
+          letter-spacing: 0;
           font-variant-numeric: tabular-nums;
           margin: 6px 0 3px;
         }
         #view-dashboard .metric-sub {
-          font-size: 0.78rem;
-          color: #64748b;
+          font-size: 0.8125rem;
+          color: #475569;
+          line-height: 1.45;
         }
         #view-dashboard .metric-icon-box {
           width: auto;
@@ -2582,66 +2653,12 @@ $initials  = count($nameParts) >= 2
           background: #f0fdf4;
           color: #15803d;
         }
-        #dashUpcomingList {
-          gap: 0;
+        #view-dashboard .visit-table thead th {
+          padding-left: 20px;
+          padding-right: 20px;
         }
-        #dashUpcomingList .item-row {
-          display: grid;
-          grid-template-columns: minmax(250px, 1.35fr) minmax(220px, 1.15fr) minmax(185px, auto);
-          align-items: center;
-          gap: 16px;
-          padding: 16px 20px;
-          border: none;
-          border-bottom: 1px solid #f1f5f9;
-          border-radius: 0;
-          background: #ffffff;
-          box-shadow: none;
-          transition: background 0.14s ease;
-        }
-        #dashUpcomingList .item-row:last-child {
-          border-bottom: none;
-        }
-        #dashUpcomingList .item-row:hover {
-          background: #f8fafc;
-          box-shadow: none;
-        }
-        #dashUpcomingList .appt-info-left {
-          align-items: center;
-          gap: 14px;
-        }
-        #dashUpcomingList .date-badge {
-          width: 46px;
-          height: 48px;
-          border-radius: 10px;
-          background: #f0fdf4;
-          border: 1px solid #dcfce7;
-        }
-        #dashUpcomingList .date-month {
-          font-size: 0.64rem;
-          letter-spacing: 0.06em;
-        }
-        #dashUpcomingList .date-day {
-          font-size: 1.15rem;
-          font-variant-numeric: tabular-nums;
-        }
-        #dashUpcomingList .appt-title {
-          font-size: 0.92rem;
-          font-weight: 600;
-          color: #0f172a;
-        }
-        #dashUpcomingList .appt-code-tag {
-          font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-          font-size: 0.71rem;
-          font-weight: 600;
-          color: #475569;
-          background: #f8fafc;
-          border: 1px solid #e2e8f0;
-          padding: 1px 7px;
-          border-radius: 6px;
-          width: fit-content;
-        }
-        #dashUpcomingList .empty-state-box {
-          padding: 2.5rem 1.5rem;
+        #dashUpcomingList tr.visit-row > td {
+          padding: 14px 20px;
         }
       }
       @media (max-width: 1024px) {
@@ -2776,7 +2793,7 @@ $initials  = count($nameParts) >= 2
         .metrics-row, .med-specs-grid, .settings-grid { grid-template-columns: 1fr; }
       }
     </style>
-      <link rel="stylesheet" href="/sdn/assets/css/dashboard-mobile.css?v=20261128" />
+      <link rel="stylesheet" href="/sdn/assets/css/dashboard-mobile.css?v=20261130" />
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
   </head>
   <body>
@@ -2963,7 +2980,7 @@ $initials  = count($nameParts) >= 2
                     </div>
                     <div>
                       <span class="section-title" data-i18n="upcoming_appts">Upcoming Appointments</span>
-                      <div style="font-size:0.8rem; color:var(--text-secondary); margin-top:2px; line-height:1.4;">Scheduled consultations and visits</div>
+                      <p class="section-kicker">Soonest visits first.</p>
                     </div>
                   </div>
                   <button type="button" class="section-link" onclick="switchView('appointments')">
@@ -2971,12 +2988,19 @@ $initials  = count($nameParts) >= 2
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
                   </button>
                 </div>
-                <div class="appt-list-header" id="dashListHeader" aria-hidden="true">
-                  <span>Consultation &amp; Ref</span>
-                  <span>Schedule &amp; Mode</span>
-                  <span>Status</span>
+                <div class="visit-table-scroll">
+                  <table class="visit-table" id="dashVisitTable">
+                    <caption class="visually-hidden">Upcoming appointments, soonest first</caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">Consultation</th>
+                        <th scope="col">Schedule</th>
+                        <th scope="col">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody id="dashUpcomingList"></tbody>
+                  </table>
                 </div>
-                <div class="card-item-list" id="dashUpcomingList"></div>
               </div>
 
               <!-- Staff-Encoded Follow-Up Slips (shown automatically when available) -->
@@ -3070,9 +3094,23 @@ $initials  = count($nameParts) >= 2
                 </div>
 
                 <div class="appt-filter-strip">
-                  <div class="search-input-wrap">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-                    <input type="text" id="apptSearchInput" placeholder="Search department, patient, ID, date..." oninput="paintAppointmentList()" />
+                  <div class="appt-search-block">
+                    <label class="field-label" for="apptSearchInput">Search</label>
+                    <div class="search-input-wrap">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                      <input type="text" id="apptSearchInput" placeholder="Department, name, or reference" oninput="paintAppointmentList()" />
+                    </div>
+                  </div>
+                  <div class="appt-sort-field">
+                    <label class="field-label" for="apptSortSelect">Sort</label>
+                    <select id="apptSortSelect" onchange="onApptSortChange(this.value)">
+                      <option value="schedule-asc">Soonest date</option>
+                      <option value="schedule-desc">Latest date</option>
+                      <option value="consultation-asc">Consultation A to Z</option>
+                      <option value="consultation-desc">Consultation Z to A</option>
+                      <option value="status-asc">Status A to Z</option>
+                      <option value="status-desc">Status Z to A</option>
+                    </select>
                   </div>
                   <div class="toolbar-controls">
                     <div class="date-range-filter-wrap">
@@ -3099,14 +3137,36 @@ $initials  = count($nameParts) >= 2
                 </div>
               </div>
 
-              <div class="appt-list-header" id="apptListHeader" aria-hidden="true">
-                <span>Consultation &amp; Ref</span>
-                <span>Schedule &amp; Mode</span>
-                <span>Status</span>
-              </div>
-
               <div class="section-card">
-                <div class="card-item-list" id="fullApptsList"></div>
+                <p id="apptSortStatus" class="visually-hidden" role="status" aria-live="polite"></p>
+                <div class="visit-table-scroll">
+                  <table class="visit-table" id="apptVisitTable">
+                    <caption class="visually-hidden">Appointments in the selected category</caption>
+                    <thead>
+                      <tr>
+                        <th scope="col" data-sort="consultation" aria-sort="none">
+                          <button type="button" class="th-sort" onclick="toggleApptSort('consultation')">
+                            <span>Consultation</span>
+                            <svg class="sort-mark" viewBox="0 0 14 14" aria-hidden="true"><path class="sort-up" d="M4 6.1 7 3.1 10 6.1" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"></path><path class="sort-down" d="M4 7.9 7 10.9 10 7.9" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+                          </button>
+                        </th>
+                        <th scope="col" data-sort="schedule" aria-sort="ascending">
+                          <button type="button" class="th-sort" onclick="toggleApptSort('schedule')">
+                            <span>Schedule</span>
+                            <svg class="sort-mark" viewBox="0 0 14 14" aria-hidden="true"><path class="sort-up" d="M4 6.1 7 3.1 10 6.1" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"></path><path class="sort-down" d="M4 7.9 7 10.9 10 7.9" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+                          </button>
+                        </th>
+                        <th scope="col" class="col-status" data-sort="status" aria-sort="none">
+                          <button type="button" class="th-sort" onclick="toggleApptSort('status')">
+                            <span>Status</span>
+                            <svg class="sort-mark" viewBox="0 0 14 14" aria-hidden="true"><path class="sort-up" d="M4 6.1 7 3.1 10 6.1" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"></path><path class="sort-down" d="M4 7.9 7 10.9 10 7.9" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+                          </button>
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody id="fullApptsList"></tbody>
+                  </table>
+                </div>
               </div>
             </div>
           </section>
@@ -3402,6 +3462,12 @@ $initials  = count($nameParts) >= 2
 
       let currentLang = localStorage.getItem('sdn_patient_lang') || 'en';
       let currentApptTab = 'upcoming';
+      let apptSort = { key: 'schedule', dir: 'asc' };
+      const apptSortDefaults = {
+        upcoming: { key: 'schedule', dir: 'asc' },
+        past: { key: 'schedule', dir: 'desc' },
+        cancelled: { key: 'schedule', dir: 'desc' }
+      };
       let rescheduleTarget = null;
       let cancelTarget = null;
 
@@ -3726,25 +3792,82 @@ $initials  = count($nameParts) >= 2
         }).join('');
       }
 
-      function renderAppointmentViews() {
-        const upcoming = portalData.upcoming || [];
-        const dash = document.getElementById('dashUpcomingList');
-        const dashHead = document.getElementById('dashListHeader');
-        if (dashHead) {
-          dashHead.style.display = upcoming.length ? '' : 'none';
+      function scheduleSortKey(item) {
+        return `${item?.date_raw || item?.date_iso || ''} ${item?.time_iso || '00:00:00'}`;
+      }
+
+      function compareAppointments(a, b, sort) {
+        const key = sort?.key || 'schedule';
+        const factor = sort?.dir === 'desc' ? -1 : 1;
+        let cmp = 0;
+        if (key === 'status') {
+          cmp = String(a.status || '').localeCompare(String(b.status || ''), undefined, { sensitivity: 'base' });
+        } else if (key === 'consultation') {
+          cmp = String(a.title || '').localeCompare(String(b.title || ''), undefined, { sensitivity: 'base' });
+        } else {
+          cmp = scheduleSortKey(a).localeCompare(scheduleSortKey(b));
         }
+        if (cmp !== 0) return cmp * factor;
+        const scheduleTie = scheduleSortKey(a).localeCompare(scheduleSortKey(b));
+        if (scheduleTie !== 0) return scheduleTie;
+        return String(a.patient_code || '').localeCompare(String(b.patient_code || ''));
+      }
+
+      function sortDirectionLabel(sort) {
+        if (sort.key === 'schedule') return sort.dir === 'asc' ? 'soonest first' : 'latest first';
+        return sort.dir === 'asc' ? 'A to Z' : 'Z to A';
+      }
+
+      function syncApptSortUi() {
+        document.querySelectorAll('#apptVisitTable thead th[data-sort]').forEach(th => {
+          const key = th.getAttribute('data-sort');
+          const active = key === apptSort.key;
+          th.setAttribute('aria-sort', active ? (apptSort.dir === 'asc' ? 'ascending' : 'descending') : 'none');
+        });
+        const sel = document.getElementById('apptSortSelect');
+        if (sel) sel.value = `${apptSort.key}-${apptSort.dir}`;
+        const live = document.getElementById('apptSortStatus');
+        const names = { schedule: 'schedule', consultation: 'consultation', status: 'status' };
+        if (live) live.textContent = `Sorted by ${names[apptSort.key] || 'schedule'}, ${sortDirectionLabel(apptSort)}.`;
+      }
+
+      function toggleApptSort(key) {
+        if (apptSort.key === key) {
+          apptSort.dir = apptSort.dir === 'asc' ? 'desc' : 'asc';
+        } else {
+          apptSort = { key, dir: 'asc' };
+        }
+        syncApptSortUi();
+        paintAppointmentList();
+      }
+
+      function onApptSortChange(value) {
+        const parts = String(value || '').split('-');
+        const key = parts[0];
+        const dir = parts[1] === 'desc' ? 'desc' : 'asc';
+        if (!['schedule', 'consultation', 'status'].includes(key)) return;
+        apptSort = { key, dir };
+        syncApptSortUi();
+        paintAppointmentList();
+      }
+
+      function renderAppointmentViews() {
+        const upcoming = (portalData.upcoming || []).slice().sort((a, b) => compareAppointments(a, b, { key: 'schedule', dir: 'asc' }));
+        const dash = document.getElementById('dashUpcomingList');
+        const dashTable = document.getElementById('dashVisitTable');
+        if (dashTable) dashTable.classList.toggle('is-empty', upcoming.length === 0);
         if (dash) {
           dash.innerHTML = upcoming.length
             ? upcoming.slice(0, 4).map(apptDashRow).join('')
-            : `
+            : `<tr class="visit-empty-row"><td colspan="3">
               <div class="empty-state-box compact">
                 <div class="empty-state-icon" style="width:44px; height:44px; margin-bottom:0.75rem;">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
                 </div>
-                <div class="empty-state-title" style="font-size:0.96rem;">No Upcoming Visits</div>
-                <p class="empty-state-desc" style="font-size:0.82rem; margin-bottom:0;">You don't have any appointments scheduled yet.</p>
+                <div class="empty-state-title">No Upcoming Visits</div>
+                <p class="empty-state-desc" style="margin-bottom:0;">You don't have any appointments scheduled yet.</p>
               </div>
-            `;
+            </td></tr>`;
         }
         renderDashFollowUps();
         paintAppointmentList();
@@ -3768,12 +3891,9 @@ $initials  = count($nameParts) >= 2
         if (!item || !item.is_other_patient) return '';
         const rel = item.relationship_to_patient ? ` (${item.relationship_to_patient})` : '';
         const label = item.patient_name
-          ? `Other Patient \u00B7 ${item.patient_name}${rel}`
-          : 'Other Patient';
-        return `<span class="appt-other-badge">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
-          <span>${escapeHtml(label)}</span>
-        </span>`;
+          ? `For ${item.patient_name}${rel}`
+          : 'For another patient';
+        return `<span class="appt-other-badge">${escapeHtml(label)}</span>`;
       }
 
       function renderVisitTypeBadge(item) {
@@ -3791,9 +3911,7 @@ $initials  = count($nameParts) >= 2
 
       function renderModeAndTeleconsultBlock(item) {
         const isTele = String(item?.mode || '').trim().toLowerCase() === 'teleconsultation';
-        const iconSvg = isTele
-          ? '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="23 7 16 12 23 17 23 7"></polygon><rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect></svg>'
-          : '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>';
+        const iconSvg = '';
         let extra = '';
         if (isTele) {
           const st = String(item.status || '').toLowerCase();
@@ -3824,7 +3942,8 @@ $initials  = count($nameParts) >= 2
         const stClass = getStatusBadgeClass(item.status);
 
         const actionsBtn = renderRowActionTrigger(item, (item.is_rescheduled || item.rescheduled_by_staff) ? 'rescheduled' : '');
-        return `<div class="item-row" style="cursor:default;">
+        return `<tr class="item-row visit-row">
+          <td class="col-consult">
           <div class="appt-info-left">
             <div class="date-badge">
               <span class="date-month">${escapeHtml(item.month)}</span>
@@ -3842,21 +3961,23 @@ $initials  = count($nameParts) >= 2
               </div>
             </div>
           </div>
+          </td>
+          <td class="col-schedule">
           <div class="appt-schedule-col">
-            <span class="appt-sched-line">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-              <span>${escapeHtml(item.date)} &middot; ${escapeHtml(item.time_label)}</span>
-            </span>
+            <span class="appt-sched-line">${escapeHtml(item.date)} &middot; ${escapeHtml(item.time_label)}</span>
             ${renderModeAndTeleconsultBlock(item)}
           </div>
+          </td>
+          <td class="col-status">
           <div class="appt-status-col">
             <div class="status-pill ${stClass}">
-              <span class="status-dot"></span>
+              <span class="status-dot" aria-hidden="true"></span>
               <span>${escapeHtml(item.status)}</span>
             </div>
             ${actionsBtn}
           </div>
-        </div>`;
+          </td>
+        </tr>`;
       }
 
       function resetApptDateFilter() {
@@ -3921,14 +4042,14 @@ $initials  = count($nameParts) >= 2
           );
         }
 
+        rows = rows.slice().sort((a, b) => compareAppointments(a, b, apptSort));
+
         const metaEl = document.getElementById('apptResultMeta');
         if (metaEl) {
           metaEl.textContent = `${rows.length} ${rows.length === 1 ? 'appointment' : 'appointments'}`;
         }
-        const listHeadEl = document.getElementById('apptListHeader');
-        if (listHeadEl) {
-          listHeadEl.style.display = rows.length ? '' : 'none';
-        }
+        const apptTable = document.getElementById('apptVisitTable');
+        if (apptTable) apptTable.classList.toggle('is-empty', rows.length === 0);
 
         if (!rows.length) {
           if (q || dateFrom || dateTo) {
@@ -3939,7 +4060,7 @@ $initials  = count($nameParts) >= 2
               q ? `keyword "${escapeHtml(q)}"` : null,
               dateDesc
             ].filter(Boolean).join(' and ');
-            list.innerHTML = `
+            list.innerHTML = `<tr class="visit-empty-row"><td colspan="3">
               <div class="empty-state-box">
                 <div class="empty-state-icon blue">
                   <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
@@ -3948,25 +4069,25 @@ $initials  = count($nameParts) >= 2
                 <p class="empty-state-desc">No appointment records found for ${filterTerms} under the ${escapeHtml(currentApptTab)} category.</p>
                 <button type="button" class="btn-outline-sm" onclick="clearApptFilters()">Clear Filters</button>
               </div>
-            `;
+            </td></tr>`;
             return;
           }
 
           if (currentApptTab === 'past') {
-            list.innerHTML = `
+            list.innerHTML = `<tr class="visit-empty-row"><td colspan="3">
               <div class="empty-state-box">
                 <div class="empty-state-icon blue">
                   <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
                 </div>
                 <div class="empty-state-title">No Past Visits on Record</div>
-                <p class="empty-state-desc" style="margin-bottom:0;">Your completed consultations, diagnosed clinical summaries, and previous visit logs will be securely archived here.</p>
+                <p class="empty-state-desc" style="margin-bottom:0;">Completed consultations and previous visit logs are kept here.</p>
               </div>
-            `;
+            </td></tr>`;
             return;
           }
 
           if (currentApptTab === 'cancelled') {
-            list.innerHTML = `
+            list.innerHTML = `<tr class="visit-empty-row"><td colspan="3">
               <div class="empty-state-box">
                 <div class="empty-state-icon amber">
                   <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>
@@ -3974,11 +4095,11 @@ $initials  = count($nameParts) >= 2
                 <div class="empty-state-title">No Cancelled Appointments</div>
                 <p class="empty-state-desc">You do not have any cancelled consultations or no-show appointments.</p>
               </div>
-            `;
+            </td></tr>`;
             return;
           }
 
-          list.innerHTML = `
+          list.innerHTML = `<tr class="visit-empty-row"><td colspan="3">
             <div class="empty-state-box">
               <div class="empty-state-icon">
                 <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
@@ -3987,12 +4108,12 @@ $initials  = count($nameParts) >= 2
               <p class="empty-state-desc">You do not have any upcoming clinic visits scheduled.</p>
               <div class="empty-state-actions">
                 <a href="/sdn/pages/schedules.php" class="btn-outline-sm">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
                   <span>Doctor Schedules</span>
                 </a>
               </div>
             </div>
-          `;
+          </td></tr>`;
           return;
         }
         list.innerHTML = rows.map(appointmentRow).join('');
@@ -4016,7 +4137,8 @@ $initials  = count($nameParts) >= 2
           : '';
         const actionsBtn = isCompletedWithFollowUp ? '' : renderRowActionTrigger(item, isResched ? 'rescheduled' : '');
 
-        return `<div class="item-row" style="cursor:default;">
+        return `<tr class="item-row visit-row">
+          <td class="col-consult">
           <div class="appt-info-left">
             <div class="date-badge">
               <span class="date-month">${escapeHtml(item.month)}</span>
@@ -4034,24 +4156,26 @@ $initials  = count($nameParts) >= 2
               </div>
             </div>
           </div>
+          </td>
+          <td class="col-schedule">
           <div class="appt-schedule-col">
-            <span class="appt-sched-line">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-              <span>${escapeHtml(item.date)} &middot; ${escapeHtml(item.time_label)}</span>
-            </span>
+            <span class="appt-sched-line">${escapeHtml(item.date)} &middot; ${escapeHtml(item.time_label)}</span>
             ${renderModeAndTeleconsultBlock(item)}
             ${followUpMeta}
             ${reschedNote}
           </div>
+          </td>
+          <td class="col-status">
           <div class="appt-status-col">
             <div class="status-pill ${stClass}">
-              <span class="status-dot"></span>
+              <span class="status-dot" aria-hidden="true"></span>
               <span>${escapeHtml(stLabel)}</span>
             </div>
             ${directFollowUpBtn}
             ${actionsBtn}
           </div>
-        </div>`;
+          </td>
+        </tr>`;
       }
 
       function persistNotificationAction(action, ids) {
@@ -4975,6 +5099,8 @@ $initials  = count($nameParts) >= 2
 
       function filterApptTab(tab, btn) {
         currentApptTab = tab;
+        apptSort = Object.assign({}, apptSortDefaults[tab] || apptSortDefaults.upcoming);
+        syncApptSortUi();
         document.querySelectorAll('#view-appointments .filter-pill').forEach(p => {
           p.classList.remove('active');
           p.setAttribute('aria-selected', 'false');
