@@ -32,6 +32,7 @@ class SystemSettingsSeeder extends Seeder
             ['general', 'hospital_holidays', '[]', 'json', 'Hospital holidays and scheduled closed dates'],
 
             ['scheduling', 'qr_code_expiry_hours', '48', 'integer', 'Default hours before a patient appointment QR slip expires'],
+            ['scheduling', 'booking_status', '1', 'integer', '1 = new bookings enabled, 0 = new bookings disabled'],
 
             ['auth', 'otp_provider', 'smtp', 'string', 'Active OTP delivery channel (smtp, semaphore, twilio, log)'],
             ['auth', 'otp_api_url', '', 'string', 'External SMS/OTP API endpoint URL'],

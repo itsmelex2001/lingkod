@@ -17,6 +17,7 @@ class SettingsService
     private const JSON_KEYS = ['clinic_hours_json'];
     private const INT_KEYS = [
         'qr_code_expiry_hours',
+        'booking_status',
         'otp_expiry_minutes',
         'otp_max_attempts',
         'username_min_length',

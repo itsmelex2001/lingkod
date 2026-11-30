@@ -1040,7 +1040,7 @@ $csrfToken = $_SESSION['csrf_token'];
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="/sdn/public/js/patient-slip.js?v=20261130"></script>
     <script src="/sdn/public/js/admin-portal.js?v=20261128"></script>
-    <script type="module" src="/sdn/dist/assets/main.js?v=20261128"></script>
+    <script type="module" src="/sdn/dist/assets/main.js?v=20261130h"></script>
     <script>
       (function () {
         const toggleBtn = document.getElementById('adminSidebarToggle');

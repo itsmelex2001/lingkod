@@ -40,6 +40,7 @@ function defaultRuntimeSettings(): array {
         'patient_session_timeout_minutes' => 60,
         'auto_backup_enabled'             => false,
         'auto_backup_frequency'           => 'daily',
+        'booking_status'                  => 1,
     ];
 }
 
@@ -84,6 +85,23 @@ function getRuntimeSettings(?PDO $pdo): array {
 function getSettingValue(?PDO $pdo, string $key, mixed $default = null): mixed {
     $all = getRuntimeSettings($pdo);
     return array_key_exists($key, $all) ? $all[$key] : $default;
+}
+
+/** 1 = new bookings allowed. Missing or unreadable value stays open. */
+function isBookingEnabled(?PDO $pdo): bool {
+    return (int)getSettingValue($pdo, 'booking_status', 1) === 1;
+}
+
+function rejectIfBookingDisabled(?PDO $pdo): void {
+    if (isBookingEnabled($pdo)) {
+        return;
+    }
+    http_response_code(403);
+    echo json_encode([
+        'success' => false,
+        'message' => 'Booking is currently disabled.',
+    ]);
+    exit;
 }
 
 function normalizeDepartmentCode(string $rawDept): string {

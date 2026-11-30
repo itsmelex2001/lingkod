@@ -24,6 +24,7 @@ const DEFAULT_STATE = {
   },
   scheduling: {
     qr_code_expiry_hours: 48,
+    booking_status: 1,
     departments: [],
   },
   meta: {
@@ -73,6 +74,15 @@ export function createSettingsStore() {
     fieldErrors.set({});
   }
 
+  function patchScheduling(partial) {
+    const apply = (state) => ({
+      ...state,
+      scheduling: { ...state.scheduling, ...partial },
+    });
+    serverState.update(apply);
+    draft.update(apply);
+  }
+
   function discardSection(section) {
     let snapshot;
     const unsub = serverState.subscribe((s) => {
@@ -92,6 +102,7 @@ export function createSettingsStore() {
     dirtySections,
     hydrate,
     commitSection,
+    patchScheduling,
     discardSection,
   };
 }

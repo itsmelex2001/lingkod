@@ -31,6 +31,7 @@
   let faqsLoading = false;
   let loadError = '';
   let contentPaneEl = null;
+  let bookingSaving = false;
 
   function scrollContentTop() {
     if (contentPaneEl) contentPaneEl.scrollTop = 0;
@@ -93,6 +94,24 @@
       }
     } finally {
       saving.set(false);
+    }
+  }
+
+  async function onBookingToggle(next) {
+    if (bookingSaving) return;
+    const previous = Number($draft.scheduling?.booking_status) === 0 ? 0 : 1;
+    store.patchScheduling({ booking_status: next });
+    bookingSaving = true;
+    try {
+      const res = await service.saveBookingStatus(next);
+      const saved = Number(res?.data?.booking_status) === 0 ? 0 : 1;
+      store.patchScheduling({ booking_status: saved });
+      toastStore.add(res.message || 'Booking status updated.', 'success');
+    } catch (e) {
+      store.patchScheduling({ booking_status: previous });
+      toastStore.add(e?.message || 'Failed to update booking status.', 'error');
+    } finally {
+      bookingSaving = false;
     }
   }
 
@@ -243,7 +262,12 @@
               {#if activeTab === 'general'}
                 <GeneralSettingsForm bind:data={$draft.general} errors={$fieldErrors} />
               {:else if activeTab === 'scheduling'}
-                <SchedulingRulesForm bind:data={$draft.scheduling} errors={$fieldErrors} />
+                <SchedulingRulesForm
+                  bind:data={$draft.scheduling}
+                  errors={$fieldErrors}
+                  {bookingSaving}
+                  {onBookingToggle}
+                />
               {:else if activeTab === 'content'}
                 <ChatbotFaqManager
                   {faqs}

@@ -1,14 +1,46 @@
 <script>
   export let data;
   export let errors = {};
+  export let bookingSaving = false;
+  export let onBookingToggle = () => {};
 
   function err(key) {
     const list = errors?.[key];
     return Array.isArray(list) ? list[0] : list || '';
   }
+
+  $: bookingOn = Number(data?.booking_status) !== 0;
+
+  function toggleBooking() {
+    if (bookingSaving) return;
+    onBookingToggle(bookingOn ? 0 : 1);
+  }
 </script>
 
 <div class="space-y-6">
+  <section class="rounded-xl border border-gray-200 bg-white p-6">
+    <div class="flex items-center justify-between gap-4">
+      <div>
+        <h2 class="text-base font-bold text-gray-900">New bookings</h2>
+        <p class="mt-0.5 text-sm text-gray-500">
+          Off hides the patient booking form and rejects new appointments. Existing appointments stay available.
+        </p>
+      </div>
+      <button
+        type="button"
+        class="booking-switch"
+        class:is-on={bookingOn}
+        role="switch"
+        aria-checked={bookingOn}
+        aria-label="New bookings"
+        disabled={bookingSaving}
+        on:click={toggleBooking}
+      >
+        <span class="booking-switch-knob"></span>
+      </button>
+    </div>
+  </section>
+
   <section class="rounded-xl border border-gray-200 bg-white p-6 shadow-xs">
     <div class="mb-5 border-b border-gray-100 pb-4">
       <h2 class="text-base font-bold text-gray-900">QR Appointment Slip Expiry</h2>
@@ -109,3 +141,45 @@
     </div>
   </section>
 </div>
+
+<style>
+  .booking-switch {
+    position: relative;
+    width: 44px;
+    height: 24px;
+    flex-shrink: 0;
+    border: 0;
+    border-radius: 999px;
+    background: #d1d5db;
+    padding: 0;
+    cursor: pointer;
+  }
+
+  .booking-switch:disabled {
+    cursor: wait;
+    opacity: 0.7;
+  }
+
+  .booking-switch:focus-visible {
+    outline: 2px solid #166534;
+    outline-offset: 2px;
+  }
+
+  .booking-switch.is-on {
+    background: #166534;
+  }
+
+  .booking-switch-knob {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 20px;
+    height: 20px;
+    border-radius: 999px;
+    background: #fff;
+  }
+
+  .booking-switch.is-on .booking-switch-knob {
+    left: 22px;
+  }
+</style>

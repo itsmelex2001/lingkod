@@ -68,3 +68,7 @@ CREATE TABLE IF NOT EXISTS `system_backup_logs` (
   PRIMARY KEY (`id`),
   KEY `system_backup_logs_status_created_at_index` (`status`, `created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT INTO `system_settings` (`group_key`, `setting_key`, `setting_value`, `value_type`, `description`)
+VALUES ('scheduling', 'booking_status', '1', 'integer', '1 = new bookings enabled, 0 = new bookings disabled')
+ON DUPLICATE KEY UPDATE `setting_key` = `setting_key`;

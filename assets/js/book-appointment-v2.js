@@ -2,6 +2,8 @@
  * 4-Step Appointment Booking Controller
  */
 document.addEventListener('DOMContentLoaded', () => {
+  if (!document.getElementById('bookingFormWrapper')) return;
+
   const profile = window.BA_V2_PROFILE || { isLoggedIn: false };
 
   let currentStep = 1;

@@ -238,6 +238,33 @@ if ($method === 'PUT' && $route === '/admin/settings/scheduling') {
     ]);
 }
 
+// ── PUT /admin/settings/booking-status ───────────────────────────────────────
+if ($method === 'PUT' && $route === '/admin/settings/booking-status') {
+    $b = getBody();
+    $raw = $b['booking_status'] ?? null;
+    if ($raw === true) {
+        $raw = 1;
+    } elseif ($raw === false) {
+        $raw = 0;
+    }
+    if ($raw === 1 || $raw === '1') {
+        $status = 1;
+    } elseif ($raw === 0 || $raw === '0') {
+        $status = 0;
+    } else {
+        respondValidationErr(['booking_status' => ['Booking status must be 0 or 1.']]);
+    }
+
+    upsertSettingsGroup($pdo, 'scheduling', [
+        'booking_status' => [(string)$status, 'integer'],
+    ], $actorId, $actorName);
+
+    respondOk([
+        'message' => $status === 1 ? 'New bookings are enabled.' : 'New bookings are disabled.',
+        'data'    => ['booking_status' => $status],
+    ]);
+}
+
 // ── FAQ Management Endpoints ─────────────────────────────────────────────────
 if ($method === 'GET' && $route === '/admin/faqs') {
     $where  = [];
@@ -561,6 +588,7 @@ function fetchGroupedSettings(PDO $pdo): array {
         ],
         'scheduling' => [
             'qr_code_expiry_hours' => (int)$val('qr_code_expiry_hours', 48),
+            'booking_status'       => (int)$val('booking_status', 1) === 1 ? 1 : 0,
             'departments'          => $depts,
         ],
         'meta' => [
@@ -662,6 +690,7 @@ function ensureAdminSettingsSchema(PDO $pdo): void {
         ['general', 'clinic_hours', json_encode(defaultClinicHours()), 'json'],
         ['general', 'hospital_holidays', '[]', 'json'],
         ['scheduling', 'qr_code_expiry_hours', '48', 'integer'],
+        ['scheduling', 'booking_status', '1', 'integer'],
     ];
 
     $insSettingSql = dbIsPgsql()

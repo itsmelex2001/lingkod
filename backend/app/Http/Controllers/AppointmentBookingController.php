@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\BookingAppointment;
 use App\Models\Patient;
+use App\Models\SystemSetting;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -16,6 +17,14 @@ class AppointmentBookingController extends Controller
      */
     public function store(Request $request): JsonResponse
     {
+        $bookingStatus = SystemSetting::query()->where('setting_key', 'booking_status')->value('setting_value');
+        if ($bookingStatus !== null && (int) $bookingStatus !== 1) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Booking is currently disabled.',
+            ], 403);
+        }
+
         $validated = $request->validate([
             'email'                   => ['required', 'email', 'max:120'],
             'first_name'              => ['required', 'string', 'max:100'],

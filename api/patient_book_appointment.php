@@ -92,6 +92,8 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
+rejectIfBookingDisabled($pdo ?? null);
+
 $sessionPatientId = trim((string)($_SESSION['patient_id'] ?? ''));
 $sessionEmail     = trim((string)($_SESSION['patient_email'] ?? ''));
 

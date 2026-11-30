@@ -8,6 +8,9 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 require_once __DIR__ . '/../api/config/db.php';
+require_once __DIR__ . '/../api/config/settings_helper.php';
+
+$bookingEnabled = isBookingEnabled($pdo ?? null);
 
 $isLoggedIn       = !empty($_SESSION['patient_logged_in']) && (!empty($_SESSION['patient_id']) || !empty($_SESSION['patient_email']));
 $sessionPatientId = $_SESSION['patient_id'] ?? '';
@@ -159,7 +162,7 @@ $profileBootstrap = [
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="/sdn/assets/css/book-appointment-v2.css?v=20261130g" />
+    <link rel="stylesheet" href="/sdn/assets/css/book-appointment-v2.css?v=20261130h" />
   </head>
   <body class="privacy-locked">
     <!-- Data Privacy Act (R.A. 10173) Modal Overlay -->
@@ -284,6 +287,7 @@ $profileBootstrap = [
       </div>
     </header>
 
+    <?php if ($bookingEnabled): ?>
     <!-- Main Two-Column Workspace -->
     <div class="ba-workspace">
       <!-- Left Vertical Stepper Sidebar (Desktop) / Compact Percentage Progress (Mobile) -->
@@ -861,12 +865,19 @@ $profileBootstrap = [
         </div>
       </div>
     </div>
+    <?php else: ?>
+    <main class="ba-booking-closed">
+      <p>Booking is currently unavailable. Please check the <a href="/sdn/">FAQs</a> for what to do next.</p>
+    </main>
+    <?php endif; ?>
 
+    <?php if ($bookingEnabled): ?>
     <script>
       window.BA_V2_PROFILE = <?= json_encode($profileBootstrap, JSON_UNESCAPED_UNICODE) ?>;
     </script>
     <script src="/sdn/public/js/patient-slip.js?v=20261130"></script>
-    <script src="/sdn/assets/js/book-appointment-v2.js?v=20261130f"></script>
+    <script src="/sdn/assets/js/book-appointment-v2.js?v=20261130h"></script>
+    <?php endif; ?>
     <script>
       document.addEventListener('keydown', function (e) {
         if (e.key !== 'Escape') return;
