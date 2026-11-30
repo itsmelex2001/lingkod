@@ -236,9 +236,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 deleteLocalAvatar($curRow['profile_image'] ?? null);
                 $finalPath = null;
             } elseif (!empty($imageData) && is_string($imageData)) {
-                $newPath = saveUploadedAvatar($imageData, 'patient', (int)($curRow['id'] ?? 0));
+                $newPath = saveUploadedAvatar($imageData, 'patient', (int)($curRow['id'] ?? 0), 500 * 1024);
                 if ($newPath === null) {
-                    echo json_encode(['success' => false, 'message' => 'Invalid image. Use PNG, JPG, or WEBP up to 5MB.']);
+                    echo json_encode(['success' => false, 'message' => 'Invalid image. Use PNG, JPG, or WEBP up to 500KB.']);
                     exit;
                 }
                 deleteLocalAvatar($curRow['profile_image'] ?? null);

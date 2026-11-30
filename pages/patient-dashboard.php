@@ -3188,7 +3188,7 @@ $initials  = count($nameParts) >= 2
                 </div>
                 <div style="flex:1; min-width:0;">
                   <div style="font-size:0.85rem; font-weight:600; color:#111827;">Profile Photo</div>
-                  <div style="font-size:0.75rem; color:#6b7280; margin-top:2px;">PNG, JPG, or WEBP up to 5MB.</div>
+                  <div style="font-size:0.75rem; color:#6b7280; margin-top:2px;">PNG, JPG, or WEBP. Saved photos are kept at 500KB or less.</div>
                   <div style="display:flex; align-items:center; gap:8px; margin-top:8px;">
                     <input type="file" id="patientSettingsAvatarInput" accept="image/png,image/jpeg,image/webp" hidden />
                     <button type="button" class="btn-outline-sm" onclick="document.getElementById('patientSettingsAvatarInput').click()">Upload Photo</button>
@@ -4578,7 +4578,48 @@ $initials  = count($nameParts) >= 2
         }
       }
 
-      document.getElementById('patientSettingsAvatarInput')?.addEventListener('change', (e) => {
+      const PATIENT_AVATAR_MAX_BYTES = 500 * 1024;
+
+      function readFileAsDataUrl(blob) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = () => reject(reader.error || new Error('read failed'));
+          reader.readAsDataURL(blob);
+        });
+      }
+
+      function canvasToJpegBlob(canvas, quality) {
+        return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
+      }
+
+      async function compressPatientAvatar(file) {
+        if (file.size <= PATIENT_AVATAR_MAX_BYTES) return file;
+        const bitmap = await createImageBitmap(file);
+        const maxEdge = 800;
+        const scale = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+        canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        if (typeof bitmap.close === 'function') bitmap.close();
+
+        let quality = 0.82;
+        let blob = await canvasToJpegBlob(canvas, quality);
+        while (blob && blob.size > PATIENT_AVATAR_MAX_BYTES && quality > 0.45) {
+          quality = Math.round((quality - 0.08) * 100) / 100;
+          blob = await canvasToJpegBlob(canvas, quality);
+        }
+        if (!blob || blob.size > PATIENT_AVATAR_MAX_BYTES) {
+          throw new Error('too-large');
+        }
+        return blob;
+      }
+
+      document.getElementById('patientSettingsAvatarInput')?.addEventListener('change', async (e) => {
         const file = e.target.files && e.target.files[0];
         if (!file) return;
         if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
@@ -4586,29 +4627,28 @@ $initials  = count($nameParts) >= 2
           e.target.value = '';
           return;
         }
-        if (file.size > 5 * 1024 * 1024) {
-          alert('Image must be 5MB or less.');
-          e.target.value = '';
-          return;
-        }
-        const reader = new FileReader();
-        reader.onload = async () => {
-          try {
-            const res = await fetch('/sdn/api/patient_dashboard_data.php', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ action: 'update_avatar', image_data: reader.result })
-            }).then(r => r.json());
-            if (res.success) {
-              syncPatientAvatarUI(res.profile_image || reader.result);
-            } else {
-              alert(res.message || 'Failed to upload profile photo.');
-            }
-          } catch (err) {
-            alert('Network error while uploading profile photo.');
+        try {
+          const prepared = await compressPatientAvatar(file);
+          const dataUrl = await readFileAsDataUrl(prepared);
+          const res = await fetch('/sdn/api/patient_dashboard_data.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'update_avatar', image_data: dataUrl })
+          }).then(r => r.json());
+          if (res.success) {
+            syncPatientAvatarUI(res.profile_image || dataUrl);
+          } else {
+            alert(res.message || 'Failed to upload profile photo.');
           }
-        };
-        reader.readAsDataURL(file);
+        } catch (err) {
+          if (err && err.message === 'too-large') {
+            alert('This photo is still over 500KB after compression. Choose a smaller image.');
+          } else {
+            alert('Could not prepare this photo. Try a PNG, JPG, or WEBP under 500KB.');
+          }
+        } finally {
+          e.target.value = '';
+        }
       });
 
       async function removePatientAvatar() {

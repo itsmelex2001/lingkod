@@ -151,7 +151,7 @@ function addLog(PDO $pdo, string $level, string $action, string $user, string $d
 }
 
 /** Validate and persist a base64 image data URL under /public/uploads/avatars/. */
-function saveUploadedAvatar(?string $imageData, string $prefix, $entityId): ?string {
+function saveUploadedAvatar(?string $imageData, string $prefix, $entityId, int $maxBytes = 5242880): ?string {
     if (empty($imageData) || !is_string($imageData)) {
         return null;
     }
@@ -165,8 +165,11 @@ function saveUploadedAvatar(?string $imageData, string $prefix, $entityId): ?str
     if ($decoded === false || strlen($decoded) === 0) {
         respondErr('Uploaded image could not be decoded.', 400);
     }
-    if (strlen($decoded) > 5 * 1024 * 1024) {
-        respondErr('Profile image must not exceed 5MB.', 400);
+    if (strlen($decoded) > $maxBytes) {
+        $limitLabel = $maxBytes >= 1048576
+            ? rtrim(rtrim(number_format($maxBytes / 1048576, 1, '.', ''), '0'), '.') . 'MB'
+            : (string) (int) round($maxBytes / 1024) . 'KB';
+        respondErr("Profile image must not exceed {$limitLabel}.", 400);
     }
     if (@getimagesizefromstring($decoded) === false) {
         respondErr('Uploaded file is not a valid image.', 400);

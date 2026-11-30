@@ -4872,29 +4872,193 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // ── 12. Walk-in Modal ──
   const walkinModal = document.getElementById('walkinModal');
+  let walkinReturnFocus = null;
+  let walkinSubmitting = false;
+
+  const walkinErrorFields = ['walkinLastName', 'walkinFirstName', 'walkinGender', 'walkinContact', 'walkinComplaint'];
+
+  function walkinDigits(raw) {
+    let digits = String(raw || '').replace(/\D/g, '');
+    if (digits.startsWith('63')) digits = digits.slice(2);
+    if (digits.startsWith('0')) digits = digits.slice(1);
+    return digits.slice(0, 10);
+  }
+
+  function formatWalkinPhone(digits) {
+    if (digits.length <= 3) return digits;
+    if (digits.length <= 6) return `${digits.slice(0, 3)} ${digits.slice(3)}`;
+    return `${digits.slice(0, 3)} ${digits.slice(3, 6)} ${digits.slice(6)}`;
+  }
+
+  function setWalkinFieldError(id, message) {
+    const input = document.getElementById(id);
+    const error = document.getElementById(id + 'Error');
+    const phoneWrap = id === 'walkinContact' ? document.getElementById('walkinPhoneWrap') : null;
+    if (error) error.textContent = message || '';
+    if (input) {
+      input.classList.toggle('is-invalid', Boolean(message) && id !== 'walkinContact');
+      input.setAttribute('aria-invalid', message ? 'true' : 'false');
+    }
+    if (phoneWrap) phoneWrap.classList.toggle('is-invalid', Boolean(message));
+    const summary = document.getElementById('walkinFormError');
+    if (summary && !summary.hidden) {
+      const remaining = walkinErrorFields.filter((fieldId) => document.getElementById(fieldId)?.getAttribute('aria-invalid') === 'true').length;
+      if (!remaining) {
+        summary.textContent = '';
+        summary.hidden = true;
+      } else {
+        summary.textContent = remaining === 1
+          ? 'One field still needs attention before this patient can be admitted.'
+          : `${remaining} fields still need attention before this patient can be admitted.`;
+      }
+    }
+  }
+
+  function clearWalkinErrors() {
+    walkinErrorFields.forEach((id) => setWalkinFieldError(id, ''));
+    const summary = document.getElementById('walkinFormError');
+    if (summary) {
+      summary.textContent = '';
+      summary.hidden = true;
+    }
+  }
+
+  function refreshWalkinNamePreview() {
+    const preview = document.getElementById('walkinNamePreview');
+    if (!preview) return;
+    const last = (document.getElementById('walkinLastName')?.value || '').replace(/\s+/g, ' ').trim();
+    const first = (document.getElementById('walkinFirstName')?.value || '').replace(/\s+/g, ' ').trim();
+    const mi = (document.getElementById('walkinMiddleInitial')?.value || '').replace(/[^A-Za-z]/g, '').slice(0, 2).toUpperCase();
+    if (!last && !first) {
+      preview.textContent = '';
+      return;
+    }
+    const miPart = mi ? ` ${mi}.` : '';
+    const recorded = [first, miPart.trim(), last].filter(Boolean).join(' ').replace(/\s+/g, ' ');
+    preview.textContent = recorded ? `Recorded as ${recorded}` : '';
+  }
+
+  function bindWalkinInputs() {
+    const last = document.getElementById('walkinLastName');
+    const first = document.getElementById('walkinFirstName');
+    const mi = document.getElementById('walkinMiddleInitial');
+    const phone = document.getElementById('walkinContact');
+    [last, first].forEach((el) => {
+      if (!el) return;
+      el.addEventListener('input', () => {
+        if (el.getAttribute('aria-invalid') === 'true' && el.value.trim()) setWalkinFieldError(el.id, '');
+        refreshWalkinNamePreview();
+      });
+    });
+    if (mi) {
+      mi.addEventListener('input', () => {
+        mi.value = mi.value.replace(/[^A-Za-z]/g, '').slice(0, 2).toUpperCase();
+        refreshWalkinNamePreview();
+      });
+    }
+    if (phone) {
+      phone.addEventListener('input', () => {
+        const digits = walkinDigits(phone.value);
+        phone.value = formatWalkinPhone(digits);
+        if (phone.getAttribute('aria-invalid') === 'true' && (digits.length === 0 || digits.length === 10)) {
+          setWalkinFieldError('walkinContact', '');
+        }
+      });
+      phone.addEventListener('blur', () => {
+        const digits = walkinDigits(phone.value);
+        if (digits.length > 0 && digits.length < 10) {
+          setWalkinFieldError('walkinContact', 'Enter all 10 digits after +63, for example 917 123 4567.');
+        }
+      });
+    }
+    ['walkinGender', 'walkinComplaint'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener('input', () => {
+        if (el.getAttribute('aria-invalid') === 'true' && String(el.value || '').trim()) setWalkinFieldError(id, '');
+      });
+      el.addEventListener('change', () => {
+        if (el.getAttribute('aria-invalid') === 'true' && String(el.value || '').trim()) setWalkinFieldError(id, '');
+      });
+    });
+  }
+  bindWalkinInputs();
+
   window.openWalkinModal = function () {
-    document.getElementById('walkinForm').reset();
+    walkinReturnFocus = document.activeElement;
+    document.getElementById('walkinForm')?.reset();
+    clearWalkinErrors();
+    refreshWalkinNamePreview();
     walkinModal.classList.add('open');
+    window.setTimeout(() => document.getElementById('walkinLastName')?.focus(), 20);
   };
 
   window.closeWalkinModal = function () {
+    if (walkinSubmitting) return;
     walkinModal.classList.remove('open');
+    if (walkinReturnFocus && typeof walkinReturnFocus.focus === 'function') {
+      walkinReturnFocus.focus();
+    }
   };
 
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && walkinModal && walkinModal.classList.contains('open')) {
+      closeWalkinModal();
+    }
+  });
+
   window.submitWalkinPatient = async function () {
-    const fullName = document.getElementById('walkinFullName').value.trim();
+    if (walkinSubmitting) return;
+    const lastName = (document.getElementById('walkinLastName').value || '').replace(/\s+/g, ' ').trim();
+    const firstName = (document.getElementById('walkinFirstName').value || '').replace(/\s+/g, ' ').trim();
+    const middleInitial = (document.getElementById('walkinMiddleInitial').value || '').replace(/[^A-Za-z]/g, '').slice(0, 2).toUpperCase();
     const gender = document.getElementById('walkinGender').value;
     const birthdate = document.getElementById('walkinBirthdate').value;
-    const contact = document.getElementById('walkinContact').value.trim();
+    const phoneDigits = walkinDigits(document.getElementById('walkinContact').value);
     const address = document.getElementById('walkinAddress').value.trim();
     const complaint = document.getElementById('walkinComplaint').value.trim();
 
-    if (!fullName || !gender || !complaint) {
-      showToast('Please complete required fields.');
+    clearWalkinErrors();
+    const problems = [];
+    if (!lastName) {
+      setWalkinFieldError('walkinLastName', 'Enter the patient surname.');
+      problems.push('walkinLastName');
+    }
+    if (!firstName) {
+      setWalkinFieldError('walkinFirstName', 'Enter the patient first name.');
+      problems.push('walkinFirstName');
+    }
+    if (!gender) {
+      setWalkinFieldError('walkinGender', 'Select a gender.');
+      problems.push('walkinGender');
+    }
+    if (phoneDigits.length > 0 && phoneDigits.length < 10) {
+      setWalkinFieldError('walkinContact', 'Enter all 10 digits after +63, for example 917 123 4567.');
+      problems.push('walkinContact');
+    }
+    if (!complaint) {
+      setWalkinFieldError('walkinComplaint', 'Describe the reason for this visit.');
+      problems.push('walkinComplaint');
+    }
+    if (problems.length) {
+      const summary = document.getElementById('walkinFormError');
+      if (summary) {
+        summary.textContent = problems.length === 1
+          ? 'One field needs attention before this patient can be admitted.'
+          : `${problems.length} fields need attention before this patient can be admitted.`;
+        summary.hidden = false;
+      }
+      document.getElementById(problems[0])?.focus();
       return;
     }
 
     const todayStr = new Date().toISOString().split('T')[0];
+    const submitBtn = document.getElementById('walkinSubmitBtn');
+    walkinSubmitting = true;
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Admitting…';
+    }
 
     try {
       const res = await fetch('/sdn/api/registration.php', {
@@ -4902,10 +5066,12 @@ document.addEventListener('DOMContentLoaded', () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           department: window.STAFF_DEPT || 'General Medical',
-          full_name: fullName,
+          first_name: firstName,
+          last_name: lastName,
+          middle_initial: middleInitial,
           gender,
           birthdate,
-          contact_number: contact,
+          contact_number: phoneDigits ? `+63${phoneDigits}` : '',
           address,
           chief_complaints: complaint,
           appointment_date: todayStr,
@@ -4918,13 +5084,26 @@ document.addEventListener('DOMContentLoaded', () => {
 
       if (res.success) {
         showToast('Walk-in patient admitted.');
+        walkinSubmitting = false;
         closeWalkinModal();
         loadData();
       } else {
+        const summary = document.getElementById('walkinFormError');
+        if (summary) {
+          summary.textContent = res.message || 'This patient could not be registered. Check the fields and try again.';
+          summary.hidden = false;
+          summary.focus?.();
+        }
         showToast(res.message || 'Error registering walk-in.');
       }
     } catch (e) {
-      showToast('Network error.');
+      showToast('Network error. Check the connection and try again.');
+    } finally {
+      walkinSubmitting = false;
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Register & Admit';
+      }
     }
   };
 

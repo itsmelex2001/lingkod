@@ -93,7 +93,7 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/sdn/public/css/staff-dashboard-clean.css?v=20261128">
+    <link rel="stylesheet" href="/sdn/public/css/staff-dashboard-clean.css?v=20261130b">
     <link rel="stylesheet" href="/sdn/public/css/enterprise-portal.css?v=20261128">
     <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
 </head>
@@ -874,55 +874,84 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
     </div>
 
     <!-- ── MODAL 3: Quick Add Walk-In ── -->
-    <div id="walkinModal" class="clean-modal-backdrop">
-        <div class="clean-modal-box">
+    <div id="walkinModal" class="clean-modal-backdrop" role="presentation">
+        <div class="clean-modal-box walkin-modal-box" role="dialog" aria-modal="true" aria-labelledby="walkinModalTitle">
             <div class="clean-modal-header">
                 <div>
-                    <h3>Walk-in / Unscheduled Patient</h3>
-                    <p style="font-size:0.78rem; color:#64748b; margin-top:2px;">Admit face-to-face arrival to <?= htmlspecialchars($deptLabel) ?></p>
+                    <h3 id="walkinModalTitle">Walk-in / Unscheduled Patient</h3>
+                    <p class="walkin-modal-sub">Admit a face-to-face arrival to <?= htmlspecialchars($deptLabel) ?></p>
                 </div>
-                <button type="button" class="clean-modal-close" onclick="closeWalkinModal()">&times;</button>
+                <button type="button" class="clean-modal-close" onclick="closeWalkinModal()" aria-label="Close walk-in form">&times;</button>
             </div>
             <div class="clean-modal-body">
-                <form id="walkinForm" onsubmit="event.preventDefault(); submitWalkinPatient();" style="display:flex; flex-direction:column; gap:1rem;">
-                    <div class="form-group-clean">
-                        <label for="walkinFullName">Full Name <span style="color:#e11d48;">*</span></label>
-                        <input type="text" id="walkinFullName" class="form-control-clean" placeholder="Enter patient full name" required>
-                    </div>
+                <form id="walkinForm" novalidate onsubmit="event.preventDefault(); submitWalkinPatient();">
+                    <p class="walkin-required-note">Fields marked with <span aria-hidden="true">*</span><span class="walkin-sr">an asterisk</span> are required.</p>
+                    <div id="walkinFormError" class="walkin-form-error" role="alert" tabindex="-1" hidden></div>
+
+                    <fieldset class="walkin-fieldset">
+                        <legend class="walkin-legend">Patient name</legend>
+                        <div class="walkin-name-grid">
+                            <div class="form-group-clean">
+                                <label for="walkinLastName">Surname <span class="walkin-req" aria-hidden="true">*</span></label>
+                                <input type="text" id="walkinLastName" class="form-control-clean" name="last_name" autocomplete="family-name" placeholder="Dela Cruz" required aria-required="true" aria-describedby="walkinLastNameError">
+                                <p class="walkin-error" id="walkinLastNameError"></p>
+                            </div>
+                            <div class="form-group-clean">
+                                <label for="walkinFirstName">First name <span class="walkin-req" aria-hidden="true">*</span></label>
+                                <input type="text" id="walkinFirstName" class="form-control-clean" name="first_name" autocomplete="given-name" placeholder="Juan" required aria-required="true" aria-describedby="walkinFirstNameError">
+                                <p class="walkin-error" id="walkinFirstNameError"></p>
+                            </div>
+                            <div class="form-group-clean walkin-mi">
+                                <label for="walkinMiddleInitial">M.I. <span class="walkin-optional">optional</span></label>
+                                <input type="text" id="walkinMiddleInitial" class="form-control-clean" name="middle_initial" autocomplete="additional-name" placeholder="A" maxlength="2" aria-describedby="walkinMiddleHint" autocapitalize="characters">
+                                <p class="walkin-hint" id="walkinMiddleHint">1–2 letters</p>
+                            </div>
+                        </div>
+                        <p class="walkin-name-preview" id="walkinNamePreview" aria-live="polite"></p>
+                    </fieldset>
+
                     <div class="settings-grid-2col">
                         <div class="form-group-clean">
-                            <label for="walkinGender">Gender <span style="color:#e11d48;">*</span></label>
-                            <select id="walkinGender" class="form-control-clean" required>
+                            <label for="walkinGender">Gender <span class="walkin-req" aria-hidden="true">*</span></label>
+                            <select id="walkinGender" class="form-control-clean" required aria-required="true" aria-describedby="walkinGenderError">
                                 <option value="">Select gender</option>
                                 <option value="Male">Male</option>
                                 <option value="Female">Female</option>
                                 <option value="Other">Other</option>
                             </select>
+                            <p class="walkin-error" id="walkinGenderError"></p>
                         </div>
                         <div class="form-group-clean">
-                            <label for="walkinBirthdate">Birthdate</label>
-                            <input type="date" id="walkinBirthdate" class="form-control-clean" max="<?= date('Y-m-d') ?>">
+                            <label for="walkinBirthdate">Birthdate <span class="walkin-optional">optional</span></label>
+                            <input type="date" id="walkinBirthdate" class="form-control-clean" autocomplete="bday" max="<?= date('Y-m-d') ?>">
                         </div>
                     </div>
-                    <div class="settings-grid-2col">
-                        <div class="form-group-clean">
-                            <label for="walkinContact">Contact Number</label>
-                            <input type="text" id="walkinContact" class="form-control-clean" placeholder="e.g., 09XX XXX XXXX">
-                        </div>
-                        <div class="form-group-clean">
-                            <label for="walkinAddress">City / Address</label>
-                            <input type="text" id="walkinAddress" class="form-control-clean" placeholder="Enter city or municipality">
-                        </div>
-                    </div>
+
                     <div class="form-group-clean">
-                        <label for="walkinComplaint">Chief Complaint <span style="color:#e11d48;">*</span></label>
-                        <textarea id="walkinComplaint" class="form-control-clean" rows="2" placeholder="Briefly describe symptoms or reason for visit..." required></textarea>
+                        <label for="walkinContact">Contact number <span class="walkin-optional">optional</span></label>
+                        <div class="walkin-phone" id="walkinPhoneWrap">
+                            <span class="walkin-phone-prefix" aria-hidden="true">+63</span>
+                            <input type="tel" id="walkinContact" class="form-control-clean" name="contact_number" inputmode="numeric" autocomplete="tel-national" placeholder="917 123 4567" aria-describedby="walkinContactHint walkinContactError">
+                        </div>
+                        <p class="walkin-hint" id="walkinContactHint">10 digits after +63. Enter 0917… as 917 123 4567.</p>
+                        <p class="walkin-error" id="walkinContactError"></p>
+                    </div>
+
+                    <div class="form-group-clean">
+                        <label for="walkinAddress">Home address <span class="walkin-optional">optional</span></label>
+                        <input type="text" id="walkinAddress" class="form-control-clean" name="address" autocomplete="street-address" placeholder="House no., street, barangay, city">
+                    </div>
+
+                    <div class="form-group-clean">
+                        <label for="walkinComplaint">Chief complaint <span class="walkin-req" aria-hidden="true">*</span></label>
+                        <textarea id="walkinComplaint" class="form-control-clean" rows="3" required aria-required="true" placeholder="Symptoms or reason for the visit" aria-describedby="walkinComplaintError"></textarea>
+                        <p class="walkin-error" id="walkinComplaintError"></p>
                     </div>
                 </form>
             </div>
             <div class="clean-modal-footer">
                 <button type="button" class="btn-clean outline" onclick="closeWalkinModal()">Cancel</button>
-                <button type="button" class="btn-clean primary" onclick="submitWalkinPatient()">Register &amp; Admit</button>
+                <button type="button" class="btn-clean primary" id="walkinSubmitBtn" onclick="submitWalkinPatient()">Register &amp; Admit</button>
             </div>
         </div>
     </div>
@@ -1115,6 +1144,6 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
         window.STAFF_FIRST_NAME = <?= json_encode($firstName) ?>;
     </script>
     <script src="/sdn/public/js/patient-slip.js?v=20261130"></script>
-    <script src="/sdn/public/js/staff-dashboard-clean.js?v=20261128"></script>
+    <script src="/sdn/public/js/staff-dashboard-clean.js?v=20261130b"></script>
 </body>
 </html>

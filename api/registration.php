@@ -90,6 +90,29 @@ if ($lastName !== '' && $firstName === '') {
     respondErr("First Name is required.");
 }
 
+if ($isWalkinQuick) {
+    if ($lastName === '' || $firstName === '') {
+        respondErr('Surname and first name are required.');
+    }
+    if ($miVal !== '') {
+        $miVal = substr(preg_replace('/[^A-Za-z]/', '', $miVal), 0, 2);
+    }
+    $contactRaw = trim((string)($b['contact_number'] ?? ''));
+    if ($contactRaw !== '') {
+        $digits = preg_replace('/\D/', '', $contactRaw);
+        if (str_starts_with($digits, '63')) {
+            $digits = substr($digits, 2);
+        }
+        if (str_starts_with($digits, '0')) {
+            $digits = substr($digits, 1);
+        }
+        if (!preg_match('/^\d{10}$/', $digits)) {
+            respondErr('Contact number must be 10 digits after +63.');
+        }
+        $b['contact_number'] = '+63' . $digits;
+    }
+}
+
 // Clean and format middle initial (optional)
 $cleanMI = null;
 if ($miVal !== '') {
