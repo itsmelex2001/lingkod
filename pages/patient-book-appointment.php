@@ -828,7 +828,7 @@ $profileBootstrap = [
     <script>
       window.BA_V2_PROFILE = <?= json_encode($profileBootstrap, JSON_UNESCAPED_UNICODE) ?>;
     </script>
-    <script src="/sdn/public/js/patient-slip.js?v=20261128"></script>
+    <script src="/sdn/public/js/patient-slip.js?v=20261130"></script>
     <script src="/sdn/assets/js/book-appointment-v2.js?v=20261128"></script>
     <script>
       document.addEventListener('keydown', function (e) {

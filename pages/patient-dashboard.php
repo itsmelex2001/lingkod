@@ -3751,7 +3751,7 @@ $initials  = count($nameParts) >= 2
       }
 
       function renderRowActionTrigger(item, forcedSlipType) {
-        const canSlip = window.PatientSlip ? window.PatientSlip.canGenerateSlip(item) : false;
+        const canSlip = window.PatientSlip ? window.PatientSlip.canGenerateSlip(item, forcedSlipType) : false;
         const canResched = Boolean(item.can_reschedule);
         const canCancel = Boolean(item.can_cancel);
         if (!canSlip && !canResched && !canCancel) return '';
@@ -4895,7 +4895,7 @@ $initials  = count($nameParts) >= 2
         if (!item) return;
 
         const itemsHtml = [];
-        if (window.PatientSlip && window.PatientSlip.canGenerateSlip(item)) {
+        if (window.PatientSlip && window.PatientSlip.canGenerateSlip(item, forcedSlipType)) {
           const resolvedType = window.PatientSlip.resolveSlipType(item, forcedSlipType);
           const slipLabel = resolvedType === 'followUp'
             ? 'Follow-Up Slip'
@@ -4947,10 +4947,12 @@ $initials  = count($nameParts) >= 2
           .concat(portalData.past || [])
           .concat(portalData.cancelled || []);
         const item = pool.find(a => Number(a.id) === Number(id));
-        if (!item || !window.PatientSlip.canGenerateSlip(item)) return;
+        if (!item || !window.PatientSlip.canGenerateSlip(item, forcedType)) return;
         const slipType = forcedType || window.PatientSlip.resolveSlipType(item);
         window.PatientSlip.openModal({
           slipType,
+          status: item.status || '',
+          status_raw: item.status_raw || '',
           patientId: item.patient_id || item.patient_code || portalData.profile?.patient_id || '',
           patientName: item.patient_name || portalData.profile?.full_name || '',
           patientType: item.patient_type || 'New',
@@ -5094,7 +5096,7 @@ $initials  = count($nameParts) >= 2
         });
       })();
     </script>
-      <script src="/sdn/public/js/patient-slip.js?v=20261128"></script>
+      <script src="/sdn/public/js/patient-slip.js?v=20261130"></script>
       <script src="/sdn/assets/js/dashboard-mobile.js?v=20261128"></script>
   </body>
 </html>

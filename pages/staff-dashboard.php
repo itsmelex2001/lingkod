@@ -1114,7 +1114,7 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
         window.STAFF_USER_ID = <?= json_encode($userId) ?>;
         window.STAFF_FIRST_NAME = <?= json_encode($firstName) ?>;
     </script>
-    <script src="/sdn/public/js/patient-slip.js?v=20261128"></script>
+    <script src="/sdn/public/js/patient-slip.js?v=20261130"></script>
     <script src="/sdn/public/js/staff-dashboard-clean.js?v=20261128"></script>
 </body>
 </html>
