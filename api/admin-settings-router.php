@@ -197,9 +197,27 @@ if ($method === 'PUT' && $route === '/admin/settings/scheduling') {
 
     if ($errors) respondValidationErr($errors);
 
-    upsertSettingsGroup($pdo, 'scheduling', [
+    $schedulingUpdates = [
         'qr_code_expiry_hours' => [(string)$qrHours, 'integer'],
-    ], $actorId, $actorName);
+    ];
+    if (array_key_exists('booking_status', $b)) {
+        $rawBooking = $b['booking_status'];
+        if ($rawBooking === true) {
+            $rawBooking = 1;
+        } elseif ($rawBooking === false) {
+            $rawBooking = 0;
+        }
+        if ($rawBooking === 1 || $rawBooking === '1') {
+            $schedulingUpdates['booking_status'] = ['1', 'integer'];
+        } elseif ($rawBooking === 0 || $rawBooking === '0') {
+            $schedulingUpdates['booking_status'] = ['0', 'integer'];
+        } else {
+            $errors['booking_status'][] = 'Booking status must be 0 or 1.';
+        }
+    }
+    if ($errors) respondValidationErr($errors);
+
+    upsertSettingsGroup($pdo, 'scheduling', $schedulingUpdates, $actorId, $actorName);
 
     $stmt = $pdo->prepare(
         "UPDATE department_scheduling_rules
@@ -238,8 +256,8 @@ if ($method === 'PUT' && $route === '/admin/settings/scheduling') {
     ]);
 }
 
-// ── PUT /admin/settings/booking-status ───────────────────────────────────────
-if ($method === 'PUT' && $route === '/admin/settings/booking-status') {
+// ── POST /admin/settings/booking-status ──────────────────────────────────────
+if (($method === 'POST' || $method === 'PUT') && $route === '/admin/settings/booking-status') {
     $b = getBody();
     $raw = $b['booking_status'] ?? null;
     if ($raw === true) {
