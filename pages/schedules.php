@@ -1,4 +1,9 @@
-<?php session_start(); ?>
+<?php
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+$isPatientLoggedIn = !empty($_SESSION['patient_logged_in']) && (!empty($_SESSION['patient_id']) || !empty($_SESSION['patient_email']));
+?>
 <!doctype html>
 <html lang="en">
   <head>
@@ -123,6 +128,51 @@
       }
 
       .btn-home:focus-visible {
+        outline: 2px solid #ffffff;
+        outline-offset: 2px;
+      }
+
+      .btn-back-portal {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        min-height: 44px;
+        padding: 0 16px 0 13px;
+        border-radius: 999px;
+        border: 1px solid rgba(255, 255, 255, 0.42);
+        background: rgba(255, 255, 255, 0.16);
+        color: #ffffff;
+        font-family: var(--font-sans);
+        font-size: 0.875rem;
+        font-weight: 600;
+        text-decoration: none;
+        white-space: nowrap;
+        flex-shrink: 0;
+        touch-action: manipulation;
+        transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, transform 0.12s ease;
+      }
+
+      .btn-back-portal svg {
+        flex-shrink: 0;
+        transition: transform 0.15s ease;
+      }
+
+      .btn-back-portal:hover {
+        background-color: rgba(255, 255, 255, 0.26);
+        border-color: rgba(255, 255, 255, 0.65);
+        box-shadow: 0 4px 12px rgba(4, 38, 12, 0.2);
+      }
+
+      .btn-back-portal:hover svg {
+        transform: translateX(-2px);
+      }
+
+      .btn-back-portal:active {
+        transform: scale(0.98);
+      }
+
+      .btn-back-portal:focus-visible {
         outline: 2px solid #ffffff;
         outline-offset: 2px;
       }
@@ -1111,6 +1161,19 @@
           width: 17px;
           height: 17px;
         }
+        .btn-back-portal {
+          min-height: 36px;
+          padding: 0 11px 0 9px;
+          font-size: 0.78rem;
+          gap: 5px;
+        }
+        .btn-back-portal svg {
+          width: 15px;
+          height: 15px;
+        }
+        .btn-back-portal-ext {
+          display: none;
+        }
         .sched-title {
           font-size: 1.05rem;
         }
@@ -1238,12 +1301,22 @@
       <div class="sched-header-top">
         <div class="sched-header-top-inner">
           <div class="sched-header-left">
+            <?php if ($isPatientLoggedIn): ?>
+            <a href="/sdn/pages/patient-dashboard.php" class="btn-back-portal" aria-label="Back to Patient Portal">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="19" y1="12" x2="5" y2="12"></line>
+                <polyline points="12 19 5 12 12 5"></polyline>
+              </svg>
+              <span>Back<span class="btn-back-portal-ext"> to Portal</span></span>
+            </a>
+            <?php else: ?>
             <a href="/sdn/index.php" class="btn-home" aria-label="Back to Homepage" title="Home">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
                 <polyline points="9 22 9 12 15 12 15 22"></polyline>
               </svg>
             </a>
+            <?php endif; ?>
             <div>
               <h1 class="sched-title">Clinic Schedule</h1>
               <p class="sched-subtitle">Monthly calendar of available specializations per department. Select any open day to view full hours.</p>

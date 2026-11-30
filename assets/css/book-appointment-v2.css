@@ -96,6 +96,14 @@ body {
   letter-spacing: 0.3px;
 }
 
+.nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.nav-back-link,
 .nav-contact-link {
   display: inline-flex;
   align-items: center;
@@ -111,22 +119,36 @@ body {
   font-weight: 600;
   letter-spacing: 0.01em;
   white-space: nowrap;
+  touch-action: manipulation;
   transition: background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, transform 0.12s ease;
 }
 
+.nav-back-link {
+  background: rgba(255, 255, 255, 0.18);
+  border-color: rgba(255, 255, 255, 0.44);
+}
+
+.nav-back-link:hover,
 .nav-contact-link:hover {
-  background: rgba(255, 255, 255, 0.24);
-  border-color: rgba(255, 255, 255, 0.62);
+  background: rgba(255, 255, 255, 0.26);
+  border-color: rgba(255, 255, 255, 0.65);
   box-shadow: 0 4px 12px rgba(4, 38, 12, 0.22);
 }
 
+.nav-back-link:active,
 .nav-contact-link:active {
   transform: scale(0.98);
 }
 
+.nav-back-icon,
 .nav-contact-icon {
   flex-shrink: 0;
   color: #ffffff;
+  transition: transform 0.16s ease;
+}
+
+.nav-back-link:hover .nav-back-icon {
+  transform: translateX(-2px);
 }
 
 /* ── Main Two-Column Workspace ── */
@@ -1287,6 +1309,11 @@ body {
     transform: none;
   }
 
+  .nav-actions {
+    gap: 8px;
+  }
+
+  .nav-back-link,
   .nav-contact-link {
     height: 36px;
     padding: 0 12px 0 10px;
@@ -1751,6 +1778,9 @@ body.privacy-locked .book-navbar {
 }
 
 @media (max-width: 540px) {
+  .nav-back-ext {
+    display: none;
+  }
   .privacy-modal-header {
     padding: 16px 18px 14px;
     flex-wrap: wrap;
@@ -1785,6 +1815,7 @@ body.privacy-locked .book-navbar {
 }
 
 .nav-left-brand:focus-visible,
+.nav-back-link:focus-visible,
 .nav-contact-link:focus-visible,
 .ba-step-item:focus-visible,
 .ba-btn:focus-visible,
@@ -1798,6 +1829,7 @@ body.privacy-locked .book-navbar {
   border-radius: 6px;
 }
 
+.nav-back-link:focus-visible,
 .nav-contact-link:focus-visible {
   outline-color: #ffffff;
   border-radius: 999px;

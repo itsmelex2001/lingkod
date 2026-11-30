@@ -159,7 +159,7 @@ $profileBootstrap = [
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="/sdn/assets/css/book-appointment-v2.css?v=20261128" />
+    <link rel="stylesheet" href="/sdn/assets/css/book-appointment-v2.css?v=20261130" />
   </head>
   <body class="privacy-locked">
     <!-- Data Privacy Act (R.A. 10173) Modal Overlay -->
@@ -257,19 +257,31 @@ $profileBootstrap = [
 
     <!-- Top Green Gradient Navbar -->
     <header class="book-navbar">
-      <a href="/sdn/index.php" class="nav-left-brand" title="Back to Home">
+      <a href="<?= $isLoggedIn ? '/sdn/pages/patient-dashboard.php' : '/sdn/index.php' ?>" class="nav-left-brand" title="<?= $isLoggedIn ? 'Back to Patient Portal' : 'Back to Home' ?>">
         <img src="/sdn/public/assets/v3_lingkod_logo.png" alt="Lingkod Logo" class="nav-logo-img" />
         <div class="nav-brand-text">
           <span class="brand-title-top">Mariveles Mental Wellness and General Hospital</span>
         </div>
       </a>
 
-      <a href="/sdn/index.php#footer-new" class="nav-contact-link" aria-label="Contact Us">
-        <svg class="nav-contact-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path>
-        </svg>
-        <span>Contact Us</span>
-      </a>
+      <div class="nav-actions">
+        <?php if ($isLoggedIn): ?>
+        <a href="/sdn/pages/patient-dashboard.php" class="nav-back-link" aria-label="Back to Patient Portal">
+          <svg class="nav-back-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="19" y1="12" x2="5" y2="12"></line>
+            <polyline points="12 19 5 12 12 5"></polyline>
+          </svg>
+          <span>Back<span class="nav-back-ext"> to Portal</span></span>
+        </a>
+        <?php endif; ?>
+
+        <a href="/sdn/index.php#footer-new" class="nav-contact-link" aria-label="Contact Us">
+          <svg class="nav-contact-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path>
+          </svg>
+          <span>Contact Us</span>
+        </a>
+      </div>
     </header>
 
     <!-- Main Two-Column Workspace -->
