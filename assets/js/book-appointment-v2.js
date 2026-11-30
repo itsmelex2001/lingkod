@@ -372,6 +372,45 @@ document.addEventListener('DOMContentLoaded', () => {
     return Boolean(inquiryOnlyCheckbox && inquiryOnlyCheckbox.checked);
   }
 
+  function syncBookingProgress() {
+    const inquiry = isInquiryMode();
+    const totalDisplaySteps = inquiry ? 3 : 4;
+    const stepIndex = inquiry && currentStep >= 4 ? 3 : currentStep;
+    const pct = Math.round((stepIndex / totalDisplaySteps) * 100);
+    const stepTitles = {
+      1: 'Personal Information',
+      2: inquiry ? 'Inquiry Details' : 'Medical Information',
+      3: 'Appointment Details',
+      4: 'Confirmation'
+    };
+    const deskProgress = document.getElementById('baStepperProgress');
+    if (deskProgress) deskProgress.textContent = `Step ${stepIndex} of ${totalDisplaySteps}`;
+
+    const stepperList = document.querySelector('.ba-stepper-list');
+    if (stepperList) {
+      const ratio = (currentStep - 1) / (totalSteps - 1);
+      stepperList.style.setProperty('--ba-progress', String(Math.max(0, Math.min(1, ratio))));
+    }
+
+    const mobProg = document.getElementById('baMobileProgress');
+    const mobLabel = document.getElementById('baMobileProgressLabel');
+    const mobPct = document.getElementById('baMobileProgressPct');
+    if (mobProg && mobLabel && mobPct) {
+      mobProg.setAttribute('aria-valuenow', String(pct));
+      mobProg.setAttribute('aria-valuetext', `Step ${stepIndex} of ${totalDisplaySteps}, ${stepTitles[currentStep] || ''}`);
+      mobLabel.textContent = `Step ${stepIndex} of ${totalDisplaySteps} \u00B7 ${stepTitles[currentStep] || ''}`;
+      mobPct.textContent = `${stepIndex} / ${totalDisplaySteps}`;
+    }
+
+    document.querySelectorAll('.ba-mobile-seg').forEach((seg) => {
+      const n = Number(seg.dataset.seg);
+      const skipped = inquiry && n === 3;
+      seg.classList.toggle('is-skipped', skipped);
+      seg.classList.toggle('is-complete', !skipped && n < currentStep);
+      seg.classList.toggle('is-current', !skipped && n === currentStep);
+    });
+  }
+
   function applyInquiryModeUI() {
     const inquiry = isInquiryMode();
     const inquiryBox = document.getElementById('inquiryBadgeBtn');
@@ -399,14 +438,42 @@ document.addEventListener('DOMContentLoaded', () => {
       recipientOtherSub.textContent = inquiry ? 'Inquiring for someone else' : 'Booking for someone else';
     }
     if (step2SidebarLabel) {
-      step2SidebarLabel.textContent = inquiry
-        ? 'Inquiry Details'
-        : (currentStep === 4 ? 'Medical Details' : 'Medical Information');
+      step2SidebarLabel.textContent = inquiry ? 'Inquiry Details' : 'Medical Information';
     }
-    if (stepInd3) stepInd3.classList.toggle('is-skipped', inquiry);
-    if (step3Lbl) {
-      step3Lbl.textContent = inquiry ? 'Appointment Details (Skipped)' : 'Appointment Details';
+    if (stepInd3) {
+      stepInd3.classList.toggle('is-skipped', inquiry);
+      const step3Meta = stepInd3.querySelector('.ba-step-meta');
+      if (inquiry) {
+        stepInd3.classList.remove('is-active', 'is-completed');
+        stepInd3.tabIndex = -1;
+        stepInd3.setAttribute('aria-disabled', 'true');
+        stepInd3.removeAttribute('aria-current');
+        if (step3Meta) step3Meta.textContent = 'Skipped';
+      } else if (step3Meta) {
+        if (currentStep > 3) {
+          stepInd3.classList.add('is-completed');
+          stepInd3.classList.remove('is-active');
+          stepInd3.tabIndex = 0;
+          stepInd3.removeAttribute('aria-disabled');
+          stepInd3.removeAttribute('aria-current');
+          step3Meta.textContent = 'Completed';
+        } else if (currentStep === 3) {
+          stepInd3.classList.add('is-active');
+          stepInd3.classList.remove('is-completed');
+          stepInd3.tabIndex = -1;
+          stepInd3.removeAttribute('aria-disabled');
+          stepInd3.setAttribute('aria-current', 'step');
+          step3Meta.textContent = 'Current';
+        } else {
+          stepInd3.classList.remove('is-active', 'is-completed');
+          stepInd3.tabIndex = -1;
+          stepInd3.setAttribute('aria-disabled', 'true');
+          stepInd3.removeAttribute('aria-current');
+          step3Meta.textContent = 'Not started';
+        }
+      }
     }
+    if (step3Lbl) step3Lbl.textContent = 'Appointment Details';
     if (step2Heading) {
       step2Heading.textContent = inquiry ? 'INQUIRY DETAILS' : 'MEDICAL INFORMATION';
     }
@@ -432,6 +499,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (btnNextLabel && !isSubmitting) {
       btnNextLabel.textContent = currentStep === 4 ? (inquiry ? 'Submit Inquiry' : 'Confirm') : 'Next';
     }
+
+    syncBookingProgress();
   }
 
   if (inquiryOnlyCheckbox) {
@@ -695,55 +764,37 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       if (indEl) {
+        const skipped = isInquiryMode() && i === 3;
+        const meta = indEl.querySelector('.ba-step-meta');
+        indEl.classList.toggle('is-skipped', skipped);
         indEl.classList.remove('is-active', 'is-completed');
-        if (currentStep === 4) {
-          // On Review & Confirm, steps 1-3 are green and step 4 stays gray until Confirm is submitted
-          if (i < 4) {
-            indEl.classList.add('is-completed');
-          }
-          if (i === 4) {
-            indEl.setAttribute('aria-current', 'step');
-          } else {
-            indEl.removeAttribute('aria-current');
-          }
+
+        if (skipped) {
+          if (meta) meta.textContent = 'Skipped';
+        } else if (i < currentStep) {
+          indEl.classList.add('is-completed');
+          if (meta) meta.textContent = 'Completed';
+        } else if (i === currentStep) {
+          indEl.classList.add('is-active');
+          if (meta) meta.textContent = 'Current';
+        } else if (meta) {
+          meta.textContent = 'Not started';
+        }
+
+        if (indEl.classList.contains('is-completed')) {
+          indEl.tabIndex = 0;
+          indEl.removeAttribute('aria-disabled');
+          indEl.removeAttribute('aria-current');
+        } else if (indEl.classList.contains('is-active')) {
+          indEl.tabIndex = -1;
+          indEl.removeAttribute('aria-disabled');
+          indEl.setAttribute('aria-current', 'step');
         } else {
-          if (i < currentStep) {
-            indEl.classList.add('is-completed');
-            indEl.removeAttribute('aria-current');
-          } else if (i === currentStep) {
-            indEl.classList.add('is-active');
-            indEl.setAttribute('aria-current', 'step');
-          } else {
-            indEl.removeAttribute('aria-current');
-          }
+          indEl.tabIndex = -1;
+          indEl.setAttribute('aria-disabled', 'true');
+          indEl.removeAttribute('aria-current');
         }
       }
-    }
-
-    if (step2SidebarLabel) {
-      step2SidebarLabel.textContent = currentStep === 4 ? 'Medical Details' : 'Medical Information';
-    }
-
-    // Sync compact mobile percentage progress status
-    const mobProg = document.getElementById('baMobileProgress');
-    const mobLabel = document.getElementById('baMobileProgressLabel');
-    const mobPct = document.getElementById('baMobileProgressPct');
-    const mobFill = document.getElementById('baMobileProgressFill');
-    if (mobProg && mobLabel && mobPct && mobFill) {
-      const inquiry = isInquiryMode();
-      const totalDisplaySteps = inquiry ? 3 : 4;
-      const stepIndex = inquiry && currentStep === 4 ? 3 : currentStep;
-      const pct = Math.round((stepIndex / totalDisplaySteps) * 100);
-      const stepTitles = {
-        1: 'Personal Information',
-        2: inquiry ? 'Inquiry Details' : 'Medical Information',
-        3: 'Appointment Details',
-        4: 'Confirmation'
-      };
-      mobProg.setAttribute('aria-valuenow', String(pct));
-      mobLabel.textContent = `Step ${stepIndex} of ${totalDisplaySteps} \u00B7 ${stepTitles[currentStep] || ''}`;
-      mobPct.textContent = `${pct}%`;
-      mobFill.style.width = `${pct}%`;
     }
 
     if (btnBack) {
@@ -864,23 +915,43 @@ document.addEventListener('DOMContentLoaded', () => {
         if (successModal) successModal.classList.remove('hidden-overlay');
 
         for (let i = 1; i <= totalSteps; i++) {
-          if (i === 3 && isInquiryMode()) continue;
           const indEl = document.getElementById(`stepIndicator${i}`);
-          if (indEl) {
-            indEl.classList.remove('is-active');
-            indEl.classList.add('is-completed');
+          if (!indEl) continue;
+          const skipped = i === 3 && isInquiryMode();
+          const meta = indEl.querySelector('.ba-step-meta');
+          indEl.classList.remove('is-active');
+          indEl.classList.toggle('is-skipped', skipped);
+          indEl.classList.toggle('is-completed', !skipped);
+          indEl.removeAttribute('aria-current');
+          if (skipped) {
+            indEl.tabIndex = -1;
+            indEl.setAttribute('aria-disabled', 'true');
+            if (meta) meta.textContent = 'Skipped';
+          } else {
+            indEl.tabIndex = 0;
+            indEl.removeAttribute('aria-disabled');
+            if (meta) meta.textContent = 'Completed';
           }
         }
+        const stepperList = document.querySelector('.ba-stepper-list');
+        if (stepperList) stepperList.style.setProperty('--ba-progress', '1');
+        const deskProgress = document.getElementById('baStepperProgress');
+        if (deskProgress) deskProgress.textContent = 'Completed';
         const mobProg = document.getElementById('baMobileProgress');
         const mobLabel = document.getElementById('baMobileProgressLabel');
         const mobPct = document.getElementById('baMobileProgressPct');
-        const mobFill = document.getElementById('baMobileProgressFill');
-        if (mobProg && mobLabel && mobPct && mobFill) {
+        if (mobProg && mobLabel && mobPct) {
           mobProg.setAttribute('aria-valuenow', '100');
           mobLabel.textContent = 'Completed';
-          mobPct.textContent = '100%';
-          mobFill.style.width = '100%';
+          mobPct.textContent = isInquiryMode() ? '3 / 3' : '4 / 4';
         }
+        document.querySelectorAll('.ba-mobile-seg').forEach((seg) => {
+          const n = Number(seg.dataset.seg);
+          const skipped = n === 3 && isInquiryMode();
+          seg.classList.toggle('is-skipped', skipped);
+          seg.classList.toggle('is-current', false);
+          seg.classList.toggle('is-complete', !skipped);
+        });
       } catch (err) {
         console.error('Booking submission error:', err);
         showAlert('Unable to reach the server. Please check your connection and try again.');
@@ -911,12 +982,6 @@ document.addEventListener('DOMContentLoaded', () => {
   document.querySelectorAll('.ba-step-item').forEach((item) => {
     const step = Number(item.dataset.step);
     item.addEventListener('click', () => jumpToStep(step));
-    item.addEventListener('keydown', (event) => {
-      if (event.key === 'Enter' || event.key === ' ') {
-        event.preventDefault();
-        jumpToStep(step);
-      }
-    });
   });
 
   const privacyOverlay = document.getElementById('privacyOverlay');

@@ -159,7 +159,7 @@ $profileBootstrap = [
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="/sdn/assets/css/book-appointment-v2.css?v=20261130c" />
+    <link rel="stylesheet" href="/sdn/assets/css/book-appointment-v2.css?v=20261130e" />
   </head>
   <body class="privacy-locked">
     <!-- Data Privacy Act (R.A. 10173) Modal Overlay -->
@@ -287,37 +287,69 @@ $profileBootstrap = [
     <!-- Main Two-Column Workspace -->
     <div class="ba-workspace">
       <!-- Left Vertical Stepper Sidebar (Desktop) / Compact Percentage Progress (Mobile) -->
-      <aside class="ba-sidebar" aria-label="Booking Progress">
+      <aside class="ba-sidebar" aria-label="Booking progress">
         <div class="ba-mobile-progress" id="baMobileProgress" role="progressbar" aria-label="Booking progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="25">
           <div class="ba-mobile-progress-head">
             <span class="ba-mobile-progress-step" id="baMobileProgressLabel">Step 1 of 4 &middot; Personal Information</span>
-            <span class="ba-mobile-progress-pct" id="baMobileProgressPct">25%</span>
+            <span class="ba-mobile-progress-pct" id="baMobileProgressPct">1 / 4</span>
           </div>
-          <div class="ba-mobile-progress-track">
-            <div class="ba-mobile-progress-fill" id="baMobileProgressFill" style="width: 25%;"></div>
+          <div class="ba-mobile-segments" aria-hidden="true">
+            <span class="ba-mobile-seg is-current" data-seg="1"></span>
+            <span class="ba-mobile-seg" data-seg="2"></span>
+            <span class="ba-mobile-seg" data-seg="3"></span>
+            <span class="ba-mobile-seg" data-seg="4"></span>
           </div>
         </div>
-        <nav class="ba-stepper-list">
-          <div class="ba-step-item is-active" id="stepIndicator1" data-step="1" role="button" tabindex="0" aria-current="step">
-            <div class="ba-step-circle">1</div>
-            <span class="ba-step-name">Personal Information</span>
-          </div>
+        <div class="ba-stepper-panel">
+          <p class="ba-stepper-progress" id="baStepperProgress">Step 1 of 4</p>
+          <nav class="ba-stepper-list" aria-label="Booking steps" style="--ba-progress: 0;">
+            <span class="ba-step-track" aria-hidden="true"><span class="ba-step-track-fill" id="baStepTrackFill"></span></span>
 
-          <div class="ba-step-item" id="stepIndicator2" data-step="2" role="button" tabindex="0">
-            <div class="ba-step-circle">2</div>
-            <span class="ba-step-name" id="step2SidebarLabel">Medical Information</span>
-          </div>
+            <button type="button" class="ba-step-item is-active" id="stepIndicator1" data-step="1" aria-current="step">
+              <span class="ba-step-circle" aria-hidden="true">
+                <span class="ba-step-num">1</span>
+                <svg class="ba-step-check" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              </span>
+              <span class="ba-step-copy">
+                <span class="ba-step-name">Personal Information</span>
+                <span class="ba-step-meta">Current</span>
+              </span>
+            </button>
 
-          <div class="ba-step-item" id="stepIndicator3" data-step="3" role="button" tabindex="0">
-            <div class="ba-step-circle">3</div>
-            <span class="ba-step-name" id="step3SidebarLabel">Appointment Details</span>
-          </div>
+            <button type="button" class="ba-step-item" id="stepIndicator2" data-step="2" aria-disabled="true" tabindex="-1">
+              <span class="ba-step-circle" aria-hidden="true">
+                <span class="ba-step-num">2</span>
+                <svg class="ba-step-check" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              </span>
+              <span class="ba-step-copy">
+                <span class="ba-step-name" id="step2SidebarLabel">Medical Information</span>
+                <span class="ba-step-meta">Not started</span>
+              </span>
+            </button>
 
-          <div class="ba-step-item" id="stepIndicator4" data-step="4" role="button" tabindex="0">
-            <div class="ba-step-circle">4</div>
-            <span class="ba-step-name">Confirmation</span>
-          </div>
-        </nav>
+            <button type="button" class="ba-step-item" id="stepIndicator3" data-step="3" aria-disabled="true" tabindex="-1">
+              <span class="ba-step-circle" aria-hidden="true">
+                <span class="ba-step-num">3</span>
+                <svg class="ba-step-check" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              </span>
+              <span class="ba-step-copy">
+                <span class="ba-step-name" id="step3SidebarLabel">Appointment Details</span>
+                <span class="ba-step-meta">Not started</span>
+              </span>
+            </button>
+
+            <button type="button" class="ba-step-item" id="stepIndicator4" data-step="4" aria-disabled="true" tabindex="-1">
+              <span class="ba-step-circle" aria-hidden="true">
+                <span class="ba-step-num">4</span>
+                <svg class="ba-step-check" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              </span>
+              <span class="ba-step-copy">
+                <span class="ba-step-name">Confirmation</span>
+                <span class="ba-step-meta">Not started</span>
+              </span>
+            </button>
+          </nav>
+        </div>
       </aside>
 
       <!-- Right Form Content Panel -->
@@ -834,7 +866,7 @@ $profileBootstrap = [
       window.BA_V2_PROFILE = <?= json_encode($profileBootstrap, JSON_UNESCAPED_UNICODE) ?>;
     </script>
     <script src="/sdn/public/js/patient-slip.js?v=20261130"></script>
-    <script src="/sdn/assets/js/book-appointment-v2.js?v=20261130c"></script>
+    <script src="/sdn/assets/js/book-appointment-v2.js?v=20261130d"></script>
     <script>
       document.addEventListener('keydown', function (e) {
         if (e.key !== 'Escape') return;
