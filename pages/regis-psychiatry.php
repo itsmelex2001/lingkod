@@ -8,7 +8,7 @@
   <link rel="icon" type="image/png" href="/sdn/public/assets/mmwgh_logo.png" />
   <link rel="apple-touch-icon" href="/sdn/public/assets/mmwgh_logo.png" />
     <link rel="stylesheet" href="/sdn/public/css/global.css?v=9" />
-    <link rel="stylesheet" href="/sdn/public/css/navigation.css?v=9" />
+    <link rel="stylesheet" href="/sdn/public/css/navigation.css?v=20261202" />
     <link rel="stylesheet" href="/sdn/public/css/forms.css?v=20261128" />
     <link rel="stylesheet" href="/sdn/public/css/modal-export.css?v=20261128" />
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>

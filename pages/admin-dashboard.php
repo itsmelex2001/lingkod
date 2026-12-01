@@ -59,9 +59,9 @@ $csrfToken = $_SESSION['csrf_token'];
   <link rel="apple-touch-icon" href="/sdn/public/assets/mmwgh_logo.png" />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/sdn/public/css/global.css?v=20261128" />
-    <link rel="stylesheet" href="/sdn/public/css/admin-portal.css?v=20261128" />
+    <link rel="stylesheet" href="/sdn/public/css/admin-portal.css?v=20261202" />
     <link rel="stylesheet" href="/sdn/public/css/portal-chrome.css?v=20261128" />
-    <link rel="stylesheet" href="/sdn/public/css/enterprise-portal.css?v=20261128" />
+    <link rel="stylesheet" href="/sdn/public/css/enterprise-portal.css?v=20261202" />
     <link rel="stylesheet" href="/sdn/dist/assets/main.css?v=20261128" />
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
     <style>
@@ -1018,18 +1018,17 @@ $csrfToken = $_SESSION['csrf_token'];
         </div>
     </div>
 
-    <!-- Patient Appointment Verification Modal -->
+    <!-- Patient Details Modal -->
     <div id="patientDetailsModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="patientDetailsModalTitle">
         <div class="modal-content pv-modal-shell">
             <div class="modal-header pv-modal-header">
                 <div class="pv-header-copy">
-                    <h2 id="patientDetailsModalTitle">Patient Appointment Verification</h2>
-                    <p>Review appointment information and verify patient authenticity via phone call.</p>
+                    <h2 id="patientDetailsModalTitle">Patient Details</h2>
                 </div>
                 <button type="button" class="close pv-close-btn" aria-label="Close modal" onclick="closePatientDetailsModal()">&times;</button>
             </div>
             <div id="patientDetailsBody" class="pv-modal-body">
-                <p class="pv-loading-state">Loading appointment information...</p>
+                <p class="pv-loading-state">Loading patient details...</p>
             </div>
             <div id="patientDetailsActions" class="patient-modal-actions-bar pv-modal-footer">
                 <!-- Populated dynamically based on patient status -->
@@ -1039,7 +1038,7 @@ $csrfToken = $_SESSION['csrf_token'];
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="/sdn/public/js/patient-slip.js?v=20261201"></script>
-    <script src="/sdn/public/js/admin-portal.js?v=20261201"></script>
+    <script src="/sdn/public/js/admin-portal.js?v=20261202"></script>
     <script src="/sdn/public/js/search-no-retain.js?v=20261201"></script>
     <script type="module" src="/sdn/dist/assets/main.js?v=20261130i"></script>
     <script>

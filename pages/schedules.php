@@ -703,6 +703,30 @@ $isPatientLoggedIn = !empty($_SESSION['patient_logged_in']) && (!empty($_SESSION
         font-variant-numeric: tabular-nums;
       }
 
+      .spec-more-bar {
+        width: 100%;
+        border: 1px dashed #94a3b8;
+        background: #f8fbf9;
+        color: #1e293b;
+        border-radius: 7px;
+        padding: 4px 8px;
+        font-family: var(--font-sans);
+        font-size: 0.7rem;
+        font-weight: 700;
+        text-align: center;
+        cursor: default;
+        transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+      }
+
+      .spec-more-bar:hover,
+      .spec-more-bar:focus-visible,
+      .spec-more-bar.is-active {
+        background: var(--color-accent-soft);
+        border-color: var(--color-accent);
+        color: var(--color-accent-dark);
+        outline: none;
+      }
+
       /* Footer Strip */
       .cal-board-footer {
         background: var(--color-accent-dark);
@@ -1618,9 +1642,14 @@ $isPatientLoggedIn = !empty($_SESSION['patient_logged_in']) && (!empty($_SESSION
                 barsWrap.appendChild(bar);
               });
             } else {
-              // Department-specific view: show each specialization with its time block; hovering reveals full details & time blocks
+              // Department-specific view: cap to 3 visible bars to keep calendar rows compact; "+N more" reveals the rest on hover
               const bySpec = groupSlotsBySpecialization(slots);
-              bySpec.forEach(specGroup => {
+              const maxVisible = 3;
+              const visibleSpecs = bySpec.slice(0, maxVisible);
+              const extraSpecs = bySpec.slice(maxVisible);
+              const deptTone = deptToneClass(activeDept);
+
+              visibleSpecs.forEach(specGroup => {
                 const tone = deptToneClass(specGroup.dept);
                 const firstBlock = specGroup.blocks[0];
                 const timeSummary = specGroup.blocks.length === 1
@@ -1640,6 +1669,17 @@ $isPatientLoggedIn = !empty($_SESSION['patient_logged_in']) && (!empty($_SESSION
                 attachPopoverEvents(bar, tone, () => buildSpecPopoverHtml(specGroup, shortDateLabel));
                 barsWrap.appendChild(bar);
               });
+
+              if (extraSpecs.length > 0) {
+                const extraItems = extraSpecs.flatMap(g => g.blocks);
+                const moreBtn = document.createElement('button');
+                moreBtn.type = 'button';
+                moreBtn.className = 'spec-more-bar';
+                moreBtn.textContent = `+${extraSpecs.length} more`;
+                moreBtn.setAttribute('aria-label', `${extraSpecs.length} more ${activeDept} specializations on ${shortDateLabel}`);
+                attachPopoverEvents(moreBtn, deptTone, () => buildDeptPopoverHtml(activeDept, shortDateLabel, extraItems));
+                barsWrap.appendChild(moreBtn);
+              }
             }
 
             cell.appendChild(barsWrap);

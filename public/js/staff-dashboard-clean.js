@@ -1198,7 +1198,10 @@ document.addEventListener('DOMContentLoaded', () => {
       dayLookupMap.set(ymd, { dateObj: cellDate, docs: dayDocs, patients: dayPatients });
 
       const shortDateStr = cellDate.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
-      const chipsHtml = clinicBlocks.map((block, idx) => {
+      const maxVisible = 3;
+      const visibleBlocks = clinicBlocks.slice(0, maxVisible);
+      const extraBlocks = clinicBlocks.slice(maxVisible);
+      let chipsHtml = visibleBlocks.map((block, idx) => {
         const key = `${ymd}|${idx}`;
         specLookupMap.set(key, {
           title: block.spec,
@@ -1216,6 +1219,23 @@ document.addEventListener('DOMContentLoaded', () => {
           </button>
         `;
       }).join('');
+
+      if (extraBlocks.length > 0) {
+        const moreKey = `${ymd}|more`;
+        const extraDocsMap = new Map();
+        extraBlocks.forEach(b => b.docs.forEach(d => extraDocsMap.set(d.id, d)));
+        specLookupMap.set(moreKey, {
+          title: `+${extraBlocks.length} More Specializations`,
+          dateStr: shortDateStr,
+          docs: Array.from(extraDocsMap.values()),
+          showSpecLine: true
+        });
+        chipsHtml += `
+          <button type="button" class="staff-cal-spec-chip" data-spec-key="${escapeHtml(moreKey)}" data-cal-ymd="${ymd}" style="justify-content:center; border-style:dashed; background:#f8fafc; color:#15803d; font-weight:700;">
+            +${extraBlocks.length} more
+          </button>
+        `;
+      }
 
       cellsHtml += `
         <div class="staff-cal-cell is-open${isToday ? ' is-today' : ''}" data-cal-ymd="${ymd}" tabindex="0" role="button" aria-label="${monthNames[staffCalMonth]} ${day}, ${staffCalYear} — ${clinicBlocks.length} clinic schedules">

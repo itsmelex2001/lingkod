@@ -2675,7 +2675,9 @@ body.portal-layout.admin-portal-v2 .sidebar.admin-sidebar {
   border-right: 1px solid rgba(255, 255, 255, 0.14) !important;
   box-shadow: 4px 0 24px rgba(4, 38, 12, 0.22) !important;
   padding: 1.4rem 1.15rem !important;
-  overflow-x: hidden !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
   transition: width 0.22s cubic-bezier(0.4, 0, 0.2, 1), min-width 0.22s cubic-bezier(0.4, 0, 0.2, 1), max-width 0.22s cubic-bezier(0.4, 0, 0.2, 1), padding 0.22s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
@@ -2688,6 +2690,7 @@ body.portal-layout.admin-portal-v2 .admin-sidebar .admin-sidebar-header {
   flex-direction: column;
   align-items: stretch;
   gap: 10px;
+  flex-shrink: 0 !important;
 }
 
 .admin-header-top {
@@ -2748,6 +2751,11 @@ body.portal-layout.admin-portal-v2 .admin-sidebar .admin-sidebar-header {
 body.portal-layout.admin-portal-v2 .admin-sidebar .admin-sidebar-nav {
   padding: 1rem 0 1.25rem 0 !important;
   gap: 0 !important;
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  overscroll-behavior: contain;
 }
 
 body.portal-layout.admin-portal-v2 .admin-sidebar .nav-group {
@@ -2955,6 +2963,10 @@ body.portal-layout.admin-portal-v2 .admin-sidebar .sidebar-nav .nav-link.active 
 
   body.portal-layout.admin-portal-v2 .admin-sidebar.is-collapsed .sidebar-toggle-btn svg {
     transform: rotate(180deg);
+  }
+
+  body.portal-layout.admin-portal-v2 .admin-sidebar.is-collapsed .admin-sidebar-nav {
+    overflow: visible !important;
   }
 
   body.portal-layout.admin-portal-v2 .admin-sidebar.is-collapsed .admin-sidebar-nav,

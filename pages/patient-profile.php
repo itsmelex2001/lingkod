@@ -40,7 +40,7 @@ $csrfToken = $_SESSION['csrf_token'];
   <link rel="icon" type="image/png" href="/sdn/public/assets/mmwgh_logo.png" />
   <link rel="apple-touch-icon" href="/sdn/public/assets/mmwgh_logo.png" />
     <link rel="stylesheet" href="/sdn/public/css/global.css?v=9" />
-    <link rel="stylesheet" href="/sdn/public/css/navigation.css?v=10" />
+    <link rel="stylesheet" href="/sdn/public/css/navigation.css?v=20261202" />
     <link rel="stylesheet" href="/sdn/public/css/dashboard.css" />
     <link rel="stylesheet" href="/sdn/public/css/patient-profile.css" />
     <!-- html2pdf for PDF generation -->

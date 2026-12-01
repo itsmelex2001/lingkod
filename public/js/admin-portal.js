@@ -30,6 +30,12 @@ document.addEventListener('DOMContentLoaded', () => {
                 loadReports();
             } else if (targetView === 'audit') {
                 loadAudit();
+            } else if (targetView === 'pmi') {
+                const statusEl = document.getElementById('pmiStatusFilter');
+                if (statusEl && statusEl.value !== 'all') {
+                    statusEl.value = 'all';
+                    filterPMITable();
+                }
             }
         });
     });
@@ -2002,6 +2008,14 @@ function filterPMITable() {
         );
     }
 
+    // Keep PMI KPI cards accurate and synchronized with the displayed table rows
+    const elPts = document.getElementById('pmi-stat-patients');
+    const elRet = document.getElementById('pmi-stat-returning');
+    const elApp = document.getElementById('pmi-stat-appointments');
+    if (elPts) elPts.innerText = list.length;
+    if (elRet) elRet.innerText = list.filter(p => Number(p.total_visits || p.visit_count || 1) >= 2).length;
+    if (elApp) elApp.innerText = list.reduce((sum, p) => sum + Number(p.total_visits || p.visit_count || 1), 0);
+
     if (list.length === 0) {
         tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:35px; color:var(--muted);">No matching patients found.</td></tr>';
         return;
@@ -2135,19 +2149,6 @@ async function loadPMI() {
             updateAdminOverviewKPIs();
             renderAdminOverviewDoctors();
             renderAdminOverviewCalendar();
-
-            const summary = res.summary || {};
-            const elPts = document.getElementById('pmi-stat-patients');
-            const elRet = document.getElementById('pmi-stat-returning');
-            const elApp = document.getElementById('pmi-stat-appointments');
-
-            const uniqueCount = summary.unique_patients ?? cachedPMIPatients.length;
-            const returningCount = summary.returning_patients ?? cachedPMIPatients.filter(p => Number(p.total_visits || p.visit_count || 1) >= 2).length;
-            const encounterCount = summary.total_encounters ?? cachedPMIPatients.reduce((sum, p) => sum + Number(p.total_visits || 1), 0);
-
-            if (elPts) elPts.innerText = uniqueCount;
-            if (elRet) elRet.innerText = returningCount;
-            if (elApp) elApp.innerText = encounterCount;
         }
     } catch (e) { console.error(e); }
 }
@@ -2185,37 +2186,18 @@ async function openPatientDetailsModal(patient_id) {
 
         const phone = p.contact_number || 'None';
         const isPending = (p.status === 'pending' || p.status === 'for_approval' || p.status === 'for_processing');
-        const showVerificationProtocol = isPending && p.status !== 'completed';
         const isInquiry = p.inquiry_only == 1 || p.inquiry_only === true || p.inquiry_only === '1';
         const deptFormatted = cleanDeptLabel(p.department || 'N/A');
 
         const modalTitle = document.querySelector('#patientDetailsModal .modal-header h2');
-        const modalSub = document.querySelector('#patientDetailsModal .modal-header p');
-        if (modalTitle && modalSub) {
-            if (isInquiry) {
-                if (p.status === 'completed') {
-                    modalTitle.innerText = 'Patient Inquiry — Resolved';
-                    modalSub.innerText = 'Review patient inquiry details, contact logs, and resolution notes.';
-                } else {
-                    modalTitle.innerText = 'Patient General Inquiry';
-                    modalSub.innerText = 'Review inquiry details and follow up with inquirer via phone.';
-                }
-            } else {
-                if (p.status === 'completed') {
-                    modalTitle.innerText = 'Patient Appointment & Consultation Details';
-                    modalSub.innerText = 'Review patient profile, clinical diagnosis, treatment plan, and consultation history.';
-                } else {
-                    modalTitle.innerText = 'Patient Appointment Verification';
-                    modalSub.innerText = 'Review appointment information and verify patient authenticity via phone call.';
-                }
-            }
+        if (modalTitle) {
+            modalTitle.innerText = isInquiry ? 'Patient Inquiry Details' : 'Patient Details';
         }
 
         const nameParts = String(p.full_name || 'P').trim().split(/\s+/).filter(Boolean);
         const initials = nameParts.length > 1
             ? (nameParts[0].charAt(0) + nameParts[nameParts.length - 1].charAt(0)).toUpperCase()
             : (nameParts[0] || 'P').charAt(0).toUpperCase();
-        const phoneIconSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>';
         const summaryBarHtml = `
             <div class="pv-summary-bar">
                 <div class="pv-summary-left">
@@ -2224,13 +2206,12 @@ async function openPatientDetailsModal(patient_id) {
                         <div class="pv-patient-name">${escapeHtml(p.full_name || 'Unnamed Patient')}</div>
                         <div class="pv-id-chips">
                             <span class="pv-id-chip">Ref: <strong>${escapeHtml(p.reference_no || p.patient_id)}</strong></span>
+                            ${p.patient_id && p.reference_no && p.patient_id !== p.reference_no ? `<span class="pv-id-chip">ID: <strong>${escapeHtml(p.patient_id)}</strong></span>` : ''}
                         </div>
                     </div>
                 </div>
                 <div class="pv-summary-right">
-                    ${phone !== 'None'
-                ? `<a href="tel:${escapeHtml(phone)}" class="pv-call-pill">${phoneIconSvg}<span>${isInquiry ? escapeHtml(phone) : 'Call ' + escapeHtml(phone)}</span></a>`
-                : `<span class="pv-no-phone">No phone on file</span>`}
+                    <span class="pv-dept-tag">${escapeHtml(deptFormatted)}</span>
                 </div>
             </div>
         `;
@@ -2238,12 +2219,6 @@ async function openPatientDetailsModal(patient_id) {
         if (isInquiry) {
             body.innerHTML = `
                 ${summaryBarHtml}
-
-                ${showVerificationProtocol ? `
-                <div class="pv-callout">
-                    ${phoneIconSvg}
-                    <span><strong>Inquiry Follow-up Protocol:</strong> Contact inquirer at <strong>${escapeHtml(phone)}</strong> to address their inquiry or guide them to clinic services.</span>
-                </div>` : ''}
 
                 <div class="pv-grid">
                     <div class="pv-card">
@@ -2261,12 +2236,16 @@ async function openPatientDetailsModal(patient_id) {
                                 <span class="pv-kv-val">${escapeHtml(p.birthdate || 'N/A')}</span>
                             </div>
                             <div class="pv-kv">
-                                <span class="pv-kv-label">Recipient</span>
-                                <span class="pv-kv-val">${escapeHtml(p.appointment_recipient || 'Patient (Me)')}${p.relationship_to_patient ? ' (' + escapeHtml(p.relationship_to_patient) + ')' : ''}</span>
+                                <span class="pv-kv-label">Contact Number</span>
+                                <span class="pv-kv-val">${escapeHtml(phone)}</span>
                             </div>
                             <div class="pv-kv">
                                 <span class="pv-kv-label">Companion</span>
                                 <span class="pv-kv-val">${(p.with_companion == 1 || p.with_companion === true || p.with_companion === '1') ? 'Yes' : 'No'}</span>
+                            </div>
+                            <div class="pv-kv pv-kv-full">
+                                <span class="pv-kv-label">Recipient</span>
+                                <span class="pv-kv-val">${escapeHtml(p.appointment_recipient || 'Patient (Me)')}${p.relationship_to_patient ? ' (' + escapeHtml(p.relationship_to_patient) + ')' : ''}</span>
                             </div>
                             <div class="pv-kv pv-kv-full">
                                 <span class="pv-kv-label">Email Address</span>
@@ -2387,12 +2366,6 @@ async function openPatientDetailsModal(patient_id) {
         body.innerHTML = `
             ${summaryBarHtml}
 
-            ${showVerificationProtocol ? `
-            <div class="pv-callout">
-                ${phoneIconSvg}
-                <span><strong>Verification Protocol:</strong> Call patient at <strong>${escapeHtml(phone)}</strong> to confirm appointment validity. If unreachable or unverified, mark as No-Show.</span>
-            </div>` : ''}
-
             <div class="pv-grid">
                 <div class="pv-card">
                     <div class="pv-card-title">
@@ -2409,12 +2382,16 @@ async function openPatientDetailsModal(patient_id) {
                             <span class="pv-kv-val">${escapeHtml(p.birthdate || 'N/A')}</span>
                         </div>
                         <div class="pv-kv">
-                            <span class="pv-kv-label">Recipient</span>
-                            <span class="pv-kv-val">${escapeHtml(p.appointment_recipient || 'Patient (Me)')}${p.relationship_to_patient ? ' (' + escapeHtml(p.relationship_to_patient) + ')' : ''}</span>
+                            <span class="pv-kv-label">Contact Number</span>
+                            <span class="pv-kv-val">${escapeHtml(phone)}</span>
                         </div>
                         <div class="pv-kv">
                             <span class="pv-kv-label">Companion</span>
                             <span class="pv-kv-val">${p.with_companion == 1 ? 'Yes (Accompanied)' : 'No (Unaccompanied)'}</span>
+                        </div>
+                        <div class="pv-kv pv-kv-full">
+                            <span class="pv-kv-label">Recipient</span>
+                            <span class="pv-kv-val">${escapeHtml(p.appointment_recipient || 'Patient (Me)')}${p.relationship_to_patient ? ' (' + escapeHtml(p.relationship_to_patient) + ')' : ''}</span>
                         </div>
                         <div class="pv-kv pv-kv-full">
                             <span class="pv-kv-label">Email Address</span>
