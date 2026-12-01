@@ -2583,11 +2583,10 @@ async function openPatientDetailsModal(patient_id) {
                 statusBadge = 'badge-purple';
             }
             window._lastAdminDetailPatient = p;
-            const allowSlip = Boolean(window.PatientSlip && window.PatientSlip.canGenerateSlip(p));
-            const slipKind = allowSlip ? window.PatientSlip.resolveSlipType(p) : 'appointment';
-            const slipBtnText = slipKind === 'followUp'
-                ? 'Print Follow-Up Slip'
-                : (slipKind === 'rescheduled' ? 'Print Rescheduled Slip' : 'Print Appointment Slip');
+            const canGenerateSlip = Boolean(window.PatientSlip && window.PatientSlip.canGenerateSlip(p));
+            const slipKind = canGenerateSlip ? window.PatientSlip.resolveSlipType(p) : 'appointment';
+            const allowSlip = canGenerateSlip && slipKind !== 'followUp';
+            const slipBtnText = slipKind === 'rescheduled' ? 'Print Rescheduled Slip' : 'Print Appointment Slip';
             const printIconSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>';
             actions.innerHTML = `
                 <div class="patient-modal-status-col">
@@ -2614,8 +2613,10 @@ function closePatientDetailsModal() {
 function openAdminPatientSlip() {
     const p = window._lastAdminDetailPatient;
     if (!p || !window.PatientSlip || !window.PatientSlip.canGenerateSlip(p)) return;
+    const slipType = window.PatientSlip.resolveSlipType(p);
+    if (slipType === 'followUp') return;
     window.PatientSlip.openModal({
-        slipType: window.PatientSlip.resolveSlipType(p),
+        slipType,
         patientId: p.patient_id || p.reference_no || '',
         patientName: p.full_name || '',
         patientType: p.patient_type || 'New',

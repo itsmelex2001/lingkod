@@ -756,7 +756,7 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
         <div class="clean-modal-box" style="max-width: 580px;">
             <div class="clean-modal-header">
                 <div>
-                    <h3>Conclude Consultation</h3>
+                    <h3>Consultation</h3>
                     <p style="font-size:0.78rem; color:#64748b; margin-top:2px;" id="notePatientNameText"></p>
                 </div>
                 <button type="button" class="clean-modal-close" onclick="closeClinicalNoteModal()">&times;</button>
@@ -795,19 +795,13 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                     </div>
                 </div>
 
-                <div class="form-group-clean" style="position:relative;">
+                <div class="form-group-clean">
                     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
                         <label for="noteDiagnosis" style="font-weight:700; font-size:0.78rem; text-transform:uppercase; color:#334155; margin:0;">
                             Diagnosis <span style="color:#e11d48;">*</span>
                         </label>
                     </div>
-                    <div style="position:relative;">
-                        <input type="text" id="noteDiagnosis" class="form-control-clean" placeholder="Type diagnosis (e.g. Schizophrenia, Hypertension, Migraine)..." autocomplete="off">
-                        <div id="noteDiagnosisSpinner" style="display:none; position:absolute; right:12px; top:50%; transform:translateY(-50%); font-size:0.75rem; color:#059669; font-weight:600;">
-                            Searching...
-                        </div>
-                    </div>
-                    <div id="cdssDropdown" style="display:none; position:absolute; left:0; right:0; top:100%; margin-top:4px; max-height:220px; overflow-y:auto; background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; box-shadow:0 12px 28px rgba(0,0,0,0.15); z-index:9999;"></div>
+                    <input type="text" id="noteDiagnosis" class="form-control-clean" placeholder="Type diagnosis (e.g. Schizophrenia, Hypertension, Migraine)..." autocomplete="off">
                 </div>
                 <div class="form-group-clean">
                     <label for="noteTreatment">Treatment Plan</label>
@@ -822,16 +816,13 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                     </div>
 
                     <div id="noteSuggestedMedsWrap" style="display:none; flex-direction:column; gap:6px; background:#ffffff; border:1px solid #bbf7d0; border-radius:8px; padding:8px 10px;">
-                        <div style="font-size:0.7rem; font-weight:700; color:#15803d; text-transform:uppercase; letter-spacing:0.03em;">Suggested Medications for Selected Diagnosis</div>
+                        <div style="font-size:0.7rem; font-weight:700; color:#15803d; text-transform:uppercase; letter-spacing:0.03em;">Suggested Medicine(s) based on Diagnosis &amp; Treatment Plan</div>
                         <div id="noteSuggestedMedsList" style="display:flex; flex-wrap:wrap; gap:6px;"></div>
                     </div>
 
                     <div class="form-group-clean">
                         <label>Select Medicine(s) / Drug(s)</label>
                         <div id="noteMedicineCheckboxes" style="max-height:150px; overflow-y:auto; background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; padding:8px 10px; display:flex; flex-direction:column; gap:6px;"></div>
-                        <select id="noteMedicineSelect" class="form-control-clean" style="display:none;" onchange="handleMedicineSelect(this.value)">
-                            <option value="">Select drug / medicine...</option>
-                        </select>
                     </div>
 
                     <div class="settings-grid-2col">
@@ -847,21 +838,29 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
 
                     <div class="form-group-clean">
                         <label for="notePrescription">Full Prescription Text</label>
-                        <textarea id="notePrescription" class="form-control-clean" rows="2" placeholder="Prescription summary automatically formatted or manually edited"></textarea>
+                        <textarea id="notePrescription" class="form-control-clean" rows="2" placeholder="Enter full prescription instructions"></textarea>
                     </div>
                 </div>
 
-                <!-- Optional Follow-Up Schedule (Visible to Patient) -->
+                <!-- Follow-Up Schedule (Optional unless marked required by staff/doctor) -->
                 <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:0.85rem 1rem;">
-                    <div style="font-size:0.76rem; font-weight:700; color:#0f172a; text-transform:uppercase; letter-spacing:0.03em; margin-bottom:0.55rem;">Follow-Up Schedule <span style="font-weight:500; color:#64748b; text-transform:none;">(Optional — visible on patient portal)</span></div>
-                    <div class="settings-grid-2col">
+                    <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:0.55rem;">
+                        <div style="font-size:0.76rem; font-weight:700; color:#0f172a; text-transform:uppercase; letter-spacing:0.03em;">
+                            Follow-Up Schedule <span id="noteFollowUpStatusBadge" style="font-weight:500; color:#64748b; text-transform:none;">(Optional — visible on patient portal)</span>
+                        </div>
+                        <label for="noteFollowUpRequired" style="display:inline-flex; align-items:center; gap:6px; font-size:0.76rem; font-weight:600; color:#0f172a; cursor:pointer; margin:0;">
+                            <input type="checkbox" id="noteFollowUpRequired" onchange="toggleFollowUpRequired()" style="accent-color:#15803d;">
+                            <span>Requires follow-up</span>
+                        </label>
+                    </div>
+                    <div id="noteFollowUpFields" class="settings-grid-2col" style="opacity:0.55; transition:opacity 0.15s ease;">
                         <div class="form-group-clean" style="margin:0;">
-                            <label for="noteFollowUpDate">Next Follow-Up Date</label>
-                            <input type="date" id="noteFollowUpDate" class="form-control-clean" min="<?= date('Y-m-d', strtotime('+1 day')) ?>">
+                            <label for="noteFollowUpDate">Next Follow-Up Date <span class="followup-req-star" style="display:none; color:#e11d48;">*</span></label>
+                            <input type="date" id="noteFollowUpDate" class="form-control-clean" min="<?= date('Y-m-d', strtotime('+1 day')) ?>" disabled>
                         </div>
                         <div class="form-group-clean" style="margin:0;">
-                            <label for="noteFollowUpNotes">Follow-Up Instructions</label>
-                            <input type="text" id="noteFollowUpNotes" class="form-control-clean" placeholder="e.g. Return in 2 weeks for lab review">
+                            <label for="noteFollowUpNotes">Follow-Up Instructions <span class="followup-req-star" style="display:none; color:#e11d48;">*</span></label>
+                            <input type="text" id="noteFollowUpNotes" class="form-control-clean" placeholder="e.g. Return in 2 weeks for lab review" disabled>
                         </div>
                     </div>
                 </div>
@@ -1144,7 +1143,7 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
         window.STAFF_FIRST_NAME = <?= json_encode($firstName) ?>;
     </script>
     <script src="/sdn/public/js/patient-slip.js?v=20261201"></script>
-    <script src="/sdn/public/js/staff-dashboard-clean.js?v=20261130b"></script>
+    <script src="/sdn/public/js/staff-dashboard-clean.js?v=20261201a"></script>
     <script src="/sdn/public/js/search-no-retain.js?v=20261201"></script>
 </body>
 </html>

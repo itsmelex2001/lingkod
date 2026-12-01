@@ -37,7 +37,7 @@ body {
 .book-navbar {
   height: 86px;
   min-height: 86px;
-  background: linear-gradient(90deg, #0d7a31 0%, #15803d 50%, #04561e 100%);
+  background: linear-gradient(90deg, #25ba50 0%, #7ed957 50%, #047023 100%);
   box-shadow: 0 6px 20px rgba(4, 38, 12, 0.28);
   display: flex;
   align-items: center;

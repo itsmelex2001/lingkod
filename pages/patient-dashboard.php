@@ -793,10 +793,10 @@ $initials  = count($nameParts) >= 2
       }
       .hero-book-slot,
       .appt-book-slot {
-        display: flex;
+        position: relative;
+        display: inline-flex;
         flex-direction: column;
         align-items: stretch;
-        gap: 6px;
         min-width: 0;
       }
       .btn-hero-white.is-booking-off,
@@ -806,23 +806,45 @@ $initials  = count($nameParts) >= 2
         box-shadow: none;
         font-family: inherit;
       }
+      #view-dashboard .hero-banner p.booking-off-note,
+      #view-appointments .view-header p.booking-off-note,
       .booking-off-note {
+        position: absolute;
+        top: calc(100% + 5px);
+        left: 50%;
+        transform: translateX(-50%);
         display: flex;
         align-items: center;
         justify-content: center;
-        gap: 6px;
+        gap: 5px;
         margin: 0;
-        font-size: 0.75rem;
+        font-size: 0.72rem;
         font-weight: 700;
-        line-height: 1.35;
-        color: #fef3c7;
+        line-height: 1.25;
+        white-space: nowrap;
+        color: #fca5a5;
+        pointer-events: none;
       }
       .booking-off-note svg {
         flex-shrink: 0;
       }
-      .view-header .booking-off-note {
-        color: #92400e;
+      #view-appointments .view-header p.booking-off-note,
+      .view-header p.booking-off-note {
+        left: auto;
+        right: 0;
+        transform: none;
+        color: #dc2626;
         justify-content: flex-end;
+      }
+      @media (max-width: 520px) {
+        #view-dashboard .hero-banner p.booking-off-note,
+        #view-appointments .view-header p.booking-off-note,
+        .booking-off-note {
+          position: static;
+          transform: none;
+          margin-top: 6px;
+          white-space: normal;
+        }
       }
 
       /* â”€â”€ 3 KPI Stat Cards â”€â”€ */

@@ -103,7 +103,7 @@
 <body class="bg-gray-50 flex flex-col h-screen font-sans">
 
     <!-- Header / Navbar -->
-    <header class="bg-green-800 text-white shadow-md p-4 flex justify-between items-center z-20 shrink-0">
+    <header class="text-white shadow-md p-4 flex justify-between items-center z-20 shrink-0" style="background: linear-gradient(90deg, #25ba50 0%, #7ed957 50%, #047023 100%);">
         <div class="flex items-center gap-3">
             <a href="/sdn/index.php" class="text-white hover:text-green-200 transition-colors" title="Back to Homepage">
                 <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">

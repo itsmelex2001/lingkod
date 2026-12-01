@@ -227,7 +227,7 @@ document.addEventListener('DOMContentLoaded', () => {
         cells += `
           <button type="button" onclick="setConsultDateFilter('${iso}')" style="display:flex; flex-direction:column; align-items:center; justify-content:center; padding:6px 4px; min-height:46px; border:${border}; border-radius:8px; background:${bg}; cursor:pointer; font-family:inherit;">
             <span style="font-size:0.78rem; font-weight:${isSel || isToday ? '700' : '600'}; color:#0f172a;">${day}</span>
-            ${cnt > 0 ? `<span style="margin-top:2px; font-size:0.66rem; font-weight:700; color:#15803d; background:#dcfce7; padding:1px 6px; border-radius:999px;">${cnt} pt</span>` : '<span style="height:14px;"></span>'}
+            ${cnt > 0 ? `<span title="${cnt} ${cnt === 1 ? 'patient' : 'patients'}" aria-label="${cnt} ${cnt === 1 ? 'patient' : 'patients'}" style="margin-top:2px; display:inline-flex; align-items:center; gap:3px; font-size:0.66rem; font-weight:700; color:#15803d; background:#dcfce7; padding:1px 6px; border-radius:999px;"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>${cnt}</span>` : '<span style="height:14px;"></span>'}
           </button>`;
       }
       grid.innerHTML = headers + cells;
@@ -789,71 +789,13 @@ document.addEventListener('DOMContentLoaded', () => {
     return getPatientsForDateInDept(ymd).filter(p => normalizeDoctorName(p.assigned_doctor) === normDoc).length;
   }
 
-  // Canonical clinic schedule templates synced with pages/schedules.php
-  const CLINIC_SCHEDULE_TEMPLATES = {
-    general: [
-      {
-        id: 'gen-consult',
-        label: 'General Medical Consultation',
-        shortLabel: 'General Medical',
-        days: [1, 2, 3, 4, 5, 6],
-        hours: '8:00 AM – 10:00 AM',
-        matchDoc: (spec) => !spec.includes('chronic') && !spec.includes('prevent') && !spec.includes('physical')
-      },
-      {
-        id: 'gen-preventive',
-        label: 'Physical Examination & Preventive Healthcare',
-        shortLabel: 'Physical Exam & Preventive',
-        days: [1, 2, 3, 4, 5],
-        hours: '10:00 AM – 12:00 PM',
-        matchDoc: (spec) => spec.includes('prevent') || spec.includes('physical') || spec.includes('routine')
-      },
-      {
-        id: 'gen-chronic',
-        label: 'Chronic Disease Management & Lab Requests',
-        shortLabel: 'Chronic Disease Mgmt',
-        days: [1, 3, 5],
-        hours: '1:00 PM – 4:00 PM',
-        matchDoc: (spec) => spec.includes('chronic')
-      }
-    ],
-    neurology: [
-      {
-        id: 'neuro-consult',
-        label: 'Neurology Consultation & Headache Management',
-        shortLabel: 'Neurology & Headache',
-        days: [1, 2, 4, 5],
-        hours: '8:30 AM – 11:30 AM',
-        matchDoc: (spec) => !spec.includes('stroke') && !spec.includes('epilepsy') && !spec.includes('diagnostic')
-      },
-      {
-        id: 'neuro-stroke',
-        label: 'Stroke, Epilepsy & Neurological Diagnostic Testing',
-        shortLabel: 'Stroke & Diagnostics',
-        days: [2, 3, 4, 6],
-        hours: '1:30 PM – 4:30 PM',
-        matchDoc: (spec) => spec.includes('stroke') || spec.includes('epilepsy') || spec.includes('diagnostic') || spec.includes('dementia')
-      }
-    ],
-    psychiatry: [
-      {
-        id: 'psych-adult',
-        label: 'Psychotherapy & Psychological Assessment',
-        shortLabel: 'Psychotherapy & Assessment',
-        days: [1, 2, 3, 4, 5],
-        hours: '8:00 AM – 11:30 AM',
-        matchDoc: (spec) => !spec.includes('child') && !spec.includes('adolescent') && !spec.includes('substance') && !spec.includes('rehab')
-      },
-      {
-        id: 'psych-child',
-        label: 'Child & Adolescent Psychology / Rehabilitation',
-        shortLabel: 'Child & Rehab Psych',
-        days: [1, 2, 3, 4, 5, 6],
-        hours: '1:00 PM – 5:00 PM',
-        matchDoc: (spec) => spec.includes('child') || spec.includes('adolescent') || spec.includes('substance') || spec.includes('rehab')
-      }
-    ]
-  };
+  function formatMinutes12(mins) {
+    const h24 = Math.floor(mins / 60);
+    const m = mins % 60;
+    const ampm = h24 >= 12 ? 'PM' : 'AM';
+    const h12 = h24 % 12 || 12;
+    return `${h12}:${String(m).padStart(2, '0')} ${ampm}`;
+  }
 
   function getClinicBlocksForDate(filteredDocs, dateObj, todayDate, todayYmd, dayPatients) {
     const dow = dateObj.getDay();
@@ -870,26 +812,22 @@ document.addEventListener('DOMContentLoaded', () => {
       return [];
     }
 
-    const deptKey = getStaffDeptKey();
-    const templates = CLINIC_SCHEDULE_TEMPLATES[deptKey] || CLINIC_SCHEDULE_TEMPLATES.general;
+    const activeDocs = filteredDocs.filter(d => {
+      const sDate = d.schedule_date ? String(d.schedule_date).slice(0, 10) : '';
+      return !(sDate && sDate > todayYmd && sDate !== ymd);
+    });
 
-    return templates
-      .filter(tpl => tpl.days.includes(dow))
-      .map(tpl => {
-        const matched = filteredDocs.filter(d => {
-          const sDate = d.schedule_date ? String(d.schedule_date).slice(0, 10) : '';
-          if (sDate && sDate > todayYmd && sDate !== ymd) return false;
-          const spec = String(d.specialization || '').toLowerCase();
-          return tpl.matchDoc(spec);
-        });
-        return {
-          spec: tpl.label,
-          shortLabel: tpl.shortLabel,
-          clinicHours: tpl.hours,
-          docs: matched
-        };
-      })
-      .filter(block => block.docs.length > 0);
+    return groupDoctorsBySpecialization(activeDocs).map(({ spec, docs }) => {
+      const starts = docs.map(d => parseTimeMinutes(d.schedule_start, 480));
+      const ends = docs.map(d => parseTimeMinutes(d.schedule_end, 1020));
+      const clinicHours = `${formatMinutes12(Math.min(...starts))} – ${formatMinutes12(Math.max(...ends))}`;
+      return {
+        spec,
+        shortLabel: spec,
+        clinicHours,
+        docs
+      };
+    });
   }
 
   window.changeStaffCalMonth = function (delta) {
@@ -1823,6 +1761,10 @@ document.addEventListener('DOMContentLoaded', () => {
         isOpenDay = false;
       }
     }
+    const todayNow = new Date();
+    const todayYmd = `${todayNow.getFullYear()}-${String(todayNow.getMonth() + 1).padStart(2, '0')}-${String(todayNow.getDate()).padStart(2, '0')}`;
+    const docSchedDate = doc.schedule_date ? String(doc.schedule_date).slice(0, 10) : '';
+    const isScheduledDate = !(docSchedDate && docSchedDate > todayYmd && cleanDate && docSchedDate !== cleanDate);
 
     const totalSlots = Math.min(100, Math.max(1, parseInt(doc.total_slots, 10) || 20));
     const bookedCount = cleanDate
@@ -1845,6 +1787,9 @@ document.addEventListener('DOMContentLoaded', () => {
     } else if (!isOpenDay) {
       shortReason = 'Sunday Closed';
       reason = 'Hospital clinics are closed on Sundays (Mon–Sat only)';
+    } else if (!isScheduledDate) {
+      shortReason = 'Not Scheduled';
+      reason = `${docLabel} is scheduled for ${docSchedDate}, not ${cleanDate}`;
     } else if (!coversSlot) {
       shortReason = 'Outside Hours';
       reason = `${docLabel} (${hoursFull}) does not cover the ${slotBlock} time block`;
@@ -1856,6 +1801,7 @@ document.addEventListener('DOMContentLoaded', () => {
     return {
       isIn,
       isOpenDay,
+      isScheduledDate,
       coversMorning,
       coversAfternoon,
       coversSlot,
@@ -1864,7 +1810,7 @@ document.addEventListener('DOMContentLoaded', () => {
       remainingSlots,
       hoursFull,
       hoursCompact,
-      isAvailable: isIn && isOpenDay && coversSlot && remainingSlots > 0,
+      isAvailable: isIn && isOpenDay && isScheduledDate && coversSlot && remainingSlots > 0,
       shortReason,
       reason
     };
@@ -3197,7 +3143,7 @@ document.addEventListener('DOMContentLoaded', () => {
     return null;
   }
 
-  function renderSuggestedMedChips(meds, activeName) {
+  function renderSuggestedMedChips(meds) {
     const wrap = document.getElementById('noteSuggestedMedsWrap');
     const listEl = document.getElementById('noteSuggestedMedsList');
     if (!wrap || !listEl) return;
@@ -3208,15 +3154,20 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    const activeLower = String(activeName || '').toLowerCase().trim();
+    const checkedNames = new Set(
+      Array.from(document.querySelectorAll('#noteMedicineCheckboxes .note-med-checkbox:checked'))
+        .map(cb => String(cb.dataset.medName || '').toLowerCase().trim())
+    );
+
     listEl.innerHTML = meds.map((m, idx) => {
-      const isSelected = activeLower && m.name.toLowerCase() === activeLower;
+      const isSelected = checkedNames.has(String(m.name || '').toLowerCase().trim());
       return `
         <button type="button"
                 class="diag-med-chip${isSelected ? ' is-selected' : ''}"
                 data-sug-idx="${idx}"
+                aria-pressed="${isSelected ? 'true' : 'false'}"
                 style="display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;font-size:0.74rem;font-weight:600;cursor:pointer;border:1px solid ${isSelected ? '#15803d' : '#cbd5e1'};background:${isSelected ? '#15803d' : '#f8fafc'};color:${isSelected ? '#ffffff' : '#334155'};transition:all 0.14s ease;">
-          <span>${escapeHtml(m.name)}</span>
+          <span>${isSelected ? '✓ ' : '+ '}${escapeHtml(m.name)}</span>
         </button>
       `;
     }).join('');
@@ -3226,56 +3177,44 @@ document.addEventListener('DOMContentLoaded', () => {
         const idx = parseInt(btn.getAttribute('data-sug-idx'), 10);
         const med = activeSuggestedMedicines[idx];
         if (!med) return;
-        applySuggestedMedication(med);
+        toggleSuggestedMedicineCheckbox(med);
       });
     });
 
     wrap.style.display = 'flex';
   }
 
-  function applySuggestedMedication(med) {
-    if (!med) return;
-    const selectEl = document.getElementById('noteMedicineSelect');
-    const doseInput = document.getElementById('noteDosage');
-    const qtyInput = document.getElementById('noteQuantity');
-    const rxText = document.getElementById('notePrescription');
+  function toggleSuggestedMedicineCheckbox(med) {
+    const cbWrap = document.getElementById('noteMedicineCheckboxes');
+    if (!cbWrap || !med || !med.name) return;
+    const targetLower = String(med.name).toLowerCase().trim();
+    let cb = Array.from(cbWrap.querySelectorAll('.note-med-checkbox')).find(
+      el => String(el.dataset.medName || '').toLowerCase().trim() === targetLower
+    );
 
-    if (selectEl) {
-      const targetName = String(med.name || '').toLowerCase().trim();
-      let foundIdx = -1;
-      for (let i = 0; i < selectEl.options.length; i++) {
-        const optName = String(selectEl.options[i].dataset.medName || selectEl.options[i].text || '').toLowerCase().trim();
-        if (optName === targetName || (targetName && optName.includes(targetName))) {
-          foundIdx = i;
-          break;
-        }
-      }
-      if (foundIdx >= 0) {
-        selectEl.selectedIndex = foundIdx;
-      } else {
-        const opt = new Option(med.name, 'SUGGESTED_' + Date.now(), true, true);
-        opt.dataset.medName = med.name;
-        opt.dataset.medDose = med.dosage || '';
-        opt.dataset.medQty = med.quantity || '';
-        selectEl.add(opt);
-      }
+    if (!cb) {
+      const label = document.createElement('label');
+      label.style.cssText = 'display:flex; align-items:flex-start; gap:8px; font-size:0.8rem; color:#1e293b; cursor:pointer; padding:3px 2px;';
+      label.innerHTML = `
+        <input type="checkbox" class="note-med-checkbox" data-med-name="${escapeHtml(med.name)}" style="accent-color:#15803d; margin-top:2px; flex-shrink:0;" onchange="onMedicineCheckboxChange()" checked>
+        <span>
+          <strong style="font-weight:600;">${escapeHtml(med.name)}</strong>
+          <span style="margin-left:5px; font-size:0.68rem; font-weight:700; color:#15803d; background:#dcfce7; padding:1px 6px; border-radius:999px;">Suggested</span>
+        </span>
+      `;
+      cbWrap.prepend(label);
+    } else {
+      cb.checked = !cb.checked;
     }
 
-    if (doseInput) doseInput.value = med.dosage || '';
-    if (qtyInput) qtyInput.value = med.quantity || '';
-    if (rxText && med.name) {
-      let line = `Rx: ${med.name}`;
-      if (med.quantity) line += ` #${med.quantity}`;
-      if (med.dosage) line += `\nSig: ${med.dosage}`;
-      rxText.value = line;
-    }
-
-    renderSuggestedMedChips(activeSuggestedMedicines, med.name);
+    renderSuggestedMedChips(activeSuggestedMedicines);
   }
 
-  function populateMedicineDropdown(dept, suggestedMeds = []) {
-    const selectEl = document.getElementById('noteMedicineSelect');
-    if (!selectEl) return;
+  window.onMedicineCheckboxChange = function () {
+    renderSuggestedMedChips(activeSuggestedMedicines);
+  };
+
+  function populateMedicineDropdown(dept) {
     const key = getDepartmentDrugKey(dept);
     const list = DOH_MEDICINES[key] || DOH_MEDICINES.general;
 
@@ -3285,54 +3224,24 @@ document.addEventListener('DOMContentLoaded', () => {
       noticeEl.textContent = labels[key] || 'General Medicine';
     }
 
-    let html = '<option value="">Select drug / medicine...</option>';
-
-    if (Array.isArray(suggestedMeds) && suggestedMeds.length) {
-      html += '<optgroup label="Suggested Medications for Diagnosis">';
-      suggestedMeds.forEach((m, idx) => {
-        const listIdx = list.findIndex(item => item.name.toLowerCase() === String(m.name || '').toLowerCase());
-        const val = listIdx >= 0 ? String(listIdx) : `SUG_${idx}`;
-        html += `<option value="${escapeHtml(val)}" data-med-name="${escapeHtml(m.name)}" data-med-dose="${escapeHtml(m.dosage || '')}" data-med-qty="${escapeHtml(m.quantity || '')}">${escapeHtml(m.name)}</option>`;
-      });
-      html += '</optgroup>';
-    }
-
-    html += `<optgroup label="${escapeHtml((noticeEl ? noticeEl.textContent : 'Department') + ' Formulary')}">`;
-    html += list.map((m, idx) =>
-      `<option value="${idx}" data-med-name="${escapeHtml(m.name)}" data-med-dose="${escapeHtml(m.defaultDose || '')}" data-med-qty="${escapeHtml(m.defaultQty || '')}">${escapeHtml(m.name)}</option>`
-    ).join('');
-    html += '</optgroup>';
-
-    selectEl.innerHTML = html;
-
-    // Populate multi-select checkbox list (#noteMedicineCheckboxes)
+    // Populate multi-select checkbox list (#noteMedicineCheckboxes) without auto-filling prescription fields
     const cbWrap = document.getElementById('noteMedicineCheckboxes');
     if (cbWrap) {
       const seen = new Set();
       const combined = [];
-      if (Array.isArray(suggestedMeds)) {
-        suggestedMeds.forEach(m => {
-          const n = String(m.name || '').trim();
-          if (n && !seen.has(n.toLowerCase())) {
-            seen.add(n.toLowerCase());
-            combined.push({ name: n, dose: m.dosage || '', qty: m.quantity || '', suggested: true });
-          }
-        });
-      }
       list.forEach(m => {
         const n = String(m.name || '').trim();
         if (n && !seen.has(n.toLowerCase())) {
           seen.add(n.toLowerCase());
-          combined.push({ name: n, dose: m.defaultDose || '', qty: m.defaultQty || '', suggested: false });
+          combined.push({ name: n, dose: m.defaultDose || '', qty: m.defaultQty || '' });
         }
       });
 
-      cbWrap.innerHTML = combined.map((m, i) => `
+      cbWrap.innerHTML = combined.map(m => `
         <label style="display:flex; align-items:flex-start; gap:8px; font-size:0.8rem; color:#1e293b; cursor:pointer; padding:3px 2px;">
-          <input type="checkbox" class="note-med-checkbox" data-med-name="${escapeHtml(m.name)}" data-med-dose="${escapeHtml(m.dose)}" data-med-qty="${escapeHtml(m.qty)}" style="accent-color:#15803d; margin-top:2px; flex-shrink:0;" onchange="syncCheckedMedicinesToPrescription()">
+          <input type="checkbox" class="note-med-checkbox" data-med-name="${escapeHtml(m.name)}" style="accent-color:#15803d; margin-top:2px; flex-shrink:0;" onchange="onMedicineCheckboxChange()">
           <span>
             <strong style="font-weight:600;">${escapeHtml(m.name)}</strong>
-            ${m.suggested ? '<span style="margin-left:5px; font-size:0.68rem; font-weight:700; color:#15803d; background:#dcfce7; padding:1px 6px; border-radius:999px;">Suggested</span>' : ''}
             ${m.dose ? `<div style="font-size:0.72rem; color:#64748b;">${escapeHtml(m.dose)}${m.qty ? ' · #' + escapeHtml(m.qty) : ''}</div>` : ''}
           </span>
         </label>
@@ -3341,109 +3250,19 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function getCheckedMedicines() {
+    const dose = (document.getElementById('noteDosage')?.value || '').trim();
+    const qty = (document.getElementById('noteQuantity')?.value || '').trim();
     return Array.from(document.querySelectorAll('#noteMedicineCheckboxes .note-med-checkbox:checked')).map(cb => ({
       medicine_name: cb.dataset.medName || '',
-      dosage: cb.dataset.medDose || '',
-      quantity: cb.dataset.medQty || ''
+      dosage: dose,
+      quantity: qty
     })).filter(m => m.medicine_name);
   }
 
-  window.syncCheckedMedicinesToPrescription = function () {
-    const checked = getCheckedMedicines();
-    const doseInput = document.getElementById('noteDosage');
-    const qtyInput = document.getElementById('noteQuantity');
-    const rxText = document.getElementById('notePrescription');
-
-    if (checked.length === 1) {
-      if (doseInput) doseInput.value = checked[0].dosage || '';
-      if (qtyInput) qtyInput.value = checked[0].quantity || '';
-    }
-    if (rxText) {
-      if (checked.length === 0) {
-        rxText.value = '';
-      } else {
-        rxText.value = checked.map((m, i) => {
-          const dose = (checked.length === 1 && doseInput && doseInput.value.trim()) ? doseInput.value.trim() : m.dosage;
-          const qty = (checked.length === 1 && qtyInput && qtyInput.value.trim()) ? qtyInput.value.trim() : m.quantity;
-          let line = `${checked.length > 1 ? (i + 1) + '. ' : ''}Rx: ${m.medicine_name}`;
-          if (qty) line += ` #${qty}`;
-          if (dose) line += `\n   Sig: ${dose}`;
-          return line;
-        }).join('\n');
-      }
-    }
-  };
-
-  function getSelectedMedicineMeta() {
-    const selectEl = document.getElementById('noteMedicineSelect');
-    if (!selectEl || selectEl.selectedIndex < 0) return null;
-    const opt = selectEl.options[selectEl.selectedIndex];
-    if (!opt || !opt.value) return null;
-
-    if (opt.dataset && opt.dataset.medName) {
-      return {
-        name: opt.dataset.medName,
-        defaultDose: opt.dataset.medDose || '',
-        defaultQty: opt.dataset.medQty || ''
-      };
-    }
-
-    const patientDept = window.activeConcludePatientDept || window.STAFF_DEPT || '';
-    const key = getDepartmentDrugKey(patientDept);
-    const list = DOH_MEDICINES[key] || DOH_MEDICINES.general;
-    return list[parseInt(opt.value, 10)] || null;
-  }
-
-  window.handleMedicineSelect = function (selectedVal) {
-    if (selectedVal === '') {
-      renderSuggestedMedChips(activeSuggestedMedicines, '');
-      return;
-    }
-    const med = getSelectedMedicineMeta();
-    if (!med) return;
-
-    const doseInput = document.getElementById('noteDosage');
-    const qtyInput = document.getElementById('noteQuantity');
-
-    if (doseInput) doseInput.value = med.defaultDose || '';
-    if (qtyInput) qtyInput.value = med.defaultQty || '';
-
-    renderSuggestedMedChips(activeSuggestedMedicines, med.name);
-    updatePrescriptionText();
-  };
-
-  function updatePrescriptionText() {
-    const doseInput = document.getElementById('noteDosage');
-    const qtyInput = document.getElementById('noteQuantity');
-    const rxText = document.getElementById('notePrescription');
-    if (!rxText) return;
-
-    const med = getSelectedMedicineMeta();
-    const medName = med ? med.name : '';
-    const dose = doseInput ? doseInput.value.trim() : '';
-    const qty = qtyInput ? qtyInput.value.trim() : '';
-
-    if (medName) {
-      let line = `Rx: ${medName}`;
-      if (qty) line += ` #${qty}`;
-      if (dose) line += `\nSig: ${dose}`;
-      rxText.value = line;
-    }
-  }
-
-  // Bind live updates on dose & qty inputs
-  const doseInp = document.getElementById('noteDosage');
-  const qtyInp = document.getElementById('noteQuantity');
-  if (doseInp) doseInp.addEventListener('input', updatePrescriptionText);
-  if (qtyInp) qtyInp.addEventListener('input', updatePrescriptionText);
-
-  // ── 9.9 Diagnosis Autocomplete, Treatment Plan & Formulary Suggestion ──
+  // ── 9.9 Live Medicine Suggestions from Diagnosis & Treatment Plan (No Auto-Fill) ──
   const diagInput = document.getElementById('noteDiagnosis');
-  const diagDrop = document.getElementById('cdssDropdown');
-  const diagSpin = document.getElementById('noteDiagnosisSpinner');
-  let diagDebounceTimer = null;
-  let activeDiagSuggestions = [];
-  let highlightedDiagIdx = -1;
+  const treatInputEl = document.getElementById('noteTreatment');
+  let medSuggestTimer = null;
 
   function buildRecordedDiagnosesFromPatients() {
     const recorded = [];
@@ -3456,8 +3275,6 @@ document.addEventListener('DOMContentLoaded', () => {
       seen.add(key);
 
       let medName = '';
-      let dose = '';
-      let qty = '';
       if (p.active_medications) {
         try {
           const parsed = typeof p.active_medications === 'string'
@@ -3465,8 +3282,8 @@ document.addEventListener('DOMContentLoaded', () => {
             : p.active_medications;
           if (Array.isArray(parsed) && parsed[0]) {
             medName = parsed[0].medicine_name || '';
-            dose = parsed[0].dosage || '';
-            qty = parsed[0].quantity || '';
+          } else if (parsed && parsed.medicine_name) {
+            medName = parsed.medicine_name;
           }
         } catch (e) { }
       }
@@ -3476,17 +3293,13 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       const catalogMed = medName ? findMedFromAllLists(medName) : null;
       const resolvedName = catalogMed ? catalogMed.name : medName;
-      const resolvedDose = dose || (catalogMed ? catalogMed.defaultDose : '');
-      const resolvedQty = qty || (catalogMed ? catalogMed.defaultQty : '');
 
       recorded.push({
         diagnosis: diag,
         department: formatDeptLabel(p.department),
         treatment_plan: String(p.medical_history_treatment || '').trim(),
         medicine_name: resolvedName,
-        dosage_instructions: resolvedDose,
-        default_quantity: resolvedQty,
-        suggested_medicines: resolvedName ? [{ name: resolvedName, dosage: resolvedDose, quantity: resolvedQty }] : [],
+        suggested_medicines: resolvedName ? [{ name: resolvedName }] : [],
         source: 'recorded'
       });
     });
@@ -3495,9 +3308,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function normalizeGuidelineEntry(g) {
     const baseName = String(g.medicine_name || '').trim();
-    const baseDose = String(g.dosage_instructions || '').trim();
-    const baseQty = String(g.default_quantity || '').trim();
-
     let meds = Array.isArray(g.suggested_medicines) && g.suggested_medicines.length
       ? g.suggested_medicines.map(m => ({ ...m }))
       : [];
@@ -3513,205 +3323,132 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (!meds.length && baseName) {
       const cat = findMedFromAllLists(baseName);
-      meds = [{
-        name: cat ? cat.name : baseName,
-        dosage: baseDose || (cat ? cat.defaultDose : ''),
-        quantity: baseQty || (cat ? cat.defaultQty : '')
-      }];
+      meds = [{ name: cat ? cat.name : baseName }];
     }
 
-    return {
-      ...g,
-      medicine_name: meds[0]?.name || baseName,
-      dosage_instructions: meds[0]?.dosage || baseDose,
-      default_quantity: meds[0]?.quantity || baseQty,
-      suggested_medicines: meds
-    };
+    return { ...g, suggested_medicines: meds };
   }
 
-  function getLocalDiagnosisMatches(query, dept) {
-    const q = String(query || '').toLowerCase().trim();
+  const MED_SUGGEST_STOPWORDS = new Set([
+    'and', 'for', 'the', 'with', 'from', 'that', 'this', 'take', 'daily', 'twice',
+    'once', 'after', 'before', 'meals', 'days', 'week', 'weeks', 'oral', 'rest',
+    'care', 'plan', 'follow', 'patient', 'mild', 'acute', 'chronic', 'pain', 'give'
+  ]);
+
+  function extractClinicalTokens(text) {
+    return Array.from(new Set(
+      String(text || '')
+        .toLowerCase()
+        .replace(/[^a-z0-9\s/-]+/g, ' ')
+        .split(/[\s/]+/)
+        .map(t => t.trim())
+        .filter(t => t.length >= 3 && !MED_SUGGEST_STOPWORDS.has(t))
+    ));
+  }
+
+  function getSuggestedMedicinesFromClinicalText(diagText, treatText, dept) {
+    const diagLower = String(diagText || '').toLowerCase().trim();
+    const treatLower = String(treatText || '').toLowerCase().trim();
+    if (!diagLower && !treatLower) return [];
+
+    const combinedLower = `${diagLower} ${treatLower}`.trim();
+    const tokens = extractClinicalTokens(combinedLower);
     const deptKey = getDepartmentDrugKey(dept);
+    const medScores = new Map();
+
+    const addMed = (name, score) => {
+      const clean = String(name || '').trim();
+      if (!clean) return;
+      const k = clean.toLowerCase();
+      const prev = medScores.get(k);
+      if (!prev || score > prev.score) {
+        medScores.set(k, { name: clean, score });
+      }
+    };
+
     const pool = [...CLINICAL_DIAGNOSIS_GUIDELINES, ...buildRecordedDiagnosesFromPatients()];
-    const seen = new Set();
-    const matches = [];
+    pool.forEach(raw => {
+      const g = normalizeGuidelineEntry(raw);
+      if (!g.suggested_medicines.length) return;
+      const dLow = String(g.diagnosis || '').toLowerCase();
+      const pLow = String(g.treatment_plan || '').toLowerCase();
+      const itemDept = getDepartmentDrugKey(g.department);
 
-    pool.forEach(item => {
-      const dLow = item.diagnosis.toLowerCase();
-      if (seen.has(dLow)) return;
-      const medStr = (item.medicine_name || '').toLowerCase();
-      const planStr = (item.treatment_plan || '').toLowerCase();
-      if (q && !dLow.includes(q) && !medStr.includes(q) && !planStr.includes(q)) return;
+      let score = 0;
+      if (diagLower && dLow && (dLow.includes(diagLower) || diagLower.includes(dLow))) {
+        score += 12;
+      }
+      if (treatLower && pLow && (pLow.includes(treatLower) || treatLower.includes(pLow))) {
+        score += 8;
+      }
+      tokens.forEach(tok => {
+        if (dLow.includes(tok)) score += 4;
+        if (pLow.includes(tok)) score += 2;
+      });
 
-      seen.add(dLow);
-      const itemKey = getDepartmentDrugKey(item.department);
-      let score = 10;
-      if (q && dLow.startsWith(q)) score -= 5;
-      else if (q && dLow.includes(q)) score -= 3;
-      if (itemKey === deptKey) score -= 4;
-      else if (itemKey === 'general') score -= 1;
-
-      matches.push({ score, item: normalizeGuidelineEntry(item) });
+      if (score > 0) {
+        if (itemDept === deptKey) score += 2;
+        g.suggested_medicines.forEach((m, idx) => addMed(m.name, score - idx * 0.2));
+      }
     });
 
-    matches.sort((a, b) => a.score - b.score || a.item.diagnosis.localeCompare(b.item.diagnosis));
-    return matches.map(m => m.item).slice(0, 14);
-  }
-
-  function renderDiagnosisSuggestions(list) {
-    if (!diagDrop) return;
-    activeDiagSuggestions = list || [];
-    highlightedDiagIdx = -1;
-
-    if (!activeDiagSuggestions.length) {
-      diagDrop.style.display = 'none';
-      diagDrop.innerHTML = '';
-      return;
-    }
-
-    diagDrop.innerHTML = `
-      <div style="padding:6px 10px; background:#f8fafc; border-bottom:1px solid #e2e8f0; font-size:0.68rem; font-weight:700; color:#64748b; text-transform:uppercase; letter-spacing:0.04em;">
-        Suggested Diagnoses (${activeDiagSuggestions.length})
-      </div>
-    ` + activeDiagSuggestions.map((g, i) => `
-      <div class="diag-suggestion-option" data-idx="${i}" style="padding:8px 12px; cursor:pointer; border-bottom:1px solid #f1f5f9; background:#ffffff; transition:background 0.14s ease;">
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-          <span style="font-weight:700; color:#0f172a; font-size:0.86rem;">${escapeHtml(g.diagnosis)}</span>
-          <span style="font-size:0.68rem; font-weight:700; color:#047857; background:#d1fae5; border:1px solid #a7f3d0; padding:1px 7px; border-radius:999px; white-space:nowrap;">${escapeHtml(formatDeptLabel(g.department))}</span>
-        </div>
-        ${g.treatment_plan ? `
-        <div style="font-size:0.75rem; color:#475569; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
-          <strong>Plan:</strong> ${escapeHtml(g.treatment_plan)}
-        </div>` : ''}
-        ${g.medicine_name ? `
-        <div style="font-size:0.74rem; color:#059669; margin-top:2px; display:flex; align-items:center; gap:6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
-          <span style="font-weight:700;">Rx:</span>
-          <span>${escapeHtml(g.medicine_name)}${g.dosage_instructions ? ' &bull; ' + escapeHtml(g.dosage_instructions) : ''}${g.default_quantity ? ' (' + escapeHtml(g.default_quantity) + ')' : ''}</span>
-        </div>` : ''}
-      </div>
-    `).join('');
-
-    diagDrop.style.display = 'block';
-
-    diagDrop.querySelectorAll('.diag-suggestion-option').forEach(el => {
-      el.addEventListener('mouseenter', () => {
-        highlightedDiagIdx = parseInt(el.getAttribute('data-idx'), 10);
-        updateDiagOptionHighlight();
-      });
-      el.addEventListener('mouseleave', () => {
-        el.style.background = '#ffffff';
-      });
-      el.addEventListener('mousedown', (e) => {
-        e.preventDefault();
-        const idx = parseInt(el.getAttribute('data-idx'), 10);
-        const selected = activeDiagSuggestions[idx];
-        if (selected) applyDiagnosisSuggestion(selected);
-      });
-    });
-  }
-
-  function updateDiagOptionHighlight() {
-    if (!diagDrop) return;
-    diagDrop.querySelectorAll('.diag-suggestion-option').forEach((el, idx) => {
-      el.style.background = idx === highlightedDiagIdx ? '#ecfdf5' : '#ffffff';
-    });
-  }
-
-  async function queryDiagnosisSuggestions(rawQuery) {
-    const dept = window.activeConcludePatientDept || window.STAFF_DEPT || '';
-    const localList = getLocalDiagnosisMatches(rawQuery, dept);
-    renderDiagnosisSuggestions(localList);
-
-    if (diagSpin) diagSpin.style.display = 'block';
-    try {
-      const res = await fetch(`/sdn/api/guidelines.php?query=${encodeURIComponent(rawQuery)}&department=${encodeURIComponent(dept)}`).then(r => r.json());
-      if (diagSpin) diagSpin.style.display = 'none';
-      const serverList = Array.isArray(res) ? res : (res.data || []);
-      if (!diagInput || diagInput.value.trim() !== rawQuery.trim()) return;
-
-      const mergedMap = new Map();
-      localList.forEach(item => mergedMap.set(item.diagnosis.toLowerCase().trim(), item));
-      serverList.forEach(srv => {
-        if (!srv || !srv.diagnosis) return;
-        const key = String(srv.diagnosis).toLowerCase().trim();
-        if (!mergedMap.has(key)) {
-          mergedMap.set(key, normalizeGuidelineEntry(srv));
+    // Also suggest formulary medicines directly mentioned in diagnosis or treatment plan
+    Object.entries(DOH_MEDICINES).forEach(([bucketKey, list]) => {
+      list.forEach(m => {
+        const mLow = m.name.toLowerCase();
+        const firstWord = mLow.split(/[\s(]+/)[0];
+        if ((firstWord.length >= 4 && combinedLower.includes(firstWord)) || tokens.some(tok => tok.length >= 4 && mLow.includes(tok))) {
+          addMed(m.name, bucketKey === deptKey ? 10 : 6);
         }
       });
-      renderDiagnosisSuggestions(Array.from(mergedMap.values()).slice(0, 15));
-    } catch (err) {
-      if (diagSpin) diagSpin.style.display = 'none';
-    }
+    });
+
+    return Array.from(medScores.values())
+      .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name))
+      .slice(0, 8)
+      .map(item => ({ name: item.name }));
   }
 
-  if (diagInput && diagDrop) {
-    diagInput.addEventListener('focus', () => {
-      queryDiagnosisSuggestions(diagInput.value.trim());
-    });
-
-    diagInput.addEventListener('input', (e) => {
-      const q = e.target.value.trim();
-      if (diagDebounceTimer) clearTimeout(diagDebounceTimer);
-      const dept = window.activeConcludePatientDept || window.STAFF_DEPT || '';
-      renderDiagnosisSuggestions(getLocalDiagnosisMatches(q, dept));
-      diagDebounceTimer = setTimeout(() => {
-        queryDiagnosisSuggestions(q);
-      }, 220);
-    });
-
-    diagInput.addEventListener('keydown', (e) => {
-      if (diagDrop.style.display === 'none' || !activeDiagSuggestions.length) return;
-      if (e.key === 'ArrowDown') {
-        e.preventDefault();
-        highlightedDiagIdx = (highlightedDiagIdx + 1) % activeDiagSuggestions.length;
-        updateDiagOptionHighlight();
-      } else if (e.key === 'ArrowUp') {
-        e.preventDefault();
-        highlightedDiagIdx = highlightedDiagIdx <= 0 ? activeDiagSuggestions.length - 1 : highlightedDiagIdx - 1;
-        updateDiagOptionHighlight();
-      } else if (e.key === 'Enter' && highlightedDiagIdx >= 0) {
-        e.preventDefault();
-        const selected = activeDiagSuggestions[highlightedDiagIdx];
-        if (selected) applyDiagnosisSuggestion(selected);
-      } else if (e.key === 'Escape') {
-        diagDrop.style.display = 'none';
-      }
-    });
-
-    document.addEventListener('click', (e) => {
-      if (!diagInput.contains(e.target) && !diagDrop.contains(e.target)) {
-        diagDrop.style.display = 'none';
-      }
-    });
+  function refreshSuggestedMedicines() {
+    const diagText = diagInput ? diagInput.value.trim() : '';
+    const treatText = treatInputEl ? treatInputEl.value.trim() : '';
+    const dept = window.activeConcludePatientDept || window.STAFF_DEPT || '';
+    activeSuggestedMedicines = getSuggestedMedicinesFromClinicalText(diagText, treatText, dept);
+    renderSuggestedMedChips(activeSuggestedMedicines);
   }
 
-  window.applyDiagnosisSuggestion = function (g) {
-    if (!g) return;
-    const normalized = normalizeGuidelineEntry(g);
-    const diagEl = document.getElementById('noteDiagnosis');
-    const treatInput = document.getElementById('noteTreatment');
-    const patientDept = window.activeConcludePatientDept || window.STAFF_DEPT || '';
+  function scheduleMedicineSuggestionRefresh() {
+    if (medSuggestTimer) clearTimeout(medSuggestTimer);
+    medSuggestTimer = setTimeout(refreshSuggestedMedicines, 180);
+  }
 
-    if (diagEl) diagEl.value = normalized.diagnosis;
-    if (treatInput) {
-      treatInput.value = normalized.treatment_plan || '';
+  if (diagInput) diagInput.addEventListener('input', scheduleMedicineSuggestionRefresh);
+  if (treatInputEl) treatInputEl.addEventListener('input', scheduleMedicineSuggestionRefresh);
+
+  window.toggleFollowUpRequired = function () {
+    const cb = document.getElementById('noteFollowUpRequired');
+    const dateEl = document.getElementById('noteFollowUpDate');
+    const notesEl = document.getElementById('noteFollowUpNotes');
+    const fieldsWrap = document.getElementById('noteFollowUpFields');
+    const badge = document.getElementById('noteFollowUpStatusBadge');
+    const stars = document.querySelectorAll('#clinicalNoteModal .followup-req-star');
+    const isReq = !!(cb && cb.checked);
+
+    if (dateEl) {
+      dateEl.disabled = !isReq;
+      dateEl.required = isReq;
     }
-
-    activeSuggestedMedicines = normalized.suggested_medicines || [];
-    populateMedicineDropdown(patientDept, activeSuggestedMedicines);
-
-    if (activeSuggestedMedicines.length) {
-      applySuggestedMedication(activeSuggestedMedicines[0]);
-    } else {
-      renderSuggestedMedChips([], '');
+    if (notesEl) {
+      notesEl.disabled = !isReq;
+      notesEl.required = isReq;
     }
-
-    if (diagDrop) {
-      diagDrop.style.display = 'none';
-      diagDrop.innerHTML = '';
+    if (fieldsWrap) fieldsWrap.style.opacity = isReq ? '1' : '0.55';
+    if (badge) {
+      badge.textContent = isReq ? '(Required — visible on patient portal)' : '(Optional — visible on patient portal)';
+      badge.style.color = isReq ? '#dc2626' : '#64748b';
     }
+    stars.forEach(s => { s.style.display = isReq ? 'inline' : 'none'; });
   };
-  window.applyCdssGuideline = window.applyDiagnosisSuggestion;
 
   // ── 10. Clinical Note & Complete Modal ──
   const noteModal = document.getElementById('clinicalNoteModal');
@@ -3726,6 +3463,8 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('notePrescription').value = '';
     if (document.getElementById('noteDosage')) document.getElementById('noteDosage').value = '';
     if (document.getElementById('noteQuantity')) document.getElementById('noteQuantity').value = '';
+
+    let hasExistingFollowUp = false;
     if (document.getElementById('noteFollowUpDate')) {
       const tomorrowLocal = new Date();
       tomorrowLocal.setDate(tomorrowLocal.getDate() + 1);
@@ -3734,8 +3473,16 @@ document.addEventListener('DOMContentLoaded', () => {
       fuEl.min = minFollowUp;
       const existingNext = String(patientObj?.next_visit_date || '').trim();
       fuEl.value = (existingNext && existingNext >= minFollowUp) ? existingNext : '';
+      if (fuEl.value) hasExistingFollowUp = true;
     }
-    if (document.getElementById('noteFollowUpNotes')) document.getElementById('noteFollowUpNotes').value = patientObj?.follow_up_notes || '';
+    if (document.getElementById('noteFollowUpNotes')) {
+      const existingNotes = String(patientObj?.follow_up_notes || '').trim();
+      document.getElementById('noteFollowUpNotes').value = existingNotes;
+      if (existingNotes) hasExistingFollowUp = true;
+    }
+    const fuReqCb = document.getElementById('noteFollowUpRequired');
+    if (fuReqCb) fuReqCb.checked = hasExistingFollowUp;
+    toggleFollowUpRequired();
 
     // Pre-fill recorded vitals if present
     let existingVitals = {};
@@ -3749,22 +3496,12 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     activeSuggestedMedicines = [];
-    renderSuggestedMedChips([], '');
-
-    if (diagDrop) {
-      diagDrop.style.display = 'none';
-      diagDrop.innerHTML = '';
-    }
-
-    populateMedicineDropdown(window.activeConcludePatientDept, []);
+    renderSuggestedMedChips([]);
+    populateMedicineDropdown(window.activeConcludePatientDept);
     noteModal.classList.add('open');
   };
 
   window.closeClinicalNoteModal = function () {
-    if (diagDrop) {
-      diagDrop.style.display = 'none';
-      diagDrop.innerHTML = '';
-    }
     noteModal.classList.remove('open');
   };
 
@@ -3777,12 +3514,12 @@ document.addEventListener('DOMContentLoaded', () => {
     const doseInput = document.getElementById('noteDosage');
     const qtyInput = document.getElementById('noteQuantity');
     const checkedMeds = getCheckedMedicines();
-    const selectedMed = getSelectedMedicineMeta();
-    const medicineName = checkedMeds.length ? checkedMeds[0].medicine_name : (selectedMed ? selectedMed.name : '');
+    const medicineName = checkedMeds.length ? checkedMeds[0].medicine_name : '';
     const dosage = doseInput ? doseInput.value.trim() : '';
     const quantity = qtyInput ? qtyInput.value.trim() : '';
-    const nextVisitDate = document.getElementById('noteFollowUpDate') ? document.getElementById('noteFollowUpDate').value.trim() : '';
-    const followUpNotes = document.getElementById('noteFollowUpNotes') ? document.getElementById('noteFollowUpNotes').value.trim() : '';
+    const followUpRequired = !!(document.getElementById('noteFollowUpRequired')?.checked);
+    const nextVisitDate = followUpRequired && document.getElementById('noteFollowUpDate') ? document.getElementById('noteFollowUpDate').value.trim() : '';
+    const followUpNotes = followUpRequired && document.getElementById('noteFollowUpNotes') ? document.getElementById('noteFollowUpNotes').value.trim() : '';
     const vitals = {
       bp: (document.getElementById('vitalBp')?.value || '').trim(),
       temp: (document.getElementById('vitalTemp')?.value || '').trim(),
@@ -3797,7 +3534,17 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    if (nextVisitDate) {
+    if (followUpRequired) {
+      if (!nextVisitDate) {
+        showToast('Please select a Next Follow-Up Date.', 3400, 'error');
+        document.getElementById('noteFollowUpDate')?.focus();
+        return;
+      }
+      if (!followUpNotes) {
+        showToast('Please enter Follow-Up Instructions.', 3400, 'error');
+        document.getElementById('noteFollowUpNotes')?.focus();
+        return;
+      }
       const nowCheck = new Date();
       const todayCheck = `${nowCheck.getFullYear()}-${String(nowCheck.getMonth() + 1).padStart(2, '0')}-${String(nowCheck.getDate()).padStart(2, '0')}`;
       if (!/^\d{4}-\d{2}-\d{2}$/.test(nextVisitDate) || nextVisitDate <= todayCheck) {
