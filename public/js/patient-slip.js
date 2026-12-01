@@ -87,8 +87,7 @@
 
   function canGenerateSlip(record, explicitType) {
     const r = record || {};
-    const slipType = resolveSlipType(r, explicitType);
-    if (slipType === 'rescheduled' && isMissedAppointment(r)) return false;
+    if (isMissedAppointment(r)) return false;
     const raw = String(r.status_raw || r.status || '').trim().toLowerCase();
     return [
       'approved',
@@ -642,7 +641,7 @@
   }
 
   function print(data) {
-    if (resolveSlipType(data, data && data.slipType) === 'rescheduled' && isMissedAppointment(data)) return;
+    if (isMissedAppointment(data)) return;
     const slipType = resolveSlipType(data, data && data.slipType);
     const meta = SLIP_META[slipType] || SLIP_META.appointment;
     const html = `<!doctype html>
@@ -734,7 +733,7 @@
   }
 
   async function download(data) {
-    if (resolveSlipType(data, data && data.slipType) === 'rescheduled' && isMissedAppointment(data)) return;
+    if (isMissedAppointment(data)) return;
     const n = normalizeData(data);
     const { slipType, meta } = n;
     const FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif';
@@ -1142,7 +1141,7 @@
   }
 
   function openModal(data) {
-    if (resolveSlipType(data, data && data.slipType) === 'rescheduled' && isMissedAppointment(data)) return;
+    if (isMissedAppointment(data)) return;
     activeData = data || {};
     const slipType = resolveSlipType(activeData, activeData.slipType);
     const meta = SLIP_META[slipType] || SLIP_META.appointment;

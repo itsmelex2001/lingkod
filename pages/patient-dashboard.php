@@ -5262,7 +5262,7 @@ $initials  = count($nameParts) >= 2
         });
       })();
     </script>
-      <script src="/sdn/public/js/patient-slip.js?v=20261130"></script>
+      <script src="/sdn/public/js/patient-slip.js?v=20261201"></script>
       <script src="/sdn/assets/js/dashboard-mobile.js?v=20261128"></script>
   </body>
 </html>
