@@ -37,9 +37,13 @@
         <!-- Search Bar -->
         <div class="sitemap-controls-inline">
           <input
-            type="text"
+            type="search"
             id="inline-search"
             placeholder="Search"
+            autocomplete="off"
+            data-no-retain="1"
+            readonly
+            onfocus="this.removeAttribute('readonly')"
             data-i18n-ph="map_search"
             class="sitemap-search-input-inline"
           />
@@ -133,9 +137,13 @@
             </div>
             <div class="shrink-0 flex items-center gap-2 pb-2">
               <input
-                type="text"
+                type="search"
                 id="modal-dest-search"
                 placeholder="Search buildings"
+                autocomplete="off"
+                data-no-retain="1"
+                readonly
+                onfocus="this.removeAttribute('readonly')"
                 data-i18n-ph="map_search"
                 class="min-w-0 flex-1 text-sm bg-gray-50 border border-gray-200 rounded-full px-3 py-1.5 text-gray-700 placeholder:text-gray-400 focus:outline-none focus:border-green-600"
               />

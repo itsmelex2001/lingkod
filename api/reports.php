@@ -379,6 +379,23 @@ if ($category !== '') {
         }
     }
 
+    $dateKey = $category === 'patients' ? 'registered_at' : ($category === 'doctors' ? null : 'date');
+    if ($dateKey !== null && ($from !== '' || $to !== '')) {
+        $rows = array_values(array_filter($rows, static function ($row) use ($dateKey, $from, $to) {
+            $raw = substr(trim((string)($row[$dateKey] ?? '')), 0, 10);
+            if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $raw)) {
+                return false;
+            }
+            if ($from !== '' && $raw < $from) {
+                return false;
+            }
+            if ($to !== '' && $raw > $to) {
+                return false;
+            }
+            return true;
+        }));
+    }
+
     if ($exportExcel) {
         if (ob_get_length()) ob_end_clean();
         $catTitle = ucfirst($category);

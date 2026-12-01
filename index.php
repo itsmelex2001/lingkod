@@ -176,5 +176,6 @@ $assetVer = static function (string $relPath): string {
         });
       });
     </script>
+    <script src="/sdn/public/js/search-no-retain.js?v=20261201"></script>
   </body>
 </html>

@@ -41,6 +41,11 @@ try {
     }
 } catch (Throwable $ignore) {}
 
+$bookingEnabled = true;
+if (function_exists('isBookingEnabled')) {
+    $bookingEnabled = isBookingEnabled($pdo ?? null);
+}
+
 $patientName  = $_SESSION['patient_name'] ?? 'Patient';
 $patientId    = $_SESSION['patient_id'] ?? '';
 $patientEmail = $_SESSION['patient_email'] ?? '';
@@ -690,6 +695,9 @@ $initials  = count($nameParts) >= 2
         flex-direction: column;
         gap: 6px;
         z-index: 1;
+        flex: 1 1 18rem;
+        min-width: 0;
+        max-width: 100%;
       }
       .hero-eyebrow {
         display: inline-flex;
@@ -705,21 +713,30 @@ $initials  = count($nameParts) >= 2
         font-size: 1.45rem;
         font-weight: 600;
         letter-spacing: -0.025em;
-        line-height: 1.2;
+        line-height: 1.25;
         color: #ffffff;
+        max-width: 100%;
+        text-wrap: balance;
+        overflow-wrap: anywhere;
       }
       .hero-banner p {
         font-size: 0.875rem;
-        line-height: 1.45;
+        line-height: 1.5;
         color: rgba(255, 255, 255, 0.9);
-        max-width: none;
+        max-width: min(62ch, 100%);
+        white-space: normal;
+        overflow-wrap: break-word;
       }
       .hero-actions {
         display: flex;
         align-items: center;
+        justify-content: flex-end;
         gap: 10px;
+        flex: 0 0 auto;
         flex-wrap: wrap;
+        margin-left: auto;
         z-index: 1;
+        max-width: 100%;
       }
       .btn-hero-white {
         display: inline-flex;
@@ -738,6 +755,8 @@ $initials  = count($nameParts) >= 2
         cursor: pointer;
         box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
         transition: background-color 0.16s ease;
+        flex-shrink: 0;
+        white-space: nowrap;
       }
       .btn-hero-white:hover {
         background: #f0fdf4;
@@ -762,9 +781,48 @@ $initials  = count($nameParts) >= 2
         text-decoration: none;
         border: 1px solid rgba(255, 255, 255, 0.35);
         transition: background-color 0.16s ease;
+        flex-shrink: 0;
+        white-space: nowrap;
       }
       .btn-hero-outline:hover {
         background: rgba(255, 255, 255, 0.24);
+      }
+      .btn-hero-white svg,
+      .btn-hero-outline svg {
+        flex-shrink: 0;
+      }
+      .hero-book-slot,
+      .appt-book-slot {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 6px;
+        min-width: 0;
+      }
+      .btn-hero-white.is-booking-off,
+      .btn-primary-action.is-booking-off {
+        opacity: 0.55;
+        cursor: not-allowed;
+        box-shadow: none;
+        font-family: inherit;
+      }
+      .booking-off-note {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        margin: 0;
+        font-size: 0.75rem;
+        font-weight: 700;
+        line-height: 1.35;
+        color: #fef3c7;
+      }
+      .booking-off-note svg {
+        flex-shrink: 0;
+      }
+      .view-header .booking-off-note {
+        color: #92400e;
+        justify-content: flex-end;
       }
 
       /* â”€â”€ 3 KPI Stat Cards â”€â”€ */
@@ -1203,6 +1261,73 @@ $initials  = count($nameParts) >= 2
         border-color: var(--brand-green);
         color: var(--brand-green);
         background: var(--brand-green-light);
+      }
+      .settings-avatar-preview {
+        width: 72px;
+        height: 72px;
+        border-radius: 50%;
+        background: #15803d;
+        color: #ffffff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 700;
+        font-size: 1.05rem;
+        overflow: hidden;
+        flex-shrink: 0;
+        border: 2px solid #bbf7d0;
+        padding: 0;
+        font-family: inherit;
+        appearance: none;
+        cursor: default;
+        line-height: 1;
+      }
+      .settings-avatar-preview.has-photo {
+        cursor: zoom-in;
+        background: #f8fafc;
+      }
+      .settings-avatar-preview.has-photo:hover {
+        border-color: #15803d;
+      }
+      .settings-avatar-preview:focus-visible,
+      .avatar-view-close:focus-visible {
+        outline: 2px solid #15803d;
+        outline-offset: 3px;
+      }
+      .settings-avatar-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 8px;
+        flex-wrap: wrap;
+      }
+      .settings-avatar-actions .btn-outline-sm {
+        min-height: 44px;
+        padding: 0 14px;
+      }
+      .avatar-view-dialog {
+        max-width: 440px;
+      }
+      .avatar-view-body {
+        display: flex;
+        justify-content: center;
+        background: #f8fafc;
+      }
+      .avatar-view-body img {
+        width: min(100%, 360px);
+        height: auto;
+        max-height: min(70vh, 480px);
+        object-fit: contain;
+        border-radius: 12px;
+        background: #ffffff;
+      }
+      .avatar-view-close {
+        min-width: 44px;
+        min-height: 44px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 10px;
       }
 
       /* ── Appointments Workspace (Clean, Minimal Clinical Table Layout) ── */
@@ -2555,25 +2680,21 @@ $initials  = count($nameParts) >= 2
         #view-dashboard .hero-banner {
           order: 1;
           padding: 1.45rem 1.75rem;
-          flex-wrap: nowrap;
+          flex-wrap: wrap;
+          align-items: center;
         }
         #view-dashboard .hero-banner-left {
+          flex: 1 1 18rem;
           min-width: 0;
+          max-width: 100%;
         }
-        #view-dashboard .hero-banner p {
-          max-width: none;
-          white-space: nowrap;
-        }
-        #view-dashboard .hero-actions {
-          flex-shrink: 0;
-        }
-      }
-      @media (min-width: 769px) and (max-width: 1180px) {
-        #view-dashboard .hero-banner {
-          flex-wrap: wrap;
-        }
+        #view-dashboard .hero-banner h1,
         #view-dashboard .hero-banner p {
           white-space: normal;
+        }
+        #view-dashboard .hero-actions {
+          flex: 0 0 auto;
+          margin-left: auto;
         }
       }
       @media (min-width: 769px) {
@@ -2793,7 +2914,7 @@ $initials  = count($nameParts) >= 2
         .metrics-row, .med-specs-grid, .settings-grid { grid-template-columns: 1fr; }
       }
     </style>
-      <link rel="stylesheet" href="/sdn/assets/css/dashboard-mobile.css?v=20261130" />
+      <link rel="stylesheet" href="/sdn/assets/css/dashboard-mobile.css?v=20261201c" />
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
   </head>
   <body>
@@ -2957,13 +3078,26 @@ $initials  = count($nameParts) >= 2
                 </button>
               </div>
               <div class="hero-actions">
-                <a href="/sdn/pages/patient-book-appointment.php" class="btn-hero-white">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-                  <span data-i18n="book_appointment">Book Appointment</span>
-                </a>
+                <div class="hero-book-slot">
+                  <?php if ($bookingEnabled): ?>
+                  <a href="/sdn/pages/patient-book-appointment.php" class="btn-hero-white">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                    <span data-i18n="book_appointment">Book Appointment</span>
+                  </a>
+                  <?php else: ?>
+                  <button type="button" class="btn-hero-white is-booking-off" disabled aria-disabled="true" aria-describedby="bookingOffHero">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                    <span data-i18n="book_appointment">Book Appointment</span>
+                  </button>
+                  <p class="booking-off-note" id="bookingOffHero" role="status">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+                    <span data-i18n="booking_off">New booking is not available</span>
+                  </p>
+                  <?php endif; ?>
+                </div>
                 <a href="/sdn/pages/schedules.php" class="btn-hero-outline">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-                  <span data-i18n="view_schedule">Doctor Schedules</span>
+                  <span data-i18n="view_schedule">Hospital Schedules</span>
                 </a>
               </div>
             </div>
@@ -3015,7 +3149,7 @@ $initials  = count($nameParts) >= 2
                       <div style="font-size:0.78rem; color:var(--text-secondary);">Follow-up schedules encoded by your clinic staff</div>
                     </div>
                   </div>
-                  <button type="button" class="section-link" onclick="switchView('appointments'); filterApptTab('past', document.getElementById('btnApptPast'));">
+                  <button type="button" class="section-link" onclick="switchView('appointments'); filterApptTab('completed', document.getElementById('btnApptPast'));">
                     <span>View history</span>
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
                   </button>
@@ -3076,10 +3210,23 @@ $initials  = count($nameParts) >= 2
                 <h1 data-i18n="appts_title">Appointments &amp; Visit History</h1>
                 <p data-i18n="appts_sub">Track your scheduled consultations, previous appointment dates, and completed clinical visits</p>
               </div>
-              <a href="/sdn/pages/patient-book-appointment.php" class="btn-primary-action">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-                <span data-i18n="book_appointment">Book New Appointment</span>
-              </a>
+              <div class="appt-book-slot">
+                <?php if ($bookingEnabled): ?>
+                <a href="/sdn/pages/patient-book-appointment.php" class="btn-primary-action">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                  <span data-i18n="book_appointment">Book New Appointment</span>
+                </a>
+                <?php else: ?>
+                <button type="button" class="btn-primary-action is-booking-off" disabled aria-disabled="true" aria-describedby="bookingOffAppts">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                  <span data-i18n="book_appointment">Book New Appointment</span>
+                </button>
+                <p class="booking-off-note" id="bookingOffAppts" role="status">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+                  <span data-i18n="booking_off">New booking is not available</span>
+                </p>
+                <?php endif; ?>
+              </div>
             </div>
 
             <div class="appt-workspace-card">
@@ -3087,7 +3234,8 @@ $initials  = count($nameParts) >= 2
                 <div class="appt-panel-head">
                   <div class="filter-pills-row" role="tablist" aria-label="Appointment categories">
                     <button type="button" role="tab" aria-selected="true" class="filter-pill active" id="btnApptUpcoming" onclick="filterApptTab('upcoming', this)">Upcoming (0)</button>
-                    <button type="button" role="tab" aria-selected="false" class="filter-pill" id="btnApptPast" onclick="filterApptTab('past', this)">Past / Completed (0)</button>
+                    <button type="button" role="tab" aria-selected="false" class="filter-pill" id="btnApptPast" onclick="filterApptTab('completed', this)">Completed (0)</button>
+                    <button type="button" role="tab" aria-selected="false" class="filter-pill" id="btnApptMissed" onclick="filterApptTab('missed', this)">Missed (0)</button>
                     <button type="button" role="tab" aria-selected="false" class="filter-pill" id="btnApptCancelled" onclick="filterApptTab('cancelled', this)">Cancelled (0)</button>
                   </div>
                   <span class="appt-count-meta" id="apptResultMeta">0 appointments</span>
@@ -3098,7 +3246,7 @@ $initials  = count($nameParts) >= 2
                     <label class="field-label" for="apptSearchInput">Search</label>
                     <div class="search-input-wrap">
                       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-                      <input type="text" id="apptSearchInput" placeholder="Department, name, or reference" oninput="paintAppointmentList()" />
+                      <input type="search" id="apptSearchInput" placeholder="Department, name, or reference" autocomplete="off" data-no-retain="1" readonly onfocus="this.removeAttribute('readonly')" oninput="paintAppointmentList()" />
                     </div>
                   </div>
                   <div class="appt-sort-field">
@@ -3183,14 +3331,15 @@ $initials  = count($nameParts) >= 2
             <div class="settings-card">
               <span class="settings-card-title" data-i18n="settings_profile">Patient Profile</span>
               <div style="display:flex; align-items:center; gap:16px; padding:12px 14px; background:#f9fafb; border:1px solid #e5e7eb; border-radius:10px; margin-bottom:16px;">
-                <div id="patientSettingsAvatarPreview" style="width:56px; height:56px; border-radius:50%; background:#15803d; color:#ffffff; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:1.05rem; overflow:hidden; flex-shrink:0;">
+                <button type="button" id="patientSettingsAvatarPreview" class="settings-avatar-preview" aria-label="No profile photo yet" aria-disabled="true" onclick="openPatientAvatarViewer()">
                   <?= htmlspecialchars($initials) ?>
-                </div>
+                </button>
                 <div style="flex:1; min-width:0;">
                   <div style="font-size:0.85rem; font-weight:600; color:#111827;">Profile Photo</div>
                   <div style="font-size:0.75rem; color:#6b7280; margin-top:2px;">PNG, JPG, or WEBP. Saved photos are kept at 500KB or less.</div>
-                  <div style="display:flex; align-items:center; gap:8px; margin-top:8px;">
+                  <div class="settings-avatar-actions">
                     <input type="file" id="patientSettingsAvatarInput" accept="image/png,image/jpeg,image/webp" hidden />
+                    <button type="button" class="btn-outline-sm" id="patientSettingsAvatarViewBtn" style="display:none;" onclick="openPatientAvatarViewer()">View photo</button>
                     <button type="button" class="btn-outline-sm" onclick="document.getElementById('patientSettingsAvatarInput').click()">Upload Photo</button>
                     <button type="button" class="btn-outline-sm" id="patientSettingsAvatarRemoveBtn" style="color:#b91c1c; display:none;" onclick="removePatientAvatar()">Remove</button>
                   </div>
@@ -3404,6 +3553,18 @@ $initials  = count($nameParts) >= 2
 
 
 
+    <div id="avatarViewModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="avatarViewTitle" onclick="if (event.target === this) closePatientAvatarViewer()">
+      <div class="modal-dialog avatar-view-dialog">
+        <div class="modal-top">
+          <h3 id="avatarViewTitle">Profile photo</h3>
+          <button type="button" class="btn-close-modal avatar-view-close" onclick="closePatientAvatarViewer()" aria-label="Close profile photo">&times;</button>
+        </div>
+        <div class="modal-body avatar-view-body">
+          <img id="avatarViewImage" alt="Profile photo of <?= htmlspecialchars($patientName) ?>" />
+        </div>
+      </div>
+    </div>
+
     <!-- â”€â”€ Change Password Modal â”€â”€ -->
     <div id="passwordModal" class="modal-backdrop">
       <div class="modal-dialog" style="max-width:440px;">
@@ -3465,7 +3626,9 @@ $initials  = count($nameParts) >= 2
       let apptSort = { key: 'schedule', dir: 'asc' };
       const apptSortDefaults = {
         upcoming: { key: 'schedule', dir: 'asc' },
+        completed: { key: 'schedule', dir: 'desc' },
         past: { key: 'schedule', dir: 'desc' },
+        missed: { key: 'schedule', dir: 'desc' },
         cancelled: { key: 'schedule', dir: 'desc' }
       };
       let rescheduleTarget = null;
@@ -3487,11 +3650,13 @@ $initials  = count($nameParts) >= 2
           upcoming_appts: "Upcoming Appointments",
           view_all: "View all",
           book_appointment: "Book Appointment",
-          view_schedule: "Doctor Schedules",
+          booking_off: "New booking is not available",
+          view_schedule: "Hospital Schedules",
           appts_title: "Appointments & Visit History",
           appts_sub: "Track your scheduled consultations, previous appointment dates, and completed clinical visits",
           tab_upcoming: "Upcoming",
-          tab_past: "Past / Completed",
+          tab_past: "Completed",
+          tab_missed: "Missed",
           tab_cancelled: "Cancelled",
           tab_rescheduled: "Rescheduled",
           settings_title: "Account Settings",
@@ -3529,11 +3694,13 @@ $initials  = count($nameParts) >= 2
           upcoming_appts: "Paparating na Appointment",
           view_all: "Tingnan lahat",
           book_appointment: "Magpa-appointment",
-          view_schedule: "Iskedyul ng Doktor",
+          booking_off: "Hindi available ang bagong booking",
+          view_schedule: "Iskedyul ng Ospital",
           appts_title: "Mga Appointment at Kasaysayan ng Pagbisita",
           appts_sub: "Subaybayan ang iyong mga nakatakdang konsultasyon at nakaraang mga pagbisita",
           tab_upcoming: "Paparating",
-          tab_past: "Nakalipas / Tapos Na",
+          tab_past: "Tapos Na",
+          tab_missed: "Hindi Nakarating",
           tab_cancelled: "Kinansela",
           tab_rescheduled: "Na-reschedule",
           settings_title: "Mga Setting ng Account",
@@ -3594,15 +3761,16 @@ $initials  = count($nameParts) >= 2
         if (heroEl) heroEl.textContent = `${getGreetingPrefix()}, ${name}`;
 
         if (portalData.stats) {
+          const lists = splitVisitLists();
           const up = portalData.stats.upcoming_count ?? (portalData.upcoming || []).length;
-          const past = portalData.stats.past_count ?? (portalData.past || []).length;
-          const canc = portalData.stats.cancelled_count ?? (portalData.cancelled || []).length;
           const btnUp = document.getElementById('btnApptUpcoming');
           const btnPast = document.getElementById('btnApptPast');
+          const btnMissed = document.getElementById('btnApptMissed');
           const btnCanc = document.getElementById('btnApptCancelled');
           if (btnUp) btnUp.textContent = `${t.tab_upcoming} (${up})`;
-          if (btnPast) btnPast.textContent = `${t.tab_past} (${past})`;
-          if (btnCanc) btnCanc.textContent = `${t.tab_cancelled} (${canc})`;
+          if (btnPast) btnPast.textContent = `${t.tab_past} (${lists.completed.length})`;
+          if (btnMissed) btnMissed.textContent = `${t.tab_missed} (${lists.missed.length})`;
+          if (btnCanc) btnCanc.textContent = `${t.tab_cancelled} (${lists.cancelled.length})`;
         }
       }
 
@@ -3702,8 +3870,9 @@ $initials  = count($nameParts) >= 2
         const upVal = document.getElementById('upcomingVisitsVal');
         if (upVal) upVal.textContent = upcoming.length;
 
+        const lists = splitVisitLists();
         const pastVal = document.getElementById('pastVisitsVal');
-        if (pastVal) pastVal.textContent = past.length;
+        if (pastVal) pastVal.textContent = lists.completed.length;
         const totalSub = document.getElementById('totalVisitsSubText');
         if (totalSub) totalSub.textContent = `${portalData.stats?.total_visits || (upcoming.length + past.length)} total bookings on file`;
 
@@ -4000,6 +4169,22 @@ $initials  = count($nameParts) >= 2
         resetApptDateFilter();
       }
 
+      function isMissedVisit(item) {
+        const status = String(item?.status || '').toLowerCase();
+        const raw = String(item?.status_raw || '').toLowerCase();
+        return status === 'missed' || raw === 'missed' || raw === 'no-show' || raw === 'no_show';
+      }
+
+      function splitVisitLists() {
+        const past = portalData.past || [];
+        const cancelledAll = portalData.cancelled || [];
+        return {
+          completed: past.filter(item => !isMissedVisit(item)),
+          missed: past.filter(isMissedVisit).concat(cancelledAll.filter(isMissedVisit)),
+          cancelled: cancelledAll.filter(item => !isMissedVisit(item))
+        };
+      }
+
       function paintAppointmentList() {
         const list = document.getElementById('fullApptsList');
         if (!list) return;
@@ -4016,10 +4201,13 @@ $initials  = count($nameParts) >= 2
           }
         }
 
+        const lists = splitVisitLists();
         const groups = {
           upcoming: portalData.upcoming || [],
-          past: portalData.past || [],
-          cancelled: portalData.cancelled || []
+          completed: lists.completed,
+          past: lists.completed,
+          missed: lists.missed,
+          cancelled: lists.cancelled
         };
         if (!groups[currentApptTab]) currentApptTab = 'upcoming';
         let rows = groups[currentApptTab] || [];
@@ -4066,21 +4254,34 @@ $initials  = count($nameParts) >= 2
                   <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
                 </div>
                 <div class="empty-state-title">No Matching Appointments</div>
-                <p class="empty-state-desc">No appointment records found for ${filterTerms} under the ${escapeHtml(currentApptTab)} category.</p>
+                <p class="empty-state-desc">No appointment records found for ${filterTerms} under the ${escapeHtml(({upcoming:'Upcoming',completed:'Completed',past:'Completed',missed:'Missed',cancelled:'Cancelled'})[currentApptTab] || currentApptTab)} category.</p>
                 <button type="button" class="btn-outline-sm" onclick="clearApptFilters()">Clear Filters</button>
               </div>
             </td></tr>`;
             return;
           }
 
-          if (currentApptTab === 'past') {
+          if (currentApptTab === 'completed' || currentApptTab === 'past') {
             list.innerHTML = `<tr class="visit-empty-row"><td colspan="3">
               <div class="empty-state-box">
                 <div class="empty-state-icon blue">
                   <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
                 </div>
-                <div class="empty-state-title">No Past Visits on Record</div>
-                <p class="empty-state-desc" style="margin-bottom:0;">Completed consultations and previous visit logs are kept here.</p>
+                <div class="empty-state-title">No Completed Visits</div>
+                <p class="empty-state-desc" style="margin-bottom:0;">Completed consultations are kept here.</p>
+              </div>
+            </td></tr>`;
+            return;
+          }
+
+          if (currentApptTab === 'missed') {
+            list.innerHTML = `<tr class="visit-empty-row"><td colspan="3">
+              <div class="empty-state-box">
+                <div class="empty-state-icon amber">
+                  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                </div>
+                <div class="empty-state-title">No Missed Appointments</div>
+                <p class="empty-state-desc" style="margin-bottom:0;">Appointments you did not attend are kept here.</p>
               </div>
             </td></tr>`;
             return;
@@ -4093,7 +4294,7 @@ $initials  = count($nameParts) >= 2
                   <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>
                 </div>
                 <div class="empty-state-title">No Cancelled Appointments</div>
-                <p class="empty-state-desc">You do not have any cancelled consultations or no-show appointments.</p>
+                <p class="empty-state-desc">You do not have any cancelled consultations.</p>
               </div>
             </td></tr>`;
             return;
@@ -4109,7 +4310,7 @@ $initials  = count($nameParts) >= 2
               <div class="empty-state-actions">
                 <a href="/sdn/pages/schedules.php" class="btn-outline-sm">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-                  <span>Doctor Schedules</span>
+                  <span data-i18n="view_schedule">Hospital Schedules</span>
                 </a>
               </div>
             </div>
@@ -4560,9 +4761,16 @@ $initials  = count($nameParts) >= 2
         const removeBtn = document.getElementById('patientSettingsAvatarRemoveBtn');
         const fallbackInitials = <?= json_encode($initials) ?>;
 
+        const viewBtn = document.getElementById('patientSettingsAvatarViewBtn');
+
         if (imgUrl) {
-          const imgHtml = `<img src="${escapeHtml(imgUrl)}" alt="Profile Photo" style="width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;" />`;
-          if (preview) preview.innerHTML = imgHtml;
+          const imgHtml = `<img src="${escapeHtml(imgUrl)}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;" />`;
+          if (preview) {
+            preview.innerHTML = imgHtml;
+            preview.classList.add('has-photo');
+            preview.setAttribute('aria-disabled', 'false');
+            preview.setAttribute('aria-label', 'View profile photo');
+          }
           if (qrAvatar) qrAvatar.innerHTML = imgHtml;
           if (topCircle) {
             topCircle.style.padding = '0';
@@ -4570,12 +4778,44 @@ $initials  = count($nameParts) >= 2
             topCircle.innerHTML = imgHtml;
           }
           if (removeBtn) removeBtn.style.display = 'inline-flex';
+          if (viewBtn) viewBtn.style.display = 'inline-flex';
         } else {
-          if (preview) preview.textContent = fallbackInitials;
+          if (preview) {
+            preview.textContent = fallbackInitials;
+            preview.classList.remove('has-photo');
+            preview.setAttribute('aria-disabled', 'true');
+            preview.setAttribute('aria-label', 'No profile photo yet');
+          }
           if (qrAvatar) qrAvatar.textContent = fallbackInitials;
           if (topCircle) topCircle.textContent = fallbackInitials;
           if (removeBtn) removeBtn.style.display = 'none';
+          if (viewBtn) viewBtn.style.display = 'none';
+          closePatientAvatarViewer();
         }
+      }
+
+      let avatarViewReturnFocus = null;
+      function openPatientAvatarViewer() {
+        if (!currentPatientAvatarUrl) return;
+        const modal = document.getElementById('avatarViewModal');
+        const img = document.getElementById('avatarViewImage');
+        if (!modal || !img) return;
+        img.src = currentPatientAvatarUrl;
+        avatarViewReturnFocus = document.activeElement;
+        modal.classList.add('active');
+        modal.querySelector('.avatar-view-close')?.focus();
+      }
+
+      function closePatientAvatarViewer() {
+        const modal = document.getElementById('avatarViewModal');
+        if (!modal || !modal.classList.contains('active')) return;
+        modal.classList.remove('active');
+        const img = document.getElementById('avatarViewImage');
+        if (img) img.removeAttribute('src');
+        if (avatarViewReturnFocus && typeof avatarViewReturnFocus.focus === 'function') {
+          avatarViewReturnFocus.focus();
+        }
+        avatarViewReturnFocus = null;
       }
 
       const PATIENT_AVATAR_MAX_BYTES = 500 * 1024;
@@ -5138,6 +5378,7 @@ $initials  = count($nameParts) >= 2
       }
 
       function filterApptTab(tab, btn) {
+        if (tab === 'past') tab = 'completed';
         currentApptTab = tab;
         apptSort = Object.assign({}, apptSortDefaults[tab] || apptSortDefaults.upcoming);
         syncApptSortUi();
@@ -5215,6 +5456,7 @@ $initials  = count($nameParts) >= 2
           closeRescheduleModal();
           closeCancelModal();
           closePasswordModal();
+          closePatientAvatarViewer();
           closeProfileDropdown();
           document.getElementById('notifDropdown')?.classList.remove('show');
         }
@@ -5264,6 +5506,7 @@ $initials  = count($nameParts) >= 2
     </script>
       <script src="/sdn/public/js/patient-slip.js?v=20261201"></script>
       <script src="/sdn/assets/js/dashboard-mobile.js?v=20261128"></script>
+      <script src="/sdn/public/js/search-no-retain.js?v=20261201"></script>
   </body>
 </html>
 

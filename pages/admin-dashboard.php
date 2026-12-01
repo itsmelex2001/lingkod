@@ -422,7 +422,7 @@ $csrfToken = $_SESSION['csrf_token'];
                     <div class="modern-table-controls">
                         <div class="modern-search-box">
                             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-                            <input type="search" id="docSearchInput" name="doc_search_q" placeholder="Search doctor, PRC, or specialization..." oninput="filterDoctorsTable()" autocomplete="new-password" data-lpignore="true" spellcheck="false">
+                            <input type="search" id="docSearchInput" placeholder="Search doctor, PRC, or specialization..." oninput="filterDoctorsTable()" autocomplete="off" data-no-retain="1" data-lpignore="true" spellcheck="false" readonly onfocus="this.removeAttribute('readonly')">
                         </div>
                         <select id="docStatusFilter" class="modern-select" onchange="filterDoctorsTable()" aria-label="Filter by status">
                             <option value="all">All Statuses</option>
@@ -500,7 +500,7 @@ $csrfToken = $_SESSION['csrf_token'];
             <div class="pmi-action-toolbar">
                 <div class="pmi-search-wrap">
                     <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-                    <input type="search" id="pmiSearchInput" name="pmi_search_q" class="form-control pmi-search-input" placeholder="Search name, Patient ID, or phone..." oninput="filterPMITable()" autocomplete="new-password" data-lpignore="true" spellcheck="false">
+                    <input type="search" id="pmiSearchInput" class="form-control pmi-search-input" placeholder="Search name, Patient ID, or phone..." oninput="filterPMITable()" autocomplete="off" data-no-retain="1" data-lpignore="true" spellcheck="false" readonly onfocus="this.removeAttribute('readonly')">
                 </div>
                 <div class="pmi-filters-wrap">
                     <div class="filter-item">
@@ -599,14 +599,14 @@ $csrfToken = $_SESSION['csrf_token'];
                 </nav>
 
                 <!-- Single-Row Flex Filter Bar -->
-                <form id="repGenForm" class="repgen-filter-bar" onsubmit="generateCategoryReport(event)">
+                <form id="repGenForm" class="repgen-filter-bar" autocomplete="off" onsubmit="generateCategoryReport(event)">
                     <div class="repgen-field">
                         <label for="repGenFrom">From</label>
-                        <input type="date" id="repGenFrom" onchange="generateCategoryReport()">
+                        <input type="date" id="repGenFrom" autocomplete="off" onchange="generateCategoryReport()">
                     </div>
                     <div class="repgen-field">
                         <label for="repGenTo">To</label>
-                        <input type="date" id="repGenTo" onchange="generateCategoryReport()">
+                        <input type="date" id="repGenTo" autocomplete="off" onchange="generateCategoryReport()">
                     </div>
                     <div class="repgen-field repgen-field-select">
                         <label for="repGenDept">Department (Optional)</label>
@@ -694,7 +694,7 @@ $csrfToken = $_SESSION['csrf_token'];
             <div class="rbac-action-toolbar pmi-action-toolbar" style="margin-bottom: 16px; flex-shrink: 0;">
                 <div class="pmi-search-wrap">
                     <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-                    <input type="search" id="auditSearchInput" name="audit_search_q" class="form-control pmi-search-input" placeholder="Search action, user, or details..." oninput="filterAndSortAuditTable()" autocomplete="new-password" data-lpignore="true" spellcheck="false">
+                    <input type="search" id="auditSearchInput" class="form-control pmi-search-input" placeholder="Search action, user, or details..." oninput="filterAndSortAuditTable()" autocomplete="off" data-no-retain="1" data-lpignore="true" spellcheck="false" readonly onfocus="this.removeAttribute('readonly')">
                 </div>
                 <div class="pmi-filters-wrap">
                     <div class="filter-item">
@@ -1039,7 +1039,8 @@ $csrfToken = $_SESSION['csrf_token'];
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="/sdn/public/js/patient-slip.js?v=20261201"></script>
-    <script src="/sdn/public/js/admin-portal.js?v=20261128"></script>
+    <script src="/sdn/public/js/admin-portal.js?v=20261201"></script>
+    <script src="/sdn/public/js/search-no-retain.js?v=20261201"></script>
     <script type="module" src="/sdn/dist/assets/main.js?v=20261130i"></script>
     <script>
       (function () {

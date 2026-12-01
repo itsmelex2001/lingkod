@@ -1353,6 +1353,10 @@ $isPatientLoggedIn = !empty($_SESSION['patient_logged_in']) && (!empty($_SESSION
               class="sched-search-input"
               placeholder="Search specialization or clinic"
               aria-label="Search specialization or clinic"
+              autocomplete="off"
+              data-no-retain="1"
+              readonly
+              onfocus="this.removeAttribute('readonly')"
             />
           </div>
         </div>
@@ -1970,5 +1974,6 @@ $isPatientLoggedIn = !empty($_SESSION['patient_logged_in']) && (!empty($_SESSION
         fetchApiSchedule();
       });
     </script>
+    <script src="/sdn/public/js/search-no-retain.js?v=20261201"></script>
   </body>
 </html>

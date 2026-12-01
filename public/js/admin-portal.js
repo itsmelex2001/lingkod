@@ -3916,17 +3916,39 @@ function selectReportCategory(tab) {
     generateCategoryReport();
 }
 
+function reportDateState(el) {
+    if (!el) return { value: '', incomplete: false };
+    return {
+        value: (el.value || '').trim(),
+        incomplete: Boolean(el.validity && el.validity.badInput)
+    };
+}
+
 async function generateCategoryReport(e, silent = false) {
     if (e && typeof e.preventDefault === 'function') e.preventDefault();
     initReportGenDates();
 
-    const fromVal = (document.getElementById('repGenFrom')?.value || '').trim();
-    const toVal = (document.getElementById('repGenTo')?.value || '').trim();
+    const fromEl = document.getElementById('repGenFrom');
+    const toEl = document.getElementById('repGenTo');
+    const fromState = reportDateState(fromEl);
+    const toState = reportDateState(toEl);
+    const fromVal = fromState.value;
+    const toVal = toState.value;
     const deptVal = (document.getElementById('repGenDept')?.value || '').trim();
     const genBtn = document.getElementById('btnGenerateReport');
     const refreshBtn = document.getElementById('btnRefreshReport');
     const today = getLocalIsoDate(0);
     const allowFuture = repGenActiveTab === 'appointments';
+
+    if (fromState.incomplete || toState.incomplete) {
+        if (!silent) {
+            setReportGenError('Enter the full From and To dates, including the year. A partial date is not applied.');
+            repGenRows = [];
+            repGenLastQuery = { category: repGenActiveTab, from: '', to: '', department: deptVal };
+            renderReportGenRows(false);
+        }
+        return;
+    }
 
     if (fromVal && toVal && fromVal > toVal) {
         if (!silent) setReportGenError('From date cannot be later than To date.');
@@ -3974,6 +3996,16 @@ async function generateCategoryReport(e, silent = false) {
             throw new Error(json.message || `Request failed (${res.status})`);
         }
         repGenRows = Array.isArray(json.data) ? json.data : [];
+        const dateKey = { patients: 'registered_at', doctors: '' }[repGenActiveTab] ?? 'date';
+        if (dateKey && (fromVal || toVal)) {
+            repGenRows = repGenRows.filter(row => {
+                const d = String(row[dateKey] ?? '').trim().slice(0, 10);
+                if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return false;
+                if (fromVal && d < fromVal) return false;
+                if (toVal && d > toVal) return false;
+                return true;
+            });
+        }
         repGenLastQuery = {
             category: json.category || repGenActiveTab,
             from: json.from ?? fromVal,

@@ -348,7 +348,7 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                             </div>
                         </div>
                         <div class="ov-quick-lookup-search" style="position:relative; display:flex; align-items:center; gap:8px; flex:0 1 360px; min-width:240px;">
-                            <input type="search" id="overviewQuickLookup" name="ov_quick_lookup" class="form-control-clean" placeholder="Enter patient name or ID..." autocomplete="new-password" data-lpignore="true" onkeydown="if(event.key==='Enter'){event.preventDefault();runOverviewPatientLookup();}" style="flex:1; min-width:0; height:38px;">
+                            <input type="search" id="overviewQuickLookup" class="form-control-clean" placeholder="Enter patient name or ID..." autocomplete="off" data-no-retain="1" data-lpignore="true" readonly onfocus="this.removeAttribute('readonly')" onkeydown="if(event.key==='Enter'){event.preventDefault();runOverviewPatientLookup();}" style="flex:1; min-width:0; height:38px;">
                             <button type="button" class="btn-clean outline" onclick="runOverviewPatientLookup()" style="height:38px; white-space:nowrap;">Find Patient</button>
                             <div id="overviewLookupResults" role="listbox" aria-label="Matching patient records" style="display:none; position:absolute; top:calc(100% + 6px); left:0; right:0; background:#ffffff; border:1px solid #cbd5e1; border-radius:10px; box-shadow:0 12px 28px rgba(15,23,42,0.14); z-index:40; max-height:280px; overflow-y:auto;"></div>
                         </div>
@@ -445,7 +445,7 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                             <div class="toolbar-right">
                                 <div class="search-input-box">
                                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-                                    <input type="search" id="consultSearchInput" name="consult_search_q" placeholder="Search patient name or ID..." aria-label="Search patient name or ID" autocomplete="new-password" data-lpignore="true" spellcheck="false">
+                                    <input type="search" id="consultSearchInput" placeholder="Search patient name or ID..." aria-label="Search patient name or ID" autocomplete="off" data-no-retain="1" data-lpignore="true" spellcheck="false" readonly onfocus="this.removeAttribute('readonly')">
                                 </div>
                                 <button type="button" class="btn-clean outline btn-icon-only" id="btnRefreshConsult" title="Refresh queue" aria-label="Refresh queue">
                                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
@@ -487,7 +487,7 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                             <div class="toolbar-left">
                                 <div class="search-input-box records-search-box">
                                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-                                    <input type="search" id="recordsSearchInput" name="records_search_q" placeholder="Search patient name, ID, physician, complaint..." aria-label="Search patient records" autocomplete="new-password" data-lpignore="true" spellcheck="false">
+                                    <input type="search" id="recordsSearchInput" placeholder="Search patient name, ID, physician, complaint..." aria-label="Search patient records" autocomplete="off" data-no-retain="1" data-lpignore="true" spellcheck="false" readonly onfocus="this.removeAttribute('readonly')">
                                 </div>
                             </div>
                             <div class="toolbar-right records-toolbar-actions">
@@ -545,7 +545,7 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                             <div class="modern-table-controls" style="width:100%;">
                                 <div class="modern-search-box">
                                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-                                    <input type="search" id="schedSearchInput" name="sched_search_q" placeholder="Search doctor or specialization..." autocomplete="new-password" data-lpignore="true" spellcheck="false">
+                                    <input type="search" id="schedSearchInput" placeholder="Search doctor or specialization..." autocomplete="off" data-no-retain="1" data-lpignore="true" spellcheck="false" readonly onfocus="this.removeAttribute('readonly')">
                                 </div>
                                 <select id="schedSpecFilter" class="modern-select" aria-label="Filter by specialization">
                                     <option value="all">All Specializations</option>
@@ -676,7 +676,7 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                                     <span>Stop Camera</span>
                                 </button>
                                 <div style="display:flex; align-items:center; gap:8px; margin-left:auto; flex-wrap:wrap;">
-                                    <input type="search" id="manualQrPatientId" class="form-control-clean" placeholder="Search patient name" aria-label="Search patient name" style="width:230px;">
+                                    <input type="search" id="manualQrPatientId" class="form-control-clean" placeholder="Search patient name" aria-label="Search patient name" autocomplete="off" data-no-retain="1" data-lpignore="true" readonly onfocus="this.removeAttribute('readonly')" style="width:230px;">
                                     <button type="button" class="btn-clean outline" id="btnManualQrLookup">Search</button>
                                 </div>
                             </div>
@@ -1145,5 +1145,6 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
     </script>
     <script src="/sdn/public/js/patient-slip.js?v=20261201"></script>
     <script src="/sdn/public/js/staff-dashboard-clean.js?v=20261130b"></script>
+    <script src="/sdn/public/js/search-no-retain.js?v=20261201"></script>
 </body>
 </html>
