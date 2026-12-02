@@ -33,11 +33,22 @@ if (!is_array($body)) {
     $body = $_POST;
 }
 
-// 1. Identify Patient
-$sessionPatientId = $_SESSION['patient_id'] ?? '';
-$sessionEmail     = $_SESSION['patient_email'] ?? '';
-$patientId        = trim($body['patient_id'] ?? $sessionPatientId);
-$email            = trim(strtolower($body['email'] ?? $sessionEmail));
+// 1. Identify Patient (require authenticated session; never allow unauthenticated ID/email spoofing)
+$isStaffOrAdmin   = !empty($_SESSION['user']) && in_array(strtolower((string)($_SESSION['role'] ?? '')), ['admin', 'superadmin', 'staff'], true);
+$isPatientSession = !empty($_SESSION['patient_logged_in']);
+if (!$isPatientSession && !$isStaffOrAdmin) {
+    http_response_code(401);
+    echo json_encode([
+        'success' => false,
+        'message' => 'Unauthorized. Please sign in to book an appointment.'
+    ]);
+    exit;
+}
+
+$sessionPatientId = trim((string)($_SESSION['patient_id'] ?? ''));
+$sessionEmail     = trim(strtolower((string)($_SESSION['patient_email'] ?? '')));
+$patientId        = $isStaffOrAdmin ? trim((string)($body['patient_id'] ?? $sessionPatientId)) : $sessionPatientId;
+$email            = $isStaffOrAdmin ? trim(strtolower((string)($body['email'] ?? $sessionEmail))) : $sessionEmail;
 
 if ($patientId === '' && $email === '') {
     http_response_code(401);

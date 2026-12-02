@@ -52,8 +52,8 @@ foreach ($jsFiles as $jsFile) {
     }
 }
 
-// 3. Dual-driver SQL guard check in api/ (skip db.php & session_handler.php which implement dual-driver wrappers)
-$mysqlOnlyPattern = '/\b(SHOW\s+COLUMNS|SHOW\s+TABLES|ON\s+DUPLICATE\s+KEY|INSERT\s+IGNORE|DATE_SUB\s*\(|CURDATE\s*\()\b/i';
+// 3. Dual-driver SQL & PgBouncer guard check in api/ (skip db.php & session_handler.php which implement dual-driver wrappers)
+$mysqlOnlyPattern = '/(\b(?:SHOW\s+COLUMNS|SHOW\s+TABLES|ON\s+DUPLICATE\s+KEY|INSERT\s+IGNORE|DATE_SUB\s*\(|CURDATE\s*\(|TIME_FORMAT\s*\()|(?<![A-Za-z0-9_])HOUR\s*\(|\bCAST\s*\([^)]+\bAS\s+CHAR\b|\bUPDATE\s+[`"\w]+\s+SET\b[\s\S]{0,400}?\bLIMIT\s+\d+)/i';
 $apiIt = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root . DIRECTORY_SEPARATOR . 'api'));
 foreach ($apiIt as $file) {
     if (!$file->isFile() || strtolower($file->getExtension()) !== 'php') continue;
@@ -62,6 +62,9 @@ foreach ($apiIt as $file) {
     $contents = file_get_contents($file->getPathname()) ?: '';
     if (preg_match($mysqlOnlyPattern, $contents) && !str_contains($contents, 'dbIsPgsql')) {
         $errors[] = "Unguarded MySQL-only SQL in {$rel} (wrap with dbIsPgsql() or use db.php helpers)";
+    }
+    if (str_contains($contents, '->lastInsertId(')) {
+        $errors[] = "Direct ->lastInsertId() in {$rel} breaks on PgBouncer transaction pooling (use dbInsertGetId())";
     }
 }
 

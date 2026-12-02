@@ -16,19 +16,14 @@ if (empty($_SESSION['patient_logged_in']) && !empty($_COOKIE['lingkod_patient_re
         tryAutoLoginPatientFromCookie($pdo);
     }
 }
-if (empty($_SESSION['patient_logged_in']) && empty($_SESSION['patient_id'])) {
-    if (isset($_GET['demo']) || !file_exists(__DIR__ . '/patient-login.php')) {
-        $_SESSION['patient_logged_in'] = true;
-        $_SESSION['patient_id'] = 'PT-2026-082';
-        $_SESSION['patient_name'] = 'Maria Santos';
-        $_SESSION['patient_email'] = 'maria.santos@gmail.com';
-    }
-}
-
 if (empty($_SESSION['patient_logged_in']) || (empty($_SESSION['patient_id']) && empty($_SESSION['patient_email']))) {
     header('Location: /sdn/pages/patient-login.php');
     exit;
 }
+if (empty($_SESSION['csrf_token'])) {
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+}
+$patientCsrfToken = $_SESSION['csrf_token'];
 try {
     if (!isset($pdo) && file_exists(__DIR__ . '/../api/config/db.php')) {
         require_once __DIR__ . '/../api/config/db.php';
@@ -61,6 +56,25 @@ $initials  = count($nameParts) >= 2
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <meta name="csrf-token" content="<?= htmlspecialchars($patientCsrfToken, ENT_QUOTES, 'UTF-8') ?>" />
+    <script>
+      (function () {
+        const token = document.querySelector('meta[name="csrf-token"]')?.content || '';
+        const origFetch = window.fetch.bind(window);
+        window.fetch = function (input, init) {
+          const opts = init ? Object.assign({}, init) : {};
+          const method = String(opts.method || 'GET').toUpperCase();
+          const url = typeof input === 'string' ? input : (input && input.url ? input.url : '');
+          const isSameOrigin = !/^https?:\/\//i.test(url) || url.startsWith(window.location.origin);
+          if (token && isSameOrigin && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
+            const headers = new Headers(opts.headers || {});
+            if (!headers.has('X-CSRF-Token')) headers.set('X-CSRF-Token', token);
+            opts.headers = headers;
+          }
+          return origFetch(input, opts);
+        };
+      })();
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Patient Portal | MMWGH LINGKOD</title>
   <link rel="icon" type="image/png" href="/sdn/public/assets/mmwgh_logo.png" />

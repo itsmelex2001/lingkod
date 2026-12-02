@@ -84,6 +84,9 @@ if ($method === 'GET' && $route === '/public/about-images') {
 
 // ── Admin-Only Guard ─────────────────────────────────────────────────────────
 requireRole('admin');
+if (in_array($method, ['POST', 'PUT', 'PATCH', 'DELETE'], true)) {
+    requireCsrfToken(getBody());
+}
 $actorId   = isset($_SESSION['user_id']) ? (int)$_SESSION['user_id'] : null;
 $actorName = sessionUser();
 
@@ -406,24 +409,23 @@ if ($method === 'POST' && $route === '/admin/faqs') {
     $maxStmt->execute([$clean['locale']]);
     $sortOrder = $clean['sort_order'] ?? ((int)$maxStmt->fetchColumn() + 1);
 
-    $stmt = $pdo->prepare(
+    $id = dbInsertGetId(
+        $pdo,
         "INSERT INTO chatbot_faqs (slug, locale, persona, question, answer_html, keywords_json, follow_ups_json, sort_order, is_active, updated_by)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        [
+            $clean['slug'],
+            $clean['locale'],
+            $clean['persona'],
+            $clean['question'],
+            $clean['answer_html'],
+            json_encode($clean['keywords']),
+            json_encode($clean['follow_ups']),
+            $sortOrder,
+            $clean['is_active'] ? 1 : 0,
+            $actorId,
+        ]
     );
-    $stmt->execute([
-        $clean['slug'],
-        $clean['locale'],
-        $clean['persona'],
-        $clean['question'],
-        $clean['answer_html'],
-        json_encode($clean['keywords']),
-        json_encode($clean['follow_ups']),
-        $sortOrder,
-        $clean['is_active'] ? 1 : 0,
-        $actorId,
-    ]);
-
-    $id = (int)$pdo->lastInsertId();
     safeAddLog($pdo, 'info', 'FAQ Entry Created', $actorName, "Created FAQ '{$clean['slug']}' ({$clean['locale']}).");
 
     $row = $pdo->query("SELECT * FROM chatbot_faqs WHERE id = {$id}")->fetch();

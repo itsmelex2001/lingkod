@@ -310,8 +310,9 @@ try {
         ]);
         $recordId = $existingId;
     } else {
-        $insertStmt = $pdo->prepare("
-            INSERT INTO patients (
+        $recordId = dbInsertGetId(
+            $pdo,
+            "INSERT INTO patients (
                 patient_id, full_name, first_name, last_name, middle_initial,
                 gender, birthdate, age, contact_number, guardian_name, guardian_contact_number,
                 email, address, with_companion, relationship_to_patient, username, password, is_verified,
@@ -321,32 +322,31 @@ try {
                 :gender, :birthdate, :age, :contact_number, :guardian_name, :guardian_contact_number,
                 :email, :address, :with_companion, :relationship_to_patient, :username, :password, 0,
                 :token, :token_expires_at, :otp_hash, :otp_expires_at, 0, 'registered', NOW(), NOW()
-            )
-        ");
-        $insertStmt->execute([
-            ':patient_id'              => $patientId,
-            ':full_name'               => $fullName,
-            ':first_name'              => $firstName,
-            ':last_name'               => $lastName,
-            ':middle_initial'          => $cleanMI,
-            ':gender'                  => $gender,
-            ':birthdate'               => $birthdate,
-            ':age'                     => $age,
-            ':contact_number'          => $contactNumber,
-            ':guardian_name'           => $cleanGuardianName,
-            ':guardian_contact_number' => $cleanGuardianContact,
-            ':email'                   => $email,
-            ':address'                 => $address,
-            ':with_companion'          => $withCompanion,
-            ':relationship_to_patient' => $relationshipToPatient ?: null,
-            ':username'                => $username,
-            ':password'                => $passwordHash,
-            ':token'                   => $token,
-            ':token_expires_at'        => $tokenExpiry,
-            ':otp_hash'                => $otpHash,
-            ':otp_expires_at'          => $otpExpiry
-        ]);
-        $recordId = $pdo->lastInsertId();
+            )",
+            [
+                ':patient_id'              => $patientId,
+                ':full_name'               => $fullName,
+                ':first_name'              => $firstName,
+                ':last_name'               => $lastName,
+                ':middle_initial'          => $cleanMI,
+                ':gender'                  => $gender,
+                ':birthdate'               => $birthdate,
+                ':age'                     => $age,
+                ':contact_number'          => $contactNumber,
+                ':guardian_name'           => $cleanGuardianName,
+                ':guardian_contact_number' => $cleanGuardianContact,
+                ':email'                   => $email,
+                ':address'                 => $address,
+                ':with_companion'          => $withCompanion,
+                ':relationship_to_patient' => $relationshipToPatient ?: null,
+                ':username'                => $username,
+                ':password'                => $passwordHash,
+                ':token'                   => $token,
+                ':token_expires_at'        => $tokenExpiry,
+                ':otp_hash'                => $otpHash,
+                ':otp_expires_at'          => $otpExpiry
+            ]
+        );
     }
 
     if (session_status() === PHP_SESSION_NONE) {

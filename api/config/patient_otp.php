@@ -169,9 +169,11 @@ function completePatientLogin(PDO $pdo, array $patient, bool $remember): void {
         $uStmt->execute([$patient['email'], $patient['id']]);
         $userId = $uStmt->fetchColumn() ?: null;
         if (!$userId) {
-            $insU = $pdo->prepare("INSERT INTO users (username, email, password, role, status, patient_id) VALUES (?, ?, ?, 'patient', 'active', ?)");
-            $insU->execute([$patient['username'] ?: $patient['patient_id'], $patient['email'], $patient['password'], $patient['id']]);
-            $userId = $pdo->lastInsertId();
+            $userId = dbInsertGetId(
+                $pdo,
+                "INSERT INTO users (username, email, password, role, status, patient_id) VALUES (?, ?, ?, 'patient', 'active', ?)",
+                [$patient['username'] ?: $patient['patient_id'], $patient['email'], $patient['password'], $patient['id']]
+            );
         }
         $pdo->prepare("UPDATE patients SET user_id = ? WHERE id = ? AND user_id IS NULL")->execute([$userId, $patient['id']]);
 

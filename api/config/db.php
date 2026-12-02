@@ -217,10 +217,35 @@ if (!function_exists('dbDriver')) {
         return $cache[$table] = (bool) $stmt->fetchColumn();
     }
 
+    function dbInsertGetId(PDO $pdo, string $sql, array $params = []): int
+    {
+        if ($pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'pgsql') {
+            $trimmed = rtrim($sql, " \t\n\r;");
+            if (!preg_match('/\bRETURNING\b/i', $trimmed)) {
+                $trimmed .= ' RETURNING id';
+            }
+            $stmt = $pdo->prepare($trimmed);
+            $stmt->execute($params);
+            return (int) $stmt->fetchColumn();
+        }
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute($params);
+        return (int) $pdo->lastInsertId();
+    }
+
     function dbNextPatientId(PDO $pdo): string
     {
         $year = date('Y');
-        $stmt = $pdo->prepare('SELECT patient_id FROM patients WHERE patient_id LIKE ?');
+        if ($pdo->inTransaction()) {
+            if (dbIsPgsql()) {
+                $pdo->query('SELECT pg_advisory_xact_lock(20260401)');
+                $stmt = $pdo->prepare('SELECT patient_id FROM patients WHERE patient_id LIKE ?');
+            } else {
+                $stmt = $pdo->prepare('SELECT patient_id FROM patients WHERE patient_id LIKE ? FOR UPDATE');
+            }
+        } else {
+            $stmt = $pdo->prepare('SELECT patient_id FROM patients WHERE patient_id LIKE ?');
+        }
         $stmt->execute(["PT-$year-%"]);
         $max = 0;
         foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $pid) {
@@ -504,26 +529,20 @@ if (!dbIsPgsql()) {
                 @$pdo->exec("ALTER TABLE `doctors` ADD COLUMN `profile_image` VARCHAR(255) NULL");
             }
             @$pdo->exec("ALTER TABLE `doctors` MODIFY COLUMN `status` VARCHAR(30) NOT NULL DEFAULT 'in'");
-        }
-    } catch (Throwable $ignore) {
-        // Continue gracefully
-    }
-}
 
-// Normalize legacy registered-only rows on local MySQL only (avoid per-request write scan on cloud Postgres)
-if (!dbIsPgsql()) {
-    try {
-        @$pdo->exec("
-            UPDATE patients
-            SET status = 'registered'
-            WHERE LOWER(TRIM(COALESCE(status, ''))) IN ('pending', 'for_approval', 'for_processing', 'for approval')
-              AND (appointment_date IS NULL OR appointment_date = '0000-00-00')
-              AND (department IS NULL OR TRIM(department) = '')
-              AND (chief_complaints IS NULL OR TRIM(chief_complaints) = '')
-              AND (consultation_nature IS NULL OR TRIM(consultation_nature) = '')
-              AND COALESCE(unscheduled_walkin, 0) = 0
-              AND COALESCE(inquiry_only, 0) = 0
-        ");
+            // Normalize legacy registered-only rows once during local MySQL boot migration
+            @$pdo->exec("
+                UPDATE patients
+                SET status = 'registered'
+                WHERE LOWER(TRIM(COALESCE(status, ''))) IN ('pending', 'for_approval', 'for_processing', 'for approval')
+                  AND (appointment_date IS NULL OR appointment_date = '0000-00-00')
+                  AND (department IS NULL OR TRIM(department) = '')
+                  AND (chief_complaints IS NULL OR TRIM(chief_complaints) = '')
+                  AND (consultation_nature IS NULL OR TRIM(consultation_nature) = '')
+                  AND COALESCE(unscheduled_walkin, 0) = 0
+                  AND COALESCE(inquiry_only, 0) = 0
+            ");
+        }
     } catch (Throwable $ignore) {
         // Continue gracefully
     }

@@ -468,8 +468,7 @@ try {
         ?, ?, ?
     )";
 
-    $stmt = $pdo->prepare($sql);
-    $stmt->execute([
+    $insertedPatientRowId = dbInsertGetId($pdo, $sql, [
         $newPatientId,
         $userId,
         $deptName,
@@ -509,8 +508,6 @@ try {
         $hrn,
         $deptName . ' Consultation'
     ]);
-
-    $insertedPatientRowId = (int)$pdo->lastInsertId();
     $prefix = $inquiryOnly ? 'INQ' : 'APT';
     $referenceNo = sprintf('%s-%s-%04d', $prefix, date('Y'), $insertedPatientRowId);
 

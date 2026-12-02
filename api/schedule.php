@@ -65,6 +65,7 @@ $role   = $_SESSION['role'] ?? 'public';
 if ($method === 'POST') {
     requireAuth();
     $b = getBody();
+    requireCsrfToken($b);
     $action = $b['action'] ?? '';
 
     // Staff or admin can update doctor status

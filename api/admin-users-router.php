@@ -31,6 +31,9 @@ $sessionRole = strtolower(trim((string)($_SESSION['role'] ?? '')));
 if (!in_array($sessionRole, ['admin', 'superadmin'], true)) {
     respondErr('Forbidden. System Administrator access required.', 403);
 }
+if (in_array($method, ['POST', 'PUT', 'PATCH', 'DELETE'], true)) {
+    requireCsrfToken(getBody());
+}
 $actorName = sessionUser();
 
 // ── Self-Healing Schema Helpers ──────────────────────────────────────────────
@@ -161,12 +164,12 @@ if ($method === 'POST' && $route === '/admin/users/staff') {
         exit;
     }
 
-    $hash = password_hash($password, PASSWORD_BCRYPT);
-    $ins  = $pdo->prepare(
-        "INSERT INTO users (full_name, username, password, role, department, status) VALUES (?, ?, ?, ?, ?, 'active')"
+    $hash  = password_hash($password, PASSWORD_BCRYPT);
+    $newId = dbInsertGetId(
+        $pdo,
+        "INSERT INTO users (full_name, username, password, role, department, status) VALUES (?, ?, ?, ?, ?, 'active')",
+        [$fullName, $username, $hash, $role, $department]
     );
-    $ins->execute([$fullName, $username, $hash, $role, $department]);
-    $newId = (int)$pdo->lastInsertId();
 
     writeUserAudit($pdo, $actorName, 'STAFF_CREATE', "Created {$role} account {$username} ({$department})");
 

@@ -29,6 +29,7 @@ if ($method === 'POST' || $method === 'DELETE') {
     if (!in_array(strtolower((string)($_SESSION['role'] ?? 'staff')), ['admin', 'superadmin'], true)) {
         respondErr('Access denied. Admin only.', 403);
     }
+    requireCsrfToken($method === 'POST' ? getBody() : null);
     $isAdmin = true;
     $actor = sessionUser();
 }
@@ -57,6 +58,10 @@ if ($method === 'GET') {
     
     // Admin: get all doctors with full details + today's live booking load
     if ($mode === 'manage') {
+        requireAuth();
+        if (!in_array(strtolower((string)($_SESSION['role'] ?? '')), ['admin', 'superadmin'], true)) {
+            respondErr('Access denied. Admin only.', 403);
+        }
         date_default_timezone_set('Asia/Manila');
         $today = date('Y-m-d');
         $stmt = $pdo->query(
@@ -241,12 +246,12 @@ if ($method === 'POST' && $isAdmin) {
             respondErr('Invalid department. Must be psychiatry, neurology, or general.');
         }
 
-        $stmt = $pdo->prepare(
+        $newDoctorId = dbInsertGetId(
+            $pdo,
             "INSERT INTO doctors (name, title, license_number, specialization, department, total_slots, status, schedule_date)
-             VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_DATE)"
+             VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_DATE)",
+            [$name, $title !== '' ? $title : null, $licenseNumber !== '' ? $licenseNumber : null, $specialization, $department, $totalSlots, $status]
         );
-        $stmt->execute([$name, $title !== '' ? $title : null, $licenseNumber !== '' ? $licenseNumber : null, $specialization, $department, $totalSlots, $status]);
-        $newDoctorId = $pdo->lastInsertId();
 
         $profileImageUrl = null;
         if (!empty($b['image_data']) && is_string($b['image_data'])) {

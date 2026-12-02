@@ -22,6 +22,10 @@ $method = $_SERVER['REQUEST_METHOD'];
 $actor  = sessionUser();
 $role   = $_SESSION['role'] ?? 'staff';
 
+if (in_array($method, ['POST', 'PUT', 'PATCH', 'DELETE'], true)) {
+    requireCsrfToken($method === 'POST' ? getBody() : null);
+}
+
 // ── GET: list staff ────────────────────────────────────────────────────────
 if ($method === 'GET') {
 
@@ -106,12 +110,12 @@ if ($method === 'POST') {
         $hashedPassword = password_hash($password, PASSWORD_DEFAULT);
 
         // Create staff account
-        $stmt = $pdo->prepare(
+        $newStaffId = dbInsertGetId(
+            $pdo,
             "INSERT INTO users (username, full_name, password, role, department) 
-             VALUES (?, ?, ?, 'staff', ?)"
+             VALUES (?, ?, ?, 'staff', ?)",
+            [$username, $fullName, $hashedPassword, $department]
         );
-        $stmt->execute([$username, $fullName, $hashedPassword, $department]);
-        $newStaffId = $pdo->lastInsertId();
 
         $profileImageUrl = null;
         if (!empty($b['image_data']) && is_string($b['image_data'])) {

@@ -151,6 +151,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $raw = file_get_contents('php://input');
     $body = json_decode($raw, true);
     if (!is_array($body)) $body = $_POST;
+    requireCsrfToken($body);
 
     $action = $body['action'] ?? '';
 

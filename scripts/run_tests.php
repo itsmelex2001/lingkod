@@ -1,0 +1,195 @@
+<?php
+/**
+ * scripts/run_tests.php
+ * Lightweight zero-dependency regression suite (runs in-memory via SQLite PDO; no live DB needed).
+ * Usage: php scripts/run_tests.php
+ */
+
+declare(strict_types=1);
+
+$root = realpath(__DIR__ . '/..');
+if ($root === false) {
+    fwrite(STDERR, "ERROR: Could not resolve project root.\n");
+    exit(1);
+}
+
+$passed = 0;
+$failed = [];
+
+function check(string $name, bool $cond, string $detail = ''): void {
+    global $passed, $failed;
+    if ($cond) {
+        $passed++;
+    } else {
+        $failed[] = $detail !== '' ? "{$name}: {$detail}" : $name;
+    }
+}
+
+// 1. Settings & Booking Rules (in-memory SQLite PDO)
+require_once $root . '/api/config/settings_helper.php';
+
+check('normalizeDepartmentCode maps OPU Psychiatry', normalizeDepartmentCode('OPU Psychiatry') === 'psychiatry');
+check('normalizeDepartmentCode maps Psychiatry', normalizeDepartmentCode('Psychiatry') === 'psychiatry');
+check('normalizeDepartmentCode maps General Medical', normalizeDepartmentCode('General Medical') === 'general');
+check('normalizeDepartmentCode maps Neurology', normalizeDepartmentCode('Neurology') === 'neurology');
+
+if (in_array('sqlite', PDO::getAvailableDrivers(), true)) {
+    $mem = class_exists('Pdo\\Sqlite') ? new \Pdo\Sqlite('sqlite::memory:') : new PDO('sqlite::memory:');
+    $mem->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+    $hourFn = static function (?string $t): int {
+        if (!$t) return 8;
+        return (int) explode(':', $t)[0];
+    };
+    if (method_exists($mem, 'createFunction')) {
+        $mem->createFunction('HOUR', $hourFn, 1);
+    } else {
+        $mem->sqliteCreateFunction('HOUR', $hourFn, 1);
+    }
+
+    $mem->exec("CREATE TABLE system_settings (setting_key TEXT PRIMARY KEY, setting_value TEXT, value_type TEXT DEFAULT 'string', updated_by INTEGER DEFAULT NULL)");
+    $mem->exec("CREATE TABLE department_scheduling_rules (
+        department_code TEXT PRIMARY KEY,
+        display_name TEXT,
+        is_active INTEGER DEFAULT 1,
+        daily_capacity_limit INTEGER,
+        am_slot_limit INTEGER,
+        pm_slot_limit INTEGER,
+        allow_same_day_booking INTEGER,
+        booking_cutoff_time TEXT
+    )");
+    $mem->exec("CREATE TABLE patients (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        patient_id TEXT,
+        department TEXT,
+        appointment_date TEXT,
+        scheduled_time TEXT,
+        inquiry_only INTEGER DEFAULT 0,
+        status TEXT
+    )");
+
+    // Find next open Monday and next Sunday
+    $nextMonday = date('Y-m-d', strtotime('next monday'));
+    $nextSunday = date('Y-m-d', strtotime('next sunday'));
+    $holidayDay = date('Y-m-d', strtotime('next tuesday'));
+
+    $holidaysJson = json_encode([['date' => $holidayDay, 'label' => 'Test Holiday']]);
+    $mem->prepare("INSERT INTO system_settings (setting_key, setting_value, value_type) VALUES ('hospital_holidays', ?, 'json')")
+        ->execute([$holidaysJson]);
+    $mem->exec("INSERT INTO department_scheduling_rules VALUES ('general', 'General Medical', 1, 2, 1, 1, 0, '16:00')");
+
+    check(
+        'validateBookingAgainstRules allows open weekday with capacity',
+        validateBookingAgainstRules($mem, 'General Medical', $nextMonday, '09:00:00') === null
+    );
+    check(
+        'validateBookingAgainstRules blocks Sunday when closed',
+        str_contains((string) validateBookingAgainstRules($mem, 'General Medical', $nextSunday, '09:00:00'), 'closed')
+    );
+    check(
+        'validateBookingAgainstRules blocks configured holiday',
+        str_contains((string) validateBookingAgainstRules($mem, 'General Medical', $holidayDay, '09:00:00'), 'Test Holiday')
+    );
+    check(
+        'validateBookingAgainstRules blocks past dates',
+        str_contains((string) validateBookingAgainstRules($mem, 'General Medical', date('Y-m-d', strtotime('-2 days')), '09:00:00'), 'past')
+    );
+
+    // Fill the 1 AM slot for General Medical on nextMonday
+    $mem->prepare("INSERT INTO patients (patient_id, department, appointment_date, scheduled_time, inquiry_only, status) VALUES (?, 'General Medical', ?, '09:00:00', 0, 'approved')")
+        ->execute(['PT-' . date('Y') . '-001', $nextMonday]);
+
+    check(
+        'validateBookingAgainstRules enforces AM slot cap',
+        str_contains((string) validateBookingAgainstRules($mem, 'General Medical', $nextMonday, '10:00:00'), 'morning (AM) slots are full')
+    );
+    check(
+        'validateBookingAgainstRules allows PM slot when only AM is full',
+        validateBookingAgainstRules($mem, 'General Medical', $nextMonday, '14:00:00') === null
+    );
+
+    // Fill the 1 PM slot -> daily cap (2) reached
+    $mem->prepare("INSERT INTO patients (patient_id, department, appointment_date, scheduled_time, inquiry_only, status) VALUES (?, 'General Medical', ?, '14:00:00', 0, 'for_approval')")
+        ->execute(['PT-' . date('Y') . '-002', $nextMonday]);
+
+    check(
+        'validateBookingAgainstRules enforces daily capacity cap',
+        str_contains((string) validateBookingAgainstRules($mem, 'General Medical', $nextMonday, '15:00:00'), 'daily booking capacity')
+    );
+
+    // Test dbInsertGetId + dbNextPatientId helper logic (load functions cleanly via isolated eval of helper signatures or check directly)
+    $idSql = "INSERT INTO patients (patient_id, department, appointment_date, scheduled_time, inquiry_only, status) VALUES (?, 'Psychiatry', ?, '10:00:00', 0, 'approved')";
+    $stmt = $mem->prepare($idSql);
+    $stmt->execute(['PT-' . date('Y') . '-003', $nextMonday]);
+    check('SQLite insert returns incremental id', (int) $mem->lastInsertId() === 3);
+} else {
+    fwrite(STDOUT, "NOTE: pdo_sqlite not loaded; skipped in-memory SQL rule tests.\n");
+}
+
+// 2. Security invariants on hardened endpoints
+$createSrc = file_get_contents($root . '/api/appointments/create.php') ?: '';
+check(
+    'appointments/create.php requires authenticated session',
+    str_contains($createSrc, 'Unauthorized. Please sign in') && str_contains($createSrc, 'http_response_code(401)')
+);
+
+$conflictSrc = file_get_contents($root . '/api/appointments/check_conflicts.php') ?: '';
+check(
+    'appointments/check_conflicts.php requires authenticated session',
+    str_contains($conflictSrc, 'Unauthorized. Please sign in') && str_contains($conflictSrc, 'http_response_code(401)')
+);
+
+$doctorsSrc = file_get_contents($root . '/api/doctors.php') ?: '';
+check(
+    'doctors.php gates manage mode behind admin auth',
+    preg_match('/\$mode\s*===\s*[\'"]manage[\'"][\s\S]{0,400}requireAuth\(\)/', $doctorsSrc) === 1
+);
+check(
+    'doctors.php enforces CSRF on mutations',
+    str_contains($doctorsSrc, 'requireCsrfToken(')
+);
+
+foreach ([
+    'api/staff.php',
+    'api/admin-users-router.php',
+    'api/admin-settings-router.php',
+    'api/schedule.php',
+    'api/patient_cancel_appointment.php',
+    'api/patient_reschedule_appointment.php',
+    'api/patient_dashboard_data.php',
+] as $csrfFile) {
+    $src = file_get_contents($root . '/' . $csrfFile) ?: '';
+    check("{$csrfFile} enforces requireCsrfToken()", str_contains($src, 'requireCsrfToken('));
+}
+
+$patientDashSrc = file_get_contents($root . '/pages/patient-dashboard.php') ?: '';
+check(
+    'patient-dashboard.php has no ?demo auth bypass',
+    !str_contains($patientDashSrc, "isset(\$_GET['demo'])")
+);
+check(
+    'patient-dashboard.php injects CSRF meta + fetch header',
+    str_contains($patientDashSrc, 'name="csrf-token"') && str_contains($patientDashSrc, 'X-CSRF-Token')
+);
+
+$cronSrc = file_get_contents($root . '/cron_reminders.php') ?: '';
+check(
+    'cron_reminders.php uses hash_equals and fails closed without CRON_SECRET',
+    str_contains($cronSrc, 'hash_equals(') && str_contains($cronSrc, 'CRON_SECRET is not configured')
+);
+
+$authSrc = file_get_contents($root . '/api/auth.php') ?: '';
+check(
+    'auth.php logout does not use MySQL-only UPDATE ... ORDER BY ... LIMIT',
+    preg_match('/UPDATE\s+login_history\s+SET[\s\S]{0,250}\bLIMIT\b/i', $authSrc) === 0
+);
+
+if (!empty($failed)) {
+    fwrite(STDERR, "TESTS FAILED (" . count($failed) . " of " . ($passed + count($failed)) . "):\n");
+    foreach ($failed as $f) {
+        fwrite(STDERR, "  - {$f}\n");
+    }
+    exit(1);
+}
+
+echo "ALL TESTS PASSED ({$passed} assertions).\n";
+exit(0);

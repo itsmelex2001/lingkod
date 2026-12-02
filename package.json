@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "verify": "npm run build && php scripts/check_portability.php"
+    "verify": "npm run build && php scripts/check_portability.php && php scripts/run_tests.php"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.1.2",

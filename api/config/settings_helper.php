@@ -309,10 +309,13 @@ function validateBookingAgainstRules(?PDO $pdo, string $rawDept, string $appoint
         $placeholders = implode(',', array_fill(0, count($deptLike), '?'));
 
         try {
+            $hourExpr = (function_exists('dbIsPgsql') && dbIsPgsql())
+                ? "EXTRACT(HOUR FROM COALESCE(scheduled_time, TIME '08:00:00'))"
+                : "HOUR(COALESCE(scheduled_time, '08:00:00'))";
             $sql = "SELECT
                         COUNT(*) AS total_cnt,
-                        SUM(CASE WHEN HOUR(COALESCE(scheduled_time, '08:00:00')) < 12 THEN 1 ELSE 0 END) AS am_cnt,
-                        SUM(CASE WHEN HOUR(COALESCE(scheduled_time, '08:00:00')) >= 12 THEN 1 ELSE 0 END) AS pm_cnt
+                        SUM(CASE WHEN {$hourExpr} < 12 THEN 1 ELSE 0 END) AS am_cnt,
+                        SUM(CASE WHEN {$hourExpr} >= 12 THEN 1 ELSE 0 END) AS pm_cnt
                     FROM patients
                     WHERE appointment_date = ?
                       AND COALESCE(inquiry_only, 0) = 0
@@ -338,8 +341,8 @@ function validateBookingAgainstRules(?PDO $pdo, string $rawDept, string $appoint
             if (!$isAm && $pmCap !== null && (int)$counts['pm_cnt'] >= $pmCap) {
                 return "{$rule['display_name']} afternoon (PM) slots are full ({$pmCap}) for {$appointmentDate}. Try a morning slot or another date.";
             }
-        } catch (Throwable $ignore) {
-            // Do not block booking if legacy column differs
+        } catch (Throwable $e) {
+            error_log('[validateBookingAgainstRules] capacity check failed: ' . $e->getMessage());
         }
     }
 

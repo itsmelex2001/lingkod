@@ -120,6 +120,14 @@ function verifyCsrfToken(?string $token): bool {
     return hash_equals($_SESSION['csrf_token'], $token);
 }
 
+/** Abort with 403 if CSRF token header/body is missing or invalid. */
+function requireCsrfToken(?array $body = null): void {
+    $token = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? ($body['csrf_token'] ?? null);
+    if (!$token || !verifyCsrfToken((string)$token)) {
+        respondErr('Security check failed: Missing or invalid CSRF token. Please refresh the page.', 403);
+    }
+}
+
 /** Sanitize general string input to prevent XSS. */
 function sanitizeInput(?string $value): string {
     if ($value === null) return '';

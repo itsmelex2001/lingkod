@@ -85,10 +85,11 @@ if ($method === 'POST') {
 
     $patient = $assertPatientDepartmentAccess($pdo, $patientId);
 
-    $ins = $pdo->prepare(
-        "INSERT INTO progress_notes (patient_id, note, noted_by) VALUES (?, ?, ?)"
+    $noteId = dbInsertGetId(
+        $pdo,
+        "INSERT INTO progress_notes (patient_id, note, noted_by) VALUES (?, ?, ?)",
+        [$patientId, $note, $notedBy]
     );
-    $ins->execute([$patientId, $note, $notedBy]);
 
     addLog($pdo, 'info', 'Progress Note Added', $notedBy,
            "Note added for patient $patientId ({$patient['full_name']}).");
@@ -96,7 +97,7 @@ if ($method === 'POST') {
     respondOk([
         'message' => 'Note added successfully.',
         'data'    => [
-            'id'         => $pdo->lastInsertId(),
+            'id'         => $noteId,
             'patient_id' => $patientId,
             'note'       => $note,
             'noted_by'   => $notedBy,

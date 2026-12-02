@@ -12,7 +12,7 @@ declare(strict_types=1);
  *
  * USAGE:
  *   CLI: php c:\xampp1\htdocs\sdn\cron_reminders.php
- *   Web: http://localhost/sdn/cron_reminders.php?token=mmwgh_cron_secret_2026
+ *   Web: Authorization: Bearer <CRON_SECRET> (or ?token=<CRON_SECRET>)
  */
 
 date_default_timezone_set('Asia/Manila');
@@ -21,19 +21,32 @@ $isCli = (php_sapi_name() === 'cli');
 
 if (!$isCli) {
     header('Content-Type: application/json; charset=UTF-8');
-    $secret = getenv('CRON_SECRET') ?: ($_ENV['CRON_SECRET'] ?? 'mmwgh_cron_secret_2026');
-    $token  = $_GET['token'] ?? '';
-    $authHeader = $_SERVER['HTTP_AUTHORIZATION'] ?? '';
+    $secret      = trim((string) (getenv('CRON_SECRET') ?: ($_ENV['CRON_SECRET'] ?? '')));
+    $token       = (string) ($_GET['token'] ?? '');
+    $authHeader  = (string) ($_SERVER['HTTP_AUTHORIZATION'] ?? '');
     $bearerToken = (stripos($authHeader, 'Bearer ') === 0) ? trim(substr($authHeader, 7)) : '';
-    $ip     = $_SERVER['REMOTE_ADDR'] ?? '';
-    $isLocal = in_array($ip, ['127.0.0.1', '::1', 'localhost'], true);
+    $ip          = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
+    $isLocal     = in_array($ip, ['127.0.0.1', '::1', 'localhost'], true);
 
-    if (!$isLocal && $token !== $secret && $bearerToken !== $secret) {
-        http_response_code(403);
-        echo json_encode(['success' => false, 'message' => 'Forbidden: Invalid cron secret token.']);
-        exit;
+    if (!$isLocal) {
+        if ($secret === '' || str_contains($secret, '<') || $secret === 'mmwgh_cron_secret_2026') {
+            http_response_code(500);
+            echo json_encode(['success' => false, 'message' => 'CRON_SECRET is not configured on the server.']);
+            exit;
+        }
+        $validToken = ($token !== '' && hash_equals($secret, $token))
+            || ($bearerToken !== '' && hash_equals($secret, $bearerToken));
+        if (!$validToken) {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'message' => 'Forbidden: Invalid cron secret token.']);
+            exit;
+        }
     }
 }
+
+$isVercel   = (getenv('VERCEL') === '1' || isset($_ENV['VERCEL']));
+$batchLimit = $isVercel ? 8 : 200; // shortcut: cap per-run sends on Vercel's 10s maxDuration, upgrade to a queue if daily volume exceeds 8
+$deadline   = $isVercel ? (microtime(true) + 7.5) : null;
 
 require_once __DIR__ . '/api/config/db.php';
 require_once __DIR__ . '/api/services/EmailService.php';
@@ -63,13 +76,13 @@ try {
     $tomorrowDate = date('Y-m-d', strtotime('+1 day'));
     $stmt1 = $pdo->prepare("
         SELECT id, patient_id, full_name, email, contact_number,
-               appointment_date, scheduled_time
+               appointment_date, scheduled_time, consultation_mode
         FROM patients
         WHERE status = 'approved'
           AND appointment_date = ?
           AND {$col1Day} = 0
         ORDER BY scheduled_time ASC
-        LIMIT 200
+        LIMIT {$batchLimit}
     ");
     $stmt1->execute([$tomorrowDate]);
     $tomorrowRows = $stmt1->fetchAll(PDO::FETCH_ASSOC);
@@ -89,11 +102,16 @@ try {
     ");
 
     foreach ($tomorrowRows as $row) {
-        $dateFormatted = date('M j, Y', strtotime($row['appointment_date']));
-        $timeFormatted = !empty($row['scheduled_time']) 
-            ? date('g:i A', strtotime($row['scheduled_time'])) 
+        if ($deadline !== null && microtime(true) >= $deadline) {
+            $output['errors'][] = 'Stopped early before serverless timeout (Scenario 1).';
+            break;
+        }
+        $dateFormatted    = date('M j, Y', strtotime($row['appointment_date']));
+        $timeFormatted    = !empty($row['scheduled_time'])
+            ? date('g:i A', strtotime($row['scheduled_time']))
             : '8:00 AM';
-        $refId         = $row['patient_id'];
+        $refId            = $row['patient_id'];
+        $consultationMode = trim((string) ($row['consultation_mode'] ?? '')) ?: 'Face-to-Face';
 
         $emailOk = false;
         $smsOk   = false;
@@ -107,7 +125,8 @@ try {
                     $dateFormatted,
                     $timeFormatted,
                     $refId,
-                    '1day'
+                    '1day',
+                    $consultationMode
                 );
                 if ($emailOk) $output['scenario_1_day_before']['emails_sent']++;
             } catch (\Throwable $e) {
@@ -123,7 +142,8 @@ try {
                     $row['contact_number'],
                     $dateFormatted,
                     $timeFormatted,
-                    $refId
+                    $refId,
+                    $consultationMode
                 );
                 if ($smsOk) $output['scenario_1_day_before']['sms_sent']++;
             } catch (\Throwable $e) {
@@ -155,19 +175,34 @@ try {
     $todayDate  = date('Y-m-d');
     $nowTime    = date('H:i:s');
     $windowTime = date('H:i:s', strtotime('+2 hours 15 minutes'));
-    $stmt2 = $pdo->prepare("
-        SELECT id, patient_id, full_name, email, contact_number,
-               appointment_date, scheduled_time
-        FROM patients
-        WHERE status = 'approved'
-          AND appointment_date = ?
-          AND day_of_reminder_sent = 0
-          AND scheduled_time IS NOT NULL
-          AND scheduled_time BETWEEN ? AND ?
-        ORDER BY scheduled_time ASC
-        LIMIT 200
-    ");
-    $stmt2->execute([$todayDate, $nowTime, $windowTime]);
+    if ($isVercel) {
+        // Vercel runs once daily (08:00 Manila), so cover all remaining today's visits (morning + afternoon).
+        $stmt2 = $pdo->prepare("
+            SELECT id, patient_id, full_name, email, contact_number,
+                   appointment_date, scheduled_time, consultation_mode
+            FROM patients
+            WHERE status = 'approved'
+              AND appointment_date = ?
+              AND day_of_reminder_sent = 0
+            ORDER BY scheduled_time ASC
+            LIMIT {$batchLimit}
+        ");
+        $stmt2->execute([$todayDate]);
+    } else {
+        $stmt2 = $pdo->prepare("
+            SELECT id, patient_id, full_name, email, contact_number,
+                   appointment_date, scheduled_time, consultation_mode
+            FROM patients
+            WHERE status = 'approved'
+              AND appointment_date = ?
+              AND day_of_reminder_sent = 0
+              AND scheduled_time IS NOT NULL
+              AND scheduled_time BETWEEN ? AND ?
+            ORDER BY scheduled_time ASC
+            LIMIT {$batchLimit}
+        ");
+        $stmt2->execute([$todayDate, $nowTime, $windowTime]);
+    }
     $dayOfRows = $stmt2->fetchAll(PDO::FETCH_ASSOC);
 
     $output['scenario_2_day_of']['found'] = count($dayOfRows);
@@ -185,11 +220,16 @@ try {
     ");
 
     foreach ($dayOfRows as $row) {
-        $dateFormatted = date('M j, Y', strtotime($row['appointment_date']));
-        $timeFormatted = !empty($row['scheduled_time']) 
-            ? date('g:i A', strtotime($row['scheduled_time'])) 
+        if ($deadline !== null && microtime(true) >= $deadline) {
+            $output['errors'][] = 'Stopped early before serverless timeout (Scenario 2).';
+            break;
+        }
+        $dateFormatted    = date('M j, Y', strtotime($row['appointment_date']));
+        $timeFormatted    = !empty($row['scheduled_time'])
+            ? date('g:i A', strtotime($row['scheduled_time']))
             : '8:00 AM';
-        $refId         = $row['patient_id'];
+        $refId            = $row['patient_id'];
+        $consultationMode = trim((string) ($row['consultation_mode'] ?? '')) ?: 'Face-to-Face';
 
         $emailOk = false;
         $smsOk   = false;
@@ -203,7 +243,8 @@ try {
                     $dateFormatted,
                     $timeFormatted,
                     $refId,
-                    'dayof'
+                    'dayof',
+                    $consultationMode
                 );
                 if ($emailOk) $output['scenario_2_day_of']['emails_sent']++;
             } catch (\Throwable $e) {
@@ -218,7 +259,8 @@ try {
                 $smsOk = SmsService::sendDayOfReminderSms(
                     $row['contact_number'],
                     $timeFormatted,
-                    $refId
+                    $refId,
+                    $consultationMode
                 );
                 if ($smsOk) $output['scenario_2_day_of']['sms_sent']++;
             } catch (\Throwable $e) {

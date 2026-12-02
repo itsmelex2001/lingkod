@@ -20,10 +20,18 @@ if ($date === '' || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
     exit;
 }
 
-$sessionPatientId = $_SESSION['patient_id'] ?? '';
-$sessionEmail     = $_SESSION['patient_email'] ?? '';
-$patientId        = trim($_GET['patient_id'] ?? $sessionPatientId);
-$email            = trim($_GET['email'] ?? $sessionEmail);
+$isStaffOrAdmin   = !empty($_SESSION['user']) && in_array(strtolower((string)($_SESSION['role'] ?? '')), ['admin', 'superadmin', 'staff'], true);
+$isPatientSession = !empty($_SESSION['patient_logged_in']);
+if (!$isPatientSession && !$isStaffOrAdmin) {
+    http_response_code(401);
+    echo json_encode(['success' => false, 'message' => 'Unauthorized. Please sign in to check booking availability.']);
+    exit;
+}
+
+$sessionPatientId = trim((string)($_SESSION['patient_id'] ?? ''));
+$sessionEmail     = trim(strtolower((string)($_SESSION['patient_email'] ?? '')));
+$patientId        = $isStaffOrAdmin ? trim((string)($_GET['patient_id'] ?? $sessionPatientId)) : $sessionPatientId;
+$email            = $isStaffOrAdmin ? trim(strtolower((string)($_GET['email'] ?? $sessionEmail))) : $sessionEmail;
 
 if ($patientId === '' && $email === '') {
     echo json_encode([

@@ -280,9 +280,10 @@ if ($method === 'GET') {
         $id = trim($_GET['id']);
         $staffDeptBucket = $resolveStaffDeptBucket($pdo);
         try {
+            $idCast = dbIsPgsql() ? 'CAST(id AS TEXT)' : 'CAST(id AS CHAR)';
             $stmt = $pdo->prepare(
                 "SELECT * FROM patients
-                 WHERE patient_id = ? OR reference_no = ? OR CAST(id AS CHAR) = ?
+                 WHERE patient_id = ? OR reference_no = ? OR {$idCast} = ?
                  ORDER BY id DESC LIMIT 1"
             );
             $stmt->execute([$id, $id, $id]);

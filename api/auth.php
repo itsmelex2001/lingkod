@@ -38,13 +38,20 @@ if ($action === 'logout') {
     // Log logout to system_logs
     addLog($pdo, 'info', 'System Logout', $user, "$user logged out.");
     
-    // Update login_history to record logout
-    $stmt = $pdo->prepare(
-        "UPDATE login_history SET logout_time = NOW(), status = 'expired' 
-         WHERE username = ? AND logout_time IS NULL 
-         ORDER BY login_time DESC LIMIT 1"
-    );
-    $stmt->execute([$user]);
+    // Update login_history to record logout (cross-dialect: PostgreSQL forbids ORDER BY/LIMIT on UPDATE)
+    try {
+        $lastStmt = $pdo->prepare(
+            "SELECT id FROM login_history WHERE username = ? AND logout_time IS NULL ORDER BY login_time DESC LIMIT 1"
+        );
+        $lastStmt->execute([$user]);
+        $lastId = $lastStmt->fetchColumn();
+        if ($lastId) {
+            $pdo->prepare("UPDATE login_history SET logout_time = CURRENT_TIMESTAMP, status = 'expired' WHERE id = ?")
+                ->execute([$lastId]);
+        }
+    } catch (Throwable $e) {
+        error_log('[auth.php logout] login_history update failed: ' . $e->getMessage());
+    }
     
     // Destroy session completely
     session_unset();

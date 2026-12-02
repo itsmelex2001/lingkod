@@ -28,6 +28,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 }
 
 $body = json_decode(file_get_contents('php://input'), true) ?: [];
+requireCsrfToken($body);
 $recordId = (int)($body['id'] ?? 0);
 
 if ($recordId <= 0) {
