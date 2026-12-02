@@ -1,9 +1,10 @@
 <!-- Inline Location Section -->
 <section id="location-new" class="sitemap-section-inline" style="scroll-margin-top: 86px;" data-aos="fade-up" data-aos-duration="1200">
 
-  <!-- Load Leaflet -->
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <!-- Load Leaflet (deferred so external CDN never blocks initial render) -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" media="print" onload="this.media='all'" />
+  <noscript><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" /></noscript>
+  <script defer src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
 
   <div class="sitemap-container-inline">
     <!-- Top Centered SITE MAP Heading (Matching Image 1) -->

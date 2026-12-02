@@ -10,6 +10,7 @@ if (empty($_SESSION['user']) || $_SESSION['role'] !== 'staff') {
 }
 
 require_once __DIR__ . '/../api/config/db.php';
+require_once __DIR__ . '/../api/config/assets.php';
 
 $userFullName     = 'Medical Staff';
 $deptLabel        = !empty($_SESSION['department']) ? $_SESSION['department'] : 'Medical Staff';
@@ -93,8 +94,8 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/sdn/public/css/staff-dashboard-clean.css?v=20261130b">
-    <link rel="stylesheet" href="/sdn/public/css/enterprise-portal.css?v=20261128">
+    <link rel="stylesheet" href="<?= assetUrl('/sdn/public/css/staff-dashboard-clean.css') ?>">
+    <link rel="stylesheet" href="<?= assetUrl('/sdn/public/css/enterprise-portal.css') ?>">
     <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
 </head>
 <body>
@@ -1142,8 +1143,8 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
         window.STAFF_USER_ID = <?= json_encode($userId) ?>;
         window.STAFF_FIRST_NAME = <?= json_encode($firstName) ?>;
     </script>
-    <script src="/sdn/public/js/patient-slip.js?v=20261201"></script>
-    <script src="/sdn/public/js/staff-dashboard-clean.js?v=20261201a"></script>
-    <script src="/sdn/public/js/search-no-retain.js?v=20261201"></script>
+    <script src="<?= assetUrl('/sdn/public/js/patient-slip.js') ?>"></script>
+    <script src="<?= assetUrl('/sdn/public/js/staff-dashboard-clean.js') ?>"></script>
+    <script src="<?= assetUrl('/sdn/public/js/search-no-retain.js') ?>"></script>
 </body>
 </html>

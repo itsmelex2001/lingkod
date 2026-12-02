@@ -21,6 +21,16 @@ Options -Indexes
 
 <IfModule mod_rewrite.c>
     RewriteEngine On
+
+    # When deployed at webroot (/) on any Apache host, strip legacy /sdn/ prefix transparently
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^sdn/(.*)$ $1 [L,QSA]
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^sdn/?$ index.php [L,QSA]
+
+    RewriteRule ^api/cron-reminders/?$ cron_reminders.php [QSA,L]
     RewriteRule ^api/admin/(settings|faqs|system)(/.*)?$ api/admin-settings-router.php?route=/admin/$1$2 [QSA,L]
     RewriteRule ^api/admin/users(/.*)?$ api/admin-users-router.php?route=/admin/users$1 [QSA,L]
     RewriteRule ^api/public/chatbot-faqs$ api/admin-settings-router.php?route=/public/chatbot-faqs [QSA,L]

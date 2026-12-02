@@ -1,4 +1,4 @@
-<?php session_start(); ?>
+<?php session_start(); require_once __DIR__ . '/../api/config/assets.php'; ?>
 <!doctype html>
 <html lang="en" class="regis-page">
   <head>
@@ -7,12 +7,12 @@
     <title>OPU Psychiatry Registration | LINGKOD</title>
   <link rel="icon" type="image/png" href="/sdn/public/assets/mmwgh_logo.png" />
   <link rel="apple-touch-icon" href="/sdn/public/assets/mmwgh_logo.png" />
-    <link rel="stylesheet" href="/sdn/public/css/global.css?v=9" />
-    <link rel="stylesheet" href="/sdn/public/css/navigation.css?v=20261202" />
-    <link rel="stylesheet" href="/sdn/public/css/forms.css?v=20261128" />
-    <link rel="stylesheet" href="/sdn/public/css/modal-export.css?v=20261128" />
+    <link rel="stylesheet" href="<?= assetUrl('/sdn/public/css/global.css') ?>" />
+    <link rel="stylesheet" href="<?= assetUrl('/sdn/public/css/navigation.css') ?>" />
+    <link rel="stylesheet" href="<?= assetUrl('/sdn/public/css/forms.css') ?>" />
+    <link rel="stylesheet" href="<?= assetUrl('/sdn/public/css/modal-export.css') ?>" />
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
-    <link rel="stylesheet" href="/sdn/public/css/regis-psychiatry.css?v=20261128" />
+    <link rel="stylesheet" href="<?= assetUrl('/sdn/public/css/regis-psychiatry.css') ?>" />
   </head>
   <body>
     <?php require_once __DIR__ . '/privacy-consent-modal.php'; ?>

@@ -20,9 +20,10 @@ $assetVer = static function (string $relPath): string {
     <link rel="stylesheet" href="/sdn/public/css/global.css?v=<?= $assetVer('/public/css/global.css') ?>" />
     <link rel="stylesheet" href="/sdn/public/css/navigation.css?v=<?= $assetVer('/public/css/navigation.css') ?>">
     <link rel="stylesheet" href="/sdn/public/css/landing.css?v=<?= $assetVer('/public/css/landing.css') ?>">
-    <script src="https://unpkg.com/@tailwindcss/browser@4"></script>
-    <!-- AOS Library for Scroll Animations -->
-    <link href="https://unpkg.com/aos@2.3.1/dist/aos.css" rel="stylesheet">
+    <script defer src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <!-- AOS Library for Scroll Animations (non-blocking) -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/aos@2.3.1/dist/aos.css" media="print" onload="this.media='all'">
+    <noscript><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/aos@2.3.1/dist/aos.css"></noscript>
     <style>
       @media (max-width: 768px) {
         html, body {
@@ -163,19 +164,20 @@ $assetVer = static function (string $relPath): string {
     <script src="/sdn/public/js/navigation.js?v=<?= $assetVer('/public/js/navigation.js') ?>"></script>
     <script src="/sdn/public/js/landing.js?v=<?= $assetVer('/public/js/landing.js') ?>"></script>
     <script src="/sdn/public/js/landing-lang.js?v=<?= $assetVer('/public/js/landing-lang.js') ?>"></script>
-    <!-- AOS Library JS and Init -->
-    <script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
+    <!-- AOS Library JS and Init (deferred so external CDN never blocks page render) -->
+    <script defer src="https://cdn.jsdelivr.net/npm/aos@2.3.1/dist/aos.js"></script>
     <script>
       document.addEventListener('DOMContentLoaded', function() {
-        AOS.init({
-          duration: 1000,
-          easing: 'ease-in-out',
-          once: false,
-          mirror: true,
-          offset: 50
-        });
+        if (window.AOS) {
+          AOS.init({
+            duration: 900,
+            easing: 'ease-in-out',
+            once: true,
+            offset: 50
+          });
+        }
       });
     </script>
-    <script src="/sdn/public/js/search-no-retain.js?v=20261201"></script>
+    <script defer src="/sdn/public/js/search-no-retain.js?v=<?= $assetVer('/public/js/search-no-retain.js') ?>"></script>
   </body>
 </html>

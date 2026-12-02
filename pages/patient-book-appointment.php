@@ -9,6 +9,7 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 require_once __DIR__ . '/../api/config/db.php';
 require_once __DIR__ . '/../api/config/settings_helper.php';
+require_once __DIR__ . '/../api/config/assets.php';
 
 $bookingEnabled = isBookingEnabled($pdo ?? null);
 
@@ -162,7 +163,7 @@ $profileBootstrap = [
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="/sdn/assets/css/book-appointment-v2.css?v=20261202" />
+    <link rel="stylesheet" href="<?= assetUrl('/sdn/assets/css/book-appointment-v2.css') ?>" />
   </head>
   <body class="privacy-locked">
     <!-- Data Privacy Act (R.A. 10173) Modal Overlay -->
@@ -875,8 +876,8 @@ $profileBootstrap = [
     <script>
       window.BA_V2_PROFILE = <?= json_encode($profileBootstrap, JSON_UNESCAPED_UNICODE) ?>;
     </script>
-    <script src="/sdn/public/js/patient-slip.js?v=20261201"></script>
-    <script src="/sdn/assets/js/book-appointment-v2.js?v=20261130h"></script>
+    <script src="<?= assetUrl('/sdn/public/js/patient-slip.js') ?>"></script>
+    <script src="<?= assetUrl('/sdn/assets/js/book-appointment-v2.js') ?>"></script>
     <?php endif; ?>
     <script>
       document.addEventListener('keydown', function (e) {

@@ -70,6 +70,10 @@ if (!function_exists('envValue')) {
 
 // ── Parse DATABASE_URL (Supabase URI) or individual DB_* variables ───────────
 $databaseUrl = envValue('DATABASE_URL');
+// Ignore unreplaced template placeholders (e.g. <project-ref>, <password>) so they don't override valid DB_* vars
+if ($databaseUrl && (str_contains($databaseUrl, '<') || str_contains($databaseUrl, '>'))) {
+    $databaseUrl = null;
+}
 $parsedDriver = strtolower((string) envValue('DB_DRIVER', 'mysql'));
 $parsedHost   = (string) envValue('DB_HOST', 'localhost');
 $parsedPort   = (string) envValue('DB_PORT', '');

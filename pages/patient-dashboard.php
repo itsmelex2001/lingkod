@@ -5,6 +5,7 @@
  */
 
 session_start();
+require_once __DIR__ . '/../api/config/assets.php';
 header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 header('Pragma: no-cache');
 header('Expires: 0');
@@ -2936,7 +2937,7 @@ $initials  = count($nameParts) >= 2
         .metrics-row, .med-specs-grid, .settings-grid { grid-template-columns: 1fr; }
       }
     </style>
-      <link rel="stylesheet" href="/sdn/assets/css/dashboard-mobile.css?v=20261201c" />
+      <link rel="stylesheet" href="<?= assetUrl('/sdn/assets/css/dashboard-mobile.css') ?>" />
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
   </head>
   <body>
@@ -5484,9 +5485,9 @@ $initials  = count($nameParts) >= 2
         }
       });
     </script>
-      <script src="/sdn/public/js/patient-slip.js?v=20261201"></script>
-      <script src="/sdn/assets/js/dashboard-mobile.js?v=20261128"></script>
-      <script src="/sdn/public/js/search-no-retain.js?v=20261201"></script>
+      <script src="<?= assetUrl('/sdn/public/js/patient-slip.js') ?>"></script>
+      <script src="<?= assetUrl('/sdn/assets/js/dashboard-mobile.js') ?>"></script>
+      <script src="<?= assetUrl('/sdn/public/js/search-no-retain.js') ?>"></script>
   </body>
 </html>
 

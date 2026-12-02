@@ -44,7 +44,7 @@
       }
     }
 
-    if ((splashAlreadySeen || isInternalReferrer) && !isReload && !window.location.search.includes('splash=1')) {
+    if ((splashAlreadySeen || isInternalReferrer) && !window.location.search.includes('splash=1')) {
       sessionStorage.setItem('linkod_splash_shown', 'true');
       splash.style.display = 'none';
       if (document.body) {
@@ -54,7 +54,7 @@
       const fab = document.querySelector('.fab-container');
       if (fab) fab.classList.remove('chatbot-hidden');
     } else {
-      // Show splash screen, mark session
+      // Show splash screen once per session, then dismiss quickly without blocking on slow CDNs
       sessionStorage.setItem('linkod_splash_shown', 'true');
       if (document.body) document.body.classList.add('splash-active');
 
@@ -62,10 +62,9 @@
       if (fab) fab.classList.add('chatbot-hidden');
 
       setTimeout(() => {
-        splash.style.transition = 'opacity 0.75s cubic-bezier(0.22, 1, 0.36, 1), transform 0.75s cubic-bezier(0.22, 1, 0.36, 1), filter 0.75s cubic-bezier(0.22, 1, 0.36, 1)';
+        splash.style.transition = 'opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.45s cubic-bezier(0.22, 1, 0.36, 1)';
         splash.style.opacity = '0';
-        splash.style.transform = 'scale3d(1.04, 1.04, 1)';
-        splash.style.filter = 'blur(8px)';
+        splash.style.transform = 'scale3d(1.03, 1.03, 1)';
 
         setTimeout(() => {
           splash.style.display = 'none';
@@ -73,18 +72,13 @@
             document.body.classList.remove('splash-active');
             document.body.classList.add('splash-done');
           }
-          // Trigger the chatbot pop-up entrance animation!
           triggerChatbotPop();
-        }, 700);
-      }, 3100);
+        }, 450);
+      }, 1100);
     }
   }
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initSplashScreen);
-  } else {
-    initSplashScreen();
-  }
+  initSplashScreen();
 })();
 
 function toggleServiceDetails(card) {

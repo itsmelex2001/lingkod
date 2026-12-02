@@ -10,8 +10,9 @@ if (session_status() === PHP_SESSION_NONE) {
     ini_set('session.cookie_httponly', '1');
     ini_set('session.use_only_cookies', '1');
     ini_set('session.cookie_samesite', 'Lax');
-    // Enable secure cookies only when running over HTTPS (keeps local HTTP XAMPP fully accessible)
-    $isHttps = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
+    // Enable secure cookies when running over HTTPS (direct or behind Vercel/cloud reverse proxy)
+    $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+        || (strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https');
     if ($isHttps) {
         ini_set('session.cookie_secure', '1');
     }

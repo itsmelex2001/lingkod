@@ -1,5 +1,6 @@
 <?php
 session_start();
+require_once __DIR__ . '/../api/config/assets.php';
 if (empty($_SESSION['user']) || !in_array($_SESSION['role'], ['admin', 'staff'])) {
     header('Location: /sdn/pages/portal@admin$staff_2026.php');
     exit;
@@ -39,8 +40,8 @@ $csrfToken = $_SESSION['csrf_token'];
     <title>Patient Profile | LINGKOD</title>
   <link rel="icon" type="image/png" href="/sdn/public/assets/mmwgh_logo.png" />
   <link rel="apple-touch-icon" href="/sdn/public/assets/mmwgh_logo.png" />
-    <link rel="stylesheet" href="/sdn/public/css/global.css?v=9" />
-    <link rel="stylesheet" href="/sdn/public/css/navigation.css?v=20261202" />
+    <link rel="stylesheet" href="<?= assetUrl('/sdn/public/css/global.css') ?>" />
+    <link rel="stylesheet" href="<?= assetUrl('/sdn/public/css/navigation.css') ?>" />
     <link rel="stylesheet" href="/sdn/public/css/dashboard.css" />
     <link rel="stylesheet" href="/sdn/public/css/patient-profile.css" />
     <!-- html2pdf for PDF generation -->
@@ -282,7 +283,7 @@ $csrfToken = $_SESSION['csrf_token'];
 
     <script src="/sdn/public/js/utils.js"></script>
     <script src="/sdn/public/js/navigation.js"></script>
-    <script src="/sdn/public/js/patient-profile.js?v=9"></script>
+    <script src="<?= assetUrl('/sdn/public/js/patient-profile.js') ?>"></script>
   </body>
 </html>
 /html>

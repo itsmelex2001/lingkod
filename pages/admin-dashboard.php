@@ -1,5 +1,6 @@
 <?php
 session_start();
+require_once __DIR__ . '/../api/config/assets.php';
 header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 header('Pragma: no-cache');
 header('Expires: 0');
@@ -58,11 +59,11 @@ $csrfToken = $_SESSION['csrf_token'];
   <link rel="icon" type="image/png" href="/sdn/public/assets/mmwgh_logo.png" />
   <link rel="apple-touch-icon" href="/sdn/public/assets/mmwgh_logo.png" />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/sdn/public/css/global.css?v=20261128" />
-    <link rel="stylesheet" href="/sdn/public/css/admin-portal.css?v=20261202" />
-    <link rel="stylesheet" href="/sdn/public/css/portal-chrome.css?v=20261128" />
-    <link rel="stylesheet" href="/sdn/public/css/enterprise-portal.css?v=20261202" />
-    <link rel="stylesheet" href="/sdn/dist/assets/main.css?v=20261128" />
+    <link rel="stylesheet" href="<?= assetUrl('/sdn/public/css/global.css') ?>" />
+    <link rel="stylesheet" href="<?= assetUrl('/sdn/public/css/admin-portal.css') ?>" />
+    <link rel="stylesheet" href="<?= assetUrl('/sdn/public/css/portal-chrome.css') ?>" />
+    <link rel="stylesheet" href="<?= assetUrl('/sdn/public/css/enterprise-portal.css') ?>" />
+    <link rel="stylesheet" href="<?= assetUrl('/sdn/dist/assets/main.css') ?>" />
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
     <style>
         body, body * {
@@ -1037,10 +1038,10 @@ $csrfToken = $_SESSION['csrf_token'];
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script src="/sdn/public/js/patient-slip.js?v=20261201"></script>
-    <script src="/sdn/public/js/admin-portal.js?v=20261202"></script>
-    <script src="/sdn/public/js/search-no-retain.js?v=20261201"></script>
-    <script type="module" src="/sdn/dist/assets/main.js?v=20261130i"></script>
+    <script src="<?= assetUrl('/sdn/public/js/patient-slip.js') ?>"></script>
+    <script src="<?= assetUrl('/sdn/public/js/admin-portal.js') ?>"></script>
+    <script src="<?= assetUrl('/sdn/public/js/search-no-retain.js') ?>"></script>
+    <script type="module" src="<?= assetUrl('/sdn/dist/assets/main.js') ?>"></script>
     <script>
       (function () {
         const toggleBtn = document.getElementById('adminSidebarToggle');
