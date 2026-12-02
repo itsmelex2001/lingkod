@@ -2,8 +2,8 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "version": 2,
   "framework": null,
-  "buildCommand": "npm run build",
-  "outputDirectory": ".",
+  "buildCommand": "npm run build && mkdir -p _static && cp -r public assets dist sw.js _static/",
+  "outputDirectory": "_static",
   "fluid": false,
   "functions": {
     "api/vercel_router.php": {
