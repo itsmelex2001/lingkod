@@ -21,14 +21,14 @@
       reader.onerror = () => reject(new Error('Could not read the selected file.'));
       reader.onload = () => {
         const rawDataUrl = String(reader.result || '');
-        if (file.size <= 1.2 * 1024 * 1024) {
+        if (file.size <= 250 * 1024) {
           resolve(rawDataUrl);
           return;
         }
         const img = new Image();
         img.onerror = () => resolve(rawDataUrl);
         img.onload = () => {
-          const maxDim = 1600;
+          const maxDim = 1280;
           let { width, height } = img;
           if (width > maxDim || height > maxDim) {
             const scale = maxDim / Math.max(width, height);
@@ -41,8 +41,8 @@
           const ctx = canvas.getContext('2d');
           ctx.drawImage(img, 0, 0, width, height);
           const outType = file.type === 'image/png' ? 'image/webp' : 'image/jpeg';
-          const outUrl = canvas.toDataURL(outType, 0.85);
-          resolve(outUrl.startsWith('data:image/') ? outUrl : rawDataUrl);
+          const outUrl = canvas.toDataURL(outType, 0.82);
+          resolve(outUrl.startsWith('data:image/') && outUrl.length < rawDataUrl.length ? outUrl : rawDataUrl);
         };
         img.src = rawDataUrl;
       };
@@ -85,9 +85,10 @@
   async function handleSubmit() {
     if (!previewDataUrl || uploading) return;
     errorMsg = '';
+    const payload = { image_data: previewDataUrl, caption: caption.trim() };
+    clearSelection();
     try {
-      await onUpload({ image_data: previewDataUrl, caption: caption.trim() });
-      clearSelection();
+      await onUpload(payload);
     } catch (err) {
       errorMsg = err?.message || 'Failed to upload image.';
     }
@@ -237,11 +238,13 @@
                 class="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
               />
               <span
-                class="absolute left-2 top-2 rounded-full px-2 py-0.5 text-[10px] font-semibold {img.is_default
-                  ? 'bg-black/60 text-white'
-                  : 'bg-[#166534] text-white'}"
+                class="absolute left-2 top-2 rounded-full px-2 py-0.5 text-[10px] font-semibold {img.is_pending
+                  ? 'bg-amber-600 text-white'
+                  : img.is_default
+                    ? 'bg-black/60 text-white'
+                    : 'bg-[#166534] text-white'}"
               >
-                {img.is_default ? 'Default' : 'Uploaded'}
+                {img.is_pending ? 'Saving...' : img.is_default ? 'Default' : 'Uploaded'}
               </span>
             </button>
             <div class="flex items-center justify-between gap-2 border-t border-gray-200 bg-white px-2.5 py-2">
@@ -250,9 +253,9 @@
               </span>
               <button
                 type="button"
-                disabled={images.length <= 1}
+                disabled={images.length <= 1 || img.is_pending}
                 on:click={() => onDelete(img)}
-                title={images.length <= 1 ? 'Keep at least one image' : 'Remove image'}
+                title={img.is_pending ? 'Saving image...' : images.length <= 1 ? 'Keep at least one image' : 'Remove image'}
                 aria-label="Remove image"
                 class="shrink-0 cursor-pointer rounded-md p-1 text-gray-400 transition hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-40"
               >

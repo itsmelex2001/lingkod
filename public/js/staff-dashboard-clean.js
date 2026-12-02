@@ -13,6 +13,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let consultSearch = '';
   let consultStatus = 'all';
   let consultDate = '';
+  let consultSort = 'schedule_asc';
   let staffCalCursor = new Date();
   staffCalCursor.setDate(1);
 
@@ -1390,6 +1391,68 @@ document.addEventListener('DOMContentLoaded', () => {
         if (consultStatus === 'cancelled' && !isCancelledStatus(s)) return false;
       }
       return true;
+    });
+
+    const getScheduleSortKey = (p) => {
+      const dateStr = String(p.appointment_date || p.created_at || '').split(' ')[0];
+      const dateMs = /^\d{4}-\d{2}-\d{2}$/.test(dateStr) ? Date.parse(dateStr + 'T00:00:00') : Number.MAX_SAFE_INTEGER;
+      const slotRaw = String(p.preferred_time_slot || '').toLowerCase();
+      let mins = 480;
+      if (slotRaw.includes('afternoon')) mins = 780;
+      else if (slotRaw.includes('morning')) mins = 480;
+      else if (p.scheduled_time) mins = parseTimeMinutes(p.scheduled_time, 480);
+      return dateMs + mins * 60000;
+    };
+
+    const getStatusPriority = (st) => {
+      const s = String(st || '').toLowerCase().trim();
+      if (s === 'ongoing') return 0;
+      if (s === 'arrived') return 1;
+      if (inApprovalStatus(s)) return 2;
+      if (isConfirmedStatus(s)) return 3;
+      if (s === 'completed') return 4;
+      if (s === 'transferred') return 5;
+      if (isCancelledStatus(s)) return 6;
+      return 7;
+    };
+
+    filtered.sort((a, b) => {
+      const idTie = (Number(b.id) || 0) - (Number(a.id) || 0);
+      switch (consultSort) {
+        case 'schedule_desc':
+          return (getScheduleSortKey(b) - getScheduleSortKey(a)) || idTie;
+        case 'status_priority':
+          return (getStatusPriority(a.status) - getStatusPriority(b.status))
+            || (getScheduleSortKey(a) - getScheduleSortKey(b))
+            || idTie;
+        case 'name_asc':
+          return String(a.full_name || '').localeCompare(String(b.full_name || '')) || (getScheduleSortKey(a) - getScheduleSortKey(b));
+        case 'name_desc':
+          return String(b.full_name || '').localeCompare(String(a.full_name || '')) || (getScheduleSortKey(a) - getScheduleSortKey(b));
+        case 'doctor_asc':
+          return String(a.assigned_doctor || 'zzz').localeCompare(String(b.assigned_doctor || 'zzz')) || (getScheduleSortKey(a) - getScheduleSortKey(b));
+        case 'created_desc':
+          return (Date.parse(b.created_at || '') || 0) - (Date.parse(a.created_at || '') || 0) || idTie;
+        case 'schedule_asc':
+        default:
+          return (getScheduleSortKey(a) - getScheduleSortKey(b)) || idTie;
+      }
+    });
+
+    // Sync sortable column header states
+    document.querySelectorAll('.consult-table thead th[data-consult-sort]').forEach(th => {
+      const col = th.dataset.consultSort;
+      let dir = 'none';
+      if (col === 'schedule' && (consultSort === 'schedule_asc' || consultSort === 'schedule_desc')) {
+        dir = consultSort === 'schedule_asc' ? 'ascending' : 'descending';
+      } else if (col === 'name' && (consultSort === 'name_asc' || consultSort === 'name_desc')) {
+        dir = consultSort === 'name_asc' ? 'ascending' : 'descending';
+      } else if (col === 'doctor' && consultSort === 'doctor_asc') {
+        dir = 'ascending';
+      } else if (col === 'status' && consultSort === 'status_priority') {
+        dir = 'ascending';
+      }
+      th.setAttribute('aria-sort', dir);
     });
 
     if (!filtered.length) {
@@ -4551,7 +4614,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         bodyEl.innerHTML = `
           ${isInquiry ? `
-          <div class="pdr-card is-inquiry">
+          <div class="pdr-section is-inquiry">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0; margin-top:1px;" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
             <div>
               <strong>Inquiry Follow-up:</strong> Contact ${escapeHtml(p.full_name || 'inquirer')} via
@@ -4576,9 +4639,9 @@ document.addEventListener('DOMContentLoaded', () => {
             </div>
           </div>
 
-          <!-- Proportional 2-Column Details -->
+          <!-- Hairline 2-Column Details -->
           <div class="pdr-two-col">
-            <div class="pdr-card">
+            <div class="pdr-col-pane">
               <div class="pdr-section-title">Contact &amp; Address</div>
               <div class="pdr-kv-list">
                 <div class="pdr-kv">
@@ -4601,7 +4664,7 @@ document.addEventListener('DOMContentLoaded', () => {
               </div>
             </div>
 
-            <div class="pdr-card">
+            <div class="pdr-col-pane">
               <div class="pdr-section-title">Visit Details</div>
               <div class="pdr-kv-list">
                 <div class="pdr-kv">
@@ -4626,7 +4689,7 @@ document.addEventListener('DOMContentLoaded', () => {
           </div>
 
           ${isTele ? `
-          <div class="pdr-card is-tele">
+          <div class="pdr-section is-tele">
             <div class="pdr-section-title" style="color:#1e40af;">
               <span>Teleconsultation Session</span>
               ${isLocked ? '' : `<button type="button" class="btn-clean outline sm" onclick="closePatientDetailsModal(); openScheduleAssistModal('${escapeHtml(p.patient_id)}')">${(telePlatform || safeTeleLink) ? 'Edit Link' : 'Set Link'}</button>`}
@@ -4651,25 +4714,25 @@ document.addEventListener('DOMContentLoaded', () => {
           ` : ''}
 
           <!-- Clinical Reason & Background -->
-          <div class="pdr-card is-white">
+          <div class="pdr-section">
             <div class="pdr-section-title">${isInquiry ? 'Inquiry Question / Concern' : 'Chief Complaint / Reason for Consultation'}</div>
             <div class="pdr-prose">${escapeHtml(p.chief_complaints || 'General consultation')}</div>
           </div>
 
           <div class="pdr-two-col">
-            <div class="pdr-card is-white">
+            <div class="pdr-col-pane">
               <div class="pdr-section-title">Existing Conditions</div>
               <div class="pdr-prose${!existingCond || /^none$/i.test(existingCond) ? ' is-muted' : ''}">${escapeHtml(existingCond || 'None reported')}</div>
             </div>
-            <div class="pdr-card is-white">
+            <div class="pdr-col-pane">
               <div class="pdr-section-title">Current Medications</div>
-              <div class="pdr-prose${!currentMeds || /^none$/i.test(currentMeds) ? ' is-muted' : ''}">${escapeHtml(currentMeds || 'None reported')}</div>
+              <div class="pdr-prose is-scrollable${!currentMeds || /^none$/i.test(currentMeds) ? ' is-muted' : ''}">${escapeHtml(currentMeds || 'None reported')}</div>
             </div>
           </div>
 
           ${vitalChips.length ? `
-          <div class="pdr-card is-clinical">
-            <div class="pdr-section-title" style="color:#15803d;">Recorded Vital Signs</div>
+          <div class="pdr-section">
+            <div class="pdr-section-title">Recorded Vital Signs</div>
             <div class="pdr-vitals-grid">
               ${vitalChips.map(v => `
                 <div class="pdr-vital-chip">
@@ -4681,8 +4744,8 @@ document.addEventListener('DOMContentLoaded', () => {
           </div>` : ''}
 
           ${(p.medical_history_diagnosis || p.medical_history_treatment || p.medical_history_prescription) ? `
-          <div class="pdr-card is-clinical">
-            <div class="pdr-section-title" style="color:#15803d;">Clinical Assessment &amp; Prescription</div>
+          <div class="pdr-section is-clinical">
+            <div class="pdr-section-title">Clinical Assessment &amp; Prescription</div>
             <div class="pdr-clinical-rows">
               ${p.medical_history_diagnosis ? `
               <div class="pdr-clinical-row">
@@ -4703,15 +4766,15 @@ document.addEventListener('DOMContentLoaded', () => {
           </div>` : ''}
 
           ${p.next_visit_date ? `
-          <div class="pdr-card is-clinical">
-            <div class="pdr-section-title" style="color:#15803d;">Scheduled Follow-Up</div>
-            <div class="pdr-prose" style="color:#14532d;">
+          <div class="pdr-section is-clinical">
+            <div class="pdr-section-title">Scheduled Follow-Up</div>
+            <div class="pdr-prose">
               <strong>${escapeHtml(p.next_visit_date)}</strong>${p.follow_up_notes ? ' — ' + escapeHtml(p.follow_up_notes) : ''}
             </div>
           </div>` : ''}
 
           ${cleanedNote ? `
-          <div class="pdr-card">
+          <div class="pdr-section">
             <div class="pdr-section-title">${escapeHtml(noteHeading)}</div>
             <div class="pdr-prose">${escapeHtml(cleanedNote)}</div>
           </div>` : ''}
@@ -4725,17 +4788,17 @@ document.addEventListener('DOMContentLoaded', () => {
           </div>` : ''}
 
           ${completedHistory.length > 0 ? `
-          <div class="pdr-card">
-            <div class="pdr-section-title" style="color:#0369a1;">
+          <div class="pdr-section">
+            <div class="pdr-section-title">
               <span>Previous Completed Visits (${completedHistory.length})</span>
             </div>
             <div class="pdr-history-list">
               ${completedHistory.map(prev => `
                 <div class="pdr-history-item">
                   <div>
-                    <div style="font-weight:700; font-size:0.83rem; color:#0f172a;">${escapeHtml(prev.date_formatted || prev.appointment_date)} &middot; <span style="color:#0369a1;">${escapeHtml(prev.time_formatted || '8:00 AM')}</span></div>
-                    <div style="color:#475569; font-size:0.78rem; margin-top:2px;">${escapeHtml(prev.department || 'Clinic')} &middot; ${escapeHtml(prev.assigned_doctor || 'Attending Physician')} (${escapeHtml(prev.patient_id)})</div>
-                    ${prev.diagnosis ? `<div style="color:#15803d; font-size:0.78rem; margin-top:3px;"><strong>Dx:</strong> ${escapeHtml(prev.diagnosis)}</div>` : ''}
+                    <div style="font-weight:600; font-size:0.83rem; color:#0f172a;">${escapeHtml(prev.date_formatted || prev.appointment_date)} &middot; <span style="color:#475569; font-weight:500;">${escapeHtml(prev.time_formatted || '8:00 AM')}</span></div>
+                    <div style="color:#64748b; font-size:0.78rem; margin-top:2px;">${escapeHtml(prev.department || 'Clinic')} &middot; ${escapeHtml(prev.assigned_doctor || 'Attending Physician')} (${escapeHtml(prev.patient_id)})</div>
+                    ${prev.diagnosis ? `<div style="color:#0f172a; font-size:0.79rem; margin-top:3px;"><span style="color:#64748b; font-weight:600;">Dx:</span> ${escapeHtml(prev.diagnosis)}</div>` : ''}
                   </div>
                   <span class="status-pill completed" style="font-size:0.7rem;">Completed</span>
                 </div>
@@ -5566,6 +5629,31 @@ document.addEventListener('DOMContentLoaded', () => {
       renderConsultations();
     });
   }
+
+  const selectConsultSort = document.getElementById('consultSortSelect');
+  if (selectConsultSort) {
+    selectConsultSort.addEventListener('change', (e) => {
+      consultSort = e.target.value || 'schedule_asc';
+      renderConsultations();
+    });
+  }
+
+  document.querySelectorAll('.consult-th-sort').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const col = btn.dataset.sortCol;
+      if (col === 'schedule') {
+        consultSort = consultSort === 'schedule_asc' ? 'schedule_desc' : 'schedule_asc';
+      } else if (col === 'name') {
+        consultSort = consultSort === 'name_asc' ? 'name_desc' : 'name_asc';
+      } else if (col === 'doctor') {
+        consultSort = 'doctor_asc';
+      } else if (col === 'status') {
+        consultSort = 'status_priority';
+      }
+      if (selectConsultSort) selectConsultSort.value = consultSort;
+      renderConsultations();
+    });
+  });
 
   const inputRecordsSearch = document.getElementById('recordsSearchInput');
   if (inputRecordsSearch) {

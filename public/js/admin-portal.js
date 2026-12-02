@@ -3782,6 +3782,7 @@ const REPORT_GEN_SCHEMAS = {
             { key: 'reference_no', label: 'Ref No.', numeric: true },
             { key: 'patient_name', label: 'Patient' },
             { key: 'department', label: 'Department' },
+            { key: 'doctor_name', label: 'Attending Physician' },
             { key: 'status', label: 'Status' }
         ]
     },

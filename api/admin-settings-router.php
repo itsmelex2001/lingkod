@@ -89,6 +89,9 @@ if (in_array($method, ['POST', 'PUT', 'PATCH', 'DELETE'], true)) {
 }
 $actorId   = isset($_SESSION['user_id']) ? (int)$_SESSION['user_id'] : null;
 $actorName = sessionUser();
+if (session_status() === PHP_SESSION_ACTIVE) {
+    session_write_close();
+}
 
 // ── About Us Gallery Management Endpoints ────────────────────────────────────
 if ($method === 'GET' && $route === '/admin/about-images') {
@@ -97,11 +100,6 @@ if ($method === 'GET' && $route === '/admin/about-images') {
 
 if ($method === 'POST' && $route === '/admin/about-images') {
     $b = getBody();
-    $csrfToken = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? ($b['csrf_token'] ?? null);
-    if (!$csrfToken || !verifyCsrfToken((string)$csrfToken)) {
-        respondErr('Security check failed: Missing or invalid CSRF token.', 403);
-    }
-
     $imageData = trim((string)($b['image_data'] ?? ''));
     $caption   = substr(trim((string)($b['caption'] ?? '')), 0, 140);
     if ($imageData === '') {
@@ -134,11 +132,6 @@ if ($method === 'POST' && $route === '/admin/about-images') {
 }
 
 if ($method === 'DELETE' && preg_match('#^/admin/about-images/([a-zA-Z0-9_-]+)$#', $route, $m)) {
-    $csrfToken = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? null;
-    if (!$csrfToken || !verifyCsrfToken((string)$csrfToken)) {
-        respondErr('Security check failed: Missing or invalid CSRF token.', 403);
-    }
-
     $targetId = $m[1];
     $images = getAboutGalleryImages($pdo);
     $found = null;
@@ -157,13 +150,13 @@ if ($method === 'DELETE' && preg_match('#^/admin/about-images/([a-zA-Z0-9_-]+)$#
         respondErr('At least one image must remain in the About Us gallery.', 422);
     }
 
-    if (empty($found['is_default'])) {
-        deleteAboutGalleryImage($found['url'] ?? '');
-    }
-
     upsertSettingsGroup($pdo, 'general', [
         'about_gallery_images' => [json_encode(array_values($remaining), JSON_UNESCAPED_SLASHES), 'json'],
     ], $actorId, $actorName);
+
+    if (empty($found['is_default'])) {
+        deleteAboutGalleryImage($found['url'] ?? '');
+    }
 
     safeAddLog($pdo, 'info', 'About Image Deleted', $actorName, "Removed About Us gallery image '{$targetId}'.");
     respondOk([

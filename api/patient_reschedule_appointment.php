@@ -203,7 +203,7 @@ try {
         SET appointment_date = ?,
             scheduled_time = ?,
             preferred_time_slot = ?,
-            rescheduled_by_staff = 1,
+            rescheduled_by_staff = 2,
             rescheduled_from_date = COALESCE(?, rescheduled_from_date),
             rescheduled_at = NOW(),
             updated_at = NOW()

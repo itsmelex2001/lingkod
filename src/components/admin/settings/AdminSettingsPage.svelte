@@ -177,11 +177,26 @@
 
   async function handleUploadAboutImage(payload) {
     aboutUploading = true;
+    const tempId = `temp_${Date.now()}`;
+    const optimisticItem = {
+      id: tempId,
+      url: payload.image_data,
+      caption: payload.caption || '',
+      is_default: false,
+      is_pending: true,
+    };
+    const previousImages = aboutImages;
+    aboutImages = [optimisticItem, ...aboutImages];
     try {
       const res = await service.uploadAboutImage(payload);
-      aboutImages = res.data || aboutImages;
+      if (Array.isArray(res?.data)) {
+        aboutImages = res.data;
+      } else if (res?.added) {
+        aboutImages = aboutImages.map((item) => (item.id === tempId ? res.added : item));
+      }
       toastStore.add(res.message || 'Image added to About Us gallery.', 'success');
     } catch (e) {
+      aboutImages = previousImages;
       toastStore.add(e?.message || 'Failed to upload image.', 'error');
       throw e;
     } finally {
@@ -195,13 +210,19 @@
 
   async function confirmDeleteAboutImage() {
     if (!aboutToDelete) return;
+    const target = aboutToDelete;
+    const previousImages = aboutImages;
+    aboutToDelete = null;
+    aboutImages = aboutImages.filter((item) => item.id !== target.id);
     deletingAbout = true;
     try {
-      const res = await service.deleteAboutImage(aboutToDelete.id);
-      aboutImages = res.data || aboutImages.filter((item) => item.id !== aboutToDelete.id);
+      const res = await service.deleteAboutImage(target.id);
+      if (Array.isArray(res?.data)) {
+        aboutImages = res.data;
+      }
       toastStore.add(res.message || 'Image removed from About Us gallery.', 'success');
-      aboutToDelete = null;
     } catch (e) {
+      aboutImages = previousImages;
       toastStore.add(e?.message || 'Failed to remove image.', 'error');
     } finally {
       deletingAbout = false;

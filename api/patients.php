@@ -1386,7 +1386,7 @@ if (!in_array($action, $unrestrictedStaffActions, true)) {
         $upd = $pdo->prepare(
             "UPDATE patients
              SET appointment_date = ?,
-                 rescheduled_by_staff = 1,
+                 rescheduled_by_staff = 2,
                  rescheduled_from_date = ?,
                  rescheduled_at = NOW(),
                  updated_at = NOW()

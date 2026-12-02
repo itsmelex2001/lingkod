@@ -448,6 +448,15 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
                                     <input type="search" id="consultSearchInput" placeholder="Search patient name or ID..." aria-label="Search patient name or ID" autocomplete="off" data-no-retain="1" data-lpignore="true" spellcheck="false" readonly onfocus="this.removeAttribute('readonly')">
                                 </div>
+                                <select id="consultSortSelect" class="select-filter" aria-label="Sort appointment queue">
+                                    <option value="schedule_asc" selected>Sort: Soonest Schedule</option>
+                                    <option value="schedule_desc">Sort: Latest Schedule</option>
+                                    <option value="status_priority">Sort: Queue Priority</option>
+                                    <option value="name_asc">Sort: Patient (A–Z)</option>
+                                    <option value="name_desc">Sort: Patient (Z–A)</option>
+                                    <option value="doctor_asc">Sort: Physician (A–Z)</option>
+                                    <option value="created_desc">Sort: Recently Added</option>
+                                </select>
                                 <button type="button" class="btn-clean outline btn-icon-only" id="btnRefreshConsult" title="Refresh queue" aria-label="Refresh queue">
                                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
                                 </button>
@@ -458,12 +467,12 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                             <table class="clean-table consult-table">
                                 <thead>
                                     <tr>
-                                        <th>Patient</th>
-                                        <th>Visit Schedule</th>
-                                        <th>Department &amp; Complaint</th>
-                                        <th>Attending Physician</th>
-                                        <th>Status</th>
-                                        <th>Actions</th>
+                                        <th scope="col" data-consult-sort="name" aria-sort="none"><button type="button" class="consult-th-sort" data-sort-col="name">Patient <span class="consult-sort-caret" aria-hidden="true"></span></button></th>
+                                        <th scope="col" data-consult-sort="schedule" aria-sort="ascending"><button type="button" class="consult-th-sort" data-sort-col="schedule">Visit Schedule <span class="consult-sort-caret" aria-hidden="true"></span></button></th>
+                                        <th scope="col">Department &amp; Complaint</th>
+                                        <th scope="col" data-consult-sort="doctor" aria-sort="none"><button type="button" class="consult-th-sort" data-sort-col="doctor">Attending Physician <span class="consult-sort-caret" aria-hidden="true"></span></button></th>
+                                        <th scope="col" data-consult-sort="status" aria-sort="none"><button type="button" class="consult-th-sort" data-sort-col="status">Status <span class="consult-sort-caret" aria-hidden="true"></span></button></th>
+                                        <th scope="col">Actions</th>
                                     </tr>
                                 </thead>
                                 <tbody id="consultationsTableBody">

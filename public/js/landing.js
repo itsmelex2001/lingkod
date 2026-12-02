@@ -61,8 +61,12 @@
       const fab = document.querySelector('.fab-container');
       if (fab) fab.classList.add('chatbot-hidden');
 
+      const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      // Wait for stethSmoothJourney (1.8s), letterDGlideIn (1.9s), originalLogoLock (2.18s), and initial sheen pass (~2.85s)
+      const splashHoldMs = prefersReducedMotion ? 600 : 2900;
+
       setTimeout(() => {
-        splash.style.transition = 'opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.45s cubic-bezier(0.22, 1, 0.36, 1)';
+        splash.style.transition = 'opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1), transform 0.55s cubic-bezier(0.22, 1, 0.36, 1)';
         splash.style.opacity = '0';
         splash.style.transform = 'scale3d(1.03, 1.03, 1)';
 
@@ -73,8 +77,8 @@
             document.body.classList.add('splash-done');
           }
           triggerChatbotPop();
-        }, 450);
-      }, 1100);
+        }, 550);
+      }, splashHoldMs);
     }
   }
 

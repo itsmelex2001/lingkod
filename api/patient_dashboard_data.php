@@ -668,7 +668,10 @@ try {
         $isExplicitCancelled = in_array($statusLower, ['cancelled', 'cancelled_by_patient', 'rejected', 'declined'], true);
         $isExplicitMissed    = in_array($statusLower, ['no-show', 'no_show', 'missed'], true);
         $isExplicitCompleted = ($statusLower === 'completed');
-        $isRescheduledByStaff = !empty($appt['rescheduled_by_staff']) || ($statusLower === 'rescheduled');
+        $reschedCode = (int)($appt['rescheduled_by_staff'] ?? 0);
+        // 1 = staff moved preferred date/block during coordination; 2 or status='rescheduled' = forced/explicit reschedule
+        $isForceRescheduled = ($reschedCode === 2) || ($statusLower === 'rescheduled');
+        $isMovedByStaff = ($reschedCode === 1) && !$isForceRescheduled;
         $reschedFromFormatted = !empty($appt['rescheduled_from_date']) ? date('M j, Y', strtotime($appt['rescheduled_from_date'])) : null;
 
         $recipientRaw = trim((string)($appt['appointment_recipient'] ?? 'Patient (Me)'));
@@ -679,12 +682,11 @@ try {
 
         $natureLower   = strtolower(trim((string)($appt['consultation_nature'] ?? '')));
         $apptTypeLower = strtolower(trim((string)($appt['appointment_type'] ?? '')));
-        $patTypeLower  = strtolower(trim((string)($appt['patient_type'] ?? '')));
+        $hasFollowUpDetails = !empty($appt['next_visit_date']) || !empty($appt['follow_up_notes']);
         $isFollowUp = str_contains($natureLower, 'follow')
             || str_contains($apptTypeLower, 'follow')
-            || in_array($patTypeLower, ['returning', 'old', 'follow-up', 'follow up'], true)
-            || (!empty($appt['_prev_date']) && !$isOtherPatient);
-        $visitType = $isFollowUp ? 'Follow-up' : 'Initial';
+            || $hasFollowUpDetails;
+        $visitType = $isFollowUp ? 'Follow-up' : '';
 
         // Resolve display status cleanly
         if ($isExplicitCancelled) {
@@ -775,15 +777,17 @@ try {
             'previous_patient_id'       => $appt['_prev_id'] ?? null,
             'status'                    => $displayStatus,
             'status_raw'                => $statusLower,
+            'is_follow_up'              => $isFollowUp,
             'visit_type'                => $visitType,
-            'is_rescheduled'            => $isRescheduledByStaff,
-            'rescheduled_by_staff'      => $isRescheduledByStaff,
+            'is_rescheduled'            => $isForceRescheduled,
+            'moved_by_staff'            => $isMovedByStaff,
+            'rescheduled_by_staff'      => $isForceRescheduled,
             'rescheduled_from_date'     => $reschedFromFormatted,
             'can_reschedule'            => (!$isPast && !$isExplicitCancelled && $displayStatus === 'For approval'),
             'can_cancel'                => (!$isPast && !$isExplicitCancelled && in_array($statusLower, ['pending', 'for_approval', 'for approval', 'for_processing', 'approved', 'confirmed', 'scheduled', 'rescheduled'], true))
         ];
 
-        if ($isRescheduledByStaff && !$isExplicitCancelled && !$isExplicitMissed) {
+        if (($isForceRescheduled || $isMovedByStaff) && !$isExplicitCancelled && !$isExplicitMissed) {
             $rescheduled[] = $item;
         }
 

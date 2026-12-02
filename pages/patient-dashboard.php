@@ -1535,25 +1535,30 @@ $initials  = count($nameParts) >= 2
         width: 100%;
         border-collapse: collapse;
         background: #ffffff;
+        table-layout: fixed;
       }
       .visit-table caption {
         caption-side: top;
       }
       .visit-table thead th {
-        padding: 0 16px;
+        padding: 12px 16px;
         border-bottom: 1px solid #e2e8f0;
-        background: #ffffff;
+        background: #f8fafc;
         text-align: left;
-        font-size: 0.8125rem;
-        font-weight: 600;
-        letter-spacing: 0;
-        text-transform: none;
-        color: #334155;
+        font-size: 0.78rem;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+        text-transform: uppercase;
+        color: #475569;
         vertical-align: middle;
       }
-      .visit-table thead th.col-status {
-        text-align: right;
+      #apptVisitTable thead th:not(.col-actions) {
+        padding: 0 16px;
       }
+      .visit-table thead th.col-consult { width: 44%; }
+      .visit-table thead th.col-schedule { width: 32%; }
+      .visit-table thead th.col-status { width: 15%; text-align: left; }
+      .visit-table thead th.col-actions { width: 9%; text-align: right; }
       .th-sort {
         display: inline-flex;
         align-items: center;
@@ -1611,7 +1616,19 @@ $initials  = count($nameParts) >= 2
       }
       #dashUpcomingList td.col-status,
       #fullApptsList td.col-status {
+        text-align: left;
+      }
+      #dashUpcomingList td.col-actions,
+      #fullApptsList td.col-actions {
         text-align: right;
+        white-space: nowrap;
+      }
+      #dashUpcomingList td.col-actions .appt-actions-cell,
+      #fullApptsList td.col-actions .appt-actions-cell {
+        display: inline-flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 6px;
       }
       .visit-table.is-empty thead {
         display: none;
@@ -3164,9 +3181,10 @@ $initials  = count($nameParts) >= 2
                     <caption class="visually-hidden">Upcoming appointments, soonest first</caption>
                     <thead>
                       <tr>
-                        <th scope="col">Consultation</th>
-                        <th scope="col">Schedule</th>
-                        <th scope="col">Status</th>
+                        <th scope="col" class="col-consult">Consultation</th>
+                        <th scope="col" class="col-schedule">Schedule</th>
+                        <th scope="col" class="col-status">Status</th>
+                        <th scope="col" class="col-actions">Actions</th>
                       </tr>
                     </thead>
                     <tbody id="dashUpcomingList"></tbody>
@@ -3329,13 +3347,13 @@ $initials  = count($nameParts) >= 2
                     <caption class="visually-hidden">Appointments in the selected category</caption>
                     <thead>
                       <tr>
-                        <th scope="col" data-sort="consultation" aria-sort="none">
+                        <th scope="col" class="col-consult" data-sort="consultation" aria-sort="none">
                           <button type="button" class="th-sort" onclick="toggleApptSort('consultation')">
                             <span>Consultation</span>
                             <svg class="sort-mark" viewBox="0 0 14 14" aria-hidden="true"><path class="sort-up" d="M4 6.1 7 3.1 10 6.1" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"></path><path class="sort-down" d="M4 7.9 7 10.9 10 7.9" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"></path></svg>
                           </button>
                         </th>
-                        <th scope="col" data-sort="schedule" aria-sort="ascending">
+                        <th scope="col" class="col-schedule" data-sort="schedule" aria-sort="ascending">
                           <button type="button" class="th-sort" onclick="toggleApptSort('schedule')">
                             <span>Schedule</span>
                             <svg class="sort-mark" viewBox="0 0 14 14" aria-hidden="true"><path class="sort-up" d="M4 6.1 7 3.1 10 6.1" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"></path><path class="sort-down" d="M4 7.9 7 10.9 10 7.9" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"></path></svg>
@@ -3347,6 +3365,7 @@ $initials  = count($nameParts) >= 2
                             <svg class="sort-mark" viewBox="0 0 14 14" aria-hidden="true"><path class="sort-up" d="M4 6.1 7 3.1 10 6.1" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"></path><path class="sort-down" d="M4 7.9 7 10.9 10 7.9" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"></path></svg>
                           </button>
                         </th>
+                        <th scope="col" class="col-actions">Actions</th>
                       </tr>
                     </thead>
                     <tbody id="fullApptsList"></tbody>
@@ -4065,7 +4084,7 @@ $initials  = count($nameParts) >= 2
         if (dash) {
           dash.innerHTML = upcoming.length
             ? upcoming.slice(0, 4).map(apptDashRow).join('')
-            : `<tr class="visit-empty-row"><td colspan="3">
+            : `<tr class="visit-empty-row"><td colspan="4">
               <div class="empty-state-box compact">
                 <div class="empty-state-icon" style="width:44px; height:44px; margin-bottom:0.75rem;">
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
@@ -4104,15 +4123,28 @@ $initials  = count($nameParts) >= 2
 
       function renderVisitTypeBadge(item) {
         const raw = String(item?.visit_type || '').toLowerCase();
-        const isFollowUp = raw.includes('follow') || (!raw && Boolean(item?.previous_appointment_date));
-        const label = isFollowUp ? 'Follow-up' : 'Initial';
-        return `<span class="appt-visit-badge ${isFollowUp ? 'is-followup' : 'is-initial'}">${label}</span>`;
+        const isFollowUp = Boolean(item?.is_follow_up)
+          || raw.includes('follow')
+          || Boolean(item?.next_visit_date || item?.follow_up_notes);
+        if (!isFollowUp) return '';
+        return `<span class="appt-visit-badge is-followup">Follow-up</span>`;
       }
 
       function renderRescheduledBadge(item, isUpcomingContext) {
         if (!isUpcomingContext) return '';
-        if (!item?.is_rescheduled && !item?.rescheduled_by_staff) return '';
+        if (!item?.is_rescheduled) return '';
         return `<span class="appt-resched-badge">Rescheduled</span>`;
+      }
+
+      function renderMovedNote(item, isUpcomingContext) {
+        if (!isUpcomingContext) return '';
+        if (item?.moved_by_staff) {
+          return `<span class="appt-resched-note">Moved to ${escapeHtml(item.date)}</span>`;
+        }
+        if (item?.is_rescheduled && item?.rescheduled_from_date) {
+          return `<span class="appt-resched-note">Moved from ${escapeHtml(item.rescheduled_from_date)}</span>`;
+        }
+        return '';
       }
 
       function renderModeAndTeleconsultBlock(item) {
@@ -4146,8 +4178,8 @@ $initials  = count($nameParts) >= 2
 
       function apptDashRow(item) {
         const stClass = getStatusBadgeClass(item.status);
-
-        const actionsBtn = renderRowActionTrigger(item, (item.is_rescheduled || item.rescheduled_by_staff) ? 'rescheduled' : '');
+        const movedNote = renderMovedNote(item, true);
+        const actionsBtn = renderRowActionTrigger(item, (item.is_rescheduled || item.moved_by_staff) ? 'rescheduled' : '');
         return `<tr class="item-row visit-row">
           <td class="col-consult">
           <div class="appt-info-left">
@@ -4172,16 +4204,17 @@ $initials  = count($nameParts) >= 2
           <div class="appt-schedule-col">
             <span class="appt-sched-line">${escapeHtml(item.date)} &middot; ${escapeHtml(item.time_label)}</span>
             ${renderModeAndTeleconsultBlock(item)}
+            ${movedNote}
           </div>
           </td>
           <td class="col-status">
-          <div class="appt-status-col">
-            <div class="status-pill ${stClass}">
-              <span class="status-dot" aria-hidden="true"></span>
-              <span>${escapeHtml(item.status)}</span>
-            </div>
-            ${actionsBtn}
+          <div class="status-pill ${stClass}">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span>${escapeHtml(item.status)}</span>
           </div>
+          </td>
+          <td class="col-actions">
+          <div class="appt-actions-cell">${actionsBtn}</div>
           </td>
         </tr>`;
       }
@@ -4285,7 +4318,7 @@ $initials  = count($nameParts) >= 2
               q ? `keyword "${escapeHtml(q)}"` : null,
               dateDesc
             ].filter(Boolean).join(' and ');
-            list.innerHTML = `<tr class="visit-empty-row"><td colspan="3">
+            list.innerHTML = `<tr class="visit-empty-row"><td colspan="4">
               <div class="empty-state-box">
                 <div class="empty-state-icon blue">
                   <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
@@ -4299,7 +4332,7 @@ $initials  = count($nameParts) >= 2
           }
 
           if (currentApptTab === 'completed' || currentApptTab === 'past') {
-            list.innerHTML = `<tr class="visit-empty-row"><td colspan="3">
+            list.innerHTML = `<tr class="visit-empty-row"><td colspan="4">
               <div class="empty-state-box">
                 <div class="empty-state-icon blue">
                   <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
@@ -4312,7 +4345,7 @@ $initials  = count($nameParts) >= 2
           }
 
           if (currentApptTab === 'missed') {
-            list.innerHTML = `<tr class="visit-empty-row"><td colspan="3">
+            list.innerHTML = `<tr class="visit-empty-row"><td colspan="4">
               <div class="empty-state-box">
                 <div class="empty-state-icon amber">
                   <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
@@ -4325,7 +4358,7 @@ $initials  = count($nameParts) >= 2
           }
 
           if (currentApptTab === 'cancelled') {
-            list.innerHTML = `<tr class="visit-empty-row"><td colspan="3">
+            list.innerHTML = `<tr class="visit-empty-row"><td colspan="4">
               <div class="empty-state-box">
                 <div class="empty-state-icon amber">
                   <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>
@@ -4337,7 +4370,7 @@ $initials  = count($nameParts) >= 2
             return;
           }
 
-          list.innerHTML = `<tr class="visit-empty-row"><td colspan="3">
+          list.innerHTML = `<tr class="visit-empty-row"><td colspan="4">
             <div class="empty-state-box">
               <div class="empty-state-icon">
                 <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
@@ -4359,12 +4392,10 @@ $initials  = count($nameParts) >= 2
 
       function appointmentRow(item) {
         const isUpcomingTab = currentApptTab === 'upcoming';
-        const isResched = Boolean(item.is_rescheduled || item.rescheduled_by_staff);
+        const isResched = Boolean(item.is_rescheduled || item.moved_by_staff);
         const stClass = getStatusBadgeClass(item.status);
         const stLabel = item.status;
-        const reschedNote = (isUpcomingTab && isResched && item.rescheduled_from_date)
-          ? `<span class="appt-resched-note">Moved from ${escapeHtml(item.rescheduled_from_date)}</span>`
-          : '';
+        const reschedNote = renderMovedNote(item, isUpcomingTab);
         const hasFollowUpInfo = Boolean(item.next_visit_date_formatted || item.follow_up_notes);
         const followUpMeta = (!isUpcomingTab && hasFollowUpInfo)
           ? `<span class="followup-meta-pill">Follow-Up: ${escapeHtml(item.next_visit_date_formatted || 'As advised')}</span>${item.follow_up_notes ? `<span class="teleconsult-session-note">${escapeHtml(item.follow_up_notes)}</span>` : ''}`
@@ -4404,11 +4435,13 @@ $initials  = count($nameParts) >= 2
           </div>
           </td>
           <td class="col-status">
-          <div class="appt-status-col">
-            <div class="status-pill ${stClass}">
-              <span class="status-dot" aria-hidden="true"></span>
-              <span>${escapeHtml(stLabel)}</span>
-            </div>
+          <div class="status-pill ${stClass}">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span>${escapeHtml(stLabel)}</span>
+          </div>
+          </td>
+          <td class="col-actions">
+          <div class="appt-actions-cell">
             ${directFollowUpBtn}
             ${actionsBtn}
           </div>

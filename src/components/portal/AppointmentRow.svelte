@@ -16,12 +16,11 @@
 
   $: isFollowUp = (() => {
     const raw = (appointment.visit_type || '').toLowerCase();
-    if (raw) return raw.includes('follow');
-    return Boolean(appointment.previous_appointment_date);
+    return Boolean(appointment.is_follow_up) || raw.includes('follow') || Boolean(appointment.next_visit_date || appointment.follow_up_notes);
   })();
 
-  $: visitTypeLabel = isFollowUp ? 'Follow-up' : 'Initial';
-  $: showRescheduledBadge = isUpcomingTab && Boolean(appointment.is_rescheduled || appointment.rescheduled_by_staff);
+  $: showRescheduledBadge = isUpcomingTab && Boolean(appointment.is_rescheduled);
+  $: showMovedByStaffNote = isUpcomingTab && Boolean(appointment.moved_by_staff);
 </script>
 
 <div class="px-5 py-4 border-b border-gray-100 last:border-none flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-gray-50/70 transition-colors">
@@ -40,13 +39,13 @@
           {appointment.department || 'General Medical'}
         </span>
 
-        <span
-          class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border {isFollowUp
-            ? 'bg-sky-100 text-sky-800 border-sky-200'
-            : 'bg-slate-100 text-slate-700 border-slate-200'}"
-        >
-          {visitTypeLabel}
-        </span>
+        {#if isFollowUp}
+          <span
+            class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border bg-sky-100 text-sky-800 border-sky-200"
+          >
+            Follow-up
+          </span>
+        {/if}
 
         {#if showRescheduledBadge}
           <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 border border-amber-200">
@@ -61,7 +60,9 @@
 
       <div class="text-xs text-gray-600 truncate">
         {appointment.doctor || 'Attending Physician'}
-        {#if showRescheduledBadge && appointment.rescheduled_from_date}
+        {#if showMovedByStaffNote}
+          <span class="text-amber-800 font-medium"> · Moved to {appointment.date}</span>
+        {:else if showRescheduledBadge && appointment.rescheduled_from_date}
           <span class="text-amber-800 font-medium"> · Moved from {appointment.rescheduled_from_date}</span>
         {/if}
         {#if appointment.chief_complaints && appointment.chief_complaints !== 'General consultation'}

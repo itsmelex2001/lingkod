@@ -31,13 +31,45 @@ if ($method !== 'GET') {
 
 function normalizeDepartmentName(?string $raw): string {
     $clean = strtolower(trim($raw ?? ''));
+    if ($clean === '' || str_contains($clean, 'triage')) {
+        return 'Unassigned';
+    }
     if (strpos($clean, 'psych') !== false || strpos($clean, 'opu') !== false) {
         return 'Psychiatry';
     }
     if (strpos($clean, 'neuro') !== false) {
         return 'Neurology';
     }
-    return 'General Medical';
+    if (strpos($clean, 'general') !== false || strpos($clean, 'medical') !== false || strpos($clean, 'cardio') !== false) {
+        return 'General Medical';
+    }
+    return trim((string)$raw);
+}
+
+function formatAppointmentStatusLabel(?string $raw): string {
+    $s = strtolower(trim((string)$raw));
+    return match ($s) {
+        '', 'pending', 'for_approval', 'for approval', 'for_processing' => 'For Approval',
+        'approved', 'confirmed'                                         => 'Confirmed',
+        'arrived', 'checked_in', 'checked in'                           => 'Checked In',
+        'ongoing', 'in_consultation', 'in consultation'                 => 'In Consultation',
+        'completed', 'done'                                             => 'Completed',
+        'transferred'                                                   => 'Transferred',
+        'no-show', 'no_show', 'no show'                                 => 'No-Show',
+        'cancelled', 'canceled', 'cancelled_by_patient', 'rejected'     => 'Cancelled',
+        default                                                         => ucwords(str_replace(['_', '-'], ' ', $s)),
+    };
+}
+
+function formatPatientDisplayName(array $r): string {
+    $full = trim((string)($r['full_name'] ?? ''));
+    if ($full !== '') return $full;
+    $parts = array_filter([
+        trim((string)($r['first_name'] ?? '')),
+        trim((string)($r['middle_initial'] ?? '')),
+        trim((string)($r['last_name'] ?? '')),
+    ], static fn(string $v): bool => $v !== '');
+    return $parts ? implode(' ', $parts) : '—';
 }
 
 function resolveTimeBlock(?string $preferredSlot, ?string $scheduledTime): string {
@@ -123,7 +155,7 @@ if ($category !== '') {
             return true;
         };
 
-        $patSql = "SELECT id, patient_id, $refSel AS ref_no, full_name, gender, age, birthdate, email, department, status,
+        $patSql = "SELECT id, patient_id, $refSel AS ref_no, full_name, first_name, middle_initial, last_name, gender, age, birthdate, email, department, status,
                           chief_complaints, consultation_nature, unscheduled_walkin, inquiry_only, assigned_doctor,
                           medical_history_diagnosis, active_medications, medical_history_prescription,
                           $medDateExpr AS med_date, $apptDateExpr AS appt_date_only, $createdDate AS reg_date
@@ -170,9 +202,10 @@ if ($category !== '') {
                     'id'           => $id,
                     'date'         => $apptDate ?: '—',
                     'reference_no' => $r['ref_no'] ?: ('APT-' . $id),
-                    'patient_name' => $r['full_name'] ?: '—',
+                    'patient_name' => formatPatientDisplayName($r),
                     'department'   => $deptNorm,
-                    'status'       => ucwords(str_replace(['_', '-'], ' ', (string)($r['status'] ?? 'Pending'))),
+                    'doctor_name'  => ($doc !== '' && strcasecmp($doc, 'None') !== 0) ? $doc : 'Unassigned',
+                    'status'       => formatAppointmentStatusLabel($r['status'] ?? ''),
                 ];
             }
 
@@ -375,6 +408,7 @@ if ($category !== '') {
             ['key' => 'reference_no', 'label' => 'Ref No.'],
             ['key' => 'patient_name', 'label' => 'Patient'],
             ['key' => 'department', 'label' => 'Department'],
+            ['key' => 'doctor_name', 'label' => 'Attending Physician'],
             ['key' => 'status', 'label' => 'Status'],
         ];
         $apptOnlyDate = "COALESCE($apptDateExpr, $createdDate)";
@@ -385,7 +419,7 @@ if ($category !== '') {
                              OR TRIM(COALESCE(consultation_nature, '')) <> ''
                              OR COALESCE(unscheduled_walkin, 0) = 1)";
         [$dateWhere, $dateParams] = $buildDateClause($apptOnlyDate);
-        $sql = "SELECT id, $apptOnlyDate AS appt_date, $refSel AS ref_no, full_name, department, status
+        $sql = "SELECT id, $apptOnlyDate AS appt_date, $refSel AS ref_no, full_name, first_name, middle_initial, last_name, department, assigned_doctor, status
                 FROM patients
                 WHERE $dateWhere
                   $bookedOnlySql
@@ -396,13 +430,15 @@ if ($category !== '') {
         $st = $pdo->prepare($sql);
         $st->execute($dateParams);
         foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
+            $doc = trim((string)($r['assigned_doctor'] ?? ''));
             $rows[] = [
                 'id'           => (int)$r['id'],
                 'date'         => $r['appt_date'] ?: '—',
                 'reference_no' => $r['ref_no'] ?: ('APT-' . $r['id']),
-                'patient_name' => $r['full_name'] ?: '—',
+                'patient_name' => formatPatientDisplayName($r),
                 'department'   => normalizeDepartmentName($r['department'] ?? ''),
-                'status'       => ucwords(str_replace(['_', '-'], ' ', (string)($r['status'] ?? 'Pending'))),
+                'doctor_name'  => ($doc !== '' && strcasecmp($doc, 'None') !== 0) ? $doc : 'Unassigned',
+                'status'       => formatAppointmentStatusLabel($r['status'] ?? ''),
             ];
         }
     } elseif ($category === 'patients') {
