@@ -1,4 +1,5 @@
 # Exclude local dev, unused Laravel scaffold, SQL dumps, and debug scripts from Vercel bundle
+vendor/
 backend/
 database/
 logs/
