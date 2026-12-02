@@ -98,6 +98,15 @@
       lightboxImg = null;
     }
   }
+
+  function portal(node) {
+    document.body.appendChild(node);
+    return {
+      destroy() {
+        if (node.parentNode) node.parentNode.removeChild(node);
+      },
+    };
+  }
 </script>
 
 <svelte:window on:keydown={handleWindowKeydown} />
@@ -264,7 +273,8 @@
 
 {#if lightboxImg}
   <div
-    class="fixed inset-0 z-[1200] flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs"
+    use:portal
+    class="about-gallery-lightbox"
     role="dialog"
     aria-modal="true"
     aria-label="Image preview"
@@ -276,23 +286,88 @@
       if (e.key === 'Escape') lightboxImg = null;
     }}
   >
-    <div class="relative flex max-h-[90vh] max-w-4xl flex-col items-center">
+    <div class="about-gallery-lightbox-stage">
       <button
         type="button"
         on:click={() => (lightboxImg = null)}
         aria-label="Close preview"
-        class="absolute -right-2 -top-10 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-white/15 text-white transition hover:bg-white/30"
+        class="about-gallery-lightbox-close"
       >
         &times;
       </button>
       <img
         src={lightboxImg.url}
         alt={lightboxImg.caption || 'About Us preview'}
-        class="max-h-[80vh] max-w-full rounded-xl object-contain shadow-2xl"
+        class="about-gallery-lightbox-img"
       />
       {#if lightboxImg.caption}
-        <p class="mt-3 text-center text-sm text-white/90">{lightboxImg.caption}</p>
+        <p class="about-gallery-lightbox-caption">{lightboxImg.caption}</p>
       {/if}
     </div>
   </div>
 {/if}
+
+<style>
+  .about-gallery-lightbox {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    z-index: 99999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: rgba(15, 23, 42, 0.72);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+  }
+
+  .about-gallery-lightbox-stage {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    max-width: min(92vw, 960px);
+    max-height: 90vh;
+  }
+
+  .about-gallery-lightbox-close {
+    position: absolute;
+    top: -42px;
+    right: 0;
+    width: 34px;
+    height: 34px;
+    border: 0;
+    border-radius: 9999px;
+    background: rgba(255, 255, 255, 0.18);
+    color: #ffffff;
+    font-size: 22px;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+  }
+
+  .about-gallery-lightbox-close:hover {
+    background: rgba(255, 255, 255, 0.32);
+  }
+
+  .about-gallery-lightbox-img {
+    max-width: 100%;
+    max-height: 80vh;
+    border-radius: 14px;
+    object-fit: contain;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+  }
+
+  .about-gallery-lightbox-caption {
+    margin-top: 12px;
+    text-align: center;
+    font-size: 0.9rem;
+    color: rgba(255, 255, 255, 0.92);
+  }
+</style>

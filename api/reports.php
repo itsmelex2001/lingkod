@@ -20,6 +20,9 @@ require_once __DIR__ . '/config/cors.php';
 require_once __DIR__ . '/config/db.php';
 
 requireAuth();
+if (session_status() === PHP_SESSION_ACTIVE) {
+    session_write_close();
+}
 
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 if ($method !== 'GET') {
@@ -50,7 +53,7 @@ function resolveTimeBlock(?string $preferredSlot, ?string $scheduledTime): strin
 
 $category = strtolower(trim($_GET['category'] ?? ''));
 if ($category !== '') {
-    $allowedCategories = ['appointments', 'patients', 'doctors', 'medication', 'diagnosis'];
+    $allowedCategories = ['appointments', 'patients', 'doctors', 'medication', 'diagnosis', 'bundle'];
     if (!in_array($category, $allowedCategories, true)) {
         respondErr('Invalid report category.', 400);
     }
@@ -99,21 +102,240 @@ if ($category !== '') {
         }
     }
 
-    $pCols = [];
-    try {
-        $pCols = dbTableColumns($pdo, 'patients');
-    } catch (Throwable $ignore) {}
-    $hasCol = static fn(string $c): bool => in_array($c, $pCols, true);
-
     $medDateExpr  = dbIsPgsql() ? "CAST(medical_history_date AS DATE)" : "NULLIF(DATE(medical_history_date), '0000-00-00')";
     $apptDateExpr = dbIsPgsql() ? "CAST(appointment_date AS DATE)"     : "NULLIF(CAST(appointment_date AS DATE), '0000-00-00')";
     $createdDate  = dbIsPgsql() ? "CAST(created_at AS DATE)"           : "DATE(created_at)";
     $dateExpr     = "COALESCE($medDateExpr, $apptDateExpr, $createdDate)";
-    $refSel       = $hasCol('reference_no') ? "COALESCE(NULLIF(reference_no, ''), patient_id)" : 'patient_id';
-    $inqCondSql   = $hasCol('inquiry_only') ? ' AND COALESCE(inquiry_only, 0) = 0' : '';
-    $genderSel    = $hasCol('gender') ? 'gender' : 'NULL';
-    $ageSel       = $hasCol('age') ? 'age' : 'NULL';
-    $birthSel     = $hasCol('birthdate') ? 'birthdate' : 'NULL';
+    $refSel       = "COALESCE(NULLIF(reference_no, ''), patient_id)";
+    $inqCondSql   = ' AND COALESCE(inquiry_only, 0) = 0';
+    $genderSel    = 'gender';
+    $ageSel       = 'age';
+    $birthSel     = 'birthdate';
+
+    // Single-round-trip bundle mode: builds all 5 report datasets from 2 lightweight queries
+    if ($category === 'bundle') {
+        $inRange = static function (?string $d) use ($from, $to): bool {
+            $raw = substr(trim((string)$d), 0, 10);
+            if ($from === '' && $to === '') return true;
+            if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $raw)) return false;
+            if ($from !== '' && $raw < $from) return false;
+            if ($to !== '' && $raw > $to) return false;
+            return true;
+        };
+
+        $patSql = "SELECT id, patient_id, $refSel AS ref_no, full_name, gender, age, birthdate, email, department, status,
+                          chief_complaints, consultation_nature, unscheduled_walkin, inquiry_only, assigned_doctor,
+                          medical_history_diagnosis, active_medications, medical_history_prescription,
+                          $medDateExpr AS med_date, $apptDateExpr AS appt_date_only, $createdDate AS reg_date
+                   FROM patients
+                   WHERE 1=1 $deptCondSql
+                   ORDER BY created_at DESC, id DESC
+                   LIMIT 2000";
+        $allPat = $pdo->query($patSql)->fetchAll(PDO::FETCH_ASSOC);
+
+        $docSql = "SELECT id, name, specialization, department, status
+                   FROM doctors
+                   WHERE 1=1 $deptCondSql
+                   ORDER BY department ASC, name ASC";
+        $allDoc = $pdo->query($docSql)->fetchAll(PDO::FETCH_ASSOC);
+
+        $appointments = [];
+        $diagnosis    = [];
+        $medication   = [];
+        $docCounts    = [];
+        $excludedDocSt = ['cancelled', 'rejected', 'cancelled_by_patient', 'no-show'];
+
+        foreach ($allPat as $r) {
+            $id = (int)$r['id'];
+            $medDate  = $r['med_date'] ?: null;
+            $apptOnly = $r['appt_date_only'] ?: null;
+            $regDate  = $r['reg_date'] ?: null;
+            $recDate  = $medDate ?: ($apptOnly ?: $regDate);
+            $apptDate = $apptOnly ?: $regDate;
+            $deptNorm = normalizeDepartmentName($r['department'] ?? '');
+            $statusLow = strtolower(trim((string)($r['status'] ?? '')));
+            $isInquiry = (int)($r['inquiry_only'] ?? 0) === 1;
+            $doc = trim((string)($r['assigned_doctor'] ?? ''));
+
+            // Appointments
+            $isBooked = $statusLow !== 'registered' && (
+                $apptOnly !== null
+                || trim((string)($r['department'] ?? '')) !== ''
+                || trim((string)($r['chief_complaints'] ?? '')) !== ''
+                || trim((string)($r['consultation_nature'] ?? '')) !== ''
+                || (int)($r['unscheduled_walkin'] ?? 0) === 1
+            );
+            if ($isBooked && !$isInquiry && $inRange($apptDate) && count($appointments) < 500) {
+                $appointments[] = [
+                    'id'           => $id,
+                    'date'         => $apptDate ?: '—',
+                    'reference_no' => $r['ref_no'] ?: ('APT-' . $id),
+                    'patient_name' => $r['full_name'] ?: '—',
+                    'department'   => $deptNorm,
+                    'status'       => ucwords(str_replace(['_', '-'], ' ', (string)($r['status'] ?? 'Pending'))),
+                ];
+            }
+
+            // Diagnosis
+            $diagText = trim((string)($r['medical_history_diagnosis'] ?? ''));
+            if ($diagText !== '' && $inRange($recDate) && count($diagnosis) < 500) {
+                $diagnosis[] = [
+                    'id'           => $id,
+                    'date'         => $recDate ?: '—',
+                    'patient_name' => $r['full_name'] ?: '—',
+                    'department'   => $deptNorm,
+                    'diagnosis'    => $diagText,
+                    'doctor_name'  => ($doc !== '' && strcasecmp($doc, 'None') !== 0) ? $doc : 'Unassigned',
+                ];
+            }
+
+            // Medication
+            $rawMeds = trim((string)($r['active_medications'] ?? ''));
+            $rawRx   = trim((string)($r['medical_history_prescription'] ?? ''));
+            if (($rawMeds !== '' || $rawRx !== '') && $inRange($recDate) && count($medication) < 500) {
+                $prescriber = ($doc !== '' && strcasecmp($doc, 'None') !== 0) ? $doc : 'Attending Physician';
+                $parsed = false;
+                if ($rawMeds !== '' && (str_starts_with($rawMeds, '{') || str_starts_with($rawMeds, '['))) {
+                    $decoded = json_decode($rawMeds, true);
+                    if (is_array($decoded)) {
+                        $items = isset($decoded['medicine_name']) || isset($decoded['name']) ? [$decoded] : $decoded;
+                        foreach ($items as $idx => $m) {
+                            $mName = is_array($m) ? trim((string)($m['medicine_name'] ?? $m['name'] ?? '')) : trim((string)$m);
+                            if ($mName === '') continue;
+                            $mDose = is_array($m) ? trim((string)($m['dosage'] ?? $m['frequency'] ?? '')) : '';
+                            $medication[] = [
+                                'id'            => $id . '-' . $idx,
+                                'date'          => $recDate ?: '—',
+                                'patient_name'  => $r['full_name'] ?: '—',
+                                'medication'    => $mName,
+                                'dosage'        => $mDose !== '' ? $mDose : 'As directed',
+                                'prescribed_by' => $prescriber,
+                            ];
+                            $parsed = true;
+                        }
+                    }
+                }
+                if (!$parsed) {
+                    $rx = $rawRx !== '' ? $rawRx : $rawMeds;
+                    if ($rx !== '') {
+                        $medication[] = [
+                            'id'            => $id,
+                            'date'          => $recDate ?: '—',
+                            'patient_name'  => $r['full_name'] ?: '—',
+                            'medication'    => $rx,
+                            'dosage'        => 'As prescribed',
+                            'prescribed_by' => $prescriber,
+                        ];
+                    }
+                }
+            }
+
+            // Doctor consultation tally
+            $consultDate = $medDate ?: $apptOnly;
+            if (!$isInquiry && !in_array($statusLow, $excludedDocSt, true) && $doc !== '' && strcasecmp($doc, 'None') !== 0 && $inRange($consultDate)) {
+                $normKey = strtolower(trim(preg_replace('/^dr\.?\s*/i', '', $doc)));
+                $docCounts[$normKey] = ($docCounts[$normKey] ?? 0) + 1;
+            }
+        }
+
+        // Sort date-descending datasets consistently with single-category SQL ORDER BY
+        usort($appointments, static fn(array $a, array $b): int => strcmp((string)$b['date'], (string)$a['date']) ?: ($b['id'] <=> $a['id']));
+        usort($diagnosis, static fn(array $a, array $b): int => strcmp((string)$b['date'], (string)$a['date']) ?: ($b['id'] <=> $a['id']));
+        usort($medication, static fn(array $a, array $b): int => strcmp((string)$b['date'], (string)$a['date']) ?: strcmp((string)$b['id'], (string)$a['id']));
+
+        // Patients (deduplicated oldest-first so earliest PT ID is canonical)
+        $uniquePatients = [];
+        $keyAliases = [];
+        $todayObj = new DateTime();
+        foreach (array_reverse($allPat) as $r) {
+            if (!$inRange($r['reg_date'] ?? null)) continue;
+            $nameNorm = strtolower(preg_replace('/\s+/', ' ', trim((string)($r['full_name'] ?? ''))));
+            $birthVal = trim((string)($r['birthdate'] ?? ''));
+            $emailVal = strtolower(trim((string)($r['email'] ?? '')));
+            $genderVal = trim((string)($r['gender'] ?? ''));
+
+            $candidates = [];
+            if ($nameNorm !== '' && $birthVal !== '' && $birthVal !== '0000-00-00') {
+                $candidates[] = 'nb:' . $nameNorm . '|' . $birthVal;
+            }
+            if ($nameNorm !== '' && $emailVal !== '') {
+                $candidates[] = 'ne:' . $nameNorm . '|' . $emailVal;
+            }
+            if (empty($candidates)) {
+                $candidates[] = $nameNorm !== ''
+                    ? ('ng:' . $nameNorm . '|' . strtolower($genderVal))
+                    : ('id:' . $r['id']);
+            }
+            $dedupKey = null;
+            foreach ($candidates as $cand) {
+                if (isset($keyAliases[$cand])) {
+                    $dedupKey = $keyAliases[$cand];
+                    break;
+                }
+            }
+            if ($dedupKey === null) $dedupKey = $candidates[0];
+            foreach ($candidates as $cand) $keyAliases[$cand] = $dedupKey;
+
+            $ageVal = $r['age'];
+            if (($ageVal === null || $ageVal === '') && $birthVal !== '' && $birthVal !== '0000-00-00') {
+                try {
+                    $ageVal = (new DateTime($birthVal))->diff($todayObj)->y;
+                } catch (Throwable $ignore) {}
+            }
+
+            if (!isset($uniquePatients[$dedupKey])) {
+                $pid = trim((string)($r['patient_id'] ?? ''));
+                $uniquePatients[$dedupKey] = [
+                    'id'            => (int)$r['id'],
+                    'patient_id'    => $pid !== '' ? $pid : ('PT-' . $r['id']),
+                    'full_name'     => trim((string)($r['full_name'] ?? '')) ?: '—',
+                    'gender'        => $genderVal !== '' ? $genderVal : '—',
+                    'age'           => ($ageVal !== null && $ageVal !== '') ? (string)$ageVal : '—',
+                    'registered_at' => $r['reg_date'] ?: '—',
+                ];
+            } else {
+                if ($uniquePatients[$dedupKey]['gender'] === '—' && $genderVal !== '') {
+                    $uniquePatients[$dedupKey]['gender'] = $genderVal;
+                }
+                if ($uniquePatients[$dedupKey]['age'] === '—' && $ageVal !== null && $ageVal !== '') {
+                    $uniquePatients[$dedupKey]['age'] = (string)$ageVal;
+                }
+            }
+        }
+        $patients = array_values($uniquePatients);
+        usort($patients, static fn(array $a, array $b): int =>
+            strcmp((string)$b['registered_at'], (string)$a['registered_at']) ?: ($b['id'] <=> $a['id'])
+        );
+        $patients = array_slice($patients, 0, 500);
+
+        // Doctors
+        $doctors = [];
+        foreach ($allDoc as $d) {
+            $normKey = strtolower(trim(preg_replace('/^dr\.?\s*/i', '', (string)$d['name'])));
+            $stRaw = strtolower(trim((string)($d['status'] ?? 'in')));
+            $doctors[] = [
+                'id'                  => (int)$d['id'],
+                'name'                => $d['name'] ?: '—',
+                'department'          => normalizeDepartmentName($d['department'] ?? ''),
+                'specialization'      => $d['specialization'] ?: '—',
+                'consultations_count' => (string)($docCounts[$normKey] ?? 0),
+                'status'              => in_array($stRaw, ['in', 'available', 'active', 'on duty'], true) ? 'Available' : 'Unavailable',
+            ];
+        }
+
+        respondOk([
+            'category' => 'bundle',
+            'from'     => $from,
+            'to'       => $to,
+            'datasets' => [
+                'appointments' => $appointments,
+                'patients'     => $patients,
+                'doctors'      => $doctors,
+                'medication'   => $medication,
+                'diagnosis'    => $diagnosis,
+            ],
+        ]);
+    }
 
     $rows = [];
     $columns = [];
@@ -191,8 +413,8 @@ if ($category !== '') {
             ['key' => 'age', 'label' => 'Age'],
             ['key' => 'registered_at', 'label' => 'Registered'],
         ];
-        $emailSel = $hasCol('email') ? 'email' : 'NULL';
-        $userSel  = $hasCol('user_id') ? 'user_id' : 'NULL';
+        $emailSel = 'email';
+        $userSel  = 'user_id';
         [$dateWhere, $dateParams] = $buildDateClause($createdDate);
         $sql = "SELECT id, patient_id, full_name, $genderSel AS gender, $ageSel AS age, $birthSel AS birthdate,
                        $emailSel AS email, $userSel AS user_id, $createdDate AS reg_date

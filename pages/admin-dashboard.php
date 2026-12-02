@@ -253,7 +253,7 @@ $csrfToken = $_SESSION['csrf_token'];
             <div class="admin-ov-header">
                 <div class="admin-ov-overline">Overview &bull; <?= date('l, F j, Y') ?></div>
                 <h1>Hospital Overview</h1>
-                <p>Real-time outpatient volume, department capacity, and pending approvals.</p>
+                <p>Real-time outpatient volume and pending approvals.</p>
             </div>
 
             <div class="adm-ov-scroll-body">
@@ -304,7 +304,7 @@ $csrfToken = $_SESSION['csrf_token'];
                 </button>
             </div>
 
-            <!-- Row 2: Volume Trend Chart + Live Department Capacity -->
+            <!-- Row 2: Highlighted Volume Trend Statistics -->
             <div id="adminOverviewExecPanel" class="adm-exec-row-2">
                 <div class="adm-exec-card">
                     <div class="adm-exec-card-head">
@@ -325,19 +325,6 @@ $csrfToken = $_SESSION['csrf_token'];
                     </div>
                     <div class="adm-chart-wrap">
                         <canvas id="patientsChart"></canvas>
-                    </div>
-                </div>
-
-                <div class="adm-exec-card">
-                    <div class="adm-exec-card-head">
-                        <div>
-                            <h2>Department Capacity</h2>
-                            <p>Today&#8217;s bookings vs. daily limits.</p>
-                        </div>
-                        <button type="button" class="adm-exec-link" onclick="navigateToAdminView('settings')">Adjust &rarr;</button>
-                    </div>
-                    <div id="admDeptCapacityList" class="adm-cap-list">
-                        <div class="adm-exec-empty">Loading department capacity...</div>
                     </div>
                 </div>
             </div>
@@ -619,7 +606,7 @@ $csrfToken = $_SESSION['csrf_token'];
                         </select>
                     </div>
                     <div class="repgen-filter-actions">
-                        <button type="button" id="btnRefreshReport" class="repgen-btn-refresh" onclick="generateCategoryReport()" title="Refresh report data" aria-label="Refresh report data">
+                        <button type="button" id="btnRefreshReport" class="repgen-btn-refresh" onclick="generateCategoryReport(null, false, true)" title="Refresh report data" aria-label="Refresh report data">
                             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <polyline points="23 4 23 10 17 10"></polyline>
                                 <polyline points="1 20 1 14 7 14"></polyline>

@@ -125,7 +125,7 @@ document.addEventListener('DOMContentLoaded', () => {
     loadDoctors();
     loadPMI();
     loadAudit();
-    loadReports();
+    loadReports(true);
 
     // Auto real-time refresh every 6 seconds
     setInterval(() => {
@@ -140,7 +140,10 @@ document.addEventListener('DOMContentLoaded', () => {
             } else if (activeSection.id === 'view-rbac') {
                 loadRBAC(true);
             } else if (activeSection.id === 'view-reports') {
-                loadReports(true);
+                if (!repGenInFlight && (Date.now() - repGenLastAutoRefresh) >= 30000) {
+                    repGenLastAutoRefresh = Date.now();
+                    loadReports(true, true);
+                }
             } else if (activeSection.id === 'view-audit') {
                 loadAudit();
             }
@@ -2142,8 +2145,9 @@ async function loadPMI() {
         const filterEl = document.getElementById('pmi-filter');
         const filterVal = filterEl ? filterEl.value : 'all';
 
-        const res = await fetch(`/sdn/api/patients.php?filter=${encodeURIComponent(filterVal)}&deduplicate=1`).then(r => r.json());
-        if (res.success && res.data) {
+        const resp = await fetch(`/sdn/api/patients.php?filter=${encodeURIComponent(filterVal)}&deduplicate=1&_=${Date.now()}`);
+        const res = await resp.json();
+        if (resp.ok && res && res.success && Array.isArray(res.data)) {
             cachedPMIPatients = res.data;
             filterPMITable();
             updateAdminOverviewKPIs();
@@ -2153,37 +2157,22 @@ async function loadPMI() {
     } catch (e) { console.error(e); }
 }
 
-async function openPatientDetailsModal(patient_id) {
-    const modal = document.getElementById('patientDetailsModal');
-    const body = document.getElementById('patientDetailsBody');
-    const actions = document.getElementById('patientDetailsActions');
-    if (!modal || !body) return;
+const adminPatientDetailCache = new Map();
+const ADMIN_DETAIL_CACHE_TTL_MS = 60000;
+let adminDetailReqSeq = 0;
 
-    modal.classList.add('show');
-    body.innerHTML = '<p style="text-align:center; padding:28px 0; color:#64748b;">Loading appointment details...</p>';
-    if (actions) actions.innerHTML = '';
+function findCachedPMIPatient(patient_id) {
+    if (!Array.isArray(cachedPMIPatients)) return null;
+    const key = String(patient_id);
+    return cachedPMIPatients.find(x => x && (
+        String(x.patient_id || '') === key ||
+        String(x.pending_patient_id || '') === key ||
+        String(x.canonical_patient_id || '') === key ||
+        String(x.id || '') === key
+    )) || null;
+}
 
-    try {
-        let p = null;
-        try {
-            const res = await fetch(`/sdn/api/patients.php?id=${encodeURIComponent(patient_id)}&_=${Date.now()}`).then(r => r.json());
-            if (res && res.success && res.data) {
-                p = res.data;
-            }
-        } catch (fetchErr) {
-            console.warn('API details fetch warning:', fetchErr);
-        }
-
-        // Cache fallback: if direct API query returned null or failed, use cached PMI patient data
-        if (!p && Array.isArray(cachedPMIPatients)) {
-            p = cachedPMIPatients.find(x => x && (x.patient_id === patient_id || String(x.id) === String(patient_id)));
-        }
-
-        if (!p) {
-            body.innerHTML = '<p style="text-align:center; color:#ef4444; padding:24px 0;">Failed to load appointment details.</p>';
-            return;
-        }
-
+function renderAdminPatientDetails(p, body, actions) {
         const phone = p.contact_number || 'None';
         const isPending = (p.status === 'pending' || p.status === 'for_approval' || p.status === 'for_processing');
         const isInquiry = p.inquiry_only == 1 || p.inquiry_only === true || p.inquiry_only === '1';
@@ -2560,54 +2549,65 @@ async function openPatientDetailsModal(patient_id) {
                 statusBadge = 'badge-purple';
             }
             window._lastAdminDetailPatient = p;
-            const canGenerateSlip = Boolean(window.PatientSlip && window.PatientSlip.canGenerateSlip(p));
-            const slipKind = canGenerateSlip ? window.PatientSlip.resolveSlipType(p) : 'appointment';
-            const allowSlip = canGenerateSlip && slipKind !== 'followUp';
-            const slipBtnText = slipKind === 'rescheduled' ? 'Print Rescheduled Slip' : 'Print Appointment Slip';
-            const printIconSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>';
             actions.innerHTML = `
                 <div class="patient-modal-status-col">
                     <span class="badge ${statusBadge}">${escapeHtml(statusText)}</span>
                 </div>
                 <div class="patient-modal-btn-group">
                     <button type="button" class="btn btn-outline" onclick="closePatientDetailsModal()">Close</button>
-                    ${allowSlip ? `<button type="button" class="pv-btn-primary" onclick="openAdminPatientSlip()">${printIconSvg}<span>${slipBtnText}</span></button>` : ''}
                 </div>
             `;
         }
+}
 
+async function openPatientDetailsModal(patient_id) {
+    const modal = document.getElementById('patientDetailsModal');
+    const body = document.getElementById('patientDetailsBody');
+    const actions = document.getElementById('patientDetailsActions');
+    if (!modal || !body) return;
+
+    const reqSeq = ++adminDetailReqSeq;
+    const cacheKey = String(patient_id);
+    modal.classList.add('show');
+
+    const cachedEntry = adminPatientDetailCache.get(cacheKey);
+    const isFreshCache = Boolean(cachedEntry && (Date.now() - cachedEntry.ts) <= ADMIN_DETAIL_CACHE_TTL_MS);
+    const instantPatient = cachedEntry ? cachedEntry.data : findCachedPMIPatient(patient_id);
+
+    if (instantPatient) {
+        renderAdminPatientDetails(instantPatient, body, actions);
+        if (isFreshCache) return;
+    } else {
+        body.innerHTML = '<p style="text-align:center; padding:28px 0; color:#64748b;">Loading appointment details...</p>';
+        if (actions) actions.innerHTML = '';
+    }
+
+    try {
+        const resp = await fetch(`/sdn/api/patients.php?id=${encodeURIComponent(patient_id)}&_=${Date.now()}`);
+        const res = await resp.json();
+        if (reqSeq !== adminDetailReqSeq || !modal.classList.contains('show')) return;
+
+        if (resp.ok && res && res.success && res.data) {
+            adminPatientDetailCache.set(cacheKey, { ts: Date.now(), data: res.data });
+            renderAdminPatientDetails(res.data, body, actions);
+            return;
+        }
+        if (!instantPatient) {
+            body.innerHTML = '<p style="text-align:center; color:#ef4444; padding:24px 0;">Failed to load appointment details.</p>';
+        }
     } catch (err) {
-        console.error(err);
-        body.innerHTML = '<p style="text-align:center; color:#ef4444; padding:24px 0;">Error fetching appointment details.</p>';
+        if (reqSeq !== adminDetailReqSeq || !modal.classList.contains('show')) return;
+        console.warn('API details fetch warning:', err);
+        if (!instantPatient) {
+            body.innerHTML = '<p style="text-align:center; color:#ef4444; padding:24px 0;">Error fetching appointment details.</p>';
+        }
     }
 }
 
 function closePatientDetailsModal() {
+    adminDetailReqSeq++;
     const modal = document.getElementById('patientDetailsModal');
     if (modal) modal.classList.remove('show');
-}
-
-function openAdminPatientSlip() {
-    const p = window._lastAdminDetailPatient;
-    if (!p || !window.PatientSlip || !window.PatientSlip.canGenerateSlip(p)) return;
-    const slipType = window.PatientSlip.resolveSlipType(p);
-    if (slipType === 'followUp') return;
-    window.PatientSlip.openModal({
-        slipType,
-        patientId: p.patient_id || p.reference_no || '',
-        patientName: p.full_name || '',
-        patientType: p.patient_type || 'New',
-        appointmentDate: p.appointment_date || '',
-        appointmentTime: p.preferred_time_slot || p.scheduled_time || '',
-        specialty: p.department || '',
-        consultType: p.consultation_nature || p.consultation_mode || 'Face-to-Face',
-        remarks: p.recommendation_remarks || p.chief_complaints || '',
-        encodedBy: p.medical_history_recorded_by || p.receiver || 'Admin',
-        encodedDate: p.medical_history_date || p.updated_at || '',
-        attendedDate: p.medical_history_date || p.appointment_date || '',
-        nextVisitDate: p.next_visit_date || '',
-        followUpNotes: p.follow_up_notes || ''
-    });
 }
 
 function showStaffConfirmDialog({
@@ -3820,7 +3820,32 @@ const REPORT_GEN_SCHEMAS = {
 let repGenActiveTab = 'appointments';
 let repGenRows = [];
 let repGenAbortCtrl = null;
+let repGenInFlight = false;
+let repGenPendingBundle = null; // { key, promise }
 let repGenInitialized = false;
+const repGenCache = new Map();
+const REPGEN_CACHE_TTL_MS = 120000;
+let repGenLastAutoRefresh = 0;
+
+function repGenCacheKey(category, fromVal, toVal, deptVal) {
+    return `${category}|${fromVal || ''}|${toVal || ''}|${deptVal || ''}`;
+}
+
+function getCachedReportEntry(category, fromVal, toVal, deptVal) {
+    const hit = repGenCache.get(repGenCacheKey(category, fromVal, toVal, deptVal));
+    if (!hit) return null;
+    return {
+        rows: hit.rows,
+        fresh: (Date.now() - hit.ts) <= REPGEN_CACHE_TTL_MS
+    };
+}
+
+function setCachedReportRows(category, fromVal, toVal, deptVal, rows) {
+    repGenCache.set(repGenCacheKey(category, fromVal, toVal, deptVal), {
+        ts: Date.now(),
+        rows: Array.isArray(rows) ? rows : []
+    });
+}
 
 function getLocalIsoDate(offsetDays = 0) {
     const d = new Date(Date.now() - new Date().getTimezoneOffset() * 60000 + offsetDays * 86400000);
@@ -3928,8 +3953,12 @@ function reportDateState(el) {
     };
 }
 
-async function generateCategoryReport(e, silent = false) {
-    if (e && typeof e.preventDefault === 'function') e.preventDefault();
+async function generateCategoryReport(e, silent = false, forceRefresh = false) {
+    const isFormSubmit = Boolean(e && typeof e.preventDefault === 'function');
+    if (isFormSubmit) {
+        e.preventDefault();
+        forceRefresh = true;
+    }
     initReportGenDates();
 
     const fromEl = document.getElementById('repGenFrom');
@@ -3963,9 +3992,51 @@ async function generateCategoryReport(e, silent = false) {
         return;
     }
 
+    if (silent && repGenInFlight) return;
+
+    const cachedEntry = !forceRefresh ? getCachedReportEntry(repGenActiveTab, fromVal, toVal, deptVal) : null;
+    if (cachedEntry) {
+        if (!silent) setReportGenError('');
+        repGenRows = cachedEntry.rows;
+        repGenLastQuery = { category: repGenActiveTab, from: fromVal, to: toVal, department: deptVal };
+        renderReportGenHeaders();
+        renderReportGenRows(false);
+        if (cachedEntry.fresh) return;
+        // Stale-while-revalidate: keep rendered rows visible and refresh quietly in background
+        silent = true;
+    }
+
+    const hasFutureDate = Boolean((fromVal && fromVal > today) || (toVal && toVal > today));
+    const useBundle = !hasFutureDate;
+    const bundleKey = `${fromVal || ''}|${toVal || ''}|${deptVal || ''}`;
+
+    // Reuse an already in-flight bundle for the exact same filters instead of aborting & restarting it
+    if (useBundle && !forceRefresh && repGenPendingBundle && repGenPendingBundle.key === bundleKey) {
+        renderReportGenHeaders();
+        if (!silent) renderReportGenRows(true);
+        try {
+            await repGenPendingBundle.promise;
+            const hit = getCachedReportEntry(repGenActiveTab, fromVal, toVal, deptVal);
+            if (hit) {
+                if (!silent) setReportGenError('');
+                repGenRows = hit.rows;
+                repGenLastQuery = { category: repGenActiveTab, from: fromVal, to: toVal, department: deptVal };
+                renderReportGenHeaders();
+                renderReportGenRows(false);
+            }
+        } catch (err) {
+            if (err && err.name !== 'AbortError' && !silent) {
+                setReportGenError(err.message || 'Unable to load report data.');
+            }
+        }
+        return;
+    }
+
     if (!silent) setReportGenError('');
     if (repGenAbortCtrl) repGenAbortCtrl.abort();
     repGenAbortCtrl = new AbortController();
+    const myCtrl = repGenAbortCtrl;
+    repGenInFlight = true;
 
     renderReportGenHeaders();
     if (!silent) {
@@ -3982,9 +4053,9 @@ async function generateCategoryReport(e, silent = false) {
         }
     }
 
-    try {
+    const fetchPromise = (async () => {
         const params = new URLSearchParams({
-            category: repGenActiveTab,
+            category: useBundle ? 'bundle' : repGenActiveTab,
             _: String(Date.now())
         });
         if (fromVal) params.set('from', fromVal);
@@ -3993,38 +4064,74 @@ async function generateCategoryReport(e, silent = false) {
 
         const res = await fetch(`/sdn/api/reports.php?${params.toString()}`, {
             headers: { Accept: 'application/json' },
-            signal: repGenAbortCtrl.signal
+            signal: myCtrl.signal
         });
         const json = await res.json();
         if (!res.ok || !json.success) {
             throw new Error(json.message || `Request failed (${res.status})`);
         }
-        repGenRows = Array.isArray(json.data) ? json.data : [];
-        const dateKey = { patients: 'registered_at', doctors: '' }[repGenActiveTab] ?? 'date';
-        if (dateKey && (fromVal || toVal)) {
-            repGenRows = repGenRows.filter(row => {
+
+        const filterDateRows = (cat, rows) => {
+            const list = Array.isArray(rows) ? rows : [];
+            const dateKey = { patients: 'registered_at', doctors: '' }[cat] ?? 'date';
+            if (!dateKey || (!fromVal && !toVal)) return list;
+            return list.filter(row => {
                 const d = String(row[dateKey] ?? '').trim().slice(0, 10);
                 if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return false;
                 if (fromVal && d < fromVal) return false;
                 if (toVal && d > toVal) return false;
                 return true;
             });
+        };
+
+        if (useBundle && json.datasets && typeof json.datasets === 'object') {
+            Object.keys(REPORT_GEN_SCHEMAS).forEach(cat => {
+                const cleanRows = filterDateRows(cat, json.datasets[cat]);
+                setCachedReportRows(cat, fromVal, toVal, deptVal, cleanRows);
+            });
+            return { json, bundled: true };
         }
+        const singleRows = filterDateRows(repGenActiveTab, json.data);
+        setCachedReportRows(repGenActiveTab, fromVal, toVal, deptVal, singleRows);
+        return { json, bundled: false, singleRows };
+    })();
+
+    if (useBundle) {
+        repGenPendingBundle = { key: bundleKey, promise: fetchPromise };
+    }
+
+    try {
+        const result = await fetchPromise;
+        // Render whichever tab is currently active (user may have clicked another tab while loading)
+        if (result.bundled) {
+            const activeHit = getCachedReportEntry(repGenActiveTab, fromVal, toVal, deptVal);
+            repGenRows = activeHit ? activeHit.rows : [];
+        } else {
+            repGenRows = result.singleRows;
+        }
+
         repGenLastQuery = {
-            category: json.category || repGenActiveTab,
-            from: json.from ?? fromVal,
-            to: json.to ?? toVal,
+            category: repGenActiveTab,
+            from: result.json.from ?? fromVal,
+            to: result.json.to ?? toVal,
             department: deptVal
         };
+        renderReportGenHeaders();
         renderReportGenRows(false);
     } catch (err) {
-        if (err.name === 'AbortError') return;
+        if (err && err.name === 'AbortError') return;
         if (!silent) {
             repGenRows = [];
             renderReportGenRows(false);
-            setReportGenError(err.message || 'Unable to load report data.');
+            setReportGenError((err && err.message) || 'Unable to load report data.');
         }
     } finally {
+        if (repGenPendingBundle && repGenPendingBundle.promise === fetchPromise) {
+            repGenPendingBundle = null;
+        }
+        if (repGenAbortCtrl === myCtrl) {
+            repGenInFlight = false;
+        }
         if (!silent) {
             if (genBtn) {
                 genBtn.disabled = false;
@@ -4114,14 +4221,14 @@ function printCategoryReport() {
     win.document.close();
 }
 
-async function loadReports(silent = false) {
+async function loadReports(silent = false, forceRefresh = false) {
     if (!document.getElementById('repGenForm')) return;
     initReportGenDates();
     if (!repGenInitialized) {
         repGenInitialized = true;
         renderReportGenHeaders();
     }
-    await generateCategoryReport(null, silent);
+    await generateCategoryReport(null, silent, forceRefresh);
 }
 
 window.selectReportCategory = selectReportCategory;
