@@ -178,25 +178,25 @@ if ($method === 'GET') {
                 }
                 if ($cid < $rowId && $crec['patient_id'] !== $rowPid && $crecStatus === 'completed') {
                     $timeFormatted = !empty($crec['scheduled_time'])
-                        ? date('g:i A', strtotime($crec['scheduled_time']))
+                        ? date('g:i A', strtotime((string)$crec['scheduled_time']))
                         : '8:00 AM';
                     $dateFormatted = !empty($crec['appointment_date'])
-                        ? date('M j, Y', strtotime($crec['appointment_date']))
-                        : date('M j, Y', strtotime($crec['created_at']));
+                        ? date('M j, Y', strtotime((string)$crec['appointment_date']))
+                        : (!empty($crec['created_at']) ? date('M j, Y', strtotime((string)$crec['created_at'])) : '');
                     $priorDept = (string)($crec['department'] ?? '');
                     if (stripos($priorDept, 'opu') !== false && stripos($priorDept, 'psych') !== false) {
                         $priorDept = 'Psychiatry';
                     }
                     $priorList[] = [
-                        'id'               => (int)$crec['id'],
-                        'patient_id'       => $crec['patient_id'],
+                        'id'               => (int)($crec['id'] ?? 0),
+                        'patient_id'       => $crec['patient_id'] ?? null,
                         'department'       => $priorDept,
-                        'appointment_date' => $crec['appointment_date'],
+                        'appointment_date' => $crec['appointment_date'] ?? null,
                         'date_formatted'   => $dateFormatted,
-                        'scheduled_time'   => $crec['scheduled_time'],
+                        'scheduled_time'   => $crec['scheduled_time'] ?? null,
                         'time_formatted'   => $timeFormatted,
-                        'status'           => $crec['status'],
-                        'assigned_doctor'  => $crec['assigned_doctor'],
+                        'status'           => $crec['status'] ?? null,
+                        'assigned_doctor'  => $crec['assigned_doctor'] ?? null,
                         'diagnosis'        => $crec['medical_history_diagnosis'] ?? null,
                         'treatment'        => $crec['medical_history_treatment'] ?? null,
                         'prescription'     => $crec['medical_history_prescription'] ?? null,

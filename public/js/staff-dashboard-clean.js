@@ -473,10 +473,14 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       const ts = Date.now();
       const [patRes, docRes] = await Promise.all([
-        fetch('/sdn/api/patients.php?_=' + ts).then(r => r.json()),
+        fetch('/sdn/api/patients.php?_=' + ts).then(r => r.json()).catch(() => null),
         fetch('/sdn/api/schedule.php?all=1&_=' + ts).then(r => r.json()).catch(() => null)
       ]);
-      allPatients = (patRes && patRes.success && Array.isArray(patRes.data)) ? patRes.data : [];
+      if (patRes && patRes.success && Array.isArray(patRes.data)) {
+        allPatients = patRes.data;
+      } else if (!patRes) {
+        showToast('Unable to fetch patient records.', 3200, 'error');
+      }
 
       if (docRes && docRes.success && Array.isArray(docRes.data)) {
         allDoctors = docRes.data;
@@ -492,7 +496,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
       refreshActiveViews();
     } catch (err) {
-      showToast('Unable to fetch clinic records.');
+      showToast('Unable to fetch clinic records.', 3200, 'error');
     }
   }
   window.loadData = loadData;
