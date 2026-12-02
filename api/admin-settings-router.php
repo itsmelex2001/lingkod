@@ -622,7 +622,7 @@ function defaultClinicHours(): array {
         'wednesday' => ['is_open' => true,  'open' => '08:00', 'close' => '17:00'],
         'thursday'  => ['is_open' => true,  'open' => '08:00', 'close' => '17:00'],
         'friday'    => ['is_open' => true,  'open' => '08:00', 'close' => '17:00'],
-        'saturday'  => ['is_open' => false, 'open' => '08:00', 'close' => '12:00'],
+        'saturday'  => ['is_open' => true,  'open' => '08:00', 'close' => '17:00'],
         'sunday'    => ['is_open' => false, 'open' => '08:00', 'close' => '12:00'],
     ];
 }
@@ -718,6 +718,23 @@ function ensureAdminSettingsSchema(PDO $pdo): void {
     foreach ($defaults as $row) {
         $insSetting->execute($row);
     }
+
+    // Upgrade unedited legacy clinic_hours seed where Saturday defaulted to closed
+    try {
+        $legacyRow = $pdo->query("SELECT setting_value FROM system_settings WHERE setting_key = 'clinic_hours' AND updated_by IS NULL LIMIT 1")->fetchColumn();
+        $legacyHours = is_string($legacyRow) ? json_decode($legacyRow, true) : null;
+        if (
+            is_array($legacyHours)
+            && is_array($legacyHours['saturday'] ?? null)
+            && empty($legacyHours['saturday']['is_open'])
+            && ($legacyHours['saturday']['open'] ?? '') === '08:00'
+            && ($legacyHours['saturday']['close'] ?? '') === '12:00'
+        ) {
+            $legacyHours['saturday'] = ['is_open' => true, 'open' => '08:00', 'close' => '17:00'];
+            $pdo->prepare("UPDATE system_settings SET setting_value = ? WHERE setting_key = 'clinic_hours' AND updated_by IS NULL")
+                ->execute([json_encode($legacyHours)]);
+        }
+    } catch (Throwable $ignoreLegacyHours) {}
 
     if ((int)$pdo->query('SELECT COUNT(*) FROM department_scheduling_rules')->fetchColumn() === 0) {
         $insDeptSql = dbIsPgsql()

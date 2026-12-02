@@ -21,7 +21,7 @@ function defaultRuntimeSettings(): array {
             'wednesday' => ['is_open' => true,  'open' => '08:00', 'close' => '17:00'],
             'thursday'  => ['is_open' => true,  'open' => '08:00', 'close' => '17:00'],
             'friday'    => ['is_open' => true,  'open' => '08:00', 'close' => '17:00'],
-            'saturday'  => ['is_open' => false, 'open' => '08:00', 'close' => '12:00'],
+            'saturday'  => ['is_open' => true,  'open' => '08:00', 'close' => '17:00'],
             'sunday'    => ['is_open' => false, 'open' => '08:00', 'close' => '12:00'],
         ],
         'hospital_holidays'               => [],
@@ -56,7 +56,11 @@ function getRuntimeSettings(?PDO $pdo): array {
     }
 
     try {
-        $stmt = $pdo->query('SELECT setting_key, setting_value, value_type FROM system_settings');
+        try {
+            $stmt = $pdo->query('SELECT setting_key, setting_value, value_type, updated_by FROM system_settings');
+        } catch (Throwable $noUpdatedBy) {
+            $stmt = $pdo->query('SELECT setting_key, setting_value, value_type FROM system_settings');
+        }
         if ($stmt) {
             foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
                 $key  = (string)$row['setting_key'];
@@ -65,13 +69,31 @@ function getRuntimeSettings(?PDO $pdo): array {
                 if ($val === null || $val === '') {
                     continue;
                 }
-                $settings[$key] = match ($type) {
+                $parsed = match ($type) {
                     'integer'   => (int)$val,
                     'boolean'   => filter_var($val, FILTER_VALIDATE_BOOLEAN),
                     'json'      => json_decode((string)$val, true) ?: ($settings[$key] ?? []),
                     'encrypted' => (string)$val,
                     default     => (string)$val,
                 };
+                // Upgrade unedited legacy default seed where Saturday was closed (08:00-12:00)
+                if (
+                    $key === 'clinic_hours'
+                    && array_key_exists('updated_by', $row)
+                    && $row['updated_by'] === null
+                    && is_array($parsed)
+                    && is_array($parsed['saturday'] ?? null)
+                    && empty($parsed['saturday']['is_open'])
+                    && ($parsed['saturday']['open'] ?? '') === '08:00'
+                    && ($parsed['saturday']['close'] ?? '') === '12:00'
+                ) {
+                    $parsed['saturday'] = ['is_open' => true, 'open' => '08:00', 'close' => '17:00'];
+                    try {
+                        $pdo->prepare("UPDATE system_settings SET setting_value = ? WHERE setting_key = 'clinic_hours' AND updated_by IS NULL")
+                            ->execute([json_encode($parsed)]);
+                    } catch (Throwable $ignoreUpgrade) {}
+                }
+                $settings[$key] = $parsed;
             }
         }
     } catch (Throwable $ignore) {

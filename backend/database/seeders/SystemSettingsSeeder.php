@@ -17,7 +17,7 @@ class SystemSettingsSeeder extends Seeder
             'wednesday' => ['is_open' => true,  'open' => '08:00', 'close' => '17:00'],
             'thursday'  => ['is_open' => true,  'open' => '08:00', 'close' => '17:00'],
             'friday'    => ['is_open' => true,  'open' => '08:00', 'close' => '17:00'],
-            'saturday'  => ['is_open' => false, 'open' => '08:00', 'close' => '12:00'],
+            'saturday'  => ['is_open' => true,  'open' => '08:00', 'close' => '17:00'],
             'sunday'    => ['is_open' => false, 'open' => '08:00', 'close' => '12:00'],
         ];
 
