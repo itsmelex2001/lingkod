@@ -13,7 +13,7 @@ require_once __DIR__ . '/../api/config/db.php';
 require_once __DIR__ . '/../api/config/assets.php';
 
 $userFullName     = 'Medical Staff';
-$deptLabel        = !empty($_SESSION['department']) ? $_SESSION['department'] : 'Medical Staff';
+$deptLabel        = !empty($_SESSION['department']) ? (preg_replace('/\bOPU\s+/i', '', (string)$_SESSION['department']) ?: $_SESSION['department']) : 'Medical Staff';
 $userId           = $_SESSION['user_id'] ?? null;
 $username         = $_SESSION['user'] ?? '';
 $staffProfileImg  = $_SESSION['profile_image'] ?? null;
@@ -34,8 +34,8 @@ try {
         }
 
         if (!empty($uRow['department'])) {
-            $deptLabel = $uRow['department'];
-            $_SESSION['department'] = $uRow['department'];
+            $deptLabel = preg_replace('/\bOPU\s+/i', '', (string)$uRow['department']) ?: $uRow['department'];
+            $_SESSION['department'] = $deptLabel;
         }
         $staffProfileImg = $uRow['profile_image'] ?? null;
         $_SESSION['profile_image'] = $staffProfileImg;
@@ -323,7 +323,7 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
 
                         <div class="ov-kpi-card">
                             <div class="ov-kpi-content">
-                                <div class="ov-kpi-label">COMPLETED TODAY</div>
+                                <div class="ov-kpi-label">COMPLETED PATIENTS</div>
                                 <div class="ov-kpi-value" id="kpiCompleted">0</div>
                             </div>
                         </div>
@@ -585,21 +585,39 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                                 <span class="settings-card-sub">Personal identification and assigned hospital department</span>
                             </div>
 
-                            <div style="display:flex; align-items:center; gap:16px; padding:12px 14px; background:#f9fafb; border:1px solid #e5e7eb; border-radius:10px; margin-bottom:16px;">
-                                <div id="staffSettingsAvatarPreview" style="width:56px; height:56px; border-radius:50%; background:#15803d; color:#ffffff; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:1.05rem; overflow:hidden; flex-shrink:0;">
+                            <div class="staff-avatar-bar">
+                                <button
+                                    type="button"
+                                    id="staffSettingsAvatarPreview"
+                                    class="staff-avatar-trigger<?= !empty($staffProfileImg) ? ' has-photo' : '' ?>"
+                                    aria-label="<?= !empty($staffProfileImg) ? 'View profile photo' : 'Profile avatar' ?>"
+                                    title="<?= !empty($staffProfileImg) ? 'Click to view photo' : '' ?>"
+                                    data-photo-url="<?= htmlspecialchars((string)($staffProfileImg ?? ''), ENT_QUOTES, 'UTF-8') ?>"
+                                >
                                     <?php if (!empty($staffProfileImg)): ?>
-                                    <img src="<?= htmlspecialchars($staffProfileImg) ?>" alt="<?= htmlspecialchars($userFullName) ?>" style="width:100%; height:100%; object-fit:cover; display:block;" />
+                                    <img src="<?= htmlspecialchars($staffProfileImg) ?>" alt="<?= htmlspecialchars($userFullName) ?>" />
                                     <?php else: ?>
-                                    <?= htmlspecialchars($staffInitials ?? 'ST') ?>
+                                    <span class="staff-avatar-initials-text"><?= htmlspecialchars($staffInitials ?? 'ST') ?></span>
                                     <?php endif; ?>
-                                </div>
-                                <div style="flex:1; min-width:0;">
-                                    <div style="font-size:0.85rem; font-weight:600; color:#111827;">Profile Photo</div>
-                                    <div style="font-size:0.75rem; color:#6b7280; margin-top:2px;">PNG, JPG, or WEBP up to 5MB.</div>
-                                    <div style="display:flex; align-items:center; gap:8px; margin-top:8px;">
+                                    <span class="staff-avatar-zoom-overlay" aria-hidden="true">
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                                    </span>
+                                </button>
+                                <div class="staff-avatar-meta">
+                                    <div class="staff-avatar-title">Profile Photo</div>
+                                    <div class="staff-avatar-sub">PNG, JPG, or WEBP up to 5MB. Click photo to view full size.</div>
+                                    <div class="staff-avatar-actions">
                                         <input type="file" id="staffSettingsAvatarInput" accept="image/png,image/jpeg,image/webp" hidden />
-                                        <button type="button" class="btn-clean outline" style="padding:5px 12px; font-size:0.78rem;" onclick="document.getElementById('staffSettingsAvatarInput').click()">Upload Photo</button>
-                                        <button type="button" class="btn-clean outline" id="staffSettingsAvatarRemoveBtn" style="padding:5px 12px; font-size:0.78rem; color:#b91c1c; <?= empty($staffProfileImg) ? 'display:none;' : '' ?>">Remove</button>
+                                        <button type="button" class="btn-clean outline sm" onclick="document.getElementById('staffSettingsAvatarInput').click()">Upload Photo</button>
+                                        <button type="button" class="btn-clean outline sm" id="staffSettingsAvatarViewBtn" style="<?= empty($staffProfileImg) ? 'display:none;' : '' ?>">
+                                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                                            <span>View Photo</span>
+                                        </button>
+                                        <button type="button" class="btn-clean outline sm" id="staffSettingsAvatarRemoveBtn" style="color:#b91c1c; <?= empty($staffProfileImg) ? 'display:none;' : '' ?>">Remove</button>
+                                        <button type="button" class="btn-clean primary sm" id="btnSaveProfile" style="display:none;">
+                                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
+                                            <span>Save Photo</span>
+                                        </button>
                                     </div>
                                 </div>
                             </div>
@@ -607,30 +625,28 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                             <div class="settings-grid-2col">
                                 <div class="form-group-clean">
                                     <label for="settingsFullName">Full name</label>
-                                    <input type="text" id="settingsFullName" class="form-control-clean" value="<?= htmlspecialchars($userFullName) ?>">
+                                    <input type="text" id="settingsFullName" class="form-control-clean" value="<?= htmlspecialchars($userFullName) ?>" readonly>
                                 </div>
 
                                 <div class="form-group-clean">
-                                    <label>Username</label>
-                                    <input type="text" class="form-control-clean" value="<?= htmlspecialchars($username) ?>" readonly>
+                                    <label for="settingsUsername">Username</label>
+                                    <input type="text" id="settingsUsername" class="form-control-clean" value="<?= htmlspecialchars($username) ?>" readonly>
                                 </div>
 
                                 <div class="form-group-clean">
-                                    <label>Assigned department</label>
-                                    <input type="text" class="form-control-clean" value="<?= htmlspecialchars($deptLabel) ?>" readonly>
+                                    <label for="settingsDept">Assigned department</label>
+                                    <input type="text" id="settingsDept" class="form-control-clean" value="<?= htmlspecialchars($deptLabel) ?>" readonly>
                                 </div>
 
                                 <div class="form-group-clean">
-                                    <label>Account role</label>
-                                    <input type="text" class="form-control-clean" value="Medical Staff" readonly>
+                                    <label for="settingsRole">Account role</label>
+                                    <input type="text" id="settingsRole" class="form-control-clean" value="Medical Staff" readonly>
                                 </div>
                             </div>
 
-                            <div>
-                                <button type="button" class="btn-clean primary" id="btnSaveProfile">
-                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
-                                    <span>Save changes</span>
-                                </button>
+                            <div class="staff-identity-lock-note" role="note">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+                                <span>Full name and username cannot be edited here. Contact your System Administrator for name corrections.</span>
                             </div>
                         </div>
 
@@ -721,33 +737,50 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
     </div>
 
     <!-- ── MODAL 1: Patient Details ── -->
-    <div id="patientDetailsModal" class="clean-modal-backdrop">
-        <div class="clean-modal-box">
-            <div class="clean-modal-header">
-                <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-                    <h3 style="margin:0;">Patient Consultation Record</h3>
+    <div id="staffAvatarLightbox" class="clean-modal-backdrop staff-avatar-lightbox" role="dialog" aria-modal="true" aria-labelledby="staffAvatarLightboxTitle">
+        <div class="staff-avatar-lb-card">
+            <div class="staff-avatar-lb-head">
+                <div class="staff-avatar-lb-meta">
+                    <h3 id="staffAvatarLightboxTitle"><?= htmlspecialchars($userFullName) ?></h3>
+                    <p><?= htmlspecialchars($deptLabel) ?> &middot; @<?= htmlspecialchars($username) ?></p>
+                </div>
+                <button type="button" class="clean-modal-close pdr-close-btn" id="staffAvatarLbClose" aria-label="Close photo viewer">&times;</button>
+            </div>
+            <div class="staff-avatar-lb-stage">
+                <img id="staffAvatarLbImg" src="" alt="<?= htmlspecialchars($userFullName) ?>" />
+            </div>
+        </div>
+    </div>
+
+    <div id="patientDetailsModal" class="clean-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="patientDetailsModalTitle">
+        <div class="clean-modal-box pdr-modal-box">
+            <div class="clean-modal-header pdr-modal-header">
+                <div class="pdr-header-title-group">
+                    <h3 id="patientDetailsModalTitle">Patient Consultation Record</h3>
                     <span id="staffDetailsStatusBadge"></span>
                 </div>
-                <button type="button" class="clean-modal-close" onclick="closePatientDetailsModal()">&times;</button>
+                <button type="button" class="clean-modal-close pdr-close-btn" aria-label="Close patient consultation record" onclick="closePatientDetailsModal()">&times;</button>
             </div>
-            <div class="clean-modal-body" id="patientDetailsContent"></div>
-            <div class="clean-modal-footer" style="justify-content:space-between; flex-wrap:wrap; gap:8px;">
-                <div style="display:flex; align-items:center; flex-wrap:wrap; gap:8px;">
-                    <button type="button" id="staffDetailsPrimaryBtn" class="btn-clean primary" style="display:none;"></button>
-                    <button type="button" id="staffDetailsSlipBtn" class="btn-clean outline" onclick="openPatientSlipFromDetails()" style="display:none;">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
-                        <span id="staffDetailsSlipBtnLabel">Print Patient Slip</span>
+            <div class="clean-modal-body pdr-modal-body" id="patientDetailsContent"></div>
+            <div class="clean-modal-footer pdr-modal-footer">
+                <div class="pdr-footer-docs">
+                    <button type="button" id="staffDetailsSlipBtn" class="btn-clean outline pdr-doc-btn" onclick="openPatientSlipFromDetails()" style="display:none;">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+                        <span id="staffDetailsSlipBtnLabel">Follow-Up Slip</span>
                     </button>
-                    <button type="button" id="staffDetailsMedCertBtn" class="btn-clean outline" onclick="printMedicalCertificateFromDetails()" style="display:none;">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
-                        <span>Print Medical Certificate</span>
+                    <button type="button" id="staffDetailsMedCertBtn" class="btn-clean outline pdr-doc-btn" onclick="printMedicalCertificateFromDetails()" style="display:none;">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
+                        <span>Medical Certificate</span>
                     </button>
-                    <button type="button" id="staffDetailsRxBtn" class="btn-clean outline" onclick="printPrescriptionFromDetails()" style="display:none;">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
-                        <span>Print Prescription (Rx)</span>
+                    <button type="button" id="staffDetailsRxBtn" class="btn-clean outline pdr-doc-btn" onclick="printPrescriptionFromDetails()" style="display:none;">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
+                        <span>Prescription (Rx)</span>
                     </button>
                 </div>
-                <button type="button" class="btn-clean outline" onclick="closePatientDetailsModal()">Close</button>
+                <div class="pdr-footer-actions">
+                    <button type="button" id="staffDetailsPrimaryBtn" class="btn-clean primary" style="display:none;"></button>
+                    <button type="button" class="btn-clean outline pdr-close-footer-btn" onclick="closePatientDetailsModal()">Close</button>
+                </div>
             </div>
         </div>
     </div>
@@ -1013,7 +1046,7 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                     <select id="transferDepartmentSelect" class="form-control-clean" style="font-size:0.88rem; font-weight:600; padding:8px 12px; height:42px; border-radius:8px; border:1.5px solid #cbd5e1; width:100%; background:#ffffff;">
                         <option value="General Medical">General Medical</option>
                         <option value="Neurology">Neurology</option>
-                        <option value="OPU Psychiatry">OPU Psychiatry</option>
+                        <option value="Psychiatry">Psychiatry</option>
                     </select>
                     <p style="font-size:0.74rem; color:#64748b; margin-top:5px; line-height:1.35;">
                         Use this when a patient selected the wrong clinic or is unsure which department fits their concern. The current record will be marked as Transferred and a new request will be routed to the selected department.

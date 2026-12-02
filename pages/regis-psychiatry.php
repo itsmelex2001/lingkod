@@ -4,7 +4,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>OPU Psychiatry Registration | LINGKOD</title>
+    <title>Psychiatry Registration | LINGKOD</title>
   <link rel="icon" type="image/png" href="/sdn/public/assets/mmwgh_logo.png" />
   <link rel="apple-touch-icon" href="/sdn/public/assets/mmwgh_logo.png" />
     <link rel="stylesheet" href="<?= assetUrl('/sdn/public/css/global.css') ?>" />
@@ -32,7 +32,7 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
           </a>
           <div>
-            <h2>OPU Psychiatry Registration</h2>
+            <h2>Psychiatry Registration</h2>
             <p style="margin:2px 0 0 0; font-size:0.83rem; color:#64748b;">Comprehensive psychiatric consultation, evaluation, and therapy scheduling.</p>
           </div>
         </div>
@@ -265,7 +265,7 @@
               </div>
               <div class="print-header-content">
                 <div class="print-sub-header">MARIVELES MENTAL WELLNESS AND GENERAL HOSPITAL • SDN EMR</div>
-                <h1 class="print-clinic-name">OPU Psychiatry Registration</h1>
+                <h1 class="print-clinic-name">Psychiatry Registration</h1>
                 <div class="print-meta-row">
                   <p class="print-ref">Ref No: <strong id="refNumber"></strong></p>
                   <span class="print-meta-sep">·</span>
@@ -429,7 +429,7 @@
           <img src="/sdn/public/assets/mmwgh_logo.png" alt="MMWGH Logo" class="print-header-logo-img" />
         </div>
         <div>
-          <div class="pdf-header-title">OPU Psychiatry Registration</div>
+          <div class="pdf-header-title">Psychiatry Registration</div>
           <div class="pdf-header-meta">Reference No: <strong id="pdf-refNumber"></strong></div>
           <div class="pdf-header-meta">Date Submitted: <strong id="pdf-submittedDate"></strong></div>
         </div>

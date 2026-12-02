@@ -6,7 +6,7 @@
  * Pulls and consolidates patient records across:
  *   - General Medical
  *   - Neurology
- *   - OPU Psychiatry
+ *   - Psychiatry
  *
  * Supports upcoming horizons (today, next_7, next_30) as well as monthly/all-time views,
  * Morning vs Afternoon time-block distribution, physician readiness checks, and CSV export.

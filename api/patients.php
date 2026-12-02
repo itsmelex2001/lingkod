@@ -29,6 +29,7 @@ $method = $_SERVER['REQUEST_METHOD'];
 
 // ── GET ─────────────────────────────────────────────────────────────────────
 if ($method === 'GET') {
+    session_write_close(); // release session lock so parallel dashboard fetches don't queue
     $stripSensitiveFields = static function (array $row): array {
         static $sensitive = [
             'password', 'otp_code', 'otp_hash', 'otp_expires_at', 'otp_attempts',
@@ -68,9 +69,12 @@ if ($method === 'GET') {
     $attachPreviousHistory = function(PDO $pdo, array &$rows, bool $includeFullHistory = false): void {
         if (empty($rows)) return;
 
-        // Fetch lightweight index of all appointments ordered chronologically
+        // Fetch only columns needed for history linking instead of SELECT *
         try {
-            $allStmt = $pdo->query("SELECT * FROM patients ORDER BY id ASC");
+            $histCols = $includeFullHistory
+                ? "id, patient_id, full_name, first_name, last_name, birthdate, email, hrn, status, department, appointment_date, scheduled_time, created_at, assigned_doctor, medical_history_diagnosis, medical_history_treatment, medical_history_prescription, active_medications"
+                : "id, patient_id, full_name, first_name, last_name, birthdate, email, hrn, status, department, appointment_date, scheduled_time, created_at";
+            $allStmt = $pdo->query("SELECT {$histCols} FROM patients ORDER BY id ASC");
             $allRecords = $allStmt ? $allStmt->fetchAll(PDO::FETCH_ASSOC) : [];
         } catch (Throwable $e) {
             $allRecords = [];
@@ -179,10 +183,14 @@ if ($method === 'GET') {
                     $dateFormatted = !empty($crec['appointment_date'])
                         ? date('M j, Y', strtotime($crec['appointment_date']))
                         : date('M j, Y', strtotime($crec['created_at']));
+                    $priorDept = (string)($crec['department'] ?? '');
+                    if (stripos($priorDept, 'opu') !== false && stripos($priorDept, 'psych') !== false) {
+                        $priorDept = 'Psychiatry';
+                    }
                     $priorList[] = [
                         'id'               => (int)$crec['id'],
                         'patient_id'       => $crec['patient_id'],
-                        'department'       => $crec['department'],
+                        'department'       => $priorDept,
                         'appointment_date' => $crec['appointment_date'],
                         'date_formatted'   => $dateFormatted,
                         'scheduled_time'   => $crec['scheduled_time'],
@@ -201,6 +209,9 @@ if ($method === 'GET') {
             $priorList = array_reverse($priorList);
             $latestPrev = $priorList[0] ?? null;
 
+            if (isset($row['department']) && stripos((string)$row['department'], 'opu') !== false && stripos((string)$row['department'], 'psych') !== false) {
+                $row['department'] = 'Psychiatry';
+            }
             $row['canonical_patient_id']      = $canonicalPid;
             $row['visit_count']               = count($matchedMap) ?: 1;
             $row['completed_visit_count']     = $completedVisitsCount;
@@ -617,6 +628,11 @@ if ($method === 'POST') {
         respondErr('Security check failed: Missing or invalid CSRF token. Please refresh the page.', 403);
     }
 
+    $role = $_SESSION['role'] ?? 'staff';
+    $username = $_SESSION['user'] ?? '';
+    $staffDept = $_SESSION['department'] ?? '';
+    session_write_close(); // release session lock before DB/SMTP work so rapid clicks run concurrently
+
     if ($patientId === '') respondErr('patient_id is required.');
 
     // Verify patient exists
@@ -624,10 +640,6 @@ if ($method === 'POST') {
     $check->execute([$patientId]);
     $patient = $check->fetch();
     if (!$patient) respondErr("Patient $patientId not found.", 404);
-
-    $role = $_SESSION['role'] ?? 'staff';
-    $username = $_SESSION['user'] ?? '';
-    $staffDept = $_SESSION['department'] ?? '';
 
     if ($role === 'staff' && $username) {
         $stmtDept = $pdo->prepare("SELECT department FROM users WHERE username = ?");
@@ -652,7 +664,7 @@ function isDeptMatch($d1, $d2): bool {
 // Allow staff full access to queue workflow actions for records visible in their dashboard
 $unrestrictedStaffActions = [
     'assign_department', 'update_department', 'assign', 'reschedule_assign',
-    'approve', 'accept', 'completed', 'referral',
+    'approve', 'accept', 'send_approval_notice', 'completed', 'referral',
     'ongoing', 'start_consultation', 'arrived', 'check_in', 'cancel', 'reject'
 ];
 if (!in_array($action, $unrestrictedStaffActions, true)) {
@@ -683,7 +695,7 @@ if (!in_array($action, $unrestrictedStaffActions, true)) {
         if (str_contains($d, 'general') || str_contains($d, 'medical')) {
             $cleanDept = 'General Medical';
         } elseif (str_contains($d, 'psych') || str_contains($d, 'opu')) {
-            $cleanDept = 'OPU Psychiatry';
+            $cleanDept = 'Psychiatry';
         } elseif (str_contains($d, 'neuro')) {
             $cleanDept = 'Neurology';
         } else {
@@ -784,7 +796,7 @@ if (!in_array($action, $unrestrictedStaffActions, true)) {
             if (str_contains($d, 'general') || str_contains($d, 'medical')) {
                 $cleanDept = 'General Medical';
             } elseif (str_contains($d, 'psych') || str_contains($d, 'opu')) {
-                $cleanDept = 'OPU Psychiatry';
+                $cleanDept = 'Psychiatry';
             } elseif (str_contains($d, 'neuro')) {
                 $cleanDept = 'Neurology';
             } else {
@@ -820,6 +832,13 @@ if (!in_array($action, $unrestrictedStaffActions, true)) {
         }
         addLog($pdo, 'info', 'Patient Approved', $actor,
                "Patient $patientId ($name) was approved and scheduled for $dept" . ($effectiveDoctor ? " with $effectiveDoctor." : "."));
+
+        if (!empty($body['defer_notify'])) {
+            respondOk([
+                'message' => "$name has been approved and scheduled.",
+                'notify_deferred' => true,
+            ]);
+        }
 
         // Dispatch Confirmation Email & SMS (Compliant with Healthcare Privacy Laws)
         $dateFormatted = !empty($patient['appointment_date'])
@@ -863,6 +882,55 @@ if (!in_array($action, $unrestrictedStaffActions, true)) {
         }
 
         respondOk(['message' => "$name has been approved and scheduled."]);
+    }
+
+    // ── 1B. Deferred Approval Confirmation Email & SMS ────────────────────
+    if ($action === 'send_approval_notice') {
+        $currSt = strtolower(trim($patient['status'] ?? ''));
+        if (!in_array($currSt, ['approved', 'confirmed'], true)) {
+            respondOk(['message' => 'Skipped notification for non-approved appointment.', 'sent' => false]);
+        }
+        $dateFormatted = !empty($patient['appointment_date'])
+            ? date('M j, Y', strtotime($patient['appointment_date']))
+            : 'Scheduled Clinic Day';
+        $timeFormatted = !empty($patient['scheduled_time'])
+            ? date('g:i A', strtotime($patient['scheduled_time']))
+            : '8:00 AM';
+        $consultMode = trim((string)($patient['consultation_mode'] ?? 'Face-to-Face')) ?: 'Face-to-Face';
+        $emailSent = false;
+        $smsSent   = false;
+
+        if (!empty($patient['email'])) {
+            try {
+                require_once __DIR__ . '/services/EmailService.php';
+                $emailSent = EmailService::sendAppointmentEmail(
+                    $patient['email'],
+                    $name,
+                    $dateFormatted,
+                    $timeFormatted,
+                    $patientId,
+                    'confirmed',
+                    $consultMode
+                );
+            } catch (\Throwable $e) {
+                error_log("[patients.php send_approval_notice] Email error: " . $e->getMessage());
+            }
+        }
+        if (!empty($patient['contact_number'])) {
+            try {
+                require_once __DIR__ . '/services/SmsService.php';
+                $smsSent = SmsService::sendConfirmationSms(
+                    $patient['contact_number'],
+                    $dateFormatted,
+                    $timeFormatted,
+                    $patientId,
+                    $consultMode
+                );
+            } catch (\Throwable $e) {
+                error_log("[patients.php send_approval_notice] SMS error: " . $e->getMessage());
+            }
+        }
+        respondOk(['message' => 'Confirmation notice processed.', 'email_sent' => $emailSent, 'sms_sent' => $smsSent]);
     }
 
     // ── 2. Arrived / Check-in (Facility Arrival) ─────────────────────────

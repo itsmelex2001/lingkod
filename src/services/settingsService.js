@@ -33,5 +33,9 @@ export function createSettingsService(apiBase = '/sdn/api') {
         body: JSON.stringify({ items }),
         credentials: 'include',
       }),
+
+    fetchAboutImages: () => api.get(url('/admin/about-images'), { credentials: 'include' }),
+    uploadAboutImage: (payload) => api.post(url('/admin/about-images'), payload, { credentials: 'include' }),
+    deleteAboutImage: (id) => api.delete(url(`/admin/about-images/${encodeURIComponent(id)}`), { credentials: 'include' }),
   };
 }

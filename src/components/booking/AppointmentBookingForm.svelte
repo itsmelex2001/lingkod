@@ -242,7 +242,7 @@
           <option value="">No preference (Staff will assign based on complaint)</option>
           <option value="General Medical">General Medical</option>
           <option value="Neurology">Neurology</option>
-          <option value="OPU Psychiatry">OPU Psychiatry</option>
+          <option value="Psychiatry">Psychiatry</option>
         </select>
         <p class="text-[11px] text-slate-400 mt-1">Leave blank if unsure. Our triage nurse will review your complaint.</p>
       </div>

@@ -61,7 +61,7 @@ if ($path === '/' || $path === '/index.php') {
     $targetRel = 'index.php';
 } elseif ($path === '/api/cron-reminders' || $path === '/cron-reminders' || $path === '/cron_reminders.php') {
     $targetRel = 'cron_reminders.php';
-} elseif (preg_match('#^/api/admin/(settings|faqs|system)(/.*)?$#', $path, $m)) {
+} elseif (preg_match('#^/api/admin/(settings|faqs|system|about-images)(/.*)?$#', $path, $m)) {
     $_GET['route'] = '/admin/' . $m[1] . ($m[2] ?? '');
     $targetRel = 'api/admin-settings-router.php';
 } elseif (preg_match('#^/api/admin/users(/.*)?$#', $path, $m)) {
@@ -69,6 +69,9 @@ if ($path === '/' || $path === '/index.php') {
     $targetRel = 'api/admin-users-router.php';
 } elseif ($path === '/api/public/chatbot-faqs') {
     $_GET['route'] = '/public/chatbot-faqs';
+    $targetRel = 'api/admin-settings-router.php';
+} elseif ($path === '/api/public/about-images') {
+    $_GET['route'] = '/public/about-images';
     $targetRel = 'api/admin-settings-router.php';
 } elseif (str_ends_with(strtolower($path), '.php')) {
     $targetRel = ltrim($path, '/');

@@ -182,7 +182,7 @@
                   <button
                     type="button"
                     on:click={() => dispatch('edit', member)}
-                    title="Edit staff role & details"
+                    title="Edit staff name, role & details"
                     aria-label="Edit {member.full_name}"
                     class="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-600 transition hover:border-gray-300 hover:bg-gray-50 hover:text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#166534]"
                   >
@@ -237,7 +237,7 @@
   <div class="flex items-center justify-between border-t border-gray-100 bg-gray-50/70 px-5 py-2.5 text-xs text-gray-500">
     <span>Showing {filtered.length} of {staff.length} staff {staff.length === 1 ? 'member' : 'members'}</span>
     <span class="hidden items-center gap-3 text-[11px] text-gray-400 sm:inline-flex">
-      <span>Edit</span>
+      <span>Edit Name &amp; Role</span>
       <span>&middot;</span>
       <span>Reset Password</span>
       <span>&middot;</span>

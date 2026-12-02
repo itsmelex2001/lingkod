@@ -27,6 +27,7 @@
   // Form drafts
   let staffForm = { full_name: '', username: '', role: 'staff', department: 'General Medical', password: '', confirm_password: '', status: 'active' };
   let emailDraft = '';
+  let nameDraft = '';
   let revealedPassword = '';
   let revealedTitle = '';
   let revealedSubtitle = '';
@@ -107,6 +108,13 @@
     targetUser = patient;
     emailDraft = patient.email || '';
     modalType = 'edit-email';
+  }
+
+  function openEditPatientName(patient) {
+    formError = '';
+    targetUser = patient;
+    nameDraft = patient.full_name || '';
+    modalType = 'edit-patient-name';
   }
 
   function openToggleSuspend(patient) {
@@ -213,6 +221,30 @@
     } catch (e) {
       formError = e?.message || 'Failed to generate temporary password.';
     } finally {
+      busy = false;
+    }
+  }
+
+  async function submitPatientName() {
+    if (!targetUser) return;
+    formError = '';
+    const cleaned = nameDraft.replace(/\s+/g, ' ').trim();
+    if (cleaned.length < 2 || cleaned.length > 120) {
+      formError = 'Please enter a valid full name (2–120 characters).';
+      return;
+    }
+    busy = true;
+    try {
+      const res = await service.updatePatientName(targetUser.id, cleaned);
+      const savedName = res.data?.full_name ?? cleaned;
+      patientList = patientList.map((p) =>
+        p.id === targetUser.id ? { ...p, full_name: savedName } : p
+      );
+      toastStore.add('Patient name updated.', 'success');
+      busy = false;
+      closeModal();
+    } catch (e) {
+      formError = e?.message || 'Failed to update patient name.';
       busy = false;
     }
   }
@@ -387,6 +419,7 @@
     <PatientsTab
       patients={patientList}
       loading={initialLoading && patientList.length === 0}
+      on:editName={(e) => openEditPatientName(e.detail)}
       on:tempPassword={(e) => openPatientTempPassword(e.detail)}
       on:editEmail={(e) => openEditPatientEmail(e.detail)}
       on:toggleSuspend={(e) => openToggleSuspend(e.detail)}
@@ -451,8 +484,8 @@
   open={modalType === 'edit-staff'}
   size="md"
   {busy}
-  title="Edit Staff Role & Details"
-  description="Update role assignment, department, or status for @{targetUser?.username || ''}."
+  title="Edit Staff Name & Details"
+  description="Update full name, role, department, or status for @{targetUser?.username || ''}."
   on:close={closeModal}
 >
   <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
@@ -557,6 +590,40 @@
   </div>
   <svelte:fragment slot="footer">
     <button type="button" on:click={closeModal} class="cursor-pointer rounded-lg bg-[#166534] px-4 py-2 text-sm font-semibold text-white hover:bg-[#14532d]">Done</button>
+  </svelte:fragment>
+</SettingsModal>
+
+<!-- Edit Patient Name Modal -->
+<SettingsModal
+  open={modalType === 'edit-patient-name'}
+  size="sm"
+  {busy}
+  title="Edit Patient Name"
+  description="Correct name spelling for @{targetUser?.username || ''}."
+  on:close={closeModal}
+>
+  <div class="space-y-3">
+    <div>
+      <label for="umPatientName" class="mb-1 block text-xs font-semibold text-gray-700">Full Name *</label>
+      <input
+        id="umPatientName"
+        type="text"
+        maxlength="120"
+        bind:value={nameDraft}
+        placeholder="e.g. Juan A. Dela Cruz"
+        class="h-9 w-full rounded-lg border border-gray-300 px-3 text-sm focus:border-[#166534] focus:outline-none focus:ring-2 focus:ring-[#166534]/20"
+      />
+    </div>
+    <p class="text-xs text-gray-500">
+      Updates the patient's registered name across their portal profile and personal appointments without altering dependent bookings.
+    </p>
+  </div>
+  {#if formError}
+    <p class="mt-3 text-xs font-medium text-red-600">{formError}</p>
+  {/if}
+  <svelte:fragment slot="footer">
+    <button type="button" disabled={busy} on:click={closeModal} class="cursor-pointer rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50">Cancel</button>
+    <button type="button" disabled={busy} on:click={submitPatientName} class="cursor-pointer rounded-lg bg-[#166534] px-4 py-2 text-sm font-semibold text-white hover:bg-[#14532d] disabled:opacity-50">{busy ? 'Saving…' : 'Save Name'}</button>
   </svelte:fragment>
 </SettingsModal>
 

@@ -19,7 +19,7 @@ export const DEPARTMENT_LIST = [
 
 export const DEPARTMENT_METADATA = {
   [DEPARTMENTS.PSYCHIATRY]: {
-    label: 'Psychiatry (OPU)',
+    label: 'Psychiatry',
     description: 'Specialized psychiatric consultations and acute mental health care.',
     code: 'PSYCH',
     badgeColor: '#ec4899',

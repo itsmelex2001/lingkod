@@ -92,7 +92,7 @@ if ($selectedDept === 'General Management' || strtolower($selectedDept) === 'gen
 } elseif (strtolower($selectedDept) === 'neurology') {
     $selectedDept = 'Neurology';
 } elseif (strtolower($selectedDept) === 'psychiatry' || $selectedDept === 'OPU Psychiatry') {
-    $selectedDept = 'OPU Psychiatry';
+    $selectedDept = 'Psychiatry';
 }
 
 $tomorrow       = date('Y-m-d', strtotime('+1 day'));
@@ -599,7 +599,7 @@ $profileBootstrap = [
                     <option value="" disabled <?= empty($selectedDept) ? 'selected' : '' ?>>Select an option</option>
                     <option value="General Medical" <?= $selectedDept === 'General Medical' ? 'selected' : '' ?>>General Medical</option>
                     <option value="Neurology" <?= $selectedDept === 'Neurology' ? 'selected' : '' ?>>Neurology</option>
-                    <option value="OPU Psychiatry" <?= $selectedDept === 'OPU Psychiatry' ? 'selected' : '' ?>>Psychiatry</option>
+                    <option value="Psychiatry" <?= $selectedDept === 'Psychiatry' ? 'selected' : '' ?>>Psychiatry</option>
                   </select>
                   <svg class="chevron-arrow" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <polyline points="6 9 12 15 18 9"></polyline>

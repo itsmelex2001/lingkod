@@ -2879,8 +2879,18 @@ function promptDoctorSignOff(patient_id, patientName) {
 }
 
 async function executeVerificationStatus(patient_id, action, extraData = {}) {
+    const statusMap = { approve: 'approved', arrived: 'arrived', ongoing: 'ongoing', completed: 'completed', 'no-show': 'no-show' };
+    const local = (cachedPMIPatients || []).find(p => String(p.patient_id) === String(patient_id));
+    const prevStatus = local ? local.status : null;
+    if (local && statusMap[action]) {
+        local.status = statusMap[action];
+        closePatientDetailsModal();
+        if (typeof filterAndSortPMITable === 'function') filterAndSortPMITable();
+    }
+
     try {
         const payload = Object.assign({ action, patient_id }, extraData);
+        if (action === 'approve') payload.defer_notify = true;
         const res = await fetch('/sdn/api/patients.php', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -2889,6 +2899,14 @@ async function executeVerificationStatus(patient_id, action, extraData = {}) {
 
         if (res.success) {
             closePatientDetailsModal();
+            if (res.notify_deferred) {
+                fetch('/sdn/api/patients.php', {
+                    method: 'POST',
+                    keepalive: true,
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'send_approval_notice', patient_id })
+                }).catch(() => {});
+            }
             loadPMI();
             if (typeof loadDashboardTable === 'function') loadDashboardTable();
             let msg = 'Patient status updated successfully!';
@@ -2899,10 +2917,18 @@ async function executeVerificationStatus(patient_id, action, extraData = {}) {
             else if (action === 'approve') msg = 'Patient verified and appointment accepted!';
             showToast(msg);
         } else {
+            if (local && prevStatus !== null) {
+                local.status = prevStatus;
+                if (typeof filterAndSortPMITable === 'function') filterAndSortPMITable();
+            }
             showToast(res.message || 'Operation failed', 'error');
         }
     } catch (e) {
         console.error(e);
+        if (local && prevStatus !== null) {
+            local.status = prevStatus;
+            if (typeof filterAndSortPMITable === 'function') filterAndSortPMITable();
+        }
         showToast('Error updating patient status', 'error');
     }
 }

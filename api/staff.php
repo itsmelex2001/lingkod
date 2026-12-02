@@ -196,14 +196,25 @@ if ($method === 'POST') {
 
         $updates = [];
         $params = [];
+        $isAdminActor = in_array(strtolower((string)$role), ['admin', 'superadmin'], true);
 
+        // Staff cannot edit their own name or username; only administrators can update names
         if ($fullName !== '') {
-            $updates[] = "full_name = ?";
-            $params[] = $fullName;
+            if ($isAdminActor) {
+                $updates[] = "full_name = ?";
+                $params[] = $fullName;
+            } elseif (
+                strcasecmp($fullName, trim((string)($staffUser['full_name'] ?? ''))) !== 0
+                && $password === ''
+                && empty($b['image_data'])
+                && empty($b['remove_image'])
+            ) {
+                respondErr('Name and username changes are managed by the System Administrator.', 403);
+            }
         }
 
         // Only admin can change department assignment
-        if ($department !== '' && $role === 'admin') {
+        if ($department !== '' && $isAdminActor) {
             $updates[] = "department = ?";
             $params[] = $department;
         }
@@ -251,7 +262,7 @@ if ($method === 'POST') {
 
         // Sync session data for authenticated user
         if ($action === 'update_profile' || $staffUser['username'] === $actor) {
-            if ($fullName !== '') {
+            if ($fullName !== '' && $isAdminActor) {
                 $_SESSION['full_name'] = $fullName;
             }
             if ($newImagePath !== null) {

@@ -77,10 +77,97 @@ if ($method === 'GET' && $route === '/public/chatbot-faqs') {
     respondOk(['data' => $grouped]);
 }
 
+// ── Public Route: About Us Gallery Images ────────────────────────────────────
+if ($method === 'GET' && $route === '/public/about-images') {
+    respondOk(['data' => getAboutGalleryImages($pdo)]);
+}
+
 // ── Admin-Only Guard ─────────────────────────────────────────────────────────
 requireRole('admin');
 $actorId   = isset($_SESSION['user_id']) ? (int)$_SESSION['user_id'] : null;
 $actorName = sessionUser();
+
+// ── About Us Gallery Management Endpoints ────────────────────────────────────
+if ($method === 'GET' && $route === '/admin/about-images') {
+    respondOk(['data' => getAboutGalleryImages($pdo)]);
+}
+
+if ($method === 'POST' && $route === '/admin/about-images') {
+    $b = getBody();
+    $csrfToken = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? ($b['csrf_token'] ?? null);
+    if (!$csrfToken || !verifyCsrfToken((string)$csrfToken)) {
+        respondErr('Security check failed: Missing or invalid CSRF token.', 403);
+    }
+
+    $imageData = trim((string)($b['image_data'] ?? ''));
+    $caption   = substr(trim((string)($b['caption'] ?? '')), 0, 140);
+    if ($imageData === '') {
+        respondValidationErr(['image_data' => ['Please choose an image to upload.']]);
+    }
+
+    $url = saveAboutGalleryImage($imageData);
+    $images = getAboutGalleryImages($pdo);
+    $newItem = [
+        'id'         => 'about_' . time() . '_' . bin2hex(random_bytes(3)),
+        'url'        => $url,
+        'caption'    => $caption,
+        'is_default' => false,
+        'created_at' => date('c'),
+    ];
+    // Prepend so newly added image appears immediately in the left-scrolling carousel
+    array_unshift($images, $newItem);
+
+    upsertSettingsGroup($pdo, 'general', [
+        'about_gallery_images' => [json_encode(array_values($images), JSON_UNESCAPED_SLASHES), 'json'],
+    ], $actorId, $actorName);
+
+    safeAddLog($pdo, 'info', 'About Image Added', $actorName, 'Added new image to About Us gallery' . ($caption !== '' ? " ({$caption})." : '.'));
+    http_response_code(201);
+    respondOk([
+        'message' => 'Image added to About Us gallery.',
+        'added'   => $newItem,
+        'data'    => array_values($images),
+    ]);
+}
+
+if ($method === 'DELETE' && preg_match('#^/admin/about-images/([a-zA-Z0-9_-]+)$#', $route, $m)) {
+    $csrfToken = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? null;
+    if (!$csrfToken || !verifyCsrfToken((string)$csrfToken)) {
+        respondErr('Security check failed: Missing or invalid CSRF token.', 403);
+    }
+
+    $targetId = $m[1];
+    $images = getAboutGalleryImages($pdo);
+    $found = null;
+    $remaining = [];
+    foreach ($images as $img) {
+        if (($img['id'] ?? '') === $targetId && $found === null) {
+            $found = $img;
+        } else {
+            $remaining[] = $img;
+        }
+    }
+    if ($found === null) {
+        respondErr('Gallery image not found.', 404);
+    }
+    if (count($remaining) === 0) {
+        respondErr('At least one image must remain in the About Us gallery.', 422);
+    }
+
+    if (empty($found['is_default'])) {
+        deleteAboutGalleryImage($found['url'] ?? '');
+    }
+
+    upsertSettingsGroup($pdo, 'general', [
+        'about_gallery_images' => [json_encode(array_values($remaining), JSON_UNESCAPED_SLASHES), 'json'],
+    ], $actorId, $actorName);
+
+    safeAddLog($pdo, 'info', 'About Image Deleted', $actorName, "Removed About Us gallery image '{$targetId}'.");
+    respondOk([
+        'message' => 'Image removed from About Us gallery.',
+        'data'    => array_values($remaining),
+    ]);
+}
 
 // ── GET /admin/settings ──────────────────────────────────────────────────────
 if ($method === 'GET' && $route === '/admin/settings') {
@@ -420,6 +507,59 @@ function safeAddLog(PDO $pdo, string $level, string $action, string $user, strin
         addLog($pdo, $level, $action, $user, $details);
     } catch (Throwable $ignore) {
         // Do not fail settings save if audit table schema differs
+    }
+}
+
+function saveAboutGalleryImage(string $imageData, int $maxBytes = 5242880): string {
+    if (!preg_match('/^data:image\/(png|jpeg|jpg|webp);base64,(.*)$/is', trim($imageData), $matches)) {
+        respondErr('Invalid image format. Please use PNG, JPG, or WEBP.', 400);
+    }
+    $ext = strtolower($matches[1]);
+    if ($ext === 'jpeg') $ext = 'jpg';
+
+    $decoded = base64_decode($matches[2], true);
+    if ($decoded === false || strlen($decoded) === 0) {
+        respondErr('Uploaded image could not be decoded.', 400);
+    }
+    if (strlen($decoded) > $maxBytes) {
+        respondErr('Image must not exceed 5MB.', 400);
+    }
+    if (@getimagesizefromstring($decoded) === false) {
+        respondErr('Uploaded file is not a valid image.', 400);
+    }
+
+    $filename = 'about_' . time() . '_' . bin2hex(random_bytes(4)) . '.' . $ext;
+    require_once __DIR__ . '/config/supabase_storage.php';
+    if (supabaseStorageConfigured()) {
+        $mime = $ext === 'png' ? 'image/png' : ($ext === 'webp' ? 'image/webp' : 'image/jpeg');
+        $cloudUrl = supabaseUploadAvatar($decoded, 'about/' . $filename, $mime);
+        if ($cloudUrl === null) {
+            respondErr('Failed to upload image to cloud storage.', 500);
+        }
+        return $cloudUrl;
+    }
+
+    $uploadDir = dirname(__DIR__) . '/public/uploads/about/';
+    if (!is_dir($uploadDir)) {
+        @mkdir($uploadDir, 0777, true);
+    }
+    if (@file_put_contents($uploadDir . $filename, $decoded) === false) {
+        respondErr('Failed to save uploaded image.', 500);
+    }
+    return '/sdn/public/uploads/about/' . $filename;
+}
+
+function deleteAboutGalleryImage(?string $url): void {
+    if (empty($url)) return;
+    require_once __DIR__ . '/config/supabase_storage.php';
+    if (supabaseStorageConfigured() && str_contains($url, '/storage/v1/object/public/')) {
+        supabaseDeleteAvatar($url);
+        return;
+    }
+    if (!str_starts_with($url, '/sdn/public/uploads/about/')) return;
+    $fullPath = dirname(__DIR__) . '/public/uploads/about/' . basename($url);
+    if (is_file($fullPath)) {
+        @unlink($fullPath);
     }
 }
 

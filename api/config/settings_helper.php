@@ -41,7 +41,39 @@ function defaultRuntimeSettings(): array {
         'auto_backup_enabled'             => false,
         'auto_backup_frequency'           => 'daily',
         'booking_status'                  => 1,
+        'about_gallery_images'            => defaultAboutGalleryImages(),
     ];
+}
+
+function defaultAboutGalleryImages(): array {
+    return [
+        ['id' => 'default-1', 'url' => '/sdn/public/assets/aboutpage_img',  'caption' => 'MMWGH Leadership & Community Address', 'is_default' => true],
+        ['id' => 'default-2', 'url' => '/sdn/public/assets/aboutpage_img1', 'caption' => 'Hospital Officials & Guests',          'is_default' => true],
+        ['id' => 'default-3', 'url' => '/sdn/public/assets/aboutpage_img2', 'caption' => 'MMWGH Awards & Recognition',           'is_default' => true],
+        ['id' => 'default-4', 'url' => '/sdn/public/assets/aboutpage_img3', 'caption' => 'MMWGH Staff & Recognition Ceremony',   'is_default' => true],
+        ['id' => 'default-5', 'url' => '/sdn/public/assets/aboutpage_img4', 'caption' => 'Hospital Activity Highlights',         'is_default' => true],
+    ];
+}
+
+function getAboutGalleryImages(?PDO $pdo): array {
+    $raw = getSettingValue($pdo, 'about_gallery_images', null);
+    if (!is_array($raw) || count($raw) === 0) {
+        return defaultAboutGalleryImages();
+    }
+    $clean = [];
+    foreach ($raw as $idx => $item) {
+        if (!is_array($item)) continue;
+        $url = trim((string)($item['url'] ?? ''));
+        if ($url === '') continue;
+        $clean[] = [
+            'id'         => trim((string)($item['id'] ?? ('img-' . $idx))) ?: ('img-' . $idx),
+            'url'        => $url,
+            'caption'    => trim((string)($item['caption'] ?? '')),
+            'is_default' => !empty($item['is_default']),
+            'created_at' => $item['created_at'] ?? null,
+        ];
+    }
+    return count($clean) > 0 ? $clean : defaultAboutGalleryImages();
 }
 
 function getRuntimeSettings(?PDO $pdo): array {

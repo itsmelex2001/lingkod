@@ -106,7 +106,7 @@ try {
         if (str_contains($d, 'general') || str_contains($d, 'medical')) {
             $cleanDept = 'General Medical';
         } elseif (str_contains($d, 'psych') || str_contains($d, 'opu')) {
-            $cleanDept = 'OPU Psychiatry';
+            $cleanDept = 'Psychiatry';
         } elseif (str_contains($d, 'neuro')) {
             $cleanDept = 'Neurology';
         } else {

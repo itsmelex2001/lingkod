@@ -10,6 +10,7 @@
   import GeneralSettingsForm from './GeneralSettingsForm.svelte';
   import SchedulingRulesForm from './SchedulingRulesForm.svelte';
   import ChatbotFaqManager from './ChatbotFaqManager.svelte';
+  import AboutGalleryManager from './AboutGalleryManager.svelte';
 
   export let apiBase = '/sdn/api';
 
@@ -21,6 +22,7 @@
     { id: 'general', label: 'General Configuration', icon: 'building' },
     { id: 'scheduling', label: 'Scheduling Rules', icon: 'calendar' },
     { id: 'content', label: 'FAQ Management', icon: 'chat' },
+    { id: 'about', label: 'About Us Gallery', icon: 'image' },
   ];
 
   let activeTab = 'general';
@@ -29,6 +31,11 @@
   let deletingFaq = false;
   let faqs = [];
   let faqsLoading = false;
+  let aboutImages = [];
+  let aboutLoading = false;
+  let aboutUploading = false;
+  let aboutToDelete = null;
+  let deletingAbout = false;
   let loadError = '';
   let contentPaneEl = null;
   let bookingSaving = false;
@@ -37,18 +44,20 @@
     if (contentPaneEl) contentPaneEl.scrollTop = 0;
   }
 
-  $: isCurrentDirty = activeTab !== 'content' && Boolean($dirtySections[activeTab]);
+  $: isCurrentDirty = activeTab !== 'content' && activeTab !== 'about' && Boolean($dirtySections[activeTab]);
 
   async function loadAll() {
     loading.set(true);
     loadError = '';
     try {
-      const [settingsRes, faqsRes] = await Promise.all([
+      const [settingsRes, faqsRes, aboutRes] = await Promise.all([
         service.fetchAll(),
         service.fetchFaqs(),
+        service.fetchAboutImages().catch(() => ({ data: [] })),
       ]);
       store.hydrate(settingsRes.data || {});
       faqs = faqsRes.data || [];
+      aboutImages = aboutRes.data || [];
     } catch (e) {
       loadError = e?.message || 'Unable to load system settings.';
     } finally {
@@ -166,6 +175,39 @@
     }
   }
 
+  async function handleUploadAboutImage(payload) {
+    aboutUploading = true;
+    try {
+      const res = await service.uploadAboutImage(payload);
+      aboutImages = res.data || aboutImages;
+      toastStore.add(res.message || 'Image added to About Us gallery.', 'success');
+    } catch (e) {
+      toastStore.add(e?.message || 'Failed to upload image.', 'error');
+      throw e;
+    } finally {
+      aboutUploading = false;
+    }
+  }
+
+  function requestDeleteAboutImage(img) {
+    aboutToDelete = img;
+  }
+
+  async function confirmDeleteAboutImage() {
+    if (!aboutToDelete) return;
+    deletingAbout = true;
+    try {
+      const res = await service.deleteAboutImage(aboutToDelete.id);
+      aboutImages = res.data || aboutImages.filter((item) => item.id !== aboutToDelete.id);
+      toastStore.add(res.message || 'Image removed from About Us gallery.', 'success');
+      aboutToDelete = null;
+    } catch (e) {
+      toastStore.add(e?.message || 'Failed to remove image.', 'error');
+    } finally {
+      deletingAbout = false;
+    }
+  }
+
   onMount(loadAll);
 </script>
 
@@ -214,7 +256,7 @@
           <div class="settings-tabs" role="tablist">
             {#each tabs as tab (tab.id)}
               {@const isSelected = activeTab === tab.id}
-              {@const hasUnsaved = tab.id !== 'content' && Boolean($dirtySections[tab.id])}
+              {@const hasUnsaved = tab.id !== 'content' && tab.id !== 'about' && Boolean($dirtySections[tab.id])}
               <button
                 type="button"
                 role="tab"
@@ -230,6 +272,8 @@
                       <rect x="4" y="2" width="16" height="20" rx="2" /><path d="M9 22v-4h6v4" /><path d="M8 6h.01" /><path d="M16 6h.01" /><path d="M12 6h.01" /><path d="M12 10h.01" /><path d="M12 14h.01" /><path d="M16 10h.01" /><path d="M16 14h.01" /><path d="M8 10h.01" /><path d="M8 14h.01" />
                     {:else if tab.icon === 'calendar'}
                       <rect x="3" y="4" width="18" height="18" rx="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" />
+                    {:else if tab.icon === 'image'}
+                      <rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="8.5" cy="8.5" r="1.5" /><path d="m21 15-5-5L5 21" />
                     {:else}
                       <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
                     {/if}
@@ -276,6 +320,14 @@
                   onUpdate={handleUpdateFaq}
                   onDelete={requestDeleteFaq}
                   onReorder={handleReorderFaqs}
+                />
+              {:else if activeTab === 'about'}
+                <AboutGalleryManager
+                  images={aboutImages}
+                  loading={aboutLoading}
+                  uploading={aboutUploading}
+                  onUpload={handleUploadAboutImage}
+                  onDelete={requestDeleteAboutImage}
                 />
               {/if}
             </div>
@@ -385,6 +437,41 @@
       class="cursor-pointer rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700 disabled:opacity-50"
     >
       {deletingFaq ? 'Deleting...' : 'Delete FAQ'}
+    </button>
+  </svelte:fragment>
+</SettingsModal>
+
+<SettingsModal
+  open={Boolean(aboutToDelete)}
+  size="sm"
+  tone="danger"
+  busy={deletingAbout}
+  title="Remove Gallery Image?"
+  description="This removes the photo from the homepage About Us carousel immediately."
+  on:close={() => (aboutToDelete = null)}
+>
+  {#if aboutToDelete}
+    <div class="flex items-center gap-3 rounded-lg border border-gray-200 bg-gray-50 p-2.5">
+      <img src={aboutToDelete.url} alt="" class="h-12 w-12 rounded-md object-cover" />
+      <span class="truncate text-sm font-medium text-gray-800">{aboutToDelete.caption || 'About Us photo'}</span>
+    </div>
+  {/if}
+  <svelte:fragment slot="footer">
+    <button
+      type="button"
+      disabled={deletingAbout}
+      on:click={() => (aboutToDelete = null)}
+      class="cursor-pointer rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-700 transition hover:bg-gray-50 disabled:opacity-50"
+    >
+      Cancel
+    </button>
+    <button
+      type="button"
+      disabled={deletingAbout}
+      on:click={confirmDeleteAboutImage}
+      class="cursor-pointer rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700 disabled:opacity-50"
+    >
+      {deletingAbout ? 'Removing...' : 'Remove Image'}
     </button>
   </svelte:fragment>
 </SettingsModal>

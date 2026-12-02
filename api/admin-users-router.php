@@ -217,9 +217,13 @@ if ($method === 'PUT' && preg_match('#^/admin/users/staff/(\d+)$#', $route, $m))
     $upd = $pdo->prepare("UPDATE users SET full_name = ?, role = ?, department = ?, status = ? WHERE id = ?");
     $upd->execute([$fullName, $role, $department, $status, $id]);
 
-    writeUserAudit($pdo, $actorName, 'STAFF_UPDATE', "Updated staff #{$id} ({$existing['username']}, role={$role}, status={$status})");
+    if (strtolower((string)$existing['username']) === strtolower($actorName)) {
+        $_SESSION['full_name'] = $fullName;
+    }
 
-    respondOk(['message' => 'Staff account updated.']);
+    writeUserAudit($pdo, $actorName, 'STAFF_UPDATE', "Updated staff #{$id} ({$existing['username']}, name={$fullName}, role={$role}, status={$status})");
+
+    respondOk(['message' => 'Staff account updated.', 'data' => ['id' => $id, 'full_name' => $fullName]]);
 }
 
 // ── POST /admin/users/staff/{id}/reset-password ──────────────────────────────
@@ -316,6 +320,96 @@ if ($method === 'POST' && preg_match('#^/admin/users/patients/(\d+)/temp-passwor
     respondOk([
         'message'            => 'Temporary password generated. Provide it directly to the patient.',
         'temporary_password' => $tempPassword,
+    ]);
+}
+
+// ── PATCH /admin/users/patients/{id}/name ────────────────────────────────────
+if ($method === 'PATCH' && preg_match('#^/admin/users/patients/(\d+)/name$#', $route, $m)) {
+    $id = (int)$m[1];
+    $patient = findPatientPortalRow($pdo, $id);
+    if (!$patient) {
+        respondErr('Patient account not found.', 404);
+    }
+
+    $b = getBody();
+    $newName = preg_replace('/\s+/', ' ', trim((string)($b['full_name'] ?? '')));
+    if ($newName === '' || mb_strlen($newName) < 2 || mb_strlen($newName) > 120) {
+        http_response_code(422);
+        echo json_encode([
+            'success' => false,
+            'message' => 'Please enter a valid full name (2–120 characters).',
+            'errors'  => ['full_name' => ['Please enter a valid full name (2–120 characters).']],
+        ]);
+        exit;
+    }
+
+    $parts = explode(' ', $newName);
+    $firstName = $parts[0] ?? $newName;
+    $lastName = count($parts) > 1 ? array_pop($parts) : '';
+    $middleInit = '';
+    if (count($parts) > 1) {
+        $midParts = array_slice($parts, 1);
+        $lastMid = end($midParts);
+        if (is_string($lastMid) && preg_match('/^[A-Za-z]\.?$/', $lastMid)) {
+            $middleInit = rtrim($lastMid, '.');
+            array_pop($midParts);
+        }
+        if ($midParts) {
+            $firstName = trim($firstName . ' ' . implode(' ', $midParts));
+        }
+    }
+
+    $pCols = dbTableColumns($pdo, 'patients');
+    $setClauses = ['full_name = ?'];
+    $setParams  = [$newName];
+    if (in_array('first_name', $pCols, true)) {
+        $setClauses[] = 'first_name = ?';
+        $setParams[]  = $firstName;
+    }
+    if (in_array('last_name', $pCols, true)) {
+        $setClauses[] = 'last_name = ?';
+        $setParams[]  = $lastName;
+    }
+    if (in_array('middle_initial', $pCols, true)) {
+        $setClauses[] = 'middle_initial = ?';
+        $setParams[]  = $middleInit !== '' ? $middleInit : null;
+    }
+
+    $hasRecipient = in_array('appointment_recipient', $pCols, true);
+    $selfFilter = $hasRecipient
+        ? "AND COALESCE(appointment_recipient, 'Patient (Me)') NOT IN ('Other Patient', 'Someone Else / Dependent')"
+        : '';
+
+    $matchClauses = ['id = ?'];
+    $matchParams  = [$id];
+    if (!empty($patient['username'])) {
+        $matchClauses[] = 'LOWER(username) = LOWER(?)';
+        $matchParams[]  = (string)$patient['username'];
+    }
+    if (!empty($patient['user_id'])) {
+        $matchClauses[] = 'user_id = ?';
+        $matchParams[]  = (int)$patient['user_id'];
+    }
+
+    $sql = 'UPDATE patients SET ' . implode(', ', $setClauses)
+        . ' WHERE (' . implode(' OR ', $matchClauses) . ') ' . $selfFilter;
+    $pdo->prepare($sql)->execute(array_merge($setParams, $matchParams));
+
+    if (!empty($patient['user_id'])) {
+        try {
+            $pdo->prepare('UPDATE users SET full_name = ? WHERE id = ?')
+                ->execute([$newName, (int)$patient['user_id']]);
+        } catch (Throwable $ignoreUserSync) {}
+    }
+
+    writeUserAudit($pdo, $actorName, 'PATIENT_NAME_UPDATE', "Updated name for patient #{$id} ({$patient['username']}) to '{$newName}'");
+
+    respondOk([
+        'message' => 'Patient name updated.',
+        'data'    => [
+            'id'        => $id,
+            'full_name' => $newName,
+        ],
     ]);
 }
 

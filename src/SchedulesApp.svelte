@@ -74,7 +74,7 @@
       totalSlots: 10
     },
     {
-      dept: 'OPU Psychiatry',
+      dept: 'Psychiatry',
       tagClass: 'tag-psych',
       dotColor: '#7c3aed',
       regPage: 'regis-psychiatry.php',
@@ -87,7 +87,7 @@
       totalSlots: 14
     },
     {
-      dept: 'OPU Psychiatry',
+      dept: 'Psychiatry',
       tagClass: 'tag-psych',
       dotColor: '#7c3aed',
       regPage: 'regis-psychiatry.php',
@@ -133,7 +133,7 @@
 
   function normalizeDeptName(rawDept) {
     const lower = (rawDept || '').toLowerCase();
-    if (lower.includes('psych') || lower.includes('opu')) return 'OPU Psychiatry';
+    if (lower.includes('psych') || lower.includes('opu')) return 'Psychiatry';
     if (lower.includes('neuro')) return 'Neurology';
     return 'General Medical';
   }

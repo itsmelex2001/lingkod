@@ -86,7 +86,7 @@ if ($rawDept === '' || strtolower($rawDept) === 'null' || strtolower($rawDept) =
     if (str_contains($d, 'general') || str_contains($d, 'medical')) {
         $deptName = 'General Medical';
     } elseif (str_contains($d, 'psych') || str_contains($d, 'opu')) {
-        $deptName = 'OPU Psychiatry';
+        $deptName = 'Psychiatry';
     } elseif (str_contains($d, 'neuro')) {
         $deptName = 'Neurology';
     } else {

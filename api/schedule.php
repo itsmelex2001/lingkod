@@ -15,6 +15,7 @@ $actor  = $_SESSION['user'] ?? null;
 $role   = $_SESSION['role'] ?? 'public';
 
   if ($method === 'GET') {
+      session_write_close(); // allow parallel GETs without waiting on session lock
       $fetchAll = isset($_GET['all']) && $_GET['all'] == '1';
       // Dynamically fetch department for staff
       $staffDept = '';

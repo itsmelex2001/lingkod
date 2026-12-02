@@ -157,6 +157,18 @@
                 <div class="inline-flex items-center justify-end gap-1.5">
                   <button
                     type="button"
+                    on:click={() => dispatch('editName', patient)}
+                    title="Edit patient name"
+                    aria-label="Edit name for {patient.full_name}"
+                    class="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-600 transition hover:border-gray-300 hover:bg-gray-50 hover:text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#166534]"
+                  >
+                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M12 20h9" />
+                      <path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+                    </svg>
+                  </button>
+                  <button
+                    type="button"
                     on:click={() => dispatch('tempPassword', patient)}
                     title="Generate temporary password"
                     aria-label="Generate temporary password for {patient.full_name}"
@@ -213,6 +225,8 @@
   <div class="flex items-center justify-between border-t border-gray-100 bg-gray-50/70 px-5 py-2.5 text-xs text-gray-500">
     <span>Showing {filtered.length} of {patients.length} patient {patients.length === 1 ? 'account' : 'accounts'}</span>
     <span class="hidden items-center gap-3 text-[11px] text-gray-400 sm:inline-flex">
+      <span>Edit Name</span>
+      <span>&middot;</span>
       <span>Temp Password</span>
       <span>&middot;</span>
       <span>Edit Email</span>

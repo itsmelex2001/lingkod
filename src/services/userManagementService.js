@@ -23,6 +23,12 @@ export function createUserManagementService(apiBase = '/sdn/api') {
     resetStaffPassword: (id) => api.post(url(`/admin/users/staff/${id}/reset-password`), {}, { credentials: 'include' }),
 
     listPatients: (params = {}) => api.get(url('/admin/users/patients', params), { credentials: 'include' }),
+    updatePatientName: (id, full_name) =>
+      request(url(`/admin/users/patients/${id}/name`), {
+        method: 'PATCH',
+        body: JSON.stringify({ full_name }),
+        credentials: 'include',
+      }),
     generatePatientTempPassword: (id) =>
       api.post(url(`/admin/users/patients/${id}/temp-password`), {}, { credentials: 'include' }),
     updatePatientEmail: (id, email) =>

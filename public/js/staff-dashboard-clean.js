@@ -75,79 +75,79 @@ document.addEventListener('DOMContentLoaded', () => {
     return str;
   }
 
-    // ── Dashboard Quick QR & Name Lookup ──
-    window.openDashboardQrScanner = function () {
-      switchView('settings');
-      setTimeout(() => {
-        const startBtn = document.getElementById('btnStartQrScan');
-        if (startBtn) {
-          startBtn.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          startBtn.click();
-        }
-      }, 150);
-    };
+  // ── Dashboard Quick QR & Name Lookup ──
+  window.openDashboardQrScanner = function () {
+    switchView('settings');
+    setTimeout(() => {
+      const startBtn = document.getElementById('btnStartQrScan');
+      if (startBtn) {
+        startBtn.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        startBtn.click();
+      }
+    }, 150);
+  };
 
-    function closeOverviewLookupResults() {
-      const box = document.getElementById('overviewLookupResults');
-      if (box) box.style.display = 'none';
+  function closeOverviewLookupResults() {
+    const box = document.getElementById('overviewLookupResults');
+    if (box) box.style.display = 'none';
+  }
+
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.ov-quick-lookup-search')) {
+      closeOverviewLookupResults();
+    }
+  });
+
+  window.runOverviewPatientLookup = function () {
+    const inp = document.getElementById('overviewQuickLookup');
+    const box = document.getElementById('overviewLookupResults');
+    const q = (inp ? inp.value : '').trim().toLowerCase();
+    if (!q) {
+      closeOverviewLookupResults();
+      showToast('Enter a patient name or ID to search.', 2200, 'info');
+      return;
     }
 
-    document.addEventListener('click', (e) => {
-      if (!e.target.closest('.ov-quick-lookup-search')) {
-        closeOverviewLookupResults();
-      }
-    });
+    const pool = (allPatients || []).filter(p => String(p.status || '').toLowerCase() !== 'registered');
+    const exactIdMatch = pool.find(p =>
+      String(p.patient_id || '').toLowerCase() === q ||
+      String(p.reference_no || '').toLowerCase() === q
+    );
+    if (exactIdMatch) {
+      closeOverviewLookupResults();
+      openPatientDetailsModal(exactIdMatch.patient_id);
+      return;
+    }
 
-    window.runOverviewPatientLookup = function () {
-      const inp = document.getElementById('overviewQuickLookup');
-      const box = document.getElementById('overviewLookupResults');
-      const q = (inp ? inp.value : '').trim().toLowerCase();
-      if (!q) {
-        closeOverviewLookupResults();
-        showToast('Enter a patient name or ID to search.', 2200, 'info');
-        return;
-      }
+    const matches = pool.filter(p =>
+      String(p.patient_id || '').toLowerCase().includes(q) ||
+      String(p.reference_no || '').toLowerCase().includes(q) ||
+      String(p.hrn || '').toLowerCase().includes(q) ||
+      String(p.full_name || '').toLowerCase().includes(q)
+    );
 
-      const pool = (allPatients || []).filter(p => String(p.status || '').toLowerCase() !== 'registered');
-      const exactIdMatch = pool.find(p =>
-        String(p.patient_id || '').toLowerCase() === q ||
-        String(p.reference_no || '').toLowerCase() === q
-      );
-      if (exactIdMatch) {
-        closeOverviewLookupResults();
-        openPatientDetailsModal(exactIdMatch.patient_id);
-        return;
-      }
+    if (!matches.length) {
+      closeOverviewLookupResults();
+      showToast('No matching patient found in this department.', 2600, 'warning');
+      return;
+    }
 
-      const matches = pool.filter(p =>
-        String(p.patient_id || '').toLowerCase().includes(q) ||
-        String(p.reference_no || '').toLowerCase().includes(q) ||
-        String(p.hrn || '').toLowerCase().includes(q) ||
-        String(p.full_name || '').toLowerCase().includes(q)
-      );
+    if (matches.length === 1 || !box) {
+      closeOverviewLookupResults();
+      openPatientDetailsModal(matches[0].patient_id);
+      return;
+    }
 
-      if (!matches.length) {
-        closeOverviewLookupResults();
-        showToast('No matching patient found in this department.', 2600, 'warning');
-        return;
-      }
-
-      if (matches.length === 1 || !box) {
-        closeOverviewLookupResults();
-        openPatientDetailsModal(matches[0].patient_id);
-        return;
-      }
-
-      box.innerHTML = `
+    box.innerHTML = `
         <div style="padding:8px 12px; font-size:0.72rem; font-weight:700; color:#64748b; text-transform:uppercase; border-bottom:1px solid #f1f5f9;">
           ${matches.length} Matching Records — Select one
         </div>
         ${matches.slice(0, 10).map(p => {
-          const dt = formatDateBadge(p.appointment_date || p.created_at);
-          const slot = p.preferred_time_slot || formatTime12(p.scheduled_time) || '8:00 AM';
-          const ref = p.reference_no || p.patient_id || '';
-          const modeTag = String(p.consultation_mode || '').trim().toLowerCase() === 'teleconsultation' ? ' · Teleconsult' : '';
-          return `
+      const dt = formatDateBadge(p.appointment_date || p.created_at);
+      const slot = p.preferred_time_slot || formatTime12(p.scheduled_time) || '8:00 AM';
+      const ref = p.reference_no || p.patient_id || '';
+      const modeTag = String(p.consultation_mode || '').trim().toLowerCase() === 'teleconsultation' ? ' · Teleconsult' : '';
+      return `
             <button type="button" role="option"
                     onclick="document.getElementById('overviewLookupResults').style.display='none'; openPatientDetailsModal('${escapeHtml(p.patient_id)}')"
                     style="width:100%; text-align:left; background:#ffffff; border:0; border-bottom:1px solid #f1f5f9; padding:9px 12px; cursor:pointer; display:flex; align-items:center; justify-content:space-between; gap:10px;"
@@ -159,79 +159,79 @@ document.addEventListener('DOMContentLoaded', () => {
               <div style="flex-shrink:0;">${renderOverviewStatusPill(p.status || 'pending')}</div>
             </button>
           `;
-        }).join('')}
+    }).join('')}
       `;
-      box.style.display = 'block';
-    };
+    box.style.display = 'block';
+  };
 
-    // ── Staff Patient Count Calendar & Date Filter ──
-    window.setConsultDateFilter = function (isoDate) {
-      consultDate = (isoDate || '').trim();
-      const inp = document.getElementById('consultDateFilter');
-      if (inp) inp.value = consultDate;
-      const clr = document.getElementById('btnClearConsultDate');
-      if (clr) clr.style.display = consultDate ? 'inline-flex' : 'none';
-      if (consultDate && /^\d{4}-\d{2}-\d{2}$/.test(consultDate)) {
-        const [y, m] = consultDate.split('-').map(Number);
-        staffCalCursor = new Date(y, m - 1, 1);
-      }
-      renderStaffQueueCalendar();
-      renderConsultations();
-    };
+  // ── Staff Patient Count Calendar & Date Filter ──
+  window.setConsultDateFilter = function (isoDate) {
+    consultDate = (isoDate || '').trim();
+    const inp = document.getElementById('consultDateFilter');
+    if (inp) inp.value = consultDate;
+    const clr = document.getElementById('btnClearConsultDate');
+    if (clr) clr.style.display = consultDate ? 'inline-flex' : 'none';
+    if (consultDate && /^\d{4}-\d{2}-\d{2}$/.test(consultDate)) {
+      const [y, m] = consultDate.split('-').map(Number);
+      staffCalCursor = new Date(y, m - 1, 1);
+    }
+    renderStaffQueueCalendar();
+    renderConsultations();
+  };
 
-    window.setConsultDateFilterToday = function () {
-      const now = new Date();
-      const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-      window.setConsultDateFilter(todayIso);
-    };
+  window.setConsultDateFilterToday = function () {
+    const now = new Date();
+    const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    window.setConsultDateFilter(todayIso);
+  };
 
-    window.shiftStaffCalMonth = function (delta) {
-      staffCalCursor = new Date(staffCalCursor.getFullYear(), staffCalCursor.getMonth() + delta, 1);
-      renderStaffQueueCalendar();
-    };
+  window.shiftStaffCalMonth = function (delta) {
+    staffCalCursor = new Date(staffCalCursor.getFullYear(), staffCalCursor.getMonth() + delta, 1);
+    renderStaffQueueCalendar();
+  };
 
-    function renderStaffQueueCalendar() {
-      const grid = document.getElementById('staffCalGrid');
-      const title = document.getElementById('staffCalMonthTitle');
-      if (!grid || !title) return;
+  function renderStaffQueueCalendar() {
+    const grid = document.getElementById('staffCalGrid');
+    const title = document.getElementById('staffCalMonthTitle');
+    if (!grid || !title) return;
 
-      const year = staffCalCursor.getFullYear();
-      const month = staffCalCursor.getMonth();
-      title.textContent = staffCalCursor.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+    const year = staffCalCursor.getFullYear();
+    const month = staffCalCursor.getMonth();
+    title.textContent = staffCalCursor.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
 
-      const countsByDate = {};
-      (allPatients || []).forEach(p => {
-        const d = String(p.appointment_date || p.created_at || '').split(' ')[0];
-        if (/^\d{4}-\d{2}-\d{2}$/.test(d)) countsByDate[d] = (countsByDate[d] || 0) + 1;
-      });
+    const countsByDate = {};
+    (allPatients || []).forEach(p => {
+      const d = String(p.appointment_date || p.created_at || '').split(' ')[0];
+      if (/^\d{4}-\d{2}-\d{2}$/.test(d)) countsByDate[d] = (countsByDate[d] || 0) + 1;
+    });
 
-      const firstDow = new Date(year, month, 1).getDay();
-      const daysInMonth = new Date(year, month + 1, 0).getDate();
-      const today = new Date();
-      const todayIso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    const firstDow = new Date(year, month, 1).getDay();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const today = new Date();
+    const todayIso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
 
-      const headers = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-        .map(h => `<div style="text-align:center; font-size:0.7rem; font-weight:700; color:#64748b; padding:4px 0;">${h}</div>`).join('');
+    const headers = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+      .map(h => `<div style="text-align:center; font-size:0.7rem; font-weight:700; color:#64748b; padding:4px 0;">${h}</div>`).join('');
 
-      let cells = '';
-      for (let i = 0; i < firstDow; i++) {
-        cells += '<div></div>';
-      }
-      for (let day = 1; day <= daysInMonth; day++) {
-        const iso = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-        const cnt = countsByDate[iso] || 0;
-        const isSel = consultDate === iso;
-        const isToday = todayIso === iso;
-        const border = isSel ? '2px solid #15803d' : (isToday ? '1.5px solid #16a34a' : '1px solid #e2e8f0');
-        const bg = isSel ? '#dcfce7' : (cnt > 0 ? '#f8fafc' : '#ffffff');
-        cells += `
+    let cells = '';
+    for (let i = 0; i < firstDow; i++) {
+      cells += '<div></div>';
+    }
+    for (let day = 1; day <= daysInMonth; day++) {
+      const iso = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+      const cnt = countsByDate[iso] || 0;
+      const isSel = consultDate === iso;
+      const isToday = todayIso === iso;
+      const border = isSel ? '2px solid #15803d' : (isToday ? '1.5px solid #16a34a' : '1px solid #e2e8f0');
+      const bg = isSel ? '#dcfce7' : (cnt > 0 ? '#f8fafc' : '#ffffff');
+      cells += `
           <button type="button" onclick="setConsultDateFilter('${iso}')" style="display:flex; flex-direction:column; align-items:center; justify-content:center; padding:6px 4px; min-height:46px; border:${border}; border-radius:8px; background:${bg}; cursor:pointer; font-family:inherit;">
             <span style="font-size:0.78rem; font-weight:${isSel || isToday ? '700' : '600'}; color:#0f172a;">${day}</span>
             ${cnt > 0 ? `<span title="${cnt} ${cnt === 1 ? 'patient' : 'patients'}" aria-label="${cnt} ${cnt === 1 ? 'patient' : 'patients'}" style="margin-top:2px; display:inline-flex; align-items:center; gap:3px; font-size:0.66rem; font-weight:700; color:#15803d; background:#dcfce7; padding:1px 6px; border-radius:999px;"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>${cnt}</span>` : '<span style="height:14px;"></span>'}
           </button>`;
-      }
-      grid.innerHTML = headers + cells;
     }
+    grid.innerHTML = headers + cells;
+  }
 
   // ── 1. Time-of-Day Greeting ──
   function updateGreeting() {
@@ -441,34 +441,56 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   // ── 4. Data Fetching ──
-  async function loadData() {
+  function refreshActiveViews() {
+    updateKPIsAndPillCounts();
+    updateNotifications();
+    renderOverview();
+    if (currentView === 'consultation') renderConsultations();
+    if (currentView === 'records') renderRecords();
+    if (currentView === 'schedules') renderDoctorSchedules();
+  }
+
+  let patientsSyncTimer = null;
+  async function refreshPatientsOnly() {
     try {
       const res = await fetch('/sdn/api/patients.php?_=' + Date.now());
       const data = await res.json();
-      allPatients = (data && data.success && Array.isArray(data.data)) ? data.data : [];
+      if (data && data.success && Array.isArray(data.data)) {
+        allPatients = data.data;
+        refreshActiveViews();
+      }
+    } catch (err) {
+      // keep existing UI state on background sync hiccup
+    }
+  }
 
-      try {
-        const docRes = await fetch('/sdn/api/schedule.php?all=1&_=' + Date.now());
-        const docData = await docRes.json();
-        if (docData && docData.success && Array.isArray(docData.data)) {
-          allDoctors = docData.data;
-          const userDept = (window.STAFF_DEPT || '').toLowerCase();
-          departmentDoctors = allDoctors.filter(d => {
-            const dDept = (d.department || '').toLowerCase();
-            return !userDept || dDept.includes(userDept) || userDept.includes(dDept);
-          });
-        }
-      } catch (e) {
+  function schedulePatientsSync() {
+    clearTimeout(patientsSyncTimer);
+    patientsSyncTimer = setTimeout(refreshPatientsOnly, 400);
+  }
+
+  async function loadData() {
+    try {
+      const ts = Date.now();
+      const [patRes, docRes] = await Promise.all([
+        fetch('/sdn/api/patients.php?_=' + ts).then(r => r.json()),
+        fetch('/sdn/api/schedule.php?all=1&_=' + ts).then(r => r.json()).catch(() => null)
+      ]);
+      allPatients = (patRes && patRes.success && Array.isArray(patRes.data)) ? patRes.data : [];
+
+      if (docRes && docRes.success && Array.isArray(docRes.data)) {
+        allDoctors = docRes.data;
+        const userDept = (window.STAFF_DEPT || '').toLowerCase();
+        departmentDoctors = allDoctors.filter(d => {
+          const dDept = (d.department || '').toLowerCase();
+          return !userDept || dDept.includes(userDept) || userDept.includes(dDept);
+        });
+      } else if (!allDoctors.length) {
         allDoctors = [];
         departmentDoctors = [];
       }
 
-      updateKPIsAndPillCounts();
-      updateNotifications();
-      renderOverview();
-      if (currentView === 'consultation') renderConsultations();
-      if (currentView === 'records') renderRecords();
-      if (currentView === 'schedules') renderDoctorSchedules();
+      refreshActiveViews();
     } catch (err) {
       showToast('Unable to fetch clinic records.');
     }
@@ -519,15 +541,10 @@ document.addEventListener('DOMContentLoaded', () => {
       return Boolean(p.unscheduled_walkin && p.created_at && String(p.created_at).startsWith(todayStr));
     }).length;
     const forApproval = allPatients.filter(p => inApprovalStatus(p.status)).length;
-    const inquiries   = allPatients.filter(p => isInquiryRecord(p)).length;
-    const confirmed   = allPatients.filter(p => isConfirmedStatus(p.status)).length;
-    const inClinic    = allPatients.filter(p => isInClinicStatus(p.status)).length;
-    const completed   = allPatients.filter(p => (p.status || '').toLowerCase() === 'completed').length;
-    const completedToday = allPatients.filter(p => {
-      if ((p.status || '').toLowerCase() !== 'completed') return false;
-      const doneDate = (p.medical_history_date || p.appointment_date || p.updated_at || '').toString().split(' ')[0];
-      return doneDate === todayStr;
-    }).length;
+    const inquiries = allPatients.filter(p => isInquiryRecord(p)).length;
+    const confirmed = allPatients.filter(p => isConfirmedStatus(p.status)).length;
+    const inClinic = allPatients.filter(p => isInClinicStatus(p.status)).length;
+    const completed = allPatients.filter(p => (p.status || '').toLowerCase() === 'completed').length;
     const todayQueue = allPatients.filter(p => {
       if (isInClinicStatus(p.status)) return true;
       if (!isConfirmedStatus(p.status)) return false;
@@ -535,7 +552,7 @@ document.addEventListener('DOMContentLoaded', () => {
       return apptDate === todayStr;
     }).length;
     const transferred = allPatients.filter(p => (p.status || '').toLowerCase() === 'transferred').length;
-    const cancelled   = allPatients.filter(p => isCancelledStatus(p.status)).length;
+    const cancelled = allPatients.filter(p => isCancelledStatus(p.status)).length;
 
     const setElText = (id, val) => {
       const el = document.getElementById(id);
@@ -545,7 +562,7 @@ document.addEventListener('DOMContentLoaded', () => {
     setElText('kpiTotal', todayVisits);
     setElText('kpiPending', forApproval);
     setElText('kpiQueue', todayQueue);
-    setElText('kpiCompleted', completedToday);
+    setElText('kpiCompleted', completed);
 
     setElText('kpiTotalSub', forApproval > 0 ? `${forApproval} awaiting confirmation` : 'Scheduled for today');
     setElText('kpiCompletedSub', 'Diagnosed and recorded');
@@ -765,6 +782,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let staffCalYear = new Date().getFullYear();
   let staffCalMonth = new Date().getMonth();
   let staffCalActiveYmd = null;
+  let staffCalSelectedYmd = null;
 
   function toLocalYmd(dateObj) {
     const y = dateObj.getFullYear();
@@ -846,6 +864,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const now = new Date();
     staffCalYear = now.getFullYear();
     staffCalMonth = now.getMonth();
+    staffCalSelectedYmd = toLocalYmd(now);
     renderDoctorSchedules();
   };
 
@@ -980,112 +999,6 @@ document.addEventListener('DOMContentLoaded', () => {
     modal.classList.add('active');
   }
 
-  let staffCalPopoverEl = null;
-  let staffCalPopoverHideTimer = null;
-
-  function cancelHideStaffCalPopover() {
-    if (staffCalPopoverHideTimer) {
-      clearTimeout(staffCalPopoverHideTimer);
-      staffCalPopoverHideTimer = null;
-    }
-  }
-
-  function scheduleHideStaffCalPopover() {
-    cancelHideStaffCalPopover();
-    staffCalPopoverHideTimer = setTimeout(() => {
-      hideStaffCalPopover();
-    }, 180);
-  }
-
-  function getStaffCalPopover() {
-    if (!staffCalPopoverEl) {
-      staffCalPopoverEl = document.createElement('div');
-      staffCalPopoverEl.id = 'staffCalHoverPopover';
-      staffCalPopoverEl.className = 'staff-cal-popover';
-      staffCalPopoverEl.setAttribute('role', 'tooltip');
-      document.body.appendChild(staffCalPopoverEl);
-      staffCalPopoverEl.addEventListener('mouseenter', cancelHideStaffCalPopover);
-      staffCalPopoverEl.addEventListener('mouseleave', scheduleHideStaffCalPopover);
-      window.addEventListener('scroll', (e) => {
-        if (staffCalPopoverEl && staffCalPopoverEl.contains(e.target)) return;
-        hideStaffCalPopover();
-      }, true);
-    }
-    return staffCalPopoverEl;
-  }
-
-  function hideStaffCalPopover() {
-    cancelHideStaffCalPopover();
-    if (staffCalPopoverEl) {
-      staffCalPopoverEl.classList.remove('is-visible');
-    }
-  }
-
-  function showStaffCalPopover(anchorEl, title, dateStr, docs, showSpecLine = false) {
-    const pop = getStaffCalPopover();
-    const inCount = docs.filter(d => d._isIn).length;
-    const rowsHtml = docs.map(d => {
-      const docName = d.name && d.name.startsWith('Dr.') ? d.name : `Dr. ${d.name || 'Physician'}`;
-      const startFmt = d.schedule_start_fmt || formatTime12(d.schedule_start);
-      const endFmt = d.schedule_end_fmt || formatTime12(d.schedule_end);
-      const hours = (startFmt && endFmt) ? `${startFmt} – ${endFmt}` : '8:00 AM – 5:00 PM';
-      const cleanName = String(docName).replace(/^dr\.?\s*/i, '').replace(/,?\s*md$/i, '').trim();
-      const parts = cleanName.split(/\s+/).filter(Boolean);
-      const initials = parts.length > 1 ? (parts[0][0] + parts[parts.length - 1][0]).toUpperCase() : (cleanName.slice(0, 2).toUpperCase() || 'DR');
-      const avatarHtml = d.profile_image
-        ? `<img src="${escapeHtml(d.profile_image)}" alt="" onerror="this.remove();">`
-        : escapeHtml(initials);
-
-      return `
-        <div class="staff-cal-pop-row">
-          <div class="staff-cal-pop-doc">
-            <span class="staff-cal-pop-avatar">${avatarHtml}</span>
-            <div class="staff-cal-pop-info">
-              <div class="staff-cal-pop-name">${escapeHtml(docName)}</div>
-              ${showSpecLine ? `<div class="staff-cal-pop-spec-tag">${escapeHtml(d.specialization || 'General Practice')}</div>` : ''}
-              <div class="staff-cal-pop-time">${escapeHtml(hours)}</div>
-            </div>
-          </div>
-          <span class="staff-cal-pop-status ${d._isIn ? 'is-in' : 'is-out'}">${d._isIn ? 'IN' : 'OUT'}</span>
-        </div>
-      `;
-    }).join('');
-
-    pop.innerHTML = `
-      <div class="staff-cal-pop-head">
-        <div class="staff-cal-pop-title">${escapeHtml(title)}</div>
-        <div class="staff-cal-pop-sub">${escapeHtml(dateStr)} &middot; ${inCount} of ${docs.length} available</div>
-      </div>
-      <div class="staff-cal-pop-list">${rowsHtml}</div>
-      <div class="staff-cal-pop-foot">Click to view full schedule &amp; toggle IN/OUT</div>
-    `;
-
-    // Position smartly within viewport bounds
-    const rect = anchorEl.getBoundingClientRect();
-    pop.style.left = '-9999px';
-    pop.style.top = '-9999px';
-    pop.classList.add('is-visible');
-
-    const popRect = pop.getBoundingClientRect();
-    const pad = 12;
-    let left = rect.right + 10;
-    if (left + popRect.width > window.innerWidth - pad) {
-      left = rect.left - popRect.width - 10;
-    }
-    if (left < pad) {
-      left = Math.max(pad, Math.min(rect.left, window.innerWidth - popRect.width - pad));
-    }
-
-    let top = rect.top - 8;
-    if (top + popRect.height > window.innerHeight - pad) {
-      top = Math.max(pad, window.innerHeight - popRect.height - pad);
-    }
-    if (top < pad) top = pad;
-
-    pop.style.left = `${Math.round(left)}px`;
-    pop.style.top = `${Math.round(top)}px`;
-  }
-
   function groupDoctorsBySpecialization(docs) {
     const map = new Map();
     docs.forEach(d => {
@@ -1096,10 +1009,130 @@ document.addEventListener('DOMContentLoaded', () => {
     return Array.from(map.entries()).map(([spec, list]) => ({ spec, docs: list }));
   }
 
+  function renderStaffCalInspector(panelEl, entry, deptTitle) {
+    if (!panelEl) return;
+    if (!entry) {
+      panelEl.innerHTML = `
+        <div class="staff-cal-panel-head">
+          <div>
+            <div class="staff-cal-panel-date">Select a Clinic Day</div>
+            <div class="staff-cal-panel-meta">${escapeHtml(deptTitle)}</div>
+          </div>
+        </div>
+        <div class="staff-cal-empty">Click any open date on the calendar to inspect scheduled physicians, specializations, and booked patients.</div>
+      `;
+      return;
+    }
+
+    const { dateObj, docs, patients } = entry;
+    const ymd = toLocalYmd(dateObj);
+    const fullDate = dateObj.toLocaleDateString('en-US', {
+      weekday: 'long',
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric'
+    });
+    const availCount = docs.filter(d => d._isIn).length;
+    const metaText = docs.length
+      ? `${availCount} of ${docs.length} on duty · ${patients.length} booked`
+      : `${patients.length} recorded visit${patients.length === 1 ? '' : 's'}`;
+
+    const bookedHtml = patients.length ? `
+      <div>
+        <div class="staff-cal-panel-section-title">
+          <span>Booked Patients</span>
+          <span>${patients.length}</span>
+        </div>
+        <div class="staff-cal-booked-list">
+          ${patients.map(p => `
+            <button type="button" class="staff-cal-booked-item" onclick="openPatientDetailsModal('${escapeHtml(p.patient_id)}')">
+              <div style="min-width:0;">
+                <div style="font-size:0.82rem; font-weight:700; color:#0f172a; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(p.full_name || 'Patient')}</div>
+                <div style="font-size:0.73rem; color:#475569; margin-top:1px;">${escapeHtml(p.preferred_time_slot || (p.scheduled_time ? formatTime12(p.scheduled_time) : '8:00 AM'))} &middot; ${escapeHtml(p.assigned_doctor || 'Unassigned')}</div>
+              </div>
+              <div style="flex-shrink:0;">${renderOverviewStatusPill(p.status || 'pending')}</div>
+            </button>
+          `).join('')}
+        </div>
+      </div>
+    ` : '';
+
+    const docsHtml = docs.length ? `
+      <div>
+        <div class="staff-cal-panel-section-title">
+          <span>Physicians &amp; Specializations</span>
+          <span>${docs.length}</span>
+        </div>
+        <div class="staff-cal-doc-list">
+          ${docs.map(d => {
+      const docName = d.name && d.name.startsWith('Dr.') ? d.name : `Dr. ${d.name || 'Physician'}`;
+      const spec = d.specialization || 'General Practice';
+      const startFmt = d.schedule_start_fmt || formatTime12(d.schedule_start);
+      const endFmt = d.schedule_end_fmt || formatTime12(d.schedule_end);
+      const hours = (startFmt && endFmt) ? `${startFmt} – ${endFmt}` : '8:00 AM – 5:00 PM';
+      const dayLoad = getDoctorLoadForDate(d.name, ymd);
+      const pct = Math.min(100, Math.round((dayLoad / d._totalSlots) * 100));
+      const cleanName = String(docName).replace(/^dr\.?\s*/i, '').replace(/,?\s*md$/i, '').trim();
+      const parts = cleanName.split(/\s+/).filter(Boolean);
+      const init = parts.length > 1 ? (parts[0][0] + parts[parts.length - 1][0]).toUpperCase() : (cleanName.slice(0, 2).toUpperCase() || 'DR');
+      const avatar = d.profile_image
+        ? `<img src="${escapeHtml(d.profile_image)}" alt="" onerror="this.remove();">`
+        : escapeHtml(init);
+
+      return `
+              <div class="staff-cal-doc-card${d._isIn ? '' : ' is-out'}">
+                <div class="staff-cal-doc-top">
+                  <div class="staff-cal-doc-person">
+                    <span class="staff-cal-doc-avatar" aria-hidden="true">${avatar}</span>
+                    <div class="staff-cal-doc-text">
+                      <div class="staff-cal-doc-name">${escapeHtml(docName)}</div>
+                      <div class="staff-cal-doc-spec">${escapeHtml(spec)}</div>
+                    </div>
+                  </div>
+                  <select class="select-filter doc-status-select ${d._isIn ? 'status-in' : 'status-out'}" onchange="updateDocStatus(${Number(d.id)}, this.value, this)" aria-label="Availability for ${escapeHtml(docName)}">
+                    <option value="in" ${d._isIn ? 'selected' : ''}>IN</option>
+                    <option value="out" ${!d._isIn ? 'selected' : ''}>OUT</option>
+                  </select>
+                </div>
+                <div class="staff-cal-doc-foot">
+                  <span class="staff-cal-doc-hours">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>
+                    ${escapeHtml(hours)}
+                  </span>
+                  <span class="staff-cal-doc-load" title="Booked slots / daily capacity">
+                    <span><strong>${dayLoad}</strong> / ${d._totalSlots}</span>
+                    <span class="staff-cal-mini-bar" aria-hidden="true"><span class="staff-cal-mini-fill" style="width:${pct}%"></span></span>
+                  </span>
+                </div>
+              </div>
+            `;
+    }).join('')}
+        </div>
+      </div>
+    ` : (!patients.length ? '<div class="staff-cal-empty">No matching physicians scheduled on this date.</div>' : '');
+
+    panelEl.innerHTML = `
+      <div class="staff-cal-panel-head">
+        <div>
+          <div class="staff-cal-panel-date">${escapeHtml(fullDate)}</div>
+          <div class="staff-cal-panel-meta">${escapeHtml(metaText)}</div>
+        </div>
+        <button type="button" class="btn-clean outline sm" id="staffCalExpandDayBtn">Expand</button>
+      </div>
+      <div class="staff-cal-panel-body">
+        ${bookedHtml}
+        ${docsHtml}
+      </div>
+    `;
+
+    document.getElementById('staffCalExpandDayBtn')?.addEventListener('click', () => {
+      openStaffCalDayModal(dateObj, docs, patients);
+    });
+  }
+
   function renderDoctorSchedules() {
     const container = document.getElementById('doctorSchedulesContainer');
     if (!container) return;
-    hideStaffCalPopover();
 
     const docs = getStaffDeptDoctors();
     const setText = (id, val) => {
@@ -1152,16 +1185,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const daysInMonth = new Date(staffCalYear, staffCalMonth + 1, 0).getDate();
     const daysInPrev = new Date(staffCalYear, staffCalMonth, 0).getDate();
 
-    let cellsHtml = '';
     const dayLookupMap = new Map();
-    const specLookupMap = new Map();
+    const dayMeta = [];
+    let firstSelectableYmd = null;
 
-    // Leading out-of-month gray cells
-    for (let i = firstDay - 1; i >= 0; i--) {
-      cellsHtml += `<div class="staff-cal-cell is-outside" aria-hidden="true"><div class="staff-cal-cell-head"><span class="staff-cal-day-num">${daysInPrev - i}</span></div></div>`;
-    }
-
-    // Current month day cells
     for (let day = 1; day <= daysInMonth; day++) {
       const cellDate = new Date(staffCalYear, staffCalMonth, day);
       cellDate.setHours(0, 0, 0, 0);
@@ -1175,7 +1202,29 @@ document.addEventListener('DOMContentLoaded', () => {
       clinicBlocks.forEach(b => b.docs.forEach(d => dayDocsMap.set(d.id, d)));
       const dayDocs = Array.from(dayDocsMap.values());
       const isOpen = !isPast && !isSunday && clinicBlocks.length > 0;
+      const hasHistory = !isOpen && isPast && dayPatients.length > 0;
 
+      if (isOpen || hasHistory) {
+        dayLookupMap.set(ymd, { dateObj: cellDate, docs: isOpen ? dayDocs : [], patients: dayPatients });
+        if (!firstSelectableYmd && isOpen) firstSelectableYmd = ymd;
+      }
+      dayMeta.push({ day, ymd, isPast, isToday, isSunday, dayPatients, dayDocs, isOpen, hasHistory });
+    }
+
+    if (!staffCalSelectedYmd || !dayLookupMap.has(staffCalSelectedYmd)) {
+      staffCalSelectedYmd = dayLookupMap.has(todayYmd)
+        ? todayYmd
+        : (firstSelectableYmd || Array.from(dayLookupMap.keys())[0] || null);
+    }
+
+    let cellsHtml = '';
+    for (let i = firstDay - 1; i >= 0; i--) {
+      cellsHtml += `<div class="staff-cal-cell is-outside" aria-hidden="true"><div class="staff-cal-cell-head"><span class="staff-cal-day-num">${daysInPrev - i}</span></div></div>`;
+    }
+
+    for (const info of dayMeta) {
+      const { day, ymd, isPast, isToday, isSunday, dayPatients, dayDocs, isOpen, hasHistory } = info;
+      const isSelected = ymd === staffCalSelectedYmd;
       const headHtml = `
         <div class="staff-cal-cell-head">
           <span class="staff-cal-day-num">${day}</span>
@@ -1184,111 +1233,90 @@ document.addEventListener('DOMContentLoaded', () => {
       `;
 
       if (!isOpen) {
-        const hasHistory = isPast && dayPatients.length > 0;
+        const closedFoot = hasHistory
+          ? `<div class="staff-cal-cell-foot"><span class="staff-cal-booked-pill is-history">${dayPatients.length} visit${dayPatients.length === 1 ? '' : 's'}</span></div>`
+          : (!isPast && isSunday ? '<div class="staff-cal-closed-note">Closed</div>' : (!isPast ? '<div class="staff-cal-closed-note">No clinic</div>' : ''));
         if (hasHistory) {
-          dayLookupMap.set(ymd, { dateObj: cellDate, docs: [], patients: dayPatients });
+          cellsHtml += `<button type="button" class="staff-cal-cell is-closed has-history${isSelected ? ' is-selected' : ''}" data-cal-ymd="${ymd}" aria-pressed="${isSelected}">${headHtml}${closedFoot}</button>`;
+        } else {
+          cellsHtml += `<div class="staff-cal-cell is-closed">${headHtml}${closedFoot}</div>`;
         }
-        const closedContent = hasHistory
-          ? `<div class="staff-cal-metrics"><span class="staff-cal-metric is-history">${dayPatients.length} visit${dayPatients.length === 1 ? '' : 's'}</span></div>`
-          : (!isPast && isSunday ? '<div class="staff-cal-closed-note">Closed</div>' : (!isPast ? '<div class="staff-cal-closed-note">No schedules</div>' : ''));
-        cellsHtml += `<div class="staff-cal-cell is-closed${hasHistory ? ' has-history' : ''}"${hasHistory ? ` data-cal-ymd="${ymd}" tabindex="0" role="button"` : ''}>${headHtml}${closedContent}</div>`;
         continue;
       }
 
-      dayLookupMap.set(ymd, { dateObj: cellDate, docs: dayDocs, patients: dayPatients });
-
-      const shortDateStr = cellDate.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
-      const maxVisible = 3;
-      const visibleBlocks = clinicBlocks.slice(0, maxVisible);
-      const extraBlocks = clinicBlocks.slice(maxVisible);
-      let chipsHtml = visibleBlocks.map((block, idx) => {
-        const key = `${ymd}|${idx}`;
-        specLookupMap.set(key, {
-          title: block.spec,
-          dateStr: `${shortDateStr} · ${block.clinicHours}`,
-          docs: block.docs,
-          showSpecLine: true
-        });
-        const hasAvailable = block.docs.some(d => d._isIn);
-        return `
-          <button type="button" class="staff-cal-spec-chip${hasAvailable ? '' : ' is-out'}" data-spec-key="${escapeHtml(key)}" data-cal-ymd="${ymd}">
-            <span class="staff-cal-spec-left">
-              <span class="staff-cal-doc-dot" aria-hidden="true"></span>
-              <span class="staff-cal-spec-name">${escapeHtml(block.shortLabel)}</span>
-            </span>
-          </button>
-        `;
-      }).join('');
-
-      if (extraBlocks.length > 0) {
-        const moreKey = `${ymd}|more`;
-        const extraDocsMap = new Map();
-        extraBlocks.forEach(b => b.docs.forEach(d => extraDocsMap.set(d.id, d)));
-        specLookupMap.set(moreKey, {
-          title: `+${extraBlocks.length} More Specializations`,
-          dateStr: shortDateStr,
-          docs: Array.from(extraDocsMap.values()),
-          showSpecLine: true
-        });
-        chipsHtml += `
-          <button type="button" class="staff-cal-spec-chip" data-spec-key="${escapeHtml(moreKey)}" data-cal-ymd="${ymd}" style="justify-content:center; border-style:dashed; background:#f8fafc; color:#15803d; font-weight:700;">
-            +${extraBlocks.length} more
-          </button>
-        `;
+      const inCount = dayDocs.filter(d => d._isIn).length;
+      const outCount = dayDocs.length - inCount;
+      let dutyHtml = '';
+      if (inCount === 0) {
+        dutyHtml = `<span class="staff-cal-duty-line is-out"><span class="staff-cal-dot" style="background:#dc2626;" aria-hidden="true"></span>All out</span>`;
+      } else if (outCount > 0) {
+        dutyHtml = `<span class="staff-cal-duty-line"><span class="staff-cal-dot is-partial" aria-hidden="true"></span>${inCount} in &middot; ${outCount} out</span>`;
+      } else {
+        dutyHtml = `<span class="staff-cal-duty-line"><span class="staff-cal-dot is-open" aria-hidden="true"></span>${inCount} on duty</span>`;
       }
 
+      const bookedBadge = dayPatients.length > 0
+        ? `<span class="staff-cal-booked-pill">${dayPatients.length} booked</span>`
+        : '';
+
       cellsHtml += `
-        <div class="staff-cal-cell is-open${isToday ? ' is-today' : ''}" data-cal-ymd="${ymd}" tabindex="0" role="button" aria-label="${monthNames[staffCalMonth]} ${day}, ${staffCalYear} — ${clinicBlocks.length} clinic schedules">
+        <button type="button" class="staff-cal-cell is-open${isToday ? ' is-today' : ''}${isSelected ? ' is-selected' : ''}" data-cal-ymd="${ymd}" aria-pressed="${isSelected}" aria-label="${monthNames[staffCalMonth]} ${day}, ${staffCalYear}: ${inCount} on duty, ${dayPatients.length} booked">
           ${headHtml}
-          ${dayPatients.length > 0 ? `<div class="staff-cal-metrics"><span class="staff-cal-metric is-booked">Booked: ${dayPatients.length}</span></div>` : ''}
-          <div class="staff-cal-pills">
-            ${chipsHtml}
+          <div class="staff-cal-cell-foot">
+            ${bookedBadge}
+            ${dutyHtml}
           </div>
-        </div>
+        </button>
       `;
     }
 
-    // Trailing out-of-month gray cells
     const totalCells = firstDay + daysInMonth;
     const trailing = (7 - (totalCells % 7)) % 7;
     for (let d = 1; d <= trailing; d++) {
       cellsHtml += `<div class="staff-cal-cell is-outside" aria-hidden="true"><div class="staff-cal-cell-head"><span class="staff-cal-day-num">${d}</span></div></div>`;
     }
 
+    const deptTitle = window.STAFF_DEPT || 'General Medical';
     container.innerHTML = `
-      <div class="staff-cal-board">
-        <div class="staff-cal-toolbar">
-          <div class="staff-cal-nav-left">
-            <button type="button" class="staff-cal-nav-link" id="staffCalPrevBtn">&larr; Previous Month</button>
-          </div>
-          <div class="staff-cal-month-title">${monthNames[staffCalMonth]} ${staffCalYear}</div>
-          <div class="staff-cal-nav-right">
-            <button type="button" class="staff-cal-nav-link is-subtle" id="staffCalTodayBtn">Today</button>
-            <button type="button" class="staff-cal-nav-link" id="staffCalNextBtn">Next Month &rarr;</button>
-          </div>
-        </div>
-        <div class="staff-cal-legend">
-          <div class="staff-cal-legend-items">
-            <span class="staff-cal-legend-item"><span class="staff-cal-swatch is-general"></span>${escapeHtml(window.STAFF_DEPT || 'General Medical')} Specializations</span>
-            <span class="staff-cal-legend-item"><span class="staff-cal-swatch is-psych"></span>Booked Patients</span>
-            <span class="staff-cal-legend-item"><span class="staff-cal-swatch is-closed"></span>Past / Closed</span>
-          </div>
-          <span>Hover a specialization to see assigned doctors &amp; hours</span>
-        </div>
-        <div class="staff-cal-scroll">
-          <div class="staff-cal-frame">
-            <div class="staff-cal-weekdays">
-              <div class="staff-cal-weekday">Sun</div>
-              <div class="staff-cal-weekday">Mon</div>
-              <div class="staff-cal-weekday">Tue</div>
-              <div class="staff-cal-weekday">Wed</div>
-              <div class="staff-cal-weekday">Thu</div>
-              <div class="staff-cal-weekday">Fri</div>
-              <div class="staff-cal-weekday">Sat</div>
+      <div class="staff-cal-workspace">
+        <div class="staff-cal-board">
+          <div class="staff-cal-toolbar">
+            <div class="staff-cal-month-title">${monthNames[staffCalMonth]} ${staffCalYear}</div>
+            <div class="staff-cal-nav-group">
+              <button type="button" class="staff-cal-nav-btn is-icon" id="staffCalPrevBtn" aria-label="Previous month" title="Previous month">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+              </button>
+              <button type="button" class="staff-cal-nav-btn" id="staffCalTodayBtn">Today</button>
+              <button type="button" class="staff-cal-nav-btn is-icon" id="staffCalNextBtn" aria-label="Next month" title="Next month">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+              </button>
             </div>
-            <div class="staff-cal-grid">${cellsHtml}</div>
+          </div>
+          <div class="staff-cal-legend">
+            <div class="staff-cal-legend-items">
+              <span class="staff-cal-legend-item"><span class="staff-cal-dot is-open"></span>On Duty</span>
+              <span class="staff-cal-legend-item"><span class="staff-cal-dot is-booked"></span>Booked Patients</span>
+              <span class="staff-cal-legend-item"><span class="staff-cal-dot is-partial"></span>Partial Out</span>
+              <span class="staff-cal-legend-item"><span class="staff-cal-dot is-closed"></span>Closed / Past</span>
+            </div>
+            <span>Select a date to view doctors &amp; specializations</span>
+          </div>
+          <div class="staff-cal-scroll">
+            <div class="staff-cal-frame">
+              <div class="staff-cal-weekdays">
+                <div class="staff-cal-weekday">Sun</div>
+                <div class="staff-cal-weekday">Mon</div>
+                <div class="staff-cal-weekday">Tue</div>
+                <div class="staff-cal-weekday">Wed</div>
+                <div class="staff-cal-weekday">Thu</div>
+                <div class="staff-cal-weekday">Fri</div>
+                <div class="staff-cal-weekday">Sat</div>
+              </div>
+              <div class="staff-cal-grid">${cellsHtml}</div>
+            </div>
           </div>
         </div>
+        <aside class="staff-cal-panel" id="staffCalDayPanel" aria-label="Selected day schedule"></aside>
       </div>
     `;
 
@@ -1296,33 +1324,21 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('staffCalNextBtn')?.addEventListener('click', () => window.changeStaffCalMonth(1));
     document.getElementById('staffCalTodayBtn')?.addEventListener('click', () => window.jumpStaffCalToday());
 
-    // Hover & keyboard focus popover on specialization chips and "+N more"
-    container.querySelectorAll('[data-spec-key]').forEach(chip => {
-      const key = chip.getAttribute('data-spec-key');
-      const show = () => {
-        cancelHideStaffCalPopover();
-        const info = specLookupMap.get(key);
-        if (info) showStaffCalPopover(chip, info.title, info.dateStr, info.docs, info.showSpecLine);
-      };
-      chip.addEventListener('mouseenter', show);
-      chip.addEventListener('focus', show);
-      chip.addEventListener('mouseleave', scheduleHideStaffCalPopover);
-      chip.addEventListener('blur', scheduleHideStaffCalPopover);
-    });
+    const panelEl = document.getElementById('staffCalDayPanel');
+    renderStaffCalInspector(panelEl, staffCalSelectedYmd ? dayLookupMap.get(staffCalSelectedYmd) : null, deptTitle);
 
     container.querySelectorAll('.staff-cal-cell[data-cal-ymd]').forEach(cell => {
-      const ymd = cell.getAttribute('data-cal-ymd');
-      const openHandler = () => {
-        hideStaffCalPopover();
-        const entry = dayLookupMap.get(ymd);
-        if (entry) openStaffCalDayModal(entry.dateObj, entry.docs, entry.patients);
-      };
-      cell.addEventListener('click', openHandler);
-      cell.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          openHandler();
-        }
+      cell.addEventListener('click', () => {
+        const ymd = cell.getAttribute('data-cal-ymd');
+        if (!ymd || !dayLookupMap.has(ymd)) return;
+        staffCalSelectedYmd = ymd;
+        container.querySelectorAll('.staff-cal-cell.is-selected').forEach(el => {
+          el.classList.remove('is-selected');
+          el.setAttribute('aria-pressed', 'false');
+        });
+        cell.classList.add('is-selected');
+        cell.setAttribute('aria-pressed', 'true');
+        renderStaffCalInspector(panelEl, dayLookupMap.get(ymd), deptTitle);
       });
     });
 
@@ -2077,13 +2093,30 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   const pendingAssignPromises = new Map();
+  const inFlightPatientActions = new Set();
 
   async function executeApprove(patientId, department, assignedDoctor, triggerBtn) {
-    if (triggerBtn) {
+    if (inFlightPatientActions.has(patientId)) return;
+    inFlightPatientActions.add(patientId);
+
+    const local = (allPatients || []).find(item => item.patient_id === patientId);
+    const snapshot = local ? {
+      status: local.status,
+      department: local.department,
+      assigned_doctor: local.assigned_doctor
+    } : null;
+
+    if (local) {
+      local.status = 'approved';
+      if (department) local.department = department;
+      if (assignedDoctor && assignedDoctor !== 'None') local.assigned_doctor = assignedDoctor;
+      refreshActiveViews();
+    } else if (triggerBtn) {
       triggerBtn.disabled = true;
     }
+
     try {
-      const payload = { action: 'approve', patient_id: patientId, department: department };
+      const payload = { action: 'approve', patient_id: patientId, department: department, defer_notify: true };
       if (assignedDoctor && assignedDoctor !== 'None') {
         payload.assigned_doctor = assignedDoctor;
       }
@@ -2094,23 +2127,31 @@ document.addEventListener('DOMContentLoaded', () => {
       }).then(r => r.json());
 
       if (res.success) {
-        const local = (allPatients || []).find(item => item.patient_id === patientId);
-        if (local) {
-          local.status = 'approved';
-          if (department) local.department = department;
-          if (assignedDoctor && assignedDoctor !== 'None') local.assigned_doctor = assignedDoctor;
-        }
-        renderOverview();
-        renderConsultations();
-        renderRecords();
         showToast('Appointment confirmed. The patient now sees Confirmed.');
-        loadData();
+        if (res.notify_deferred) {
+          fetch('/sdn/api/patients.php', {
+            method: 'POST',
+            keepalive: true,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'send_approval_notice', patient_id: patientId })
+          }).catch(() => { });
+        }
+        if (!local) schedulePatientsSync();
       } else {
+        if (local && snapshot) {
+          Object.assign(local, snapshot);
+          refreshActiveViews();
+        }
         showToast(res.message || 'Could not confirm appointment.', 3200, 'error');
       }
     } catch (e) {
+      if (local && snapshot) {
+        Object.assign(local, snapshot);
+        refreshActiveViews();
+      }
       showToast('Network error.', 2800, 'error');
     } finally {
+      inFlightPatientActions.delete(patientId);
       if (triggerBtn && triggerBtn.isConnected) {
         triggerBtn.disabled = false;
       }
@@ -2135,7 +2176,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (pendingAssignPromises.has(patientId)) {
       try {
         await pendingAssignPromises.get(patientId);
-      } catch (e) {}
+      } catch (e) { }
     }
 
     const p = (allPatients || []).find(item => item.patient_id === patientId);
@@ -2223,11 +2264,21 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   window.handleCheckIn = async function (patientId, triggerBtn) {
+    if (inFlightPatientActions.has(patientId)) return;
+    inFlightPatientActions.add(patientId);
+
+    const local = (allPatients || []).find(item => item.patient_id === patientId);
+    const prevStatus = local ? local.status : null;
     const origText = triggerBtn ? triggerBtn.textContent : '';
-    if (triggerBtn) {
+
+    if (local) {
+      local.status = 'arrived';
+      refreshActiveViews();
+    } else if (triggerBtn) {
       triggerBtn.disabled = true;
       triggerBtn.textContent = 'Checking in...';
     }
+
     try {
       const res = await fetch('/sdn/api/patients.php', {
         method: 'POST',
@@ -2238,14 +2289,23 @@ document.addEventListener('DOMContentLoaded', () => {
 
       if (data.success) {
         showToast('Patient checked in. Their portal now shows Checked In.');
-        await loadData();
+        if (!local) schedulePatientsSync();
       } else {
+        if (local && prevStatus !== null) {
+          local.status = prevStatus;
+          refreshActiveViews();
+        }
         showToast(data.message || 'Error checking in.', 2800, 'error');
       }
     } catch (e) {
       console.error('Check-in error:', e);
+      if (local && prevStatus !== null) {
+        local.status = prevStatus;
+        refreshActiveViews();
+      }
       showToast('Error connecting to server.', 2800, 'error');
     } finally {
+      inFlightPatientActions.delete(patientId);
       if (triggerBtn && triggerBtn.isConnected) {
         triggerBtn.disabled = false;
         triggerBtn.textContent = origText;
@@ -2254,11 +2314,21 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   window.handleStartConsult = async function (patientId, triggerBtn) {
+    if (inFlightPatientActions.has(patientId)) return;
+    inFlightPatientActions.add(patientId);
+
+    const local = (allPatients || []).find(item => item.patient_id === patientId);
+    const prevStatus = local ? local.status : null;
     const origText = triggerBtn ? triggerBtn.textContent : '';
-    if (triggerBtn) {
+
+    if (local) {
+      local.status = 'ongoing';
+      refreshActiveViews();
+    } else if (triggerBtn) {
       triggerBtn.disabled = true;
       triggerBtn.textContent = 'Starting...';
     }
+
     try {
       const res = await fetch('/sdn/api/patients.php', {
         method: 'POST',
@@ -2269,14 +2339,23 @@ document.addEventListener('DOMContentLoaded', () => {
 
       if (data.success) {
         showToast('Consultation started. Their portal now shows In Consultation.');
-        await loadData();
+        if (!local) schedulePatientsSync();
       } else {
+        if (local && prevStatus !== null) {
+          local.status = prevStatus;
+          refreshActiveViews();
+        }
         showToast(data.message || 'Error starting consultation.', 2800, 'error');
       }
     } catch (e) {
       console.error('Start consult error:', e);
+      if (local && prevStatus !== null) {
+        local.status = prevStatus;
+        refreshActiveViews();
+      }
       showToast('Error starting consultation. Please try again.', 2800, 'error');
     } finally {
+      inFlightPatientActions.delete(patientId);
       if (triggerBtn && triggerBtn.isConnected) {
         triggerBtn.disabled = false;
         triggerBtn.textContent = origText;
@@ -2325,8 +2404,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (res.success) {
           if (p) p.assigned_doctor = res.assigned_doctor || doctorName;
+          refreshActiveViews();
           showToast(`Assigned ${res.assigned_doctor || doctorName}`);
-          await loadData();
         } else {
           if (p) {
             p.assigned_doctor = prevDoc;
@@ -3047,7 +3126,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // OPU Psychiatry
     {
       diagnosis: 'Generalized Anxiety Disorder (GAD)',
-      department: 'OPU Psychiatry',
+      department: 'Psychiatry',
       treatment_plan: 'Cognitive behavioral coping techniques, structured sleep and breathing hygiene, caffeine reduction, and daily SSRI maintenance with 4-week reassessment.',
       medicine_name: 'ESCITALOPRAM 10 mg tablet (as Oxalate)',
       dosage_instructions: '1 tab OD morning or bedtime',
@@ -3060,7 +3139,7 @@ document.addEventListener('DOMContentLoaded', () => {
     },
     {
       diagnosis: 'Major Depressive Disorder (MDD)',
-      department: 'OPU Psychiatry',
+      department: 'Psychiatry',
       treatment_plan: 'Supportive psychotherapy, behavioral activation and daily routine building, suicide safety check, and continuous SSRI adherence.',
       medicine_name: 'SERTRALINE 50 mg tablet (as Hydrochloride)',
       dosage_instructions: '1 tab OD in the morning or bedtime',
@@ -3073,7 +3152,7 @@ document.addEventListener('DOMContentLoaded', () => {
     },
     {
       diagnosis: 'Panic Disorder',
-      department: 'OPU Psychiatry',
+      department: 'Psychiatry',
       treatment_plan: 'Psychoeducation on panic cycle, diaphragmatic breathing during attacks, SSRI maintenance, and short-term PRN acute anxiolytic only if severe.',
       medicine_name: 'FLUOXETINE 20 mg dispersible capsule',
       dosage_instructions: '1 cap OD in the morning after breakfast',
@@ -3086,7 +3165,7 @@ document.addEventListener('DOMContentLoaded', () => {
     },
     {
       diagnosis: 'Schizophrenia / Psychotic Spectrum Disorder',
-      department: 'OPU Psychiatry',
+      department: 'Psychiatry',
       treatment_plan: 'Long-term antipsychotic adherence, family psychoeducation, metabolic/weight monitoring, and outpatient psychiatric follow-up in 2-4 weeks.',
       medicine_name: 'RISPERIDONE 2 mg tablet',
       dosage_instructions: '1 tab OD at bedtime or BID',
@@ -3100,7 +3179,7 @@ document.addEventListener('DOMContentLoaded', () => {
     },
     {
       diagnosis: 'Bipolar I / II Disorder',
-      department: 'OPU Psychiatry',
+      department: 'Psychiatry',
       treatment_plan: 'Mood charting, regular sleep-wake schedule, mood stabilizer adherence, and periodic serum level / renal-thyroid monitoring.',
       medicine_name: 'VALPROATE DISODIUM 500 mg tablet',
       dosage_instructions: '1 tab BID with meals (bipolar stabilization)',
@@ -3115,7 +3194,7 @@ document.addEventListener('DOMContentLoaded', () => {
     },
     {
       diagnosis: 'Insomnia Disorder',
-      department: 'OPU Psychiatry',
+      department: 'Psychiatry',
       treatment_plan: 'Strict sleep hygiene (fixed wake time, dark quiet bedroom, avoid screens/caffeine before bed) alongside short-term sleep-onset support.',
       medicine_name: 'QUETIAPINE 25 mg tablet (as fumarate)',
       dosage_instructions: '1 tab at bedtime for sleep/anxiety',
@@ -3128,7 +3207,7 @@ document.addEventListener('DOMContentLoaded', () => {
     },
     {
       diagnosis: 'Drug-Induced Extrapyramidal Symptoms (EPS)',
-      department: 'OPU Psychiatry',
+      department: 'Psychiatry',
       treatment_plan: 'Administer anticholinergic therapy, review offending antipsychotic dose with psychiatrist, and monitor resolution of stiffness/tremor.',
       medicine_name: 'BIPERIDEN 2 mg tablet (as hydrochloride)',
       dosage_instructions: '1 tab BID for drug-induced parkinsonism',
@@ -3507,7 +3586,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // Pre-fill recorded vitals if present
     let existingVitals = {};
     if (patientObj && patientObj.vitals_json) {
-      try { existingVitals = typeof patientObj.vitals_json === 'string' ? JSON.parse(patientObj.vitals_json) : patientObj.vitals_json; } catch (e) {}
+      try { existingVitals = typeof patientObj.vitals_json === 'string' ? JSON.parse(patientObj.vitals_json) : patientObj.vitals_json; } catch (e) { }
     }
     const vMap = { vitalBp: 'bp', vitalTemp: 'temp', vitalPulse: 'pulse', vitalRr: 'rr', vitalSpo2: 'spo2', vitalWeight: 'weight' };
     Object.entries(vMap).forEach(([elId, key]) => {
@@ -3663,7 +3742,7 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       const res = await fetch(`/sdn/api/patients.php?id=${encodeURIComponent(patientId)}&_=${Date.now()}`).then(r => r.json());
       if (res && res.success && res.data) p = Object.assign({}, p || {}, res.data);
-    } catch (e) {}
+    } catch (e) { }
     return p;
   }
 
@@ -3687,7 +3766,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const triggerPrint = () => {
       if (printed) return;
       printed = true;
-      try { w.print(); } catch (e) {}
+      try { w.print(); } catch (e) { }
     };
     w.onload = () => setTimeout(triggerPrint, 180);
     setTimeout(triggerPrint, 650);
@@ -4306,7 +4385,21 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // ── 11. Patient Details Modal ──
   const detailsModal = document.getElementById('patientDetailsModal');
+  let detailsReturnFocus = null;
+
+  if (detailsModal) {
+    detailsModal.addEventListener('click', (e) => {
+      if (e.target === detailsModal) closePatientDetailsModal();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && detailsModal.classList.contains('open')) {
+        closePatientDetailsModal();
+      }
+    });
+  }
+
   window.openPatientDetailsModal = async function (patientId) {
+    detailsReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     currentDetailsPatientId = patientId;
     window.currentDetailsPatientId = patientId;
     const prePrimaryBtn = document.getElementById('staffDetailsPrimaryBtn');
@@ -4320,7 +4413,16 @@ document.addEventListener('DOMContentLoaded', () => {
     if (preRxBtn) preRxBtn.style.display = 'none';
     if (statusBadgeEl) statusBadgeEl.innerHTML = '';
     const bodyEl = document.getElementById('patientDetailsContent');
-    bodyEl.innerHTML = '<div style="text-align:center; padding:2rem; color:#64748b;">Loading patient record...</div>';
+    bodyEl.innerHTML = `
+      <div class="pdr-skeleton" aria-busy="true" aria-label="Loading patient record">
+        <div class="pdr-skel-bar" style="height:76px;"></div>
+        <div class="pdr-two-col">
+          <div class="pdr-skel-bar" style="height:140px;"></div>
+          <div class="pdr-skel-bar" style="height:140px;"></div>
+        </div>
+        <div class="pdr-skel-bar" style="height:84px;"></div>
+      </div>
+    `;
     detailsModal.classList.add('open');
 
     try {
@@ -4346,11 +4448,11 @@ document.addEventListener('DOMContentLoaded', () => {
         if (allowSlip && slipLabelEl) {
           const st = window.PatientSlip.resolveSlipType(p);
           if (st === 'followUp') {
-            slipLabelEl.textContent = 'Print Follow-Up Slip';
+            slipLabelEl.textContent = 'Follow-Up Slip';
           } else if (st === 'rescheduled') {
-            slipLabelEl.textContent = isTele ? 'Print Rescheduled Teleconsult Slip' : 'Print Rescheduled Slip';
+            slipLabelEl.textContent = isTele ? 'Rescheduled Teleconsult' : 'Rescheduled Slip';
           } else {
-            slipLabelEl.textContent = isTele ? 'Print Teleconsultation Slip' : 'Print Appointment Slip';
+            slipLabelEl.textContent = isTele ? 'Teleconsult Slip' : 'Appointment Slip';
           }
         }
 
@@ -4389,8 +4491,26 @@ document.addEventListener('DOMContentLoaded', () => {
         const recipientLabel = p.appointment_recipient || 'Patient (Me)';
         const companionLabel = (p.with_companion == 1 || p.with_companion === true || p.with_companion === '1') ? 'Yes' : 'No';
         const scheduleDisplay = isInquiry
-          ? 'No clinic slot reserved (Inquiry Only)'
+          ? 'No clinic slot (Inquiry Only)'
           : `${dateParts.full} · ${timeLabel}`;
+        const consultModeDisplay = isInquiry
+          ? `${p.mode_of_inquiry || 'Online Portal'} (Inquiry Only)`
+          : ((!p.consultation_mode || /^in-person$/i.test(p.consultation_mode)) ? 'Face-to-Face' : p.consultation_mode);
+        const docDisplay = isInquiry
+          ? 'General Inquiry'
+          : (p.assigned_doctor && p.assigned_doctor !== 'None'
+            ? (p.assigned_doctor.startsWith('Dr.') ? p.assigned_doctor : `Dr. ${p.assigned_doctor}`)
+            : 'Unassigned');
+
+        const nameParts = String(p.full_name || 'PT').trim().split(/\s+/).filter(Boolean);
+        const initials = (nameParts.slice(0, 2).map(w => w[0]).join('') || 'PT').toUpperCase();
+        const demoParts = [
+          p.gender || null,
+          p.age != null && p.age !== '' ? `${p.age} yrs` : null,
+          p.birthdate && p.birthdate !== '0000-00-00' ? p.birthdate : null,
+          recipientLabel + (p.relationship_to_patient ? ` (${p.relationship_to_patient})` : '')
+        ].filter(Boolean);
+
         const completedHistory = Array.isArray(p.previous_appointments)
           ? p.previous_appointments.filter(prev => String(prev.status || '').toLowerCase().trim() === 'completed')
           : [];
@@ -4399,10 +4519,36 @@ document.addEventListener('DOMContentLoaded', () => {
         const telePlatform = String(p.teleconsult_platform || '').trim();
         const teleNotes = String(p.teleconsult_notes || '').trim();
 
+        const existingCond = String(p.existing_medical_conditions || '').trim();
+        const currentMeds = formatMedicationsReadable(p.current_medications) || formatMedicationsReadable(p.active_medications) || '';
+        const referralSrc = String(p.referral_source || '').trim();
+
+        let vitals = null;
+        if (p.vitals_json) {
+          try { vitals = typeof p.vitals_json === 'string' ? JSON.parse(p.vitals_json) : p.vitals_json; } catch (e) { }
+        }
+        const vitalChips = vitals ? [
+          vitals.bp ? { label: 'Blood Pressure', val: vitals.bp } : null,
+          vitals.temp ? { label: 'Temperature', val: `${vitals.temp} °C` } : null,
+          vitals.pulse ? { label: 'Pulse Rate', val: `${vitals.pulse} bpm` } : null,
+          vitals.rr ? { label: 'Resp. Rate', val: `${vitals.rr}/min` } : null,
+          vitals.spo2 ? { label: 'SpO2', val: `${vitals.spo2}%` } : null,
+          vitals.weight ? { label: 'Weight', val: `${vitals.weight} kg` } : null
+        ].filter(Boolean) : [];
+
+        const rawNote = String(p.latest_progress_note?.note || '').trim();
+        const isInitialBookingLog = /^Online Appointment Booked\b/i.test(rawNote);
+        const cleanedNote = (isInitialBookingLog && !inApprovalStatus(statusNorm))
+          ? rawNote.replace(/\s*Status:\s*For Approval\.?\s*$/i, '')
+          : rawNote;
+        const noteHeading = isInitialBookingLog
+          ? 'Booking Note'
+          : `Progress Note · ${p.latest_progress_note?.noted_by || 'Staff'}`;
+
         bodyEl.innerHTML = `
           ${isInquiry ? `
-          <div style="display:flex; align-items:flex-start; gap:10px; background:#fffbeb; border:1px solid #fde68a; border-radius:10px; padding:12px 14px; font-size:0.84rem; color:#78350f;">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0; margin-top:1px;"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+          <div class="pdr-card is-inquiry">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0; margin-top:1px;" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
             <div>
               <strong>Inquiry Follow-up:</strong> Contact ${escapeHtml(p.full_name || 'inquirer')} via
               ${p.contact_number ? `<a href="tel:${escapeHtml(p.contact_number)}" style="color:#92400e; font-weight:700; text-decoration:underline;">${escapeHtml(p.contact_number)}</a>` : 'phone'}
@@ -4410,231 +4556,203 @@ document.addEventListener('DOMContentLoaded', () => {
             </div>
           </div>
           ` : ''}
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem; background:#f8fafc; padding:1.1rem; border-radius:10px; border:1px solid #e2e8f0;">
-            <div>
-              <div style="font-size:0.72rem; color:#64748b; font-weight:600; text-transform:uppercase;">${isInquiry ? 'Inquirer Name' : 'Patient Name'}</div>
-              <div style="font-size:0.98rem; font-weight:700; color:#0f172a; margin-top:2px;">${escapeHtml(p.full_name)}</div>
-            </div>
-            <div>
-              <div style="font-size:0.72rem; color:#64748b; font-weight:600; text-transform:uppercase;">Reference ID</div>
-              <div style="font-size:0.98rem; font-weight:700; color:#15803d; margin-top:2px;">${escapeHtml(p.reference_no || p.patient_id)}</div>
-            </div>
-            <div>
-              <div style="font-size:0.72rem; color:#64748b; font-weight:600; text-transform:uppercase;">Appointment Recipient</div>
-              <div style="font-size:0.86rem; font-weight:600; color:#334155; margin-top:2px;">${escapeHtml(recipientLabel)}${p.relationship_to_patient ? ' (' + escapeHtml(p.relationship_to_patient) + ')' : ''}</div>
-            </div>
-            <div>
-              <div style="font-size:0.72rem; color:#64748b; font-weight:600; text-transform:uppercase;">Department</div>
-              <div style="font-size:0.88rem; font-weight:700; color:#0f172a; margin-top:2px;">
-                ${escapeHtml(deptDisplay)}
+
+          <!-- Patient Identity Header -->
+          <div class="pdr-hero">
+            <div class="pdr-hero-main">
+              <div class="pdr-avatar" aria-hidden="true">${escapeHtml(initials)}</div>
+              <div class="pdr-hero-identity">
+                <div class="pdr-hero-name">${escapeHtml(p.full_name || 'Patient')}</div>
+                <div class="pdr-hero-sub">${escapeHtml(demoParts.join(' · '))}</div>
               </div>
             </div>
-            <div>
-              <div style="font-size:0.72rem; color:#64748b; font-weight:600; text-transform:uppercase;">Gender &amp; Age</div>
-              <div style="font-size:0.86rem; font-weight:600; color:#334155; margin-top:2px;">${escapeHtml(p.gender || '-')} &bull; ${escapeHtml(p.age ?? '-')} yrs${p.birthdate ? ' (' + escapeHtml(p.birthdate) + ')' : ''}</div>
+            <div class="pdr-hero-badges">
+              <span class="pdr-ref-chip">${escapeHtml(p.reference_no || p.patient_id)}</span>
+              <span class="pdr-dept-chip">${escapeHtml(deptDisplay)}</span>
             </div>
-            <div>
-              <div style="font-size:0.72rem; color:#64748b; font-weight:600; text-transform:uppercase;">Contact &amp; Email</div>
-              <div style="font-size:0.86rem; font-weight:600; color:#334155; margin-top:2px;">${escapeHtml(p.contact_number || 'Not provided')}${p.email ? ' &bull; ' + escapeHtml(p.email) : ''}</div>
+          </div>
+
+          <!-- Proportional 2-Column Details -->
+          <div class="pdr-two-col">
+            <div class="pdr-card">
+              <div class="pdr-section-title">Contact &amp; Address</div>
+              <div class="pdr-kv-list">
+                <div class="pdr-kv">
+                  <span class="pdr-kv-label">Phone</span>
+                  <span class="pdr-kv-val">${p.contact_number ? `<a href="tel:${escapeHtml(p.contact_number)}">${escapeHtml(p.contact_number)}</a>` : 'Not provided'}</span>
+                </div>
+                <div class="pdr-kv">
+                  <span class="pdr-kv-label">Email</span>
+                  <span class="pdr-kv-val">${p.email ? `<a href="mailto:${escapeHtml(p.email)}">${escapeHtml(p.email)}</a>` : 'Not provided'}</span>
+                </div>
+                <div class="pdr-kv">
+                  <span class="pdr-kv-label">Address</span>
+                  <span class="pdr-kv-val">${escapeHtml(p.address || 'Not specified')}</span>
+                </div>
+                ${referralSrc && referralSrc.toLowerCase() !== 'none' ? `
+                <div class="pdr-kv">
+                  <span class="pdr-kv-label">Referral</span>
+                  <span class="pdr-kv-val">${escapeHtml(referralSrc)}</span>
+                </div>` : ''}
+              </div>
             </div>
-            <div>
-              <div style="font-size:0.72rem; color:#64748b; font-weight:600; text-transform:uppercase;">Consultation Mode</div>
-              <div style="font-size:0.86rem; font-weight:600; color:#334155; margin-top:2px;">${escapeHtml(isInquiry ? (p.mode_of_inquiry || 'Online Portal') : ((!p.consultation_mode || /^in-person$/i.test(p.consultation_mode)) ? 'Face-to-Face' : p.consultation_mode))}${isInquiry ? ' (Inquiry Only)' : ''}</div>
-            </div>
-            <div>
-              <div style="font-size:0.72rem; color:#64748b; font-weight:600; text-transform:uppercase;">Preferred Date &amp; Time Slot</div>
-              <div style="font-size:0.86rem; font-weight:600; color:#334155; margin-top:2px;">${escapeHtml(scheduleDisplay)}</div>
-            </div>
-            ${isTele ? '' : `
-            <div>
-              <div style="font-size:0.72rem; color:#64748b; font-weight:600; text-transform:uppercase;">Accompanying Companion</div>
-              <div style="font-size:0.86rem; font-weight:600; color:#334155; margin-top:2px;">${companionLabel}</div>
-            </div>
-            `}
-            <div>
-              <div style="font-size:0.72rem; color:#64748b; font-weight:600; text-transform:uppercase;">Attending Physician</div>
-              <div style="font-size:0.86rem; font-weight:600; color:#334155; margin-top:2px;">${escapeHtml(isInquiry ? 'General Inquiry' : (p.assigned_doctor || 'Unassigned'))}</div>
+
+            <div class="pdr-card">
+              <div class="pdr-section-title">Visit Details</div>
+              <div class="pdr-kv-list">
+                <div class="pdr-kv">
+                  <span class="pdr-kv-label">Schedule</span>
+                  <span class="pdr-kv-val">${escapeHtml(scheduleDisplay)}</span>
+                </div>
+                <div class="pdr-kv">
+                  <span class="pdr-kv-label">Physician</span>
+                  <span class="pdr-kv-val">${escapeHtml(docDisplay)}</span>
+                </div>
+                <div class="pdr-kv">
+                  <span class="pdr-kv-label">Mode</span>
+                  <span class="pdr-kv-val">${escapeHtml(consultModeDisplay)}</span>
+                </div>
+                ${isTele ? '' : `
+                <div class="pdr-kv">
+                  <span class="pdr-kv-label">Companion</span>
+                  <span class="pdr-kv-val">${companionLabel}</span>
+                </div>`}
+              </div>
             </div>
           </div>
 
           ${isTele ? `
-          <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:10px; padding:12px 14px; display:flex; flex-direction:column; gap:6px;">
-            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
-              <span style="font-size:0.74rem; font-weight:700; color:#1e40af; text-transform:uppercase;">Teleconsultation Session</span>
-              ${isLocked ? '' : `<button type="button" class="btn-clean outline sm" onclick="closePatientDetailsModal(); openScheduleAssistModal('${escapeHtml(p.patient_id)}')">${(telePlatform || safeTeleLink) ? 'Edit Teleconsult Link' : 'Set Teleconsult Link'}</button>`}
+          <div class="pdr-card is-tele">
+            <div class="pdr-section-title" style="color:#1e40af;">
+              <span>Teleconsultation Session</span>
+              ${isLocked ? '' : `<button type="button" class="btn-clean outline sm" onclick="closePatientDetailsModal(); openScheduleAssistModal('${escapeHtml(p.patient_id)}')">${(telePlatform || safeTeleLink) ? 'Edit Link' : 'Set Link'}</button>`}
             </div>
-            <div style="font-size:0.84rem; color:#0f172a;">
-              <strong>Channel:</strong> ${escapeHtml(telePlatform || 'Not configured yet')}
+            <div class="pdr-kv-list">
+              <div class="pdr-kv">
+                <span class="pdr-kv-label">Channel</span>
+                <span class="pdr-kv-val">${escapeHtml(telePlatform || 'Not configured yet')}</span>
+              </div>
+              ${safeTeleLink ? `
+              <div class="pdr-kv">
+                <span class="pdr-kv-label">Meeting Link</span>
+                <span class="pdr-kv-val"><a href="${escapeHtml(safeTeleLink)}" target="_blank" rel="noopener noreferrer">${escapeHtml(safeTeleLink)}</a></span>
+              </div>` : ''}
+              ${teleNotes ? `
+              <div class="pdr-kv">
+                <span class="pdr-kv-label">Instructions</span>
+                <span class="pdr-kv-val">${escapeHtml(teleNotes)}</span>
+              </div>` : ''}
             </div>
-            ${safeTeleLink ? `<div style="font-size:0.82rem; word-break:break-all;"><strong>Link:</strong> <a href="${escapeHtml(safeTeleLink)}" target="_blank" rel="noopener noreferrer" style="color:#15803d; font-weight:600; text-decoration:underline;">${escapeHtml(safeTeleLink)}</a></div>` : ''}
-            ${teleNotes ? `<div style="font-size:0.82rem; color:#334155;"><strong>Instructions:</strong> ${escapeHtml(teleNotes)}</div>` : ''}
           </div>
           ` : ''}
 
-          <div>
-            <div style="font-size:0.75rem; color:#64748b; font-weight:600; text-transform:uppercase; margin-bottom:4px;">Home Address</div>
-            <div style="font-size:0.86rem; color:#0f172a;">${escapeHtml(p.address || 'Not specified')}</div>
+          <!-- Clinical Reason & Background -->
+          <div class="pdr-card is-white">
+            <div class="pdr-section-title">${isInquiry ? 'Inquiry Question / Concern' : 'Chief Complaint / Reason for Consultation'}</div>
+            <div class="pdr-prose">${escapeHtml(p.chief_complaints || 'General consultation')}</div>
           </div>
 
-          <div>
-            <div style="font-size:0.75rem; color:#64748b; font-weight:600; text-transform:uppercase; margin-bottom:4px;">${isInquiry ? 'Inquiry Question / Concern' : 'Chief Complaint / Reason for Consultation'}</div>
-            <div style="font-size:0.88rem; color:#0f172a; background:#ffffff; border:1px solid #e2e8f0; border-radius:8px; padding:0.75rem;">
-              ${escapeHtml(p.chief_complaints || 'General consultation')}
+          <div class="pdr-two-col">
+            <div class="pdr-card is-white">
+              <div class="pdr-section-title">Existing Conditions</div>
+              <div class="pdr-prose${!existingCond || /^none$/i.test(existingCond) ? ' is-muted' : ''}">${escapeHtml(existingCond || 'None reported')}</div>
             </div>
-          </div>
-
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.85rem;">
-            <div>
-              <div style="font-size:0.75rem; color:#64748b; font-weight:600; text-transform:uppercase; margin-bottom:4px;">Existing Medical Conditions</div>
-              <div style="font-size:0.84rem; color:#0f172a; background:#ffffff; border:1px solid #e2e8f0; border-radius:8px; padding:0.65rem;">
-                ${escapeHtml(p.existing_medical_conditions || 'None')}
-              </div>
-            </div>
-            <div>
-              <div style="font-size:0.75rem; color:#64748b; font-weight:600; text-transform:uppercase; margin-bottom:4px;">Current Medications</div>
-              <div style="font-size:0.84rem; color:#0f172a; background:#ffffff; border:1px solid #e2e8f0; border-radius:8px; padding:0.65rem;">
-                ${escapeHtml(formatMedicationsReadable(p.current_medications) || formatMedicationsReadable(p.active_medications) || 'None')}
-              </div>
+            <div class="pdr-card is-white">
+              <div class="pdr-section-title">Current Medications</div>
+              <div class="pdr-prose${!currentMeds || /^none$/i.test(currentMeds) ? ' is-muted' : ''}">${escapeHtml(currentMeds || 'None reported')}</div>
             </div>
           </div>
 
-          ${(() => {
-            let vitals = null;
-            if (p.vitals_json) {
-              try { vitals = typeof p.vitals_json === 'string' ? JSON.parse(p.vitals_json) : p.vitals_json; } catch (e) {}
-            }
-            const vItems = vitals ? [
-              vitals.bp ? `BP: ${vitals.bp}` : '',
-              vitals.temp ? `Temp: ${vitals.temp}°C` : '',
-              vitals.pulse ? `PR: ${vitals.pulse} bpm` : '',
-              vitals.rr ? `RR: ${vitals.rr}/min` : '',
-              vitals.spo2 ? `SpO2: ${vitals.spo2}%` : '',
-              vitals.weight ? `Wt: ${vitals.weight} kg` : ''
-            ].filter(Boolean) : [];
-            return vItems.length ? `
-          <div>
-            <div style="font-size:0.75rem; color:#64748b; font-weight:600; text-transform:uppercase; margin-bottom:4px;">Recorded Vital Signs</div>
-            <div style="font-size:0.84rem; color:#0f172a; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:8px; padding:0.65rem 0.75rem; font-weight:600;">
-              ${escapeHtml(vItems.join('  •  '))}
+          ${vitalChips.length ? `
+          <div class="pdr-card is-clinical">
+            <div class="pdr-section-title" style="color:#15803d;">Recorded Vital Signs</div>
+            <div class="pdr-vitals-grid">
+              ${vitalChips.map(v => `
+                <div class="pdr-vital-chip">
+                  <span class="pdr-vital-label">${escapeHtml(v.label)}</span>
+                  <span class="pdr-vital-val">${escapeHtml(v.val)}</span>
+                </div>
+              `).join('')}
             </div>
-          </div>` : '';
-          })()}
+          </div>` : ''}
+
+          ${(p.medical_history_diagnosis || p.medical_history_treatment || p.medical_history_prescription) ? `
+          <div class="pdr-card is-clinical">
+            <div class="pdr-section-title" style="color:#15803d;">Clinical Assessment &amp; Prescription</div>
+            <div class="pdr-clinical-rows">
+              ${p.medical_history_diagnosis ? `
+              <div class="pdr-clinical-row">
+                <div class="pdr-clinical-row-label">Diagnosis</div>
+                <div class="pdr-clinical-row-val">${escapeHtml(p.medical_history_diagnosis)}</div>
+              </div>` : ''}
+              ${p.medical_history_treatment ? `
+              <div class="pdr-clinical-row">
+                <div class="pdr-clinical-row-label">Treatment Plan</div>
+                <div class="pdr-clinical-row-val">${escapeHtml(p.medical_history_treatment)}</div>
+              </div>` : ''}
+              ${p.medical_history_prescription ? `
+              <div class="pdr-clinical-row">
+                <div class="pdr-clinical-row-label">Prescription (Rx)</div>
+                <div class="pdr-clinical-row-val">${escapeHtml(p.medical_history_prescription)}</div>
+              </div>` : ''}
+            </div>
+          </div>` : ''}
 
           ${p.next_visit_date ? `
-          <div>
-            <div style="font-size:0.75rem; color:#64748b; font-weight:600; text-transform:uppercase; margin-bottom:4px;">Scheduled Follow-Up</div>
-            <div style="font-size:0.85rem; color:#14532d; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:8px; padding:0.65rem 0.75rem;">
+          <div class="pdr-card is-clinical">
+            <div class="pdr-section-title" style="color:#15803d;">Scheduled Follow-Up</div>
+            <div class="pdr-prose" style="color:#14532d;">
               <strong>${escapeHtml(p.next_visit_date)}</strong>${p.follow_up_notes ? ' — ' + escapeHtml(p.follow_up_notes) : ''}
             </div>
           </div>` : ''}
 
-          <div>
-            <div style="font-size:0.75rem; color:#64748b; font-weight:600; text-transform:uppercase; margin-bottom:4px;">Referral Source</div>
-            <div style="font-size:0.86rem; color:#0f172a;">${escapeHtml(p.referral_source || 'None')}</div>
-          </div>
+          ${cleanedNote ? `
+          <div class="pdr-card">
+            <div class="pdr-section-title">${escapeHtml(noteHeading)}</div>
+            <div class="pdr-prose">${escapeHtml(cleanedNote)}</div>
+          </div>` : ''}
 
-          ${(() => {
-            const rawNote = String(p.latest_progress_note?.note || '').trim();
-            if (!rawNote) return '';
-            const isInitialBookingLog = /^Online Appointment Booked\b/i.test(rawNote);
-            const cleanedNote = (isInitialBookingLog && !inApprovalStatus(statusNorm))
-              ? rawNote.replace(/\s*Status:\s*For Approval\.?\s*$/i, '')
-              : rawNote;
-            const noteHeading = isInitialBookingLog
-              ? 'Initial Booking Note'
-              : `Latest Progress / Resolution Note (${p.latest_progress_note.noted_by || 'Staff'})`;
-            return `
-          <div>
-            <div style="font-size:0.75rem; color:#64748b; font-weight:600; text-transform:uppercase; margin-bottom:4px;">${escapeHtml(noteHeading)}</div>
-            <div style="font-size:0.85rem; color:#0f172a; background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:0.7rem;">
-              ${escapeHtml(cleanedNote)}
+          ${!isLocked ? `
+          <div class="pdr-transfer-bar">
+            <div class="pdr-transfer-copy">
+              <strong>Department Routing:</strong> Routed to ${escapeHtml(deptDisplay)}. Transfer if another clinic is more appropriate.
             </div>
-          </div>`;
-          })()}
-
-          <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:0.9rem 1rem;">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
-              <span style="font-size:0.75rem; color:#0f172a; font-weight:700; text-transform:uppercase;">
-                Department &amp; Transfer
-              </span>
-              ${isCompleted
-            ? `<span style="font-size:0.7rem; font-weight:600; color:#15803d; background:#dcfce7; border:1px solid #bbf7d0; padding:2px 8px; border-radius:999px;">${isInquiry ? 'Resolved' : 'Completed'}</span>`
-            : (isCancelled
-              ? '<span style="font-size:0.7rem; font-weight:600; color:#64748b; background:#f1f5f9; border:1px solid #cbd5e1; padding:2px 8px; border-radius:999px;">Cancelled</span>'
-              : (isTransferred
-                ? '<span style="font-size:0.7rem; font-weight:600; color:#6d28d9; background:#f5f3ff; border:1px solid #ddd6fe; padding:2px 8px; border-radius:999px;">Transferred</span>'
-                : '<span style="font-size:0.7rem; font-weight:600; color:#15803d; background:#dcfce7; border:1px solid #bbf7d0; padding:2px 8px; border-radius:999px;">Active</span>'
-              )
-            )
-          }
-            </div>
-            <div style="font-size:0.78rem; color:#64748b; margin-bottom:10px;">
-              ${isCompleted
-            ? (isInquiry ? 'This inquiry has been resolved and closed.' : 'This consultation is completed and finalized.')
-            : (isCancelled
-              ? 'This request is cancelled and cannot be transferred.'
-              : (isTransferred
-                ? 'This patient record has already been transferred to another department.'
-                : 'If the patient booked under the wrong department or is unsure of their clinic, you can transfer them to another department.'
-              )
-            )
-          }
-            </div>
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
-              <span class="table-dept-tag">${escapeHtml(deptDisplay)}</span>
-              ${isLocked ? '' : `
-              <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-                ${isInquiry
-              ? `<button type="button" class="btn-clean primary sm" onclick="closePatientDetailsModal(); openResolveInquiryModal('${escapeHtml(p.patient_id)}', '${escapeHtml(p.full_name)}')">Resolve Inquiry</button>`
-              : (inApprovalStatus(statusNorm) ? `<button type="button" class="btn-clean primary sm" onclick="closePatientDetailsModal(); handleApprove('${escapeHtml(p.patient_id)}')">Approve</button>` : '')}
-                <button type="button" class="btn-clean outline sm" onclick="closePatientDetailsModal(); openTransferModal('${escapeHtml(p.patient_id)}')">Transfer Department</button>
-              </div>
-              `}
-            </div>
-          </div>
-
-          ${(p.medical_history_diagnosis || p.medical_history_prescription) ? `
-          <div>
-            <div style="font-size:0.75rem; color:#64748b; font-weight:600; text-transform:uppercase; margin-bottom:4px;">Diagnosis, Treatment &amp; Prescribed Medication</div>
-            <div style="font-size:0.86rem; color:#0f172a; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:8px; padding:0.75rem; line-height:1.5;">
-              ${p.medical_history_diagnosis ? `<div><strong>Diagnosis:</strong> ${escapeHtml(p.medical_history_diagnosis)}</div>` : ''}
-              ${p.medical_history_treatment ? `<div><strong>Treatment Plan:</strong> ${escapeHtml(p.medical_history_treatment)}</div>` : ''}
-              ${p.medical_history_prescription ? `<div style="margin-top:4px; white-space:pre-line;"><strong>Prescription:</strong> ${escapeHtml(p.medical_history_prescription)}</div>` : ''}
-            </div>
-          </div>
-          ` : ''}
+            <button type="button" class="btn-clean outline sm" onclick="closePatientDetailsModal(); openTransferModal('${escapeHtml(p.patient_id)}')">Transfer Department</button>
+          </div>` : ''}
 
           ${completedHistory.length > 0 ? `
-          <div>
-            <div style="font-size:0.75rem; color:#0369a1; font-weight:700; text-transform:uppercase; margin-bottom:6px; display:flex; align-items:center; gap:6px;">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-              <span>Previous Completed Appointments History (${completedHistory.length})</span>
+          <div class="pdr-card">
+            <div class="pdr-section-title" style="color:#0369a1;">
+              <span>Previous Completed Visits (${completedHistory.length})</span>
             </div>
-            <div style="display:flex; flex-direction:column; gap:6px; max-height:180px; overflow-y:auto;">
+            <div class="pdr-history-list">
               ${completedHistory.map(prev => `
-                <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:8px 11px; font-size:0.82rem; display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+                <div class="pdr-history-item">
                   <div>
-                    <div style="font-weight:700; color:#0f172a;">${escapeHtml(prev.date_formatted || prev.appointment_date)} &bull; <span style="color:#0369a1;">${escapeHtml(prev.time_formatted || '8:00 AM')}</span></div>
-                    <div style="color:#475569; font-size:0.78rem; margin-top:2px;">${escapeHtml(prev.department || 'Clinic')} &bull; ${escapeHtml(prev.assigned_doctor || 'Attending Physician')} (${escapeHtml(prev.patient_id)})</div>
-                    ${prev.diagnosis ? `<div style="color:#15803d; font-size:0.78rem; margin-top:2px;"><strong>Dx:</strong> ${escapeHtml(prev.diagnosis)}</div>` : ''}
+                    <div style="font-weight:700; font-size:0.83rem; color:#0f172a;">${escapeHtml(prev.date_formatted || prev.appointment_date)} &middot; <span style="color:#0369a1;">${escapeHtml(prev.time_formatted || '8:00 AM')}</span></div>
+                    <div style="color:#475569; font-size:0.78rem; margin-top:2px;">${escapeHtml(prev.department || 'Clinic')} &middot; ${escapeHtml(prev.assigned_doctor || 'Attending Physician')} (${escapeHtml(prev.patient_id)})</div>
+                    ${prev.diagnosis ? `<div style="color:#15803d; font-size:0.78rem; margin-top:3px;"><strong>Dx:</strong> ${escapeHtml(prev.diagnosis)}</div>` : ''}
                   </div>
-                  <span style="font-size:0.7rem; font-weight:700; text-transform:uppercase; padding:2px 8px; border-radius:999px; background:#dcfce7; color:#15803d; border:1px solid #bbf7d0;">Completed</span>
+                  <span class="status-pill completed" style="font-size:0.7rem;">Completed</span>
                 </div>
               `).join('')}
             </div>
-          </div>
-          ` : ''}
+          </div>` : ''}
         `;
       } else {
-        bodyEl.innerHTML = '<div style="text-align:center; color:#e11d48;">Unable to load patient details.</div>';
+        bodyEl.innerHTML = '<div style="text-align:center; padding:2rem; color:#e11d48;">Unable to load patient details.</div>';
       }
     } catch (e) {
-      bodyEl.innerHTML = '<div style="text-align:center; color:#e11d48;">Network error loading record.</div>';
+      bodyEl.innerHTML = '<div style="text-align:center; padding:2rem; color:#e11d48;">Network error loading record.</div>';
     }
   };
 
   window.closePatientDetailsModal = function () {
     detailsModal.classList.remove('open');
+    if (detailsReturnFocus && detailsReturnFocus.isConnected) {
+      detailsReturnFocus.focus();
+    }
+    detailsReturnFocus = null;
   };
 
   // ── 12. Walk-in Modal ──
@@ -4950,12 +5068,79 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   };
 
-  // ── 14. Account Settings (Profile & Password) ──
+  // ── 14. Account Settings (Profile Photo & Password) ──
   let pendingStaffAvatarData = null;
   let pendingStaffAvatarRemove = false;
   const staffAvatarInput = document.getElementById('staffSettingsAvatarInput');
   const staffAvatarPreview = document.getElementById('staffSettingsAvatarPreview');
+  const staffAvatarViewBtn = document.getElementById('staffSettingsAvatarViewBtn');
   const staffAvatarRemoveBtn = document.getElementById('staffSettingsAvatarRemoveBtn');
+  const btnSaveProfile = document.getElementById('btnSaveProfile');
+  const staffAvatarLightbox = document.getElementById('staffAvatarLightbox');
+  const staffAvatarLbImg = document.getElementById('staffAvatarLbImg');
+  const staffAvatarLbClose = document.getElementById('staffAvatarLbClose');
+  let currentStaffPhotoUrl = staffAvatarPreview?.dataset?.photoUrl || '';
+  let avatarLbReturnFocus = null;
+
+  function syncStaffAvatarUI(photoUrl, isDirty) {
+    currentStaffPhotoUrl = photoUrl || '';
+    if (staffAvatarPreview) {
+      staffAvatarPreview.dataset.photoUrl = currentStaffPhotoUrl;
+      staffAvatarPreview.classList.toggle('has-photo', Boolean(currentStaffPhotoUrl));
+      staffAvatarPreview.setAttribute('aria-label', currentStaffPhotoUrl ? 'View profile photo' : 'Profile avatar');
+      staffAvatarPreview.title = currentStaffPhotoUrl ? 'Click to view photo' : '';
+      const overlayHtml = '<span class="staff-avatar-zoom-overlay" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg></span>';
+      if (currentStaffPhotoUrl) {
+        staffAvatarPreview.innerHTML = `<img src="${escapeHtml(currentStaffPhotoUrl)}" alt="${escapeHtml(document.getElementById('settingsFullName')?.value || 'Staff profile photo')}" />${overlayHtml}`;
+      } else {
+        const nameVal = (document.getElementById('settingsFullName')?.value || 'ST').trim();
+        const initials = nameVal.split(/\s+/).slice(0, 2).map(p => p[0]?.toUpperCase() || '').join('') || 'ST';
+        staffAvatarPreview.innerHTML = `<span class="staff-avatar-initials-text">${escapeHtml(initials)}</span>${overlayHtml}`;
+      }
+    }
+    if (staffAvatarViewBtn) staffAvatarViewBtn.style.display = currentStaffPhotoUrl ? 'inline-flex' : 'none';
+    if (staffAvatarRemoveBtn) staffAvatarRemoveBtn.style.display = currentStaffPhotoUrl ? 'inline-flex' : 'none';
+    if (btnSaveProfile) btnSaveProfile.style.display = isDirty ? 'inline-flex' : 'none';
+  }
+
+  function openStaffAvatarLightbox() {
+    if (!currentStaffPhotoUrl || !staffAvatarLightbox || !staffAvatarLbImg) return;
+    avatarLbReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    staffAvatarLbImg.src = currentStaffPhotoUrl;
+    staffAvatarLightbox.classList.add('open');
+    staffAvatarLbClose?.focus();
+  }
+
+  function closeStaffAvatarLightbox() {
+    if (!staffAvatarLightbox || !staffAvatarLightbox.classList.contains('open')) return;
+    staffAvatarLightbox.classList.remove('open');
+    if (avatarLbReturnFocus && avatarLbReturnFocus.isConnected) {
+      avatarLbReturnFocus.focus();
+    }
+    avatarLbReturnFocus = null;
+  }
+
+  if (staffAvatarPreview) {
+    staffAvatarPreview.addEventListener('click', () => {
+      if (currentStaffPhotoUrl) openStaffAvatarLightbox();
+    });
+  }
+  if (staffAvatarViewBtn) {
+    staffAvatarViewBtn.addEventListener('click', openStaffAvatarLightbox);
+  }
+  if (staffAvatarLbClose) {
+    staffAvatarLbClose.addEventListener('click', closeStaffAvatarLightbox);
+  }
+  if (staffAvatarLightbox) {
+    staffAvatarLightbox.addEventListener('click', (e) => {
+      if (e.target === staffAvatarLightbox) closeStaffAvatarLightbox();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && staffAvatarLightbox.classList.contains('open')) {
+        closeStaffAvatarLightbox();
+      }
+    });
+  }
 
   if (staffAvatarInput && staffAvatarPreview) {
     staffAvatarInput.addEventListener('change', (e) => {
@@ -4975,8 +5160,7 @@ document.addEventListener('DOMContentLoaded', () => {
       reader.onload = () => {
         pendingStaffAvatarData = reader.result;
         pendingStaffAvatarRemove = false;
-        staffAvatarPreview.innerHTML = `<img src="${pendingStaffAvatarData}" alt="Preview" style="width:100%;height:100%;object-fit:cover;display:block;" />`;
-        if (staffAvatarRemoveBtn) staffAvatarRemoveBtn.style.display = 'inline-flex';
+        syncStaffAvatarUI(String(pendingStaffAvatarData || ''), true);
       };
       reader.readAsDataURL(file);
     });
@@ -4987,26 +5171,21 @@ document.addEventListener('DOMContentLoaded', () => {
       pendingStaffAvatarData = null;
       pendingStaffAvatarRemove = true;
       if (staffAvatarInput) staffAvatarInput.value = '';
-      const nameVal = (document.getElementById('settingsFullName')?.value || 'ST').trim();
-      const initials = nameVal.split(/\s+/).slice(0, 2).map(p => p[0]?.toUpperCase() || '').join('') || 'ST';
-      staffAvatarPreview.textContent = initials;
-      staffAvatarRemoveBtn.style.display = 'none';
+      syncStaffAvatarUI('', true);
     });
   }
 
-  const btnSaveProfile = document.getElementById('btnSaveProfile');
   if (btnSaveProfile) {
     btnSaveProfile.addEventListener('click', async () => {
-      const name = document.getElementById('settingsFullName').value.trim();
-      if (!name) {
-        showToast('Full name cannot be empty.');
+      if (!pendingStaffAvatarData && !pendingStaffAvatarRemove) {
+        showToast('No profile photo changes to save.', 2400, 'info');
         return;
       }
+      btnSaveProfile.disabled = true;
       try {
         const payload = {
           action: 'update_profile',
-          user_id: window.STAFF_USER_ID,
-          full_name: name
+          user_id: window.STAFF_USER_ID
         };
         if (pendingStaffAvatarData) payload.image_data = pendingStaffAvatarData;
         if (pendingStaffAvatarRemove) payload.remove_image = true;
@@ -5018,13 +5197,13 @@ document.addEventListener('DOMContentLoaded', () => {
         }).then(r => r.json());
 
         if (res.success) {
-          showToast('Profile saved.');
+          showToast('Profile photo updated.');
+          const imgUrl = res.profile_image || res.data?.profile_image || '';
           pendingStaffAvatarData = null;
           pendingStaffAvatarRemove = false;
-          const headerName = document.getElementById('headerStaffName');
-          if (headerName) headerName.textContent = name;
+          syncStaffAvatarUI(imgUrl, false);
+          const name = document.getElementById('settingsFullName')?.value || 'Staff';
           const headerCircle = document.getElementById('staffHeaderAvatarCircle');
-          const imgUrl = res.profile_image || res.data?.profile_image || null;
           if (headerCircle) {
             if (imgUrl) {
               headerCircle.innerHTML = `<img src="${escapeHtml(imgUrl)}" alt="${escapeHtml(name)}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;" />`;
@@ -5034,10 +5213,12 @@ document.addEventListener('DOMContentLoaded', () => {
             }
           }
         } else {
-          showToast(res.message || 'Error updating profile.');
+          showToast(res.message || 'Error updating profile photo.', 2800, 'error');
         }
       } catch (e) {
-        showToast('Network error.');
+        showToast('Network error.', 2800, 'error');
+      } finally {
+        btnSaveProfile.disabled = false;
       }
     });
   }
@@ -5292,7 +5473,7 @@ document.addEventListener('DOMContentLoaded', () => {
           if (manualQrInput) manualQrInput.value = scanned;
           lookupScannedPatient(scanned);
         },
-        () => {}
+        () => { }
       );
       setQrStatus('Camera active. Point at patient QR code.', false);
     } catch (err) {
