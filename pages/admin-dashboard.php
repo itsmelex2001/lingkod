@@ -317,18 +317,40 @@ $csrfToken = $_SESSION['csrf_token'];
                     <div class="adm-exec-card-head">
                         <div>
                             <h2>Appointment Volume Trend</h2>
-                            <p>Patient intake across General Medical, Neurology, and Psychiatry.</p>
+                            <p id="admChartRangeSub">Scheduled appointments across General Medical, Neurology, and Psychiatry.</p>
                         </div>
                         <div class="adm-ov-pills" role="tablist" aria-label="Chart range">
-                            <button type="button" class="adm-ov-pill" data-range="week" onclick="setOverviewChartRange('week')">Week</button>
-                            <button type="button" class="adm-ov-pill" data-range="month" onclick="setOverviewChartRange('month')">Month</button>
-                            <button type="button" class="adm-ov-pill active" data-range="year" onclick="setOverviewChartRange('year')">Year</button>
+                            <button type="button" role="tab" aria-selected="false" class="adm-ov-pill" data-range="week" onclick="setOverviewChartRange('week')">Week</button>
+                            <button type="button" role="tab" aria-selected="false" class="adm-ov-pill" data-range="month" onclick="setOverviewChartRange('month')">Month</button>
+                            <button type="button" role="tab" aria-selected="true" class="adm-ov-pill active" data-range="year" onclick="setOverviewChartRange('year')">Year</button>
                         </div>
                         <select id="chart-filter" hidden aria-hidden="true">
                             <option value="week">Week</option>
                             <option value="month">Month</option>
                             <option value="year" selected>Year</option>
                         </select>
+                    </div>
+                    <div class="adm-chart-summary" id="admChartSummaryBar" aria-live="polite">
+                        <div class="adm-chart-stat">
+                            <span class="adm-chart-stat-label">Total Bookings</span>
+                            <strong class="adm-chart-stat-val" id="admChartStatTotal">0</strong>
+                        </div>
+                        <div class="adm-chart-stat">
+                            <span class="adm-chart-stat-label"><span class="adm-stat-dot is-gen" aria-hidden="true"></span>General Medical</span>
+                            <strong class="adm-chart-stat-val" id="admChartStatGen">0</strong>
+                        </div>
+                        <div class="adm-chart-stat">
+                            <span class="adm-chart-stat-label"><span class="adm-stat-dot is-neuro" aria-hidden="true"></span>Neurology</span>
+                            <strong class="adm-chart-stat-val" id="admChartStatNeuro">0</strong>
+                        </div>
+                        <div class="adm-chart-stat">
+                            <span class="adm-chart-stat-label"><span class="adm-stat-dot is-psych" aria-hidden="true"></span>Psychiatry</span>
+                            <strong class="adm-chart-stat-val" id="admChartStatPsych">0</strong>
+                        </div>
+                        <div class="adm-chart-stat adm-chart-stat-peak">
+                            <span class="adm-chart-stat-label">Peak</span>
+                            <strong class="adm-chart-stat-val" id="admChartStatPeak">—</strong>
+                        </div>
                     </div>
                     <div class="adm-chart-wrap">
                         <canvas id="patientsChart"></canvas>
@@ -944,10 +966,17 @@ $csrfToken = $_SESSION['csrf_token'];
                     <div class="form-group" style="margin:0;">
                         <label for="adminNewPass">New Password <span class="required">*</span></label>
                         <div class="staff-pass-wrap">
-                            <input type="password" id="adminNewPass" class="form-control" autocomplete="new-password" placeholder="Min. 8 characters" minlength="8" required>
+                            <input type="password" id="adminNewPass" class="form-control" autocomplete="new-password" placeholder="Min. 8 chars (A-z, 0-9, symbol)" minlength="8" oninput="updateAdminPassPolicy(this.value)" required>
                             <button type="button" class="staff-eye-btn" onclick="togglePasswordVisibility('adminNewPass')" aria-label="Toggle new password visibility">
                                 <svg id="eyeIcon-adminNewPass" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
                             </button>
+                        </div>
+                        <div class="pw-policy-list" id="adminPwPolicyList" aria-live="polite">
+                            <span class="pw-rule" data-rule="len">8+ chars</span>
+                            <span class="pw-rule" data-rule="upper">Uppercase</span>
+                            <span class="pw-rule" data-rule="lower">Lowercase</span>
+                            <span class="pw-rule" data-rule="num">Number</span>
+                            <span class="pw-rule" data-rule="sym">Symbol</span>
                         </div>
                     </div>
                     <div class="form-group" style="margin:0;">

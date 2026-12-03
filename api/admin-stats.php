@@ -60,31 +60,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     $unassignedStmt = $pdo->query("SELECT COUNT(*) FROM patients WHERE COALESCE(inquiry_only, 0) = 0 AND $realBookingSql AND LOWER(TRIM(COALESCE(status, ''))) NOT IN ('completed', 'cancelled', 'rejected', 'no-show', 'transferred', 'registered') AND (assigned_doctor IS NULL OR TRIM(assigned_doctor) = '' OR LOWER(TRIM(assigned_doctor)) = 'none')");
     $unassignedUpcoming = (int)($unassignedStmt->fetchColumn() ?? 0);
 
-    // Overall Patients
-    $weekStmt = $pdo->prepare("SELECT COUNT(*) FROM patients WHERE {$dateColExpr} BETWEEN ? AND ?");
-    $weekStmt->execute([$weekStart, $weekEnd]);
-    $thisWeek = $weekStmt->fetchColumn() ?? 0;
+    // Accurate booking date expression (prefer appointment_date, fallback to created_at)
+    $bookingDateExpr = dbIsPgsql()
+        ? 'COALESCE(appointment_date, CAST(created_at AS DATE))'
+        : "COALESCE(NULLIF(appointment_date, '0000-00-00'), DATE(created_at))";
+    $validBookingWhere = "COALESCE(inquiry_only, 0) = 0
+        AND LOWER(TRIM(COALESCE(status, ''))) NOT IN ('registered', 'transferred')
+        AND {$realBookingSql}";
 
-    $monthStmt = $pdo->prepare("SELECT COUNT(*) FROM patients WHERE {$dateColExpr} BETWEEN ? AND ?");
-    $monthStmt->execute([$monthStart, $monthEnd]);
-    $thisMonth = $monthStmt->fetchColumn() ?? 0;
-
-    $yearStmt = $pdo->prepare("SELECT COUNT(*) FROM patients WHERE {$dateColExpr} BETWEEN ? AND ?");
-    $yearStmt->execute([$yearStart, $yearEnd]);
-    $thisYear = $yearStmt->fetchColumn() ?? 0;
-
-    // Recent system logs for overview notifications
-    $alerts = getAdminActivity($pdo, 8);
-
-    // Chart Data Generation (Combined + 3 Departments: General Medical, Neurology, Psychiatry)
-    $chartData = [];
-    $chartLabels = [];
-    $deptSeries = [
-        'general'    => [],
-        'neurology'  => [],
-        'psychiatry' => []
-    ];
-    $chartFilter = $_GET['chart'] ?? 'year';
+    // Single query covering week + month + year bounds so Week/Month/Year switch with zero extra requests
+    $queryStart = min($weekStart, $yearStart);
+    $queryEnd   = max($weekEnd, $yearEnd);
 
     $classifyDept = function (?string $raw): string {
         $c = strtolower(trim($raw ?? ''));
@@ -93,73 +79,130 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         return 'general';
     };
 
-    if ($chartFilter === 'year') {
-        $stmt = $pdo->prepare("SELECT {$monthExpr} as m, department, COUNT(*) as c FROM patients WHERE {$dateColExpr} BETWEEN ? AND ? GROUP BY m, department");
-        $stmt->execute([$yearStart, $yearEnd]);
-        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
-        $counts = [];
-        $deptCounts = ['general' => [], 'neurology' => [], 'psychiatry' => []];
-        foreach ($rows as $r) {
-            $m = (int)$r['m'];
-            $cnt = (int)$r['c'];
-            $dk = $classifyDept($r['department']);
-            $counts[$m] = ($counts[$m] ?? 0) + $cnt;
-            $deptCounts[$dk][$m] = ($deptCounts[$dk][$m] ?? 0) + $cnt;
+    $byDateDept = [];
+    $chartStmt = $pdo->prepare("
+        SELECT {$bookingDateExpr} AS bdate, department, COUNT(*) AS c
+        FROM patients
+        WHERE {$validBookingWhere}
+          AND {$bookingDateExpr} BETWEEN ? AND ?
+        GROUP BY bdate, department
+    ");
+    $chartStmt->execute([$queryStart, $queryEnd]);
+    foreach ($chartStmt->fetchAll(PDO::FETCH_ASSOC) as $r) {
+        $dKey = substr((string)($r['bdate'] ?? ''), 0, 10);
+        if ($dKey === '') continue;
+        $dk  = $classifyDept($r['department']);
+        $cnt = (int)$r['c'];
+        if (!isset($byDateDept[$dKey])) {
+            $byDateDept[$dKey] = ['general' => 0, 'neurology' => 0, 'psychiatry' => 0];
         }
-        $months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-        for ($i = 1; $i <= 12; $i++) {
-            $chartLabels[] = $months[$i - 1];
-            $chartData[] = $counts[$i] ?? 0;
-            $deptSeries['general'][]    = $deptCounts['general'][$i] ?? 0;
-            $deptSeries['neurology'][]  = $deptCounts['neurology'][$i] ?? 0;
-            $deptSeries['psychiatry'][] = $deptCounts['psychiatry'][$i] ?? 0;
+        $byDateDept[$dKey][$dk] += $cnt;
+    }
+
+    $buildChartPayload = static function (array $labels, array $gen, array $neuro, array $psych, string $rangeLabel): array {
+        $totals = [];
+        $sumGen = 0; $sumNeuro = 0; $sumPsych = 0;
+        $peakVal = 0; $peakLabel = '—';
+        foreach ($labels as $idx => $lbl) {
+            $g = $gen[$idx] ?? 0;
+            $n = $neuro[$idx] ?? 0;
+            $p = $psych[$idx] ?? 0;
+            $t = $g + $n + $p;
+            $totals[] = $t;
+            $sumGen   += $g;
+            $sumNeuro += $n;
+            $sumPsych += $p;
+            if ($t > $peakVal) {
+                $peakVal   = $t;
+                $peakLabel = (string)$lbl;
+            }
         }
-    } elseif ($chartFilter === 'month') {
-        $stmt = $pdo->prepare("SELECT {$dayExpr} as d, department, COUNT(*) as c FROM patients WHERE {$dateColExpr} BETWEEN ? AND ? GROUP BY d, department");
-        $stmt->execute([$monthStart, $monthEnd]);
-        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
-        $counts = [];
-        $deptCounts = ['general' => [], 'neurology' => [], 'psychiatry' => []];
-        foreach ($rows as $r) {
-            $d = (int)$r['d'];
-            $cnt = (int)$r['c'];
-            $dk = $classifyDept($r['department']);
-            $counts[$d] = ($counts[$d] ?? 0) + $cnt;
-            $deptCounts[$dk][$d] = ($deptCounts[$dk][$d] ?? 0) + $cnt;
-        }
-        $daysInMonth = cal_days_in_month(CAL_GREGORIAN, date('m'), date('Y'));
-        for ($i = 1; $i <= $daysInMonth; $i++) {
-            $chartLabels[] = $i;
-            $chartData[] = $counts[$i] ?? 0;
-            $deptSeries['general'][]    = $deptCounts['general'][$i] ?? 0;
-            $deptSeries['neurology'][]  = $deptCounts['neurology'][$i] ?? 0;
-            $deptSeries['psychiatry'][] = $deptCounts['psychiatry'][$i] ?? 0;
-        }
-    } elseif ($chartFilter === 'week') {
-        $stmt = $pdo->prepare("SELECT {$dateColExpr} as d, department, COUNT(*) as c FROM patients WHERE {$dateColExpr} BETWEEN ? AND ? GROUP BY d, department");
-        $stmt->execute([$weekStart, $weekEnd]);
-        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
-        $counts = [];
-        $deptCounts = ['general' => [], 'neurology' => [], 'psychiatry' => []];
-        foreach ($rows as $r) {
-            $d = $r['d'];
-            $cnt = (int)$r['c'];
-            $dk = $classifyDept($r['department']);
-            $counts[$d] = ($counts[$d] ?? 0) + $cnt;
-            $deptCounts[$dk][$d] = ($deptCounts[$dk][$d] ?? 0) + $cnt;
-        }
-        
-        $monday = date('Y-m-d', strtotime('monday this week'));
-        $days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-        for ($i = 0; $i < 7; $i++) {
-            $currentDate = date('Y-m-d', strtotime($monday . " +$i days"));
-            $chartLabels[] = $days[$i];
-            $chartData[] = $counts[$currentDate] ?? 0;
-            $deptSeries['general'][]    = $deptCounts['general'][$currentDate] ?? 0;
-            $deptSeries['neurology'][]  = $deptCounts['neurology'][$currentDate] ?? 0;
-            $deptSeries['psychiatry'][] = $deptCounts['psychiatry'][$currentDate] ?? 0;
+        return [
+            'labels'       => $labels,
+            'total_series' => $totals,
+            'datasets'     => [
+                'general'    => $gen,
+                'neurology'  => $neuro,
+                'psychiatry' => $psych,
+            ],
+            'summary'      => [
+                'total'       => $sumGen + $sumNeuro + $sumPsych,
+                'general'     => $sumGen,
+                'neurology'   => $sumNeuro,
+                'psychiatry'  => $sumPsych,
+                'range_label' => $rangeLabel,
+                'peak_label'  => $peakVal > 0 ? $peakLabel : '—',
+                'peak_value'  => $peakVal,
+            ],
+        ];
+    };
+
+    // 1) Week (Mon–Sun of current week)
+    $weekLabels = []; $wGen = []; $wNeuro = []; $wPsych = [];
+    $days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    for ($i = 0; $i < 7; $i++) {
+        $dStr = date('Y-m-d', strtotime($weekStart . " +{$i} days"));
+        $weekLabels[] = $days[$i] . ' ' . date('j', strtotime($dStr));
+        $wGen[]   = $byDateDept[$dStr]['general']    ?? 0;
+        $wNeuro[] = $byDateDept[$dStr]['neurology']  ?? 0;
+        $wPsych[] = $byDateDept[$dStr]['psychiatry'] ?? 0;
+    }
+    $weekRangeLabel = date('M j', strtotime($weekStart)) . ' – ' . date('M j, Y', strtotime($weekEnd));
+    $weekChart = $buildChartPayload($weekLabels, $wGen, $wNeuro, $wPsych, $weekRangeLabel);
+
+    // 2) Month (1..daysInMonth of current month)
+    $monthLabels = []; $mGen = []; $mNeuro = []; $mPsych = [];
+    $curYear = (int)date('Y');
+    $curMonth = (int)date('m');
+    $daysInMonth = cal_days_in_month(CAL_GREGORIAN, $curMonth, $curYear);
+    $monthPrefix = sprintf('%04d-%02d-', $curYear, $curMonth);
+    for ($i = 1; $i <= $daysInMonth; $i++) {
+        $dStr = $monthPrefix . sprintf('%02d', $i);
+        $monthLabels[] = (string)$i;
+        $mGen[]   = $byDateDept[$dStr]['general']    ?? 0;
+        $mNeuro[] = $byDateDept[$dStr]['neurology']  ?? 0;
+        $mPsych[] = $byDateDept[$dStr]['psychiatry'] ?? 0;
+    }
+    $monthChart = $buildChartPayload($monthLabels, $mGen, $mNeuro, $mPsych, date('F Y'));
+
+    // 3) Year (Jan–Dec of current year)
+    $months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    $yGen = array_fill(0, 12, 0);
+    $yNeuro = array_fill(0, 12, 0);
+    $yPsych = array_fill(0, 12, 0);
+    $yearPrefix = sprintf('%04d-', $curYear);
+    foreach ($byDateDept as $dStr => $counts) {
+        if (!str_starts_with($dStr, $yearPrefix)) continue;
+        $mIdx = (int)substr($dStr, 5, 2) - 1;
+        if ($mIdx >= 0 && $mIdx < 12) {
+            $yGen[$mIdx]   += $counts['general'];
+            $yNeuro[$mIdx] += $counts['neurology'];
+            $yPsych[$mIdx] += $counts['psychiatry'];
         }
     }
+    $yearChart = $buildChartPayload($months, $yGen, $yNeuro, $yPsych, 'Year ' . $curYear);
+
+    $charts = [
+        'week'  => $weekChart,
+        'month' => $monthChart,
+        'year'  => $yearChart,
+    ];
+
+    $thisWeek  = $weekChart['summary']['total'];
+    $thisMonth = $monthChart['summary']['total'];
+    $thisYear  = $yearChart['summary']['total'];
+
+    // Recent system logs for overview notifications
+    $alerts = getAdminActivity($pdo, 8);
+
+    $chartFilter = strtolower((string)($_GET['chart'] ?? 'year'));
+    if (!isset($charts[$chartFilter])) {
+        $chartFilter = 'year';
+    }
+    $activeChart = $charts[$chartFilter];
+    $chartLabels = $activeChart['labels'];
+    $chartData   = $activeChart['total_series'];
+    $deptSeries  = $activeChart['datasets'];
 
     // Logs for Audit view
     $auditLogs = getAdminActivity($pdo, 50);
@@ -237,6 +280,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     }
 
     respondOk([
+        'charts' => $charts,
         'chart_labels' => $chartLabels,
         'chart_data' => $chartData,
         'chart_datasets' => $deptSeries,

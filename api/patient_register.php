@@ -430,71 +430,21 @@ try {
 
             $loginPortalUrl = "{$basePortalUrl}/pages/patient-login.php";
 
-            // Attach email-optimized logo via standard inline CID
-            $logoPath = dirname(__DIR__) . '/public/assets/v3_lingkod_logo_email.png';
-            if (is_file($logoPath)) {
-                $mail->addEmbeddedImage($logoPath, 'lingkod_logo', 'lingkod.png');
-            }
-
-            $safeName = htmlspecialchars($fullName, ENT_QUOTES, 'UTF-8');
-            $safePatientId = htmlspecialchars($patientId, ENT_QUOTES, 'UTF-8');
-            $safeEmail = htmlspecialchars($email, ENT_QUOTES, 'UTF-8');
-            $safeUsername = htmlspecialchars($username, ENT_QUOTES, 'UTF-8');
-            $year = date('Y');
-
-            // Content
-            $mail->isHTML(true);
+            // Plain text content only
+            $mail->isHTML(false);
             $mail->Subject = 'Verify Your MMWGH LINGKOD Patient Portal Account';
-
-            $mail->Body = "
-            <!DOCTYPE html>
-            <html>
-            <head>
-              <meta charset='utf-8'>
-              <meta name='viewport' content='width=device-width, initial-scale=1.0'>
-            </head>
-            <body style='margin:0; padding:28px 12px; background:#e8eeea; font-family:Arial, Helvetica, sans-serif; color:#1a1a1a;'>
-              <table role='presentation' width='100%' cellpadding='0' cellspacing='0' style='max-width:600px; margin:0 auto; background:#ffffff; border-radius:20px; overflow:hidden; box-shadow:0 10px 30px rgba(0,0,0,0.08); border:1px solid #e5e7eb;'>
-                <tr>
-                  <td style='background:#1b8d3b; background-image:linear-gradient(90deg,#25ba50 0%,#1b8d3b 100%); padding:20px 28px;'>
-                    <table role='presentation' cellpadding='0' cellspacing='0'>
-                      <tr>
-                        <td style='vertical-align:middle; padding-right:14px;'>
-                          <img src='cid:lingkod_logo' alt='LINGKOD' width='54' height='54' style='display:block; border:0; width:54px; height:54px;'>
-                        </td>
-                        <td style='vertical-align:middle; color:#ffffff; font-family:Arial, Helvetica, sans-serif;'>
-                          <div style='font-size:13px; font-weight:600; line-height:1.2; text-shadow:0 1px 2px rgba(0,0,0,0.2);'>Mariveles Mental Wellness and General Hospital</div>
-                          <div style='font-size:18px; font-weight:800; letter-spacing:0.5px; margin-top:2px; text-shadow:0 1px 2px rgba(0,0,0,0.2);'>LINGKOD</div>
-                        </td>
-                      </tr>
-                    </table>
-                  </td>
-                </tr>
-                <tr>
-                  <td style='padding:32px 36px 28px; background:#ffffff;'>
-                    <div style='font-size:15px; font-weight:700; color:#15803d; margin:0 0 16px;'>{$safePatientId}</div>
-                    <div style='font-size:20px; font-weight:700; color:#111827; margin:0 0 14px;'>Hello, {$safeName}!</div>
-                    <p style='margin:0 0 14px; font-size:15px; line-height:1.55; color:#374151;'>Thank you for registering with the MMWGH LINGKOD Patient Portal. Use the verification code below to activate your account:</p>
-                    <div style='background:#f9fafb; border:1px solid #e5e7eb; border-radius:10px; padding:16px 18px; margin:0 0 20px;'>
-                      <div style='font-size:12px; color:#6b7280; text-transform:uppercase; font-weight:700;'>Username</div>
-                      <div style='font-size:15px; color:#111827; font-weight:700; font-family:monospace; margin:2px 0 12px;'>{$safeUsername}</div>
-                      <div style='font-size:12px; color:#6b7280; text-transform:uppercase; font-weight:700;'>6-Digit Verification OTP</div>
-                      <div style='font-size:24px; color:#111827; font-weight:800; font-family:monospace; letter-spacing:5px; margin-top:4px;'>" . htmlspecialchars($otp, ENT_QUOTES, 'UTF-8') . "</div>
-                    </div>
-                    <p style='margin:0 0 24px; font-size:14px; line-height:1.55; color:#374151;'>Click the button below to open the verification page and enter your 6-digit OTP code before signing in with the username and password you created.</p>
-                    <div style='text-align:center; margin:8px 0 24px;'>
-                      <a href='{$verificationUrl}' target='_blank' style='display:inline-block; background:#2563eb; color:#ffffff; text-decoration:none; font-weight:700; font-size:15px; padding:14px 34px; border-radius:999px;'>Verify My Account</a>
-                    </div>
-                    <p style='margin:8px 0 20px; text-align:center; font-size:13px; line-height:1.5; font-style:italic; color:#6b7280;'><strong>Note:</strong> This verification link will expire in 24 hours. If you did not initiate this registration, please disregard this email.</p>
-                    <p style='margin:0; text-align:center; font-size:12px; line-height:1.5; color:#9ca3af;'>&copy; {$year} Mariveles Mental Wellness and General Hospital. All Rights Reserved.<br>Mariveles, Bataan, Philippines.</p>
-                  </td>
-                </tr>
-              </table>
-            </body>
-            </html>
-            ";
-
-            $mail->AltBody = "Hello {$fullName},\n\nThank you for registering with the MMWGH LINGKOD Patient Portal.\nPatient ID: {$patientId}\nUsername: {$username}\nEmail: {$email}\n6-Digit Verification OTP: {$otp}\n\nVerify your account: {$verificationUrl}\n\nAfter verifying, sign in with your chosen username and password: {$loginPortalUrl}";
+            $mail->Body = "MMWGH LINGKOD Patient Portal\n\n"
+                . "Hello {$fullName},\n\n"
+                . "Thank you for registering with the MMWGH LINGKOD Patient Portal.\n\n"
+                . "Patient ID: {$patientId}\n"
+                . "Username: {$username}\n"
+                . "Email: {$email}\n"
+                . "6-Digit Verification Code: {$otp}\n\n"
+                . "Verify your account:\n{$verificationUrl}\n\n"
+                . "After verifying, sign in with your username and password:\n{$loginPortalUrl}\n\n"
+                . "Note: This verification link expires in 24 hours. If you did not initiate this registration, please disregard this email.\n\n"
+                . "Mariveles Mental Wellness and General Hospital\n"
+                . "Mariveles, Bataan, Philippines";
 
             // Suppress unhandled socket warnings if local MTA is unavailable
             @$mail->send();

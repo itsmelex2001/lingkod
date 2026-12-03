@@ -103,20 +103,14 @@ function sendPatientOtpEmail(string $email, string $fullName, string $otp, int $
             }
 
             $mail->addAddress($email, $fullName);
-            $mail->isHTML(true);
+            $mail->isHTML(false);
             $mail->Subject = 'Your Lingkod Verification Code';
-            $safeName = htmlspecialchars($fullName, ENT_QUOTES, 'UTF-8');
-            $safeOtp  = htmlspecialchars($otp, ENT_QUOTES, 'UTF-8');
-            $mail->Body = "
-                <div style='font-family:Inter,Arial,sans-serif;max-width:480px;margin:0 auto;padding:28px;border:1px solid #e5e7eb;border-radius:12px;background:#ffffff;'>
-                  <p style='margin:0 0 6px;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#14532d;'>Lingkod Patient Portal</p>
-                  <h2 style='margin:0 0 12px;color:#111827;font-size:20px;font-weight:700;'>Two-Step Verification</h2>
-                  <p style='margin:0 0 20px;color:#4b5563;font-size:14px;line-height:1.6;'>Hello {$safeName}, enter this 6-digit code to continue signing in:</p>
-                  <div style='font-family:monospace;font-size:28px;font-weight:700;letter-spacing:8px;color:#14532d;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:16px;text-align:center;margin:0 0 20px;'>{$safeOtp}</div>
-                  <p style='margin:0;color:#6b7280;font-size:12px;line-height:1.5;'>This code expires in {$expiresMinutes} minutes. If you did not try to sign in, ignore this email.</p>
-                </div>
-            ";
-            $mail->AltBody = "Hello {$fullName},\n\nYour Lingkod verification code is: {$otp}\nThis code expires in {$expiresMinutes} minutes.";
+            $mail->Body = "MMWGH LINGKOD Patient Portal\n\n"
+                . "Hello {$fullName},\n\n"
+                . "Your 6-digit verification code is: {$otp}\n\n"
+                . "This code expires in {$expiresMinutes} minutes.\n"
+                . "If you did not try to sign in, you can ignore this email.\n\n"
+                . "Mariveles Mental Wellness and General Hospital";
             if ($smtpUser === '' || $smtpPass === '') {
                 error_log('OTP warning: SMTP_USER or SMTP_PASS is empty; falling back to PHP mail().');
             }

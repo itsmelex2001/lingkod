@@ -2897,9 +2897,68 @@ select.form-control {
     box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
 }
 
+.adm-chart-summary {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 10px;
+    padding: 12px 14px;
+    margin-bottom: 16px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+}
+
+.adm-chart-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+}
+
+.adm-chart-stat-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.72rem;
+    font-weight: 500;
+    color: #64748b;
+    white-space: nowrap;
+}
+
+.adm-chart-stat-val {
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: #0f172a;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.adm-stat-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    flex-shrink: 0;
+}
+
+.adm-stat-dot.is-gen { background: #166534; }
+.adm-stat-dot.is-neuro { background: #0369a1; }
+.adm-stat-dot.is-psych { background: #6d28d9; }
+
+@media (max-width: 768px) {
+    .adm-chart-summary {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .adm-chart-stat-peak {
+        grid-column: 1 / -1;
+    }
+}
+
 .adm-chart-wrap {
     position: relative;
-    height: 360px;
+    height: 340px;
     width: 100%;
 }
 

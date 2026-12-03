@@ -68,14 +68,14 @@ if ($action === 'logout') {
     respondOk(['message' => 'Logged out.']);
 }
 
-// ── CHANGE PASSWORD (AUTHENTICATED ADMIN) ────────────────────────────────────
+// ── CHANGE PASSWORD (AUTHENTICATED ADMIN OR STAFF) ───────────────────────────
 if ($method === 'POST' && $action === 'change_password') {
     requireAuth();
     requireCsrfToken($parsedBody);
 
     $role = strtolower(trim((string)($_SESSION['role'] ?? '')));
-    if ($role !== 'admin') {
-        respondErr('Access denied. Administrator privileges required.', 403);
+    if (!in_array($role, ['admin', 'staff'], true)) {
+        respondErr('Access denied. Staff or Administrator privileges required.', 403);
     }
 
     $currentPass = (string)($parsedBody['current_password'] ?? '');
@@ -85,8 +85,13 @@ if ($method === 'POST' && $action === 'change_password') {
     if ($currentPass === '' || $newPass === '' || $confirmPass === '') {
         respondErr('Please fill in all password fields.', 422);
     }
-    if (strlen($newPass) < 8) {
-        respondErr('New password must be at least 8 characters long.', 422);
+    $isStrongPass = strlen($newPass) >= 8
+        && preg_match('/[A-Z]/', $newPass)
+        && preg_match('/[a-z]/', $newPass)
+        && preg_match('/[0-9]/', $newPass)
+        && preg_match('/[^A-Za-z0-9]/', $newPass);
+    if (!$isStrongPass) {
+        respondErr('Password must be at least 8 characters and include an uppercase letter, lowercase letter, number, and symbol.', 422);
     }
     if ($newPass !== $confirmPass) {
         respondErr('New password and confirmation do not match.', 422);
@@ -95,18 +100,19 @@ if ($method === 'POST' && $action === 'change_password') {
     $username = (string)($_SESSION['user'] ?? '');
     $stmt = $pdo->prepare("SELECT id, username, password FROM users WHERE username = ? LIMIT 1");
     $stmt->execute([$username]);
-    $adminRow = $stmt->fetch(PDO::FETCH_ASSOC);
+    $userRow = $stmt->fetch(PDO::FETCH_ASSOC);
 
-    if (!$adminRow || !password_verify($currentPass, (string)$adminRow['password'])) {
+    if (!$userRow || !password_verify($currentPass, (string)$userRow['password'])) {
         respondErr('Current password is incorrect.', 422);
     }
-    if (password_verify($newPass, (string)$adminRow['password'])) {
+    if (password_verify($newPass, (string)$userRow['password'])) {
         respondErr('New password must be different from your current password.', 422);
     }
 
     $hashed = password_hash($newPass, PASSWORD_DEFAULT);
-    $pdo->prepare("UPDATE users SET password = ? WHERE id = ?")->execute([$hashed, (int)$adminRow['id']]);
-    addLog($pdo, 'info', 'Admin Password Changed', $username, "Administrator '{$username}' updated their account password.");
+    $pdo->prepare("UPDATE users SET password = ? WHERE id = ?")->execute([$hashed, (int)$userRow['id']]);
+    $roleLabel = $role === 'admin' ? 'Administrator' : 'Medical Staff';
+    addLog($pdo, 'info', "{$roleLabel} Password Changed", $username, "{$roleLabel} '{$username}' updated their account password.");
     session_write_close();
     respondOk(['message' => 'Password updated successfully.']);
 }

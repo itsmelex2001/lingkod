@@ -145,6 +145,11 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                             <span>Appointment Queue</span>
                             <span class="nav-badge" id="navQueueBadge" style="display:none;">0</span>
                         </button>
+                        <button type="button" class="sidebar-nav-item" data-view="clinical-consult" data-tooltip="Consultation" aria-label="Consultation">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.8 2.3A.3.3 0 1 0 5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6V4a2 2 0 0 0-2-2h-1a.2.2 0 1 0 .3.3"></path><path d="M8 15v1a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6v-4"></path><circle cx="20" cy="10" r="2"></circle></svg>
+                            <span>Consultation</span>
+                            <span class="nav-badge" id="navConsultBadge" style="display:none;">0</span>
+                        </button>
                         <button type="button" class="sidebar-nav-item" data-view="records" data-tooltip="Patient Records" aria-label="Patient Records">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"></path><path d="M14 2v4a2 2 0 0 0 2 2h4"></path><circle cx="10" cy="12" r="2"></circle><path d="M13.5 17a3.5 3.5 0 0 0-7 0"></path></svg>
                             <span>Patient Records</span>
@@ -289,6 +294,10 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                             <button type="button" class="profile-dd-item" id="staffProfileSettings">
                                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
                                 <span>Account Settings</span>
+                            </button>
+                            <button type="button" class="profile-dd-item" onclick="openStaffChangePasswordModal()">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+                                <span>Change Password</span>
                             </button>
                             <a href="/sdn/pages/logout.php?portal=staff" class="profile-dd-item profile-dd-logout">
                                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
@@ -483,6 +492,182 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                     </div>
                 </section>
 
+                <!-- ═════════ VIEW 2B: CONSULTATION WORKSPACE ═════════ -->
+                <section id="view-clinical-consult" class="view-panel">
+                    <div class="view-header">
+                        <div>
+                            <h1>Consultation</h1>
+                            <p>Record triage vitals, diagnosis, treatment plan, formulary prescription, and follow-up schedule.</p>
+                        </div>
+                        <div class="view-header-actions">
+                            <button type="button" class="btn-clean outline" onclick="switchView('consultation')">Appointment Queue</button>
+                            <button type="button" class="btn-clean outline" onclick="loadData()">Refresh</button>
+                        </div>
+                    </div>
+
+                    <div class="cc-workspace">
+                        <!-- Left Rail: Checked-in & In-Consultation Patients -->
+                        <aside class="cc-queue-rail" aria-label="Patients ready for consultation">
+                            <div class="cc-rail-head">
+                                <span>In Clinic</span>
+                                <span class="cc-rail-count" id="ccQueueCount">0</span>
+                            </div>
+                            <div class="cc-rail-search">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                                <input type="search" id="ccPatientSearch" placeholder="Filter in-clinic patients..." aria-label="Filter in-clinic patients" autocomplete="off" data-no-retain="1" data-lpignore="true" oninput="renderConsultationWorkspaceList()">
+                            </div>
+                            <div id="ccPatientList" class="cc-patient-list"></div>
+                        </aside>
+
+                        <!-- Right Pane: Clinical Consultation Editor -->
+                        <div class="cc-editor-pane">
+                            <div id="ccEmptyState" class="cc-empty-state">
+                                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.8 2.3A.3.3 0 1 0 5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6V4a2 2 0 0 0-2-2h-1a.2.2 0 1 0 .3.3"></path><path d="M8 15v1a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6v-4"></path><circle cx="20" cy="10" r="2"></circle></svg>
+                                <h3>No patient selected</h3>
+                                <p>Select a checked-in patient from the left panel or check in a patient from the Appointment Queue to begin consultation.</p>
+                                <button type="button" class="btn-clean outline sm" onclick="switchView('consultation')">Open Appointment Queue</button>
+                            </div>
+
+                            <div id="ccFormWrap" class="cc-form-wrap" style="display:none;">
+                                <input type="hidden" id="notePatientId">
+
+                                <!-- Active Patient Summary Banner -->
+                                <div class="cc-patient-banner">
+                                    <div class="cc-patient-banner-left">
+                                        <div class="cc-patient-avatar" id="ccPatientAvatar" aria-hidden="true">PT</div>
+                                        <div class="cc-patient-ident">
+                                            <div class="cc-patient-name-row">
+                                                <h2 id="notePatientNameText">Patient</h2>
+                                                <span id="ccPatientStatusPill"></span>
+                                            </div>
+                                            <div class="cc-patient-meta" id="ccPatientMeta"></div>
+                                        </div>
+                                    </div>
+                                    <div class="cc-patient-banner-actions">
+                                        <button type="button" class="btn-clean primary sm" id="ccStartConsultBtn" style="display:none;" onclick="startActiveConsultation()">Start Consultation</button>
+                                        <button type="button" class="btn-clean outline sm" id="ccViewRecordBtn" onclick="openActiveConsultationRecord()">View Record</button>
+                                    </div>
+                                </div>
+
+                                <div class="cc-complaint-strip" id="ccComplaintStrip" style="display:none;">
+                                    <span class="cc-complaint-label">Chief Complaint</span>
+                                    <span class="cc-complaint-val" id="ccComplaintText"></span>
+                                </div>
+
+                                <!-- Section 1: Vital Signs -->
+                                <div class="cc-section-card">
+                                    <div class="cc-section-head">
+                                        <span class="cc-section-title">Vital Signs (Triage / For Doctor)</span>
+                                    </div>
+                                    <div class="cc-vitals-grid">
+                                        <div class="form-group-clean">
+                                            <label for="vitalBp">BP (mmHg)</label>
+                                            <input type="text" id="vitalBp" class="form-control-clean" placeholder="120/80">
+                                        </div>
+                                        <div class="form-group-clean">
+                                            <label for="vitalTemp">Temp (°C)</label>
+                                            <input type="text" id="vitalTemp" class="form-control-clean" placeholder="36.5">
+                                        </div>
+                                        <div class="form-group-clean">
+                                            <label for="vitalPulse">Pulse (bpm)</label>
+                                            <input type="text" id="vitalPulse" class="form-control-clean" placeholder="78">
+                                        </div>
+                                        <div class="form-group-clean">
+                                            <label for="vitalRr">RR (/min)</label>
+                                            <input type="text" id="vitalRr" class="form-control-clean" placeholder="18">
+                                        </div>
+                                        <div class="form-group-clean">
+                                            <label for="vitalSpo2">SpO2 (%)</label>
+                                            <input type="text" id="vitalSpo2" class="form-control-clean" placeholder="98">
+                                        </div>
+                                        <div class="form-group-clean">
+                                            <label for="vitalWeight">Weight (kg)</label>
+                                            <input type="text" id="vitalWeight" class="form-control-clean" placeholder="60">
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Section 2: Clinical Assessment -->
+                                <div class="cc-section-card">
+                                    <div class="cc-section-head">
+                                        <span class="cc-section-title">Clinical Assessment</span>
+                                    </div>
+                                    <div class="cc-assessment-stack">
+                                        <div class="form-group-clean">
+                                            <label for="noteDiagnosis">Diagnosis <span style="color:#e11d48;">*</span></label>
+                                            <input type="text" id="noteDiagnosis" class="form-control-clean" placeholder="Type diagnosis (e.g. Schizophrenia, Hypertension, Migraine)..." autocomplete="off">
+                                        </div>
+                                        <div class="form-group-clean">
+                                            <label for="noteTreatment">Treatment Plan</label>
+                                            <textarea id="noteTreatment" class="form-control-clean" rows="2" placeholder="Recommended treatment regimen"></textarea>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Section 3: Formulary Medicine & Prescription -->
+                                <div class="cc-section-card">
+                                    <div class="cc-section-head">
+                                        <span class="cc-section-title">Formulary Medicine &amp; Prescription</span>
+                                        <span class="cc-dept-tag" id="dohDeptNotice">General Medicine</span>
+                                    </div>
+                                    <div id="noteSuggestedMedsWrap" class="cc-suggested-wrap" style="display:none;">
+                                        <div class="cc-suggested-label">Suggested Medicine(s) based on Diagnosis &amp; Treatment Plan</div>
+                                        <div id="noteSuggestedMedsList" class="cc-suggested-list"></div>
+                                    </div>
+                                    <div class="form-group-clean">
+                                        <label>Select Medicine(s) / Drug(s)</label>
+                                        <div id="noteMedicineCheckboxes" class="cc-med-list"></div>
+                                    </div>
+                                    <div class="settings-grid-2col">
+                                        <div class="form-group-clean">
+                                            <label for="noteDosage">Dosage / Instructions</label>
+                                            <input type="text" id="noteDosage" class="form-control-clean" placeholder="e.g. 500mg, 1 tab BID after meals">
+                                        </div>
+                                        <div class="form-group-clean">
+                                            <label for="noteQuantity">Quantity</label>
+                                            <input type="text" id="noteQuantity" class="form-control-clean" placeholder="e.g. 30 tabs / 1 bottle">
+                                        </div>
+                                    </div>
+                                    <div class="form-group-clean">
+                                        <label for="notePrescription">Full Prescription Text</label>
+                                        <textarea id="notePrescription" class="form-control-clean" rows="2" placeholder="Enter full prescription instructions"></textarea>
+                                    </div>
+                                </div>
+
+                                <!-- Section 4: Follow-Up Schedule -->
+                                <div class="cc-section-card">
+                                    <div class="cc-section-head">
+                                        <div>
+                                            <span class="cc-section-title">Follow-Up Schedule</span>
+                                            <span id="noteFollowUpStatusBadge" class="cc-followup-sub">(Optional — visible on patient portal)</span>
+                                        </div>
+                                        <label for="noteFollowUpRequired" class="cc-followup-toggle">
+                                            <input type="checkbox" id="noteFollowUpRequired" onchange="toggleFollowUpRequired()">
+                                            <span>Requires follow-up</span>
+                                        </label>
+                                    </div>
+                                    <div id="noteFollowUpFields" class="settings-grid-2col" style="opacity:0.55; transition:opacity 0.15s ease;">
+                                        <div class="form-group-clean">
+                                            <label for="noteFollowUpDate">Next Follow-Up Date <span class="followup-req-star" style="display:none; color:#e11d48;">*</span></label>
+                                            <input type="date" id="noteFollowUpDate" class="form-control-clean" min="<?= date('Y-m-d', strtotime('+1 day')) ?>" disabled>
+                                        </div>
+                                        <div class="form-group-clean">
+                                            <label for="noteFollowUpNotes">Follow-Up Instructions <span class="followup-req-star" style="display:none; color:#e11d48;">*</span></label>
+                                            <input type="text" id="noteFollowUpNotes" class="form-control-clean" placeholder="e.g. Return in 2 weeks for lab review" disabled>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Action Footer -->
+                                <div class="cc-form-footer">
+                                    <button type="button" class="btn-clean outline" onclick="closeClinicalNoteModal()">Clear Selection</button>
+                                    <button type="button" class="btn-clean primary" id="btnSubmitClinicalNote" onclick="submitClinicalNote()">Save &amp; Complete</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
                 <!-- ═════════ VIEW 3: PATIENT RECORDS (With Search & Sorting) ═════════ -->
                 <section id="view-records" class="view-panel">
                     <div class="view-header">
@@ -657,27 +842,14 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
 
                         <!-- Security Card -->
                         <div class="settings-card">
-                            <div class="settings-card-header">
-                                <span class="settings-card-title">Security</span>
-                                <span class="settings-card-sub">Update your password to keep your staff account secure</span>
-                            </div>
-
-                            <div class="settings-grid-2col">
-                                <div class="form-group-clean">
-                                    <label for="settingsNewPassword">New password</label>
-                                    <input type="password" id="settingsNewPassword" class="form-control-clean" placeholder="At least 6 characters">
+                            <div style="display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap;">
+                                <div class="settings-card-header" style="margin:0;">
+                                    <span class="settings-card-title">Security</span>
+                                    <span class="settings-card-sub">Update your password to keep your staff account secure</span>
                                 </div>
-
-                                <div class="form-group-clean">
-                                    <label for="settingsConfirmPassword">Confirm new password</label>
-                                    <input type="password" id="settingsConfirmPassword" class="form-control-clean" placeholder="Re-enter new password">
-                                </div>
-                            </div>
-
-                            <div>
-                                <button type="button" class="btn-clean primary" id="btnChangePassword">
-                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
-                                    <span>Update password</span>
+                                <button type="button" class="btn-clean primary" onclick="openStaffChangePasswordModal()">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+                                    <span>Change Password</span>
                                 </button>
                             </div>
                         </div>
@@ -786,127 +958,6 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                     <button type="button" class="btn-clean outline pdr-close-footer-btn" onclick="closePatientDetailsModal()">Close</button>
                     <button type="button" id="staffDetailsPrimaryBtn" class="btn-clean primary" style="display:none;"></button>
                 </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- ── MODAL 2: Clinical Note & Diagnosis ── -->
-    <div id="clinicalNoteModal" class="clean-modal-backdrop">
-        <div class="clean-modal-box" style="max-width: 580px;">
-            <div class="clean-modal-header">
-                <div>
-                    <h3>Consultation</h3>
-                    <p style="font-size:0.78rem; color:#64748b; margin-top:2px;" id="notePatientNameText"></p>
-                </div>
-                <button type="button" class="clean-modal-close" onclick="closeClinicalNoteModal()">&times;</button>
-            </div>
-            <div class="clean-modal-body" style="display:flex; flex-direction:column; gap:1rem; max-height:72vh; overflow-y:auto;">
-                <input type="hidden" id="notePatientId">
-
-                <!-- Vital Signs Section (Pre-Consultation / For Doctor) -->
-                <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:0.85rem 1rem;">
-                    <div style="font-size:0.76rem; font-weight:700; color:#0f172a; text-transform:uppercase; letter-spacing:0.03em; margin-bottom:0.6rem;">Vital Signs (Triage / For Doctor)</div>
-                    <div style="display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px;">
-                        <div class="form-group-clean" style="margin:0;">
-                            <label for="vitalBp" style="font-size:0.72rem;">BP (mmHg)</label>
-                            <input type="text" id="vitalBp" class="form-control-clean" placeholder="120/80">
-                        </div>
-                        <div class="form-group-clean" style="margin:0;">
-                            <label for="vitalTemp" style="font-size:0.72rem;">Temp (°C)</label>
-                            <input type="text" id="vitalTemp" class="form-control-clean" placeholder="36.5">
-                        </div>
-                        <div class="form-group-clean" style="margin:0;">
-                            <label for="vitalPulse" style="font-size:0.72rem;">Pulse (bpm)</label>
-                            <input type="text" id="vitalPulse" class="form-control-clean" placeholder="78">
-                        </div>
-                        <div class="form-group-clean" style="margin:0;">
-                            <label for="vitalRr" style="font-size:0.72rem;">RR (/min)</label>
-                            <input type="text" id="vitalRr" class="form-control-clean" placeholder="18">
-                        </div>
-                        <div class="form-group-clean" style="margin:0;">
-                            <label for="vitalSpo2" style="font-size:0.72rem;">SpO2 (%)</label>
-                            <input type="text" id="vitalSpo2" class="form-control-clean" placeholder="98">
-                        </div>
-                        <div class="form-group-clean" style="margin:0;">
-                            <label for="vitalWeight" style="font-size:0.72rem;">Weight (kg)</label>
-                            <input type="text" id="vitalWeight" class="form-control-clean" placeholder="60">
-                        </div>
-                    </div>
-                </div>
-
-                <div class="form-group-clean">
-                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
-                        <label for="noteDiagnosis" style="font-weight:700; font-size:0.78rem; text-transform:uppercase; color:#334155; margin:0;">
-                            Diagnosis <span style="color:#e11d48;">*</span>
-                        </label>
-                    </div>
-                    <input type="text" id="noteDiagnosis" class="form-control-clean" placeholder="Type diagnosis (e.g. Schizophrenia, Hypertension, Migraine)..." autocomplete="off">
-                </div>
-                <div class="form-group-clean">
-                    <label for="noteTreatment">Treatment Plan</label>
-                    <textarea id="noteTreatment" class="form-control-clean" rows="2" placeholder="Recommended treatment regimen"></textarea>
-                </div>
-
-                <!-- Drug Prescription Section (Checkbox Multi-Select) -->
-                <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:1rem; display:flex; flex-direction:column; gap:0.8rem;">
-                    <div style="display:flex; align-items:center; justify-content:space-between;">
-                        <span style="font-size:0.8rem; font-weight:700; color:#15803d; text-transform:uppercase; letter-spacing:0.03em;">Formulary Medicine &amp; Prescription</span>
-                        <span style="font-size:0.72rem; color:#64748b;" id="dohDeptNotice">General Medicine</span>
-                    </div>
-
-                    <div id="noteSuggestedMedsWrap" style="display:none; flex-direction:column; gap:6px; background:#ffffff; border:1px solid #bbf7d0; border-radius:8px; padding:8px 10px;">
-                        <div style="font-size:0.7rem; font-weight:700; color:#15803d; text-transform:uppercase; letter-spacing:0.03em;">Suggested Medicine(s) based on Diagnosis &amp; Treatment Plan</div>
-                        <div id="noteSuggestedMedsList" style="display:flex; flex-wrap:wrap; gap:6px;"></div>
-                    </div>
-
-                    <div class="form-group-clean">
-                        <label>Select Medicine(s) / Drug(s)</label>
-                        <div id="noteMedicineCheckboxes" style="max-height:150px; overflow-y:auto; background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; padding:8px 10px; display:flex; flex-direction:column; gap:6px;"></div>
-                    </div>
-
-                    <div class="settings-grid-2col">
-                        <div class="form-group-clean">
-                            <label for="noteDosage">Dosage / Instructions</label>
-                            <input type="text" id="noteDosage" class="form-control-clean" placeholder="e.g. 500mg, 1 tab BID after meals">
-                        </div>
-                        <div class="form-group-clean">
-                            <label for="noteQuantity">Quantity</label>
-                            <input type="text" id="noteQuantity" class="form-control-clean" placeholder="e.g. 30 tabs / 1 bottle">
-                        </div>
-                    </div>
-
-                    <div class="form-group-clean">
-                        <label for="notePrescription">Full Prescription Text</label>
-                        <textarea id="notePrescription" class="form-control-clean" rows="2" placeholder="Enter full prescription instructions"></textarea>
-                    </div>
-                </div>
-
-                <!-- Follow-Up Schedule (Optional unless marked required by staff/doctor) -->
-                <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:0.85rem 1rem;">
-                    <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:0.55rem;">
-                        <div style="font-size:0.76rem; font-weight:700; color:#0f172a; text-transform:uppercase; letter-spacing:0.03em;">
-                            Follow-Up Schedule <span id="noteFollowUpStatusBadge" style="font-weight:500; color:#64748b; text-transform:none;">(Optional — visible on patient portal)</span>
-                        </div>
-                        <label for="noteFollowUpRequired" style="display:inline-flex; align-items:center; gap:6px; font-size:0.76rem; font-weight:600; color:#0f172a; cursor:pointer; margin:0;">
-                            <input type="checkbox" id="noteFollowUpRequired" onchange="toggleFollowUpRequired()" style="accent-color:#15803d;">
-                            <span>Requires follow-up</span>
-                        </label>
-                    </div>
-                    <div id="noteFollowUpFields" class="settings-grid-2col" style="opacity:0.55; transition:opacity 0.15s ease;">
-                        <div class="form-group-clean" style="margin:0;">
-                            <label for="noteFollowUpDate">Next Follow-Up Date <span class="followup-req-star" style="display:none; color:#e11d48;">*</span></label>
-                            <input type="date" id="noteFollowUpDate" class="form-control-clean" min="<?= date('Y-m-d', strtotime('+1 day')) ?>" disabled>
-                        </div>
-                        <div class="form-group-clean" style="margin:0;">
-                            <label for="noteFollowUpNotes">Follow-Up Instructions <span class="followup-req-star" style="display:none; color:#e11d48;">*</span></label>
-                            <input type="text" id="noteFollowUpNotes" class="form-control-clean" placeholder="e.g. Return in 2 weeks for lab review" disabled>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <div class="clean-modal-footer">
-                <button type="button" class="btn-clean outline" onclick="closeClinicalNoteModal()">Cancel</button>
-                <button type="button" class="btn-clean primary" onclick="submitClinicalNote()">Save &amp; Complete</button>
             </div>
         </div>
     </div>
@@ -1154,6 +1205,61 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                 <button type="button" class="btn-clean outline" onclick="closeScheduleAssistModal()">Cancel</button>
                 <button type="button" class="btn-clean primary" id="btnSaSaveApprove" onclick="submitScheduleAssist()">Save &amp; Approve</button>
             </div>
+        </div>
+    </div>
+
+    <!-- Staff Change Password Modal -->
+    <div id="staffChangePasswordModal" class="clean-modal-backdrop" role="presentation">
+        <div class="clean-modal-box" role="dialog" aria-modal="true" aria-labelledby="staffChangePassTitle" style="max-width: 460px;">
+            <div class="clean-modal-header">
+                <div>
+                    <h3 id="staffChangePassTitle">Change Password</h3>
+                    <p style="font-size:0.8rem; color:#64748b; margin-top:2px;">Update your medical staff account password.</p>
+                </div>
+                <button type="button" class="clean-modal-close" onclick="closeStaffChangePasswordModal()" aria-label="Close change password modal">&times;</button>
+            </div>
+            <form id="staffChangePasswordForm" onsubmit="event.preventDefault(); submitStaffChangePassword();">
+                <div class="clean-modal-body" style="gap:0.95rem;">
+                    <div class="form-group-clean" style="margin:0;">
+                        <label for="staffCurrentPass">Current Password <span style="color:#e11d48;">*</span></label>
+                        <div class="staff-pw-wrap">
+                            <input type="password" id="staffCurrentPass" class="form-control-clean" autocomplete="current-password" placeholder="Enter current password" required>
+                            <button type="button" class="staff-pw-eye" onclick="toggleStaffPwVisibility('staffCurrentPass')" aria-label="Toggle current password visibility">
+                                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="form-group-clean" style="margin:0;">
+                        <label for="staffNewPass">New Password <span style="color:#e11d48;">*</span></label>
+                        <div class="staff-pw-wrap">
+                            <input type="password" id="staffNewPass" class="form-control-clean" autocomplete="new-password" placeholder="Min. 8 chars (A-z, 0-9, symbol)" minlength="8" oninput="updateStaffPassPolicy(this.value)" required>
+                            <button type="button" class="staff-pw-eye" onclick="toggleStaffPwVisibility('staffNewPass')" aria-label="Toggle new password visibility">
+                                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                            </button>
+                        </div>
+                        <div class="pw-policy-list" id="staffPwPolicyList" aria-live="polite">
+                            <span class="pw-rule" data-rule="len">8+ chars</span>
+                            <span class="pw-rule" data-rule="upper">Uppercase</span>
+                            <span class="pw-rule" data-rule="lower">Lowercase</span>
+                            <span class="pw-rule" data-rule="num">Number</span>
+                            <span class="pw-rule" data-rule="sym">Symbol</span>
+                        </div>
+                    </div>
+                    <div class="form-group-clean" style="margin:0;">
+                        <label for="staffConfirmPass">Confirm New Password <span style="color:#e11d48;">*</span></label>
+                        <div class="staff-pw-wrap">
+                            <input type="password" id="staffConfirmPass" class="form-control-clean" autocomplete="new-password" placeholder="Re-enter new password" minlength="8" required>
+                            <button type="button" class="staff-pw-eye" onclick="toggleStaffPwVisibility('staffConfirmPass')" aria-label="Toggle confirm password visibility">
+                                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div class="clean-modal-footer">
+                    <button type="button" class="btn-clean outline" onclick="closeStaffChangePasswordModal()">Cancel</button>
+                    <button type="submit" id="btnSubmitStaffPass" class="btn-clean primary">Update Password</button>
+                </div>
+            </form>
         </div>
     </div>
 

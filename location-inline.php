@@ -793,6 +793,7 @@
       
       const map = L.map('inline-map-container', {
           crs: L.CRS.Simple,
+          attributionControl: false,
           zoomControl: true,
           scrollWheelZoom: true,
           zoomSnap: 0.05,

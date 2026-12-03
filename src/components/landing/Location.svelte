@@ -201,6 +201,7 @@
   async function initMap() {
     map = window.L.map(mapContainer, {
       crs: window.L.CRS.Simple,
+      attributionControl: false,
       zoomControl: true,
       scrollWheelZoom: true,
       maxBounds: [[-200, -200], [1200, 900]],

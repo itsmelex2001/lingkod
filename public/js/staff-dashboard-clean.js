@@ -30,13 +30,14 @@ document.addEventListener('DOMContentLoaded', () => {
   // DOM References
   const viewOverview = document.getElementById('view-overview');
   const viewConsultation = document.getElementById('view-consultation');
+  const viewClinicalConsult = document.getElementById('view-clinical-consult');
   const viewRecords = document.getElementById('view-records');
   const viewSchedules = document.getElementById('view-schedules');
   const viewSettings = document.getElementById('view-settings');
   const toastEl = document.getElementById('cleanToast');
 
   // Clear browser-autofilled credentials (e.g. "admin") from search inputs
-  ['globalStaffSearchInput', 'consultSearchInput', 'recordsSearchInput', 'schedSearchInput', 'manualQrPatientId'].forEach(id => {
+  ['globalStaffSearchInput', 'consultSearchInput', 'ccPatientSearch', 'recordsSearchInput', 'schedSearchInput', 'manualQrPatientId'].forEach(id => {
     const el = document.getElementById(id);
     if (el && el.value) el.value = '';
   });
@@ -366,6 +367,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (viewOverview) viewOverview.classList.toggle('active', viewName === 'overview');
     if (viewConsultation) viewConsultation.classList.toggle('active', viewName === 'consultation');
+    if (viewClinicalConsult) viewClinicalConsult.classList.toggle('active', viewName === 'clinical-consult');
     if (viewRecords) viewRecords.classList.toggle('active', viewName === 'records');
     if (viewSchedules) viewSchedules.classList.toggle('active', viewName === 'schedules');
     if (viewSettings) viewSettings.classList.toggle('active', viewName === 'settings');
@@ -379,6 +381,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (viewName === 'overview') renderOverview();
     if (viewName === 'consultation') renderConsultations();
+    if (viewName === 'clinical-consult') renderConsultationWorkspace();
     if (viewName === 'records') renderRecords();
     if (viewName === 'schedules') renderDoctorSchedules();
     if (viewName !== 'settings' && typeof stopStaffQrScanner === 'function') stopStaffQrScanner();
@@ -447,6 +450,7 @@ document.addEventListener('DOMContentLoaded', () => {
     updateNotifications();
     renderOverview();
     if (currentView === 'consultation') renderConsultations();
+    if (currentView === 'clinical-consult') renderConsultationWorkspace();
     if (currentView === 'records') renderRecords();
     if (currentView === 'schedules') renderDoctorSchedules();
   }
@@ -586,14 +590,20 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function updateNotifications() {
     const pending = allPatients.filter(p => inApprovalStatus(p.status));
+    const inClinicCount = allPatients.filter(p => !isInquiryRecord(p) && isInClinicStatus(p.status)).length;
     const dotEl = document.getElementById('staffNotifDot');
     const badgeEl = document.getElementById('navQueueBadge');
+    const consultBadgeEl = document.getElementById('navConsultBadge');
     const listEl = document.getElementById('staffNotifList');
 
     if (dotEl) dotEl.style.display = pending.length > 0 ? 'block' : 'none';
     if (badgeEl) {
       badgeEl.style.display = pending.length > 0 ? 'inline-flex' : 'none';
       badgeEl.textContent = pending.length;
+    }
+    if (consultBadgeEl) {
+      consultBadgeEl.style.display = inClinicCount > 0 ? 'inline-flex' : 'none';
+      consultBadgeEl.textContent = inClinicCount;
     }
 
     if (!listEl) return;
@@ -1504,12 +1514,9 @@ document.addEventListener('DOMContentLoaded', () => {
       } else if (statusNorm === 'approved' || statusNorm === 'confirmed') {
         primaryAction = `<button type="button" class="btn-clean primary sm" onclick="handleCheckIn('${escapeHtml(p.patient_id)}', this)">Check in</button>`;
         menuItems = `<button type="button" class="row-menu-item danger" onclick="handleReject('${escapeHtml(p.patient_id)}')">Cancel</button>`;
-      } else if (statusNorm === 'arrived') {
-        primaryAction = `<button type="button" class="btn-clean primary sm" onclick="handleStartConsult('${escapeHtml(p.patient_id)}', this)">Start Consult</button>`;
-        menuItems = `<button type="button" class="row-menu-item danger" onclick="handleReject('${escapeHtml(p.patient_id)}')">Cancel</button>`;
-      } else if (statusNorm === 'ongoing') {
-        primaryAction = `<button type="button" class="btn-clean primary sm" onclick="openClinicalNoteModal('${escapeHtml(p.patient_id)}', '${escapeHtml(p.full_name)}')">Complete</button>`;
-        menuItems = `<button type="button" class="row-menu-item danger" onclick="handleReject('${escapeHtml(p.patient_id)}')">Cancel</button>`;
+      } else if (statusNorm === 'arrived' || statusNorm === 'ongoing') {
+        menuItems = `<button type="button" class="row-menu-item" onclick="openConsultationWorkspace('${escapeHtml(p.patient_id)}')">Open in Consultation</button>`
+          + `<button type="button" class="row-menu-item danger" onclick="handleReject('${escapeHtml(p.patient_id)}')">Cancel</button>`;
       }
       if (!isLockedDoc) {
         if (!isInquiry && (isForApproval || isTeleconsult)) {
@@ -2345,7 +2352,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (local) {
       local.status = 'arrived';
-      refreshActiveViews();
+      updateKPIsAndPillCounts();
+      updateNotifications();
+      openConsultationWorkspace(patientId);
     } else if (triggerBtn) {
       triggerBtn.disabled = true;
       triggerBtn.textContent = 'Checking in...';
@@ -2360,11 +2369,15 @@ document.addEventListener('DOMContentLoaded', () => {
       const data = await res.json();
 
       if (data.success) {
-        showToast('Patient checked in. Their portal now shows Checked In.');
-        if (!local) schedulePatientsSync();
+        showToast('Patient checked in. Opened in Consultation.');
+        if (!local) {
+          await loadData();
+          openConsultationWorkspace(patientId);
+        }
       } else {
         if (local && prevStatus !== null) {
           local.status = prevStatus;
+          if (activeConsultPatientId === patientId) closeClinicalNoteModal();
           refreshActiveViews();
         }
         showToast(data.message || 'Error checking in.', 2800, 'error');
@@ -2373,6 +2386,7 @@ document.addEventListener('DOMContentLoaded', () => {
       console.error('Check-in error:', e);
       if (local && prevStatus !== null) {
         local.status = prevStatus;
+        if (activeConsultPatientId === patientId) closeClinicalNoteModal();
         refreshActiveViews();
       }
       showToast('Error connecting to server.', 2800, 'error');
@@ -3650,7 +3664,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const notesEl = document.getElementById('noteFollowUpNotes');
     const fieldsWrap = document.getElementById('noteFollowUpFields');
     const badge = document.getElementById('noteFollowUpStatusBadge');
-    const stars = document.querySelectorAll('#clinicalNoteModal .followup-req-star');
+    const stars = document.querySelectorAll('#view-clinical-consult .followup-req-star');
     const isReq = !!(cb && cb.checked);
 
     if (dateEl) {
@@ -3669,59 +3683,210 @@ document.addEventListener('DOMContentLoaded', () => {
     stars.forEach(s => { s.style.display = isReq ? 'inline' : 'none'; });
   };
 
-  // ── 10. Clinical Note & Complete Modal ──
-  const noteModal = document.getElementById('clinicalNoteModal');
-  window.openClinicalNoteModal = function (patientId, patientName) {
-    const patientObj = allPatients.find(x => x.patient_id === patientId);
-    window.activeConcludePatientDept = (patientObj && patientObj.department) ? patientObj.department : (window.STAFF_DEPT || '');
+  // ── 10. Consultation Workspace (Full-Page View) ──
+  let activeConsultPatientId = '';
 
-    document.getElementById('notePatientId').value = patientId;
-    document.getElementById('notePatientNameText').textContent = `${patientName} (${patientId})`;
-    document.getElementById('noteDiagnosis').value = '';
-    document.getElementById('noteTreatment').value = '';
-    document.getElementById('notePrescription').value = '';
-    if (document.getElementById('noteDosage')) document.getElementById('noteDosage').value = '';
-    if (document.getElementById('noteQuantity')) document.getElementById('noteQuantity').value = '';
+  function getConsultationQueuePatients() {
+    return (allPatients || [])
+      .filter(p => !isInquiryRecord(p) && isInClinicStatus(p.status))
+      .sort((a, b) => {
+        const aOng = String(a.status || '').toLowerCase() === 'ongoing' ? 0 : 1;
+        const bOng = String(b.status || '').toLowerCase() === 'ongoing' ? 0 : 1;
+        if (aOng !== bOng) return aOng - bOng;
+        return String(a.full_name || '').localeCompare(String(b.full_name || ''));
+      });
+  }
 
-    let hasExistingFollowUp = false;
-    if (document.getElementById('noteFollowUpDate')) {
-      const tomorrowLocal = new Date();
-      tomorrowLocal.setDate(tomorrowLocal.getDate() + 1);
-      const minFollowUp = `${tomorrowLocal.getFullYear()}-${String(tomorrowLocal.getMonth() + 1).padStart(2, '0')}-${String(tomorrowLocal.getDate()).padStart(2, '0')}`;
-      const fuEl = document.getElementById('noteFollowUpDate');
-      fuEl.min = minFollowUp;
-      const existingNext = String(patientObj?.next_visit_date || '').trim();
-      fuEl.value = (existingNext && existingNext >= minFollowUp) ? existingNext : '';
-      if (fuEl.value) hasExistingFollowUp = true;
+  function populateConsultationBanner(patientObj) {
+    if (!patientObj) return;
+    const fullName = patientObj.full_name || 'Patient';
+    const parts = fullName.trim().split(/\s+/);
+    const initials = ((parts[0]?.[0] || '') + (parts[parts.length - 1]?.[0] || '')).toUpperCase() || 'PT';
+    const statusNorm = String(patientObj.status || 'arrived').toLowerCase();
+    const deptLabel = formatDeptLabel(patientObj.department);
+    const docName = patientObj.assigned_doctor && patientObj.assigned_doctor !== 'None'
+      ? (patientObj.assigned_doctor.startsWith('Dr.') ? patientObj.assigned_doctor : 'Dr. ' + patientObj.assigned_doctor)
+      : 'Unassigned';
+    const modeLabel = (!patientObj.consultation_mode || /^in-person$/i.test(patientObj.consultation_mode))
+      ? 'Face-to-Face' : patientObj.consultation_mode;
+
+    const avEl = document.getElementById('ccPatientAvatar');
+    if (avEl) avEl.textContent = initials;
+    const nameEl = document.getElementById('notePatientNameText');
+    if (nameEl) nameEl.textContent = fullName;
+    const pillEl = document.getElementById('ccPatientStatusPill');
+    if (pillEl) pillEl.innerHTML = renderStatusPill(statusNorm);
+    const metaEl = document.getElementById('ccPatientMeta');
+    if (metaEl) metaEl.textContent = `${patientObj.patient_id || ''} · ${deptLabel} · ${docName} · ${modeLabel}`;
+
+    const startBtn = document.getElementById('ccStartConsultBtn');
+    if (startBtn) startBtn.style.display = statusNorm === 'arrived' ? '' : 'none';
+
+    const complaint = String(patientObj.chief_complaint || patientObj.reason_for_visit || '').trim();
+    const stripEl = document.getElementById('ccComplaintStrip');
+    const textEl = document.getElementById('ccComplaintText');
+    if (stripEl && textEl) {
+      if (complaint) {
+        textEl.textContent = complaint;
+        stripEl.style.display = '';
+      } else {
+        stripEl.style.display = 'none';
+      }
     }
-    if (document.getElementById('noteFollowUpNotes')) {
-      const existingNotes = String(patientObj?.follow_up_notes || '').trim();
-      document.getElementById('noteFollowUpNotes').value = existingNotes;
-      if (existingNotes) hasExistingFollowUp = true;
-    }
-    const fuReqCb = document.getElementById('noteFollowUpRequired');
-    if (fuReqCb) fuReqCb.checked = hasExistingFollowUp;
-    toggleFollowUpRequired();
+  }
 
-    // Pre-fill recorded vitals if present
-    let existingVitals = {};
-    if (patientObj && patientObj.vitals_json) {
-      try { existingVitals = typeof patientObj.vitals_json === 'string' ? JSON.parse(patientObj.vitals_json) : patientObj.vitals_json; } catch (e) { }
-    }
-    const vMap = { vitalBp: 'bp', vitalTemp: 'temp', vitalPulse: 'pulse', vitalRr: 'rr', vitalSpo2: 'spo2', vitalWeight: 'weight' };
-    Object.entries(vMap).forEach(([elId, key]) => {
-      const el = document.getElementById(elId);
-      if (el) el.value = existingVitals[key] || '';
-    });
+  window.renderConsultationWorkspaceList = function () {
+    const listEl = document.getElementById('ccPatientList');
+    const countEl = document.getElementById('ccQueueCount');
+    const searchEl = document.getElementById('ccPatientSearch');
+    if (!listEl) return;
 
-    activeSuggestedMedicines = [];
-    renderSuggestedMedChips([]);
-    populateMedicineDropdown(window.activeConcludePatientDept);
-    noteModal.classList.add('open');
+    const queue = getConsultationQueuePatients();
+    if (countEl) countEl.textContent = String(queue.length);
+
+    const q = (searchEl ? searchEl.value : '').trim().toLowerCase();
+    const filtered = q
+      ? queue.filter(p =>
+          String(p.full_name || '').toLowerCase().includes(q)
+          || String(p.patient_id || '').toLowerCase().includes(q)
+          || formatDeptLabel(p.department).toLowerCase().includes(q))
+      : queue;
+
+    if (!filtered.length) {
+      listEl.innerHTML = `<div class="cc-rail-empty">${queue.length ? 'No matching patients.' : 'No checked-in patients right now. Check in a patient from the Appointment Queue.'}</div>`;
+      return;
+    }
+
+    listEl.innerHTML = filtered.map(p => {
+      const st = String(p.status || 'arrived').toLowerCase();
+      const isSelected = p.patient_id === activeConsultPatientId;
+      const complaint = String(p.chief_complaint || p.reason_for_visit || '').trim();
+      return `
+        <button type="button" class="cc-patient-item${isSelected ? ' is-selected' : ''}" onclick="openConsultationWorkspace('${escapeHtml(p.patient_id)}')">
+          <div class="cc-patient-item-top">
+            <span class="cc-patient-item-name">${escapeHtml(p.full_name || 'Patient')}</span>
+            ${renderStatusPill(st)}
+          </div>
+          <div class="cc-patient-item-meta">${escapeHtml(p.patient_id || '')} &middot; ${escapeHtml(formatDeptLabel(p.department))}</div>
+          ${complaint ? `<div class="cc-patient-item-complaint">${escapeHtml(complaint)}</div>` : ''}
+        </button>
+      `;
+    }).join('');
+  };
+
+  function renderConsultationWorkspace() {
+    renderConsultationWorkspaceList();
+    const emptyEl = document.getElementById('ccEmptyState');
+    const formEl = document.getElementById('ccFormWrap');
+    if (!emptyEl || !formEl) return;
+
+    if (activeConsultPatientId) {
+      const patientObj = (allPatients || []).find(x => x.patient_id === activeConsultPatientId);
+      if (patientObj && isInClinicStatus(patientObj.status)) {
+        populateConsultationBanner(patientObj);
+        emptyEl.style.display = 'none';
+        formEl.style.display = '';
+        return;
+      }
+      activeConsultPatientId = '';
+    }
+    formEl.style.display = 'none';
+    emptyEl.style.display = '';
+  }
+
+  window.openConsultationWorkspace = function (patientId) {
+    const patientObj = (allPatients || []).find(x => x.patient_id === patientId);
+    const isNewSelection = activeConsultPatientId !== patientId;
+    activeConsultPatientId = patientId || '';
+
+    if (currentView !== 'clinical-consult') {
+      switchView('clinical-consult');
+    }
+
+    if (!patientObj) {
+      renderConsultationWorkspace();
+      return;
+    }
+
+    window.activeConcludePatientDept = patientObj.department || (window.STAFF_DEPT || '');
+    const idInput = document.getElementById('notePatientId');
+    if (idInput) idInput.value = patientId;
+    populateConsultationBanner(patientObj);
+
+    const emptyEl = document.getElementById('ccEmptyState');
+    const formEl = document.getElementById('ccFormWrap');
+    if (emptyEl) emptyEl.style.display = 'none';
+    if (formEl) formEl.style.display = '';
+
+    if (isNewSelection) {
+      document.getElementById('noteDiagnosis').value = '';
+      document.getElementById('noteTreatment').value = '';
+      document.getElementById('notePrescription').value = '';
+      if (document.getElementById('noteDosage')) document.getElementById('noteDosage').value = '';
+      if (document.getElementById('noteQuantity')) document.getElementById('noteQuantity').value = '';
+
+      let hasExistingFollowUp = false;
+      if (document.getElementById('noteFollowUpDate')) {
+        const tomorrowLocal = new Date();
+        tomorrowLocal.setDate(tomorrowLocal.getDate() + 1);
+        const minFollowUp = `${tomorrowLocal.getFullYear()}-${String(tomorrowLocal.getMonth() + 1).padStart(2, '0')}-${String(tomorrowLocal.getDate()).padStart(2, '0')}`;
+        const fuEl = document.getElementById('noteFollowUpDate');
+        fuEl.min = minFollowUp;
+        const existingNext = String(patientObj.next_visit_date || '').trim();
+        fuEl.value = (existingNext && existingNext >= minFollowUp) ? existingNext : '';
+        if (fuEl.value) hasExistingFollowUp = true;
+      }
+      if (document.getElementById('noteFollowUpNotes')) {
+        const existingNotes = String(patientObj.follow_up_notes || '').trim();
+        document.getElementById('noteFollowUpNotes').value = existingNotes;
+        if (existingNotes) hasExistingFollowUp = true;
+      }
+      const fuReqCb = document.getElementById('noteFollowUpRequired');
+      if (fuReqCb) fuReqCb.checked = hasExistingFollowUp;
+      toggleFollowUpRequired();
+
+      let existingVitals = {};
+      if (patientObj.vitals_json) {
+        try { existingVitals = typeof patientObj.vitals_json === 'string' ? JSON.parse(patientObj.vitals_json) : patientObj.vitals_json; } catch (e) { }
+      }
+      const vMap = { vitalBp: 'bp', vitalTemp: 'temp', vitalPulse: 'pulse', vitalRr: 'rr', vitalSpo2: 'spo2', vitalWeight: 'weight' };
+      Object.entries(vMap).forEach(([elId, key]) => {
+        const el = document.getElementById(elId);
+        if (el) el.value = existingVitals[key] || '';
+      });
+
+      activeSuggestedMedicines = [];
+      renderSuggestedMedChips([]);
+      populateMedicineDropdown(window.activeConcludePatientDept);
+    }
+
+    renderConsultationWorkspaceList();
+  };
+
+  window.startActiveConsultation = function () {
+    if (!activeConsultPatientId) return;
+    const btn = document.getElementById('ccStartConsultBtn');
+    handleStartConsult(activeConsultPatientId, btn);
+  };
+
+  window.openActiveConsultationRecord = function () {
+    if (!activeConsultPatientId) return;
+    openPatientDetailsModal(activeConsultPatientId);
+  };
+
+  window.openClinicalNoteModal = function (patientId) {
+    openConsultationWorkspace(patientId);
   };
 
   window.closeClinicalNoteModal = function () {
-    noteModal.classList.remove('open');
+    activeConsultPatientId = '';
+    const idInput = document.getElementById('notePatientId');
+    if (idInput) idInput.value = '';
+    const formEl = document.getElementById('ccFormWrap');
+    const emptyEl = document.getElementById('ccEmptyState');
+    if (formEl) formEl.style.display = 'none';
+    if (emptyEl) emptyEl.style.display = '';
+    renderConsultationWorkspaceList();
   };
 
   window.submitClinicalNote = async function () {
@@ -4594,14 +4759,10 @@ document.addEventListener('DOMContentLoaded', () => {
             prePrimaryBtn.textContent = 'Check In';
             prePrimaryBtn.style.display = '';
             prePrimaryBtn.onclick = () => { closePatientDetailsModal(); handleCheckIn(p.patient_id); };
-          } else if (statusNorm === 'arrived') {
-            prePrimaryBtn.textContent = 'Start Consult';
+          } else if (statusNorm === 'arrived' || statusNorm === 'ongoing') {
+            prePrimaryBtn.textContent = 'Open Consultation';
             prePrimaryBtn.style.display = '';
-            prePrimaryBtn.onclick = () => { closePatientDetailsModal(); handleStartConsult(p.patient_id); };
-          } else if (statusNorm === 'ongoing') {
-            prePrimaryBtn.textContent = 'Complete Consult';
-            prePrimaryBtn.style.display = '';
-            prePrimaryBtn.onclick = () => { closePatientDetailsModal(); openClinicalNoteModal(p.patient_id, p.full_name || ''); };
+            prePrimaryBtn.onclick = () => { closePatientDetailsModal(); openConsultationWorkspace(p.patient_id); };
           }
         }
 
@@ -5406,44 +5567,118 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  const btnChangePassword = document.getElementById('btnChangePassword');
-  if (btnChangePassword) {
-    btnChangePassword.addEventListener('click', async () => {
-      const pass = document.getElementById('settingsNewPassword').value;
-      const confirmPass = document.getElementById('settingsConfirmPassword').value;
-
-      if (!pass || pass.length < 6) {
-        showToast('Password must be at least 6 characters.');
-        return;
-      }
-      if (pass !== confirmPass) {
-        showToast('Passwords do not match.');
-        return;
-      }
-
-      try {
-        const res = await fetch('/sdn/api/staff.php', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            action: 'update_profile',
-            user_id: window.STAFF_USER_ID,
-            password: pass
-          })
-        }).then(r => r.json());
-
-        if (res.success) {
-          showToast('Password updated.');
-          document.getElementById('settingsNewPassword').value = '';
-          document.getElementById('settingsConfirmPassword').value = '';
-        } else {
-          showToast(res.message || 'Error updating password.');
-        }
-      } catch (e) {
-        showToast('Network error.');
-      }
-    });
+  function isStrongStaffPassword(pw) {
+    return pw.length >= 8 && /[A-Z]/.test(pw) && /[a-z]/.test(pw) && /[0-9]/.test(pw) && /[^A-Za-z0-9]/.test(pw);
   }
+
+  window.updateStaffPassPolicy = function (val) {
+    const list = document.getElementById('staffPwPolicyList');
+    if (!list) return;
+    const pw = String(val || '');
+    const checks = {
+      len: pw.length >= 8,
+      upper: /[A-Z]/.test(pw),
+      lower: /[a-z]/.test(pw),
+      num: /[0-9]/.test(pw),
+      sym: /[^A-Za-z0-9]/.test(pw)
+    };
+    list.querySelectorAll('.pw-rule').forEach(el => {
+      el.classList.toggle('is-met', Boolean(checks[el.dataset.rule]));
+    });
+  };
+
+  window.toggleStaffPwVisibility = function (inputId) {
+    const inp = document.getElementById(inputId);
+    if (!inp) return;
+    inp.type = inp.type === 'password' ? 'text' : 'password';
+  };
+
+  window.openStaffChangePasswordModal = function () {
+    document.getElementById('staffProfileDropdown')?.classList.remove('show');
+    document.getElementById('staffProfileBtn')?.setAttribute('aria-expanded', 'false');
+
+    const form = document.getElementById('staffChangePasswordForm');
+    if (form) form.reset();
+    updateStaffPassPolicy('');
+    ['staffCurrentPass', 'staffNewPass', 'staffConfirmPass'].forEach(id => {
+      const inp = document.getElementById(id);
+      if (inp) inp.type = 'password';
+    });
+    const modal = document.getElementById('staffChangePasswordModal');
+    if (modal) {
+      modal.classList.add('open');
+      document.getElementById('staffCurrentPass')?.focus();
+    }
+  };
+
+  window.closeStaffChangePasswordModal = function () {
+    document.getElementById('staffChangePasswordModal')?.classList.remove('open');
+  };
+
+  window.submitStaffChangePassword = async function () {
+    const curEl = document.getElementById('staffCurrentPass');
+    const newEl = document.getElementById('staffNewPass');
+    const confEl = document.getElementById('staffConfirmPass');
+    const btn = document.getElementById('btnSubmitStaffPass');
+    if (!curEl || !newEl || !confEl) return;
+
+    const current_password = curEl.value;
+    const new_password = newEl.value;
+    const confirm_password = confEl.value;
+
+    if (!current_password || !new_password || !confirm_password) {
+      showToast('Please fill in all password fields.', 2800, 'error');
+      return;
+    }
+    if (!isStrongStaffPassword(new_password)) {
+      showToast('Password must be 8+ chars with uppercase, lowercase, number, and symbol.', 3400, 'error');
+      return;
+    }
+    if (new_password !== confirm_password) {
+      showToast('New password and confirmation do not match.', 2800, 'error');
+      return;
+    }
+
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Updating...';
+    }
+    try {
+      const resp = await fetch('/sdn/api/auth.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'change_password',
+          current_password,
+          new_password,
+          confirm_password
+        })
+      });
+      const res = await resp.json().catch(() => ({}));
+      if (resp.ok && res.success) {
+        closeStaffChangePasswordModal();
+        showToast(res.message || 'Password updated successfully.');
+      } else {
+        showToast(res.message || 'Could not update password.', 3200, 'error');
+      }
+    } catch (e) {
+      showToast('Network error updating password.', 2800, 'error');
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = 'Update Password';
+      }
+    }
+  };
+
+  document.getElementById('staffChangePasswordModal')?.addEventListener('click', (e) => {
+    if (e.target && e.target.id === 'staffChangePasswordModal') closeStaffChangePasswordModal();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && document.getElementById('staffChangePasswordModal')?.classList.contains('open')) {
+      closeStaffChangePasswordModal();
+    }
+  });
 
   // ── 14b. Patient QR ID Scanner ──
   let staffQrInstance = null;

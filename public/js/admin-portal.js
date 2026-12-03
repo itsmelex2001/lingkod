@@ -443,9 +443,15 @@ function setOverviewChartRange(range) {
     const filterEl = document.getElementById('chart-filter');
     if (filterEl) filterEl.value = range;
     document.querySelectorAll('#adminOverviewExecPanel .adm-ov-pill[data-range]').forEach(btn => {
-        btn.classList.toggle('active', btn.dataset.range === range);
+        const isActive = btn.dataset.range === range;
+        btn.classList.toggle('active', isActive);
+        btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
     });
-    loadChartData();
+    if (adminChartsCache && adminChartsCache[range]) {
+        renderOverviewChart(adminChartsCache[range]);
+    } else {
+        loadChartData();
+    }
 }
 
 function jumpToPendingPMI() {
@@ -1029,10 +1035,17 @@ function renderAdminOverviewCalendar() {
 
 async function loadDashboard() {
     try {
-        const res = await fetch('/sdn/api/admin-stats.php').then(r => r.json());
+        const res = await fetch('/sdn/api/admin-stats.php?_=' + Date.now()).then(r => r.json());
         if (res.success) {
+            if (res.charts) {
+                adminChartsCache = res.charts;
+            }
             updateAdminNotifications(res);
             renderAdminExecOverview(res);
+            const activeRange = document.getElementById('chart-filter')?.value || 'year';
+            if (adminChartsCache && adminChartsCache[activeRange]) {
+                renderOverviewChart(adminChartsCache[activeRange]);
+            }
         }
     } catch (e) { console.error(e); }
 
@@ -1042,7 +1055,9 @@ async function loadDashboard() {
     if (calPanel && !calPanel.hidden) {
         renderAdminOverviewCalendar();
     }
-    loadChartData();
+    if (!adminChartsCache) {
+        loadChartData();
+    }
     loadDashboardTable();
 }
 
@@ -1104,117 +1119,182 @@ async function loadDashboardTable() {
 }
 
 let patientsChartInstance = null;
+let adminChartsCache = null;
 
 function resetChartFilter() {
-    const filterEl = document.getElementById('chart-filter');
-    if (filterEl) filterEl.value = 'year';
-    loadChartData();
+    setOverviewChartRange('year');
+}
+
+function updateChartSummaryBar(chartPayload) {
+    const s = chartPayload?.summary || {};
+    const set = (id, val) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = val;
+    };
+    set('admChartStatTotal', String(s.total ?? 0));
+    set('admChartStatGen', String(s.general ?? 0));
+    set('admChartStatNeuro', String(s.neurology ?? 0));
+    set('admChartStatPsych', String(s.psychiatry ?? 0));
+    set('admChartStatPeak', s.peak_value > 0 ? `${s.peak_label} (${s.peak_value})` : '—');
+    const subEl = document.getElementById('admChartRangeSub');
+    if (subEl && s.range_label) {
+        subEl.textContent = `${s.range_label} · Scheduled appointments by department`;
+    }
+}
+
+function renderOverviewChart(chartPayload) {
+    const canvasEl = document.getElementById('patientsChart');
+    if (!canvasEl || !chartPayload || !Array.isArray(chartPayload.labels)) return;
+
+    updateChartSummaryBar(chartPayload);
+
+    const ds = chartPayload.datasets || {};
+    const labels = chartPayload.labels;
+    const genData = ds.general || [];
+    const neuroData = ds.neurology || [];
+    const psychData = ds.psychiatry || [];
+
+    // Update existing chart instance in-place with animation disabled for instant 0ms switching
+    if (patientsChartInstance) {
+        patientsChartInstance.data.labels = labels;
+        patientsChartInstance.data.datasets[0].data = genData;
+        patientsChartInstance.data.datasets[1].data = neuroData;
+        patientsChartInstance.data.datasets[2].data = psychData;
+        patientsChartInstance.update('none');
+        return;
+    }
+
+    const ctx = canvasEl.getContext('2d');
+    patientsChartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels,
+            datasets: [
+                {
+                    label: 'General Medical',
+                    data: genData,
+                    borderColor: '#166534',
+                    backgroundColor: 'rgba(22, 101, 52, 0.08)',
+                    borderWidth: 2.25,
+                    pointBackgroundColor: '#166534',
+                    pointBorderColor: '#ffffff',
+                    pointBorderWidth: 1.5,
+                    pointRadius: 3,
+                    pointHoverRadius: 5.5,
+                    fill: true,
+                    tension: 0.25,
+                    cubicInterpolationMode: 'monotone'
+                },
+                {
+                    label: 'Neurology',
+                    data: neuroData,
+                    borderColor: '#0369a1',
+                    backgroundColor: 'rgba(3, 105, 161, 0.07)',
+                    borderWidth: 2.25,
+                    pointBackgroundColor: '#0369a1',
+                    pointBorderColor: '#ffffff',
+                    pointBorderWidth: 1.5,
+                    pointRadius: 3,
+                    pointHoverRadius: 5.5,
+                    fill: true,
+                    tension: 0.25,
+                    cubicInterpolationMode: 'monotone'
+                },
+                {
+                    label: 'Psychiatry',
+                    data: psychData,
+                    borderColor: '#6d28d9',
+                    backgroundColor: 'rgba(109, 40, 217, 0.07)',
+                    borderWidth: 2.25,
+                    pointBackgroundColor: '#6d28d9',
+                    pointBorderColor: '#ffffff',
+                    pointBorderWidth: 1.5,
+                    pointRadius: 3,
+                    pointHoverRadius: 5.5,
+                    fill: true,
+                    tension: 0.25,
+                    cubicInterpolationMode: 'monotone'
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: false,
+            interaction: {
+                mode: 'index',
+                intersect: false
+            },
+            plugins: {
+                legend: {
+                    display: false
+                },
+                tooltip: {
+                    backgroundColor: '#0f172a',
+                    titleColor: '#f8fafc',
+                    bodyColor: '#e2e8f0',
+                    borderColor: '#334155',
+                    borderWidth: 1,
+                    padding: 10,
+                    cornerRadius: 8,
+                    boxPadding: 5,
+                    usePointStyle: true,
+                    callbacks: {
+                        footer: (items) => {
+                            const sum = items.reduce((acc, it) => acc + (Number(it.parsed?.y) || 0), 0);
+                            return `Total: ${sum}`;
+                        }
+                    }
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    suggestedMax: 4,
+                    border: { display: false },
+                    ticks: {
+                        precision: 0,
+                        color: '#64748b',
+                        font: { family: "'Inter', sans-serif", size: 11 }
+                    },
+                    grid: { color: '#f1f5f9' }
+                },
+                x: {
+                    border: { display: false },
+                    ticks: {
+                        color: '#64748b',
+                        maxRotation: 0,
+                        autoSkip: true,
+                        maxTicksLimit: 12,
+                        font: { family: "'Inter', sans-serif", size: 11 }
+                    },
+                    grid: { display: false }
+                }
+            }
+        }
+    });
 }
 
 async function loadChartData() {
     try {
-        const canvasEl = document.getElementById('patientsChart');
-        if (!canvasEl) return;
         const filterEl = document.getElementById('chart-filter');
         const filterVal = filterEl ? filterEl.value : 'year';
-
-        const res = await fetch(`/sdn/api/admin-stats.php?chart=${filterVal}`).then(r => r.json());
-        if (res.success && res.chart_labels) {
-            const ctx = canvasEl.getContext('2d');
-
-            if (patientsChartInstance) {
-                patientsChartInstance.destroy();
-            }
-
-            const ds = res.chart_datasets || {};
-            const genData = ds.general || res.chart_data || [];
-            const neuroData = ds.neurology || [];
-            const psychData = ds.psychiatry || [];
-
-            patientsChartInstance = new Chart(ctx, {
-                type: 'line',
-                data: {
+        if (adminChartsCache && adminChartsCache[filterVal]) {
+            renderOverviewChart(adminChartsCache[filterVal]);
+            return;
+        }
+        const res = await fetch(`/sdn/api/admin-stats.php?chart=${filterVal}&_=${Date.now()}`).then(r => r.json());
+        if (res.success) {
+            if (res.charts) {
+                adminChartsCache = res.charts;
+                renderOverviewChart(res.charts[filterVal] || res.charts.year);
+            } else if (res.chart_labels) {
+                renderOverviewChart({
                     labels: res.chart_labels,
-                    datasets: [
-                        {
-                            label: 'General Medical',
-                            data: genData,
-                            borderColor: '#15803d',
-                            backgroundColor: 'rgba(21, 128, 61, 0.08)',
-                            borderWidth: 2.5,
-                            pointBackgroundColor: '#15803d',
-                            pointBorderColor: '#ffffff',
-                            pointBorderWidth: 2,
-                            pointRadius: 4,
-                            fill: true,
-                            tension: 0.35
-                        },
-                        {
-                            label: 'Neurology',
-                            data: neuroData,
-                            borderColor: '#0284c7',
-                            backgroundColor: 'rgba(2, 132, 199, 0.08)',
-                            borderWidth: 2.5,
-                            pointBackgroundColor: '#0284c7',
-                            pointBorderColor: '#ffffff',
-                            pointBorderWidth: 2,
-                            pointRadius: 4,
-                            fill: true,
-                            tension: 0.35
-                        },
-                        {
-                            label: 'Psychiatry',
-                            data: psychData,
-                            borderColor: '#7c3aed',
-                            backgroundColor: 'rgba(124, 58, 237, 0.08)',
-                            borderWidth: 2.5,
-                            pointBackgroundColor: '#7c3aed',
-                            pointBorderColor: '#ffffff',
-                            pointBorderWidth: 2,
-                            pointRadius: 4,
-                            fill: true,
-                            tension: 0.35
-                        }
-                    ]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    interaction: {
-                        mode: 'index',
-                        intersect: false
-                    },
-                    plugins: {
-                        legend: {
-                            display: true,
-                            position: 'top',
-                            align: 'end',
-                            labels: {
-                                usePointStyle: true,
-                                pointStyle: 'circle',
-                                padding: 18,
-                                font: {
-                                    family: "'Inter', sans-serif",
-                                    size: 12,
-                                    weight: '600'
-                                },
-                                color: '#334155'
-                            }
-                        }
-                    },
-                    scales: {
-                        y: {
-                            beginAtZero: true,
-                            ticks: { precision: 0, color: '#64748b' },
-                            grid: { color: '#f1f5f9' }
-                        },
-                        x: {
-                            ticks: { color: '#64748b' },
-                            grid: { display: false }
-                        }
-                    }
-                }
-            });
+                    total_series: res.chart_data || [],
+                    datasets: res.chart_datasets || {}
+                });
+            }
         }
     } catch (e) { console.error(e); }
 }
@@ -4606,6 +4686,26 @@ window.printCategoryReport = printCategoryReport;
         document.querySelectorAll('.row-menu-btn[aria-expanded="true"]').forEach(el => el.setAttribute('aria-expanded', 'false'));
     });
 
+    function isStrongPassword(pw) {
+        return pw.length >= 8 && /[A-Z]/.test(pw) && /[a-z]/.test(pw) && /[0-9]/.test(pw) && /[^A-Za-z0-9]/.test(pw);
+    }
+
+    window.updateAdminPassPolicy = function (val) {
+        const list = document.getElementById('adminPwPolicyList');
+        if (!list) return;
+        const pw = String(val || '');
+        const checks = {
+            len: pw.length >= 8,
+            upper: /[A-Z]/.test(pw),
+            lower: /[a-z]/.test(pw),
+            num: /[0-9]/.test(pw),
+            sym: /[^A-Za-z0-9]/.test(pw)
+        };
+        list.querySelectorAll('.pw-rule').forEach(el => {
+            el.classList.toggle('is-met', Boolean(checks[el.dataset.rule]));
+        });
+    };
+
     window.openAdminChangePasswordModal = function () {
         const profDd = document.getElementById('adminProfileDropdown');
         if (profDd) profDd.classList.remove('open');
@@ -4613,6 +4713,7 @@ window.printCategoryReport = printCategoryReport;
 
         const form = document.getElementById('adminChangePasswordForm');
         if (form) form.reset();
+        updateAdminPassPolicy('');
         ['adminCurrentPass', 'adminNewPass', 'adminConfirmPass'].forEach(id => {
             const input = document.getElementById(id);
             if (input) input.type = 'password';
@@ -4644,8 +4745,8 @@ window.printCategoryReport = printCategoryReport;
             showToast('Please fill in all password fields.', 'error');
             return;
         }
-        if (new_password.length < 8) {
-            showToast('New password must be at least 8 characters long.', 'error');
+        if (!isStrongPassword(new_password)) {
+            showToast('Password must be 8+ chars with uppercase, lowercase, number, and symbol.', 'error');
             return;
         }
         if (new_password !== confirm_password) {

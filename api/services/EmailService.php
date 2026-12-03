@@ -138,180 +138,30 @@ class EmailService
         $timeRowLabel = $isTeleconsult ? 'Teleconsultation Schedule' : 'Clinic Arrival Time';
         $instructionsHeading = $isTeleconsult ? 'Teleconsultation Instructions' : 'Arrival Instructions';
         $modeLabel = $isTeleconsult ? 'Teleconsultation (Online)' : 'Face-to-Face (On-Site)';
-        $calloutBg     = $isTeleconsult ? '#eff6ff' : '#f0fdf4';
-        $calloutBorder = $isTeleconsult ? '#bfdbfe' : '#bbf7d0';
-        $calloutTitle  = $isTeleconsult ? '#1e40af' : '#166534';
-        $calloutText   = $isTeleconsult ? '#1e3a8a' : '#14532d';
+        $plainInstructions = $isTeleconsult
+            ? "This visit will be conducted remotely via Teleconsultation. Sign in to your MMWGH Patient Portal using Reference ID {$referenceId} to view your meeting link or clinic call instructions, and keep your registered mobile number reachable during your scheduled block."
+            : "Upon arrival at Mariveles Mental Wellness and General Hospital, proceed to the Outpatient Triage Desk and present Reference ID {$referenceId} along with a valid ID.";
 
-        $safeName = htmlspecialchars($patientName, ENT_QUOTES, 'UTF-8');
-        $safeDate = htmlspecialchars($date, ENT_QUOTES, 'UTF-8');
-        $safeTime = htmlspecialchars($time, ENT_QUOTES, 'UTF-8');
-        $safeRef  = htmlspecialchars($referenceId, ENT_QUOTES, 'UTF-8');
-        $instructionsBody = $isTeleconsult
-            ? "This visit will be conducted remotely via <strong>Teleconsultation</strong>. Please sign in to your <strong>MMWGH Patient Portal</strong> using Reference ID <strong>{$safeRef}</strong> to view your meeting link or clinic call instructions, and keep your registered mobile number reachable during your scheduled block."
-            : "Upon arrival at Mariveles Mental Wellness and General Hospital, please proceed directly to the <strong>Outpatient Triage Desk</strong>. Present your <strong>Reference ID: {$safeRef}</strong> and a valid ID to obtain your queue priority number.";
-
-        $assetsDir      = realpath(__DIR__ . '/../../public/assets') ?: (__DIR__ . '/../../public/assets');
-        $mmwghLogoPath  = $assetsDir . DIRECTORY_SEPARATOR . 'mmwgh_logo.png';
-        $lingkodLogoPath = $assetsDir . DIRECTORY_SEPARATOR . 'v3_lingkod_logo_email.png';
-        if (!file_exists($lingkodLogoPath)) {
-            $lingkodLogoPath = $assetsDir . DIRECTORY_SEPARATOR . 'v3_lingkod_logo_green.png';
-        }
-        $hasMmwghLogo   = file_exists($mmwghLogoPath);
-        $hasLingkodLogo = file_exists($lingkodLogoPath);
-
-        $mmwghLogoHtml = $hasMmwghLogo
-            ? '<td width="52" style="vertical-align:middle; padding-right:12px;"><img src="cid:mmwgh_logo" alt="MMWGH Official Seal" width="44" height="44" style="display:block; border:0; width:44px; height:44px; border-radius:50%;" /></td>'
-            : '';
-        $lingkodLogoHtml = $hasLingkodLogo
-            ? '<td align="right" style="vertical-align:middle; padding-left:12px;"><img src="cid:lingkod_logo" alt="LINGKOD" height="30" style="display:block; border:0; height:30px; width:auto;" /></td>'
-            : '<td align="right" style="vertical-align:middle; font-size:12px; font-weight:800; color:#15803d; letter-spacing:0.6px;">LINGKOD</td>';
-
-        $html = <<<HTML
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>{$config['subject']}</title>
-</head>
-<body style="margin:0; padding:0; background-color:#f1f5f9; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color:#0f172a; -webkit-font-smoothing:antialiased;">
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#f1f5f9; padding:28px 12px;">
-    <tr>
-      <td align="center">
-        <table role="presentation" width="100%" style="max-width:600px; background-color:#ffffff; border-radius:12px; overflow:hidden; border:1px solid #e2e8f0; border-top:4px solid #15803d;" cellspacing="0" cellpadding="0">
-
-          <!-- Clean White Branded Letterhead (100% visible logos in Gmail/Outlook) -->
-          <tr>
-            <td style="background-color:#ffffff; padding:20px 28px; border-bottom:1px solid #e2e8f0;">
-              <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
-                <tr>
-                  {$mmwghLogoHtml}
-                  <td style="vertical-align:middle;">
-                    <div style="font-size:14px; font-weight:800; color:#0f172a; line-height:1.25;">
-                      Mariveles Mental Wellness and General Hospital
-                    </div>
-                    <div style="font-size:11.5px; font-weight:600; color:#15803d; margin-top:2px; letter-spacing:0.2px;">
-                      LINGKOD Outpatient Portal &middot; Mariveles, Bataan
-                    </div>
-                  </td>
-                  {$lingkodLogoHtml}
-                </tr>
-              </table>
-            </td>
-          </tr>
-
-          <!-- Main Content -->
-          <tr>
-            <td style="padding:28px 28px 24px 28px;">
-              <span style="display:inline-block; background-color:{$config['badge_bg']}; color:{$config['badge_fg']}; font-size:11px; font-weight:800; letter-spacing:0.7px; padding:5px 11px; border-radius:999px; text-transform:uppercase; margin-bottom:14px;">
-                {$config['badge']}
-              </span>
-
-              <h1 style="margin:0 0 10px 0; font-size:21px; font-weight:800; color:#0f172a; line-height:1.3; letter-spacing:-0.2px;">
-                {$config['headline']}
-              </h1>
-
-              <p style="margin:0 0 22px 0; font-size:14.5px; color:#334155; line-height:1.6;">
-                Hello <strong style="color:#0f172a;">{$safeName}</strong>,<br>{$config['intro']}
-              </p>
-
-              <!-- Logistical Details Card -->
-              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; margin-bottom:22px;">
-                <tr>
-                  <td style="padding:13px 16px; border-bottom:1px solid #e2e8f0; width:44%; font-size:11px; font-weight:700; color:#64748b; text-transform:uppercase; letter-spacing:0.5px;">
-                    Reference ID
-                  </td>
-                  <td style="padding:13px 16px; border-bottom:1px solid #e2e8f0; font-size:14.5px; font-weight:800; color:#15803d; font-family:Consolas, Monaco, 'Courier New', monospace;">
-                    {$safeRef}
-                  </td>
-                </tr>
-                <tr>
-                  <td style="padding:13px 16px; border-bottom:1px solid #e2e8f0; font-size:11px; font-weight:700; color:#64748b; text-transform:uppercase; letter-spacing:0.5px;">
-                    Scheduled Date
-                  </td>
-                  <td style="padding:13px 16px; border-bottom:1px solid #e2e8f0; font-size:14.5px; font-weight:700; color:#0f172a;">
-                    {$safeDate}
-                  </td>
-                </tr>
-                <tr>
-                  <td style="padding:13px 16px; border-bottom:1px solid #e2e8f0; font-size:11px; font-weight:700; color:#64748b; text-transform:uppercase; letter-spacing:0.5px;">
-                    {$timeRowLabel}
-                  </td>
-                  <td style="padding:13px 16px; border-bottom:1px solid #e2e8f0; font-size:14.5px; font-weight:700; color:#0f172a;">
-                    {$safeTime}
-                  </td>
-                </tr>
-                <tr>
-                  <td style="padding:13px 16px; font-size:11px; font-weight:700; color:#64748b; text-transform:uppercase; letter-spacing:0.5px;">
-                    Consultation Mode
-                  </td>
-                  <td style="padding:13px 16px; font-size:14px; font-weight:600; color:#0f172a;">
-                    {$modeLabel}
-                  </td>
-                </tr>
-              </table>
-
-              <!-- Consultation / Arrival Instructions -->
-              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:{$calloutBg}; border:1px solid {$calloutBorder}; border-radius:10px; margin-bottom:20px;">
-                <tr>
-                  <td style="padding:14px 16px;">
-                    <div style="font-size:11.5px; font-weight:800; color:{$calloutTitle}; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:5px;">
-                      {$instructionsHeading}
-                    </div>
-                    <p style="margin:0; font-size:13.5px; color:{$calloutText}; line-height:1.55;">
-                      {$instructionsBody}
-                    </p>
-                  </td>
-                </tr>
-              </table>
-
-              <!-- Confidentiality Notice -->
-              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#f8fafc; border:1px solid #e2e8f0; border-radius:8px;">
-                <tr>
-                  <td style="padding:12px 14px;">
-                    <p style="margin:0; font-size:11.5px; color:#64748b; line-height:1.55;">
-                      <strong style="color:#475569;">Data Privacy Notice (R.A. 10173):</strong> Clinical details, department assignments, attending physicians, and consultation notes are kept strictly confidential and are viewable only inside your authenticated Patient Portal. This is an automated message; please do not reply.
-                    </p>
-                  </td>
-                </tr>
-              </table>
-            </td>
-          </tr>
-
-          <!-- Footer -->
-          <tr>
-            <td style="background-color:#f8fafc; border-top:1px solid #e2e8f0; padding:16px 28px; text-align:center; font-size:11.5px; color:#64748b; line-height:1.6;">
-              <strong style="color:#334155;">Mariveles Mental Wellness and General Hospital</strong><br>
-              P. Monroe St., Brgy. Poblacion, Mariveles, Bataan &middot; OPU-Medical: (047) 935-4645
-            </td>
-          </tr>
-
-        </table>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>
-HTML;
-
-        $altInstructions = $isTeleconsult
-            ? "Sign in to your MMWGH Patient Portal using Reference ID {$referenceId} to access your teleconsultation link or clinic call instructions."
-            : "Please proceed to the Outpatient Triage Desk upon arrival with Reference ID {$referenceId} and a valid ID.";
+        $plainIntro = trim(strip_tags((string)($config['intro'] ?? '')));
+        $plainBody = "MMWGH LINGKOD Outpatient Portal\n"
+            . "{$config['headline']}\n\n"
+            . "Hello {$patientName},\n\n"
+            . ($plainIntro !== '' ? "{$plainIntro}\n\n" : '')
+            . "Reference ID: {$referenceId}\n"
+            . "Scheduled Date: {$date}\n"
+            . "{$timeRowLabel}: {$time}\n"
+            . "Consultation Mode: {$modeLabel}\n\n"
+            . "{$plainInstructions}\n\n"
+            . "Data Privacy Notice (R.A. 10173): Clinical details, department assignments, attending physicians, and consultation notes are kept strictly confidential and are viewable only inside your authenticated Patient Portal. This is an automated message; please do not reply.\n\n"
+            . "Mariveles Mental Wellness and General Hospital\n"
+            . "P. Monroe St., Brgy. Poblacion, Mariveles, Bataan | OPU-Medical: (047) 935-4645";
 
         try {
             $mail = self::getMailer();
-            if ($hasMmwghLogo) {
-                $mail->addEmbeddedImage($mmwghLogoPath, 'mmwgh_logo', 'mmwgh_logo.png');
-            }
-            if ($hasLingkodLogo) {
-                $mail->addEmbeddedImage($lingkodLogoPath, 'lingkod_logo', basename($lingkodLogoPath));
-            }
             $mail->addAddress($toEmail, $patientName);
             $mail->Subject = $config['subject'];
-            $mail->isHTML(true);
-            $mail->Body    = $html;
-            $mail->AltBody = "MMWGH LINGKOD - {$config['headline']}\nPatient: {$patientName}\nReference ID: {$referenceId}\nDate: {$date}\n{$timeRowLabel}: {$time}\nMode: {$modeLabel}\n{$altInstructions}";
+            $mail->isHTML(false);
+            $mail->Body = $plainBody;
 
             $mail->send();
             return true;

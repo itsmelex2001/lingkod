@@ -248,6 +248,7 @@
 
             const map = L.map('map-container', {
                 crs: L.CRS.Simple,
+                attributionControl: false,
                 zoomControl: true,
                 scrollWheelZoom: true,
                 maxBounds: paddedMaxBounds,
