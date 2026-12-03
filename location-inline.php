@@ -524,6 +524,24 @@
     align-self: center;
   }
 
+  /* Glassmorphism Walking Route HUD (all viewports) */
+  #map-nav-hud {
+    background: rgba(255, 255, 255, 0.62) !important;
+    backdrop-filter: blur(14px) saturate(140%) !important;
+    -webkit-backdrop-filter: blur(14px) saturate(140%) !important;
+    border: 1px solid rgba(255, 255, 255, 0.7) !important;
+    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.12) !important;
+  }
+
+  #map-nav-hud .nav-hud-footer {
+    border-top-color: rgba(15, 23, 42, 0.08) !important;
+  }
+
+  #map-nav-hud #select-route-start {
+    background: rgba(255, 255, 255, 0.65) !important;
+    border-color: rgba(15, 23, 42, 0.14) !important;
+  }
+
   /* Compact Glassmorphism Walking Route HUD on Mobile */
   @media (max-width: 768px) {
     #map-nav-hud,

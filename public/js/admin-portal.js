@@ -4606,3 +4606,91 @@ window.printCategoryReport = printCategoryReport;
         document.querySelectorAll('.row-menu-btn[aria-expanded="true"]').forEach(el => el.setAttribute('aria-expanded', 'false'));
     });
 
+    window.openAdminChangePasswordModal = function () {
+        const profDd = document.getElementById('adminProfileDropdown');
+        if (profDd) profDd.classList.remove('open');
+        document.getElementById('adminProfileBtn')?.setAttribute('aria-expanded', 'false');
+
+        const form = document.getElementById('adminChangePasswordForm');
+        if (form) form.reset();
+        ['adminCurrentPass', 'adminNewPass', 'adminConfirmPass'].forEach(id => {
+            const input = document.getElementById(id);
+            if (input) input.type = 'password';
+        });
+        const modal = document.getElementById('adminChangePasswordModal');
+        if (modal) {
+            modal.classList.add('show');
+            document.getElementById('adminCurrentPass')?.focus();
+        }
+    };
+
+    window.closeAdminChangePasswordModal = function () {
+        const modal = document.getElementById('adminChangePasswordModal');
+        if (modal) modal.classList.remove('show');
+    };
+
+    window.submitAdminChangePassword = async function () {
+        const curEl = document.getElementById('adminCurrentPass');
+        const newEl = document.getElementById('adminNewPass');
+        const confEl = document.getElementById('adminConfirmPass');
+        const btn = document.getElementById('btnSubmitAdminPass');
+        if (!curEl || !newEl || !confEl) return;
+
+        const current_password = curEl.value;
+        const new_password = newEl.value;
+        const confirm_password = confEl.value;
+
+        if (!current_password || !new_password || !confirm_password) {
+            showToast('Please fill in all password fields.', 'error');
+            return;
+        }
+        if (new_password.length < 8) {
+            showToast('New password must be at least 8 characters long.', 'error');
+            return;
+        }
+        if (new_password !== confirm_password) {
+            showToast('New password and confirmation do not match.', 'error');
+            return;
+        }
+
+        if (btn) {
+            btn.disabled = true;
+            btn.textContent = 'Updating...';
+        }
+        try {
+            const resp = await fetch('/sdn/api/auth.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    action: 'change_password',
+                    current_password,
+                    new_password,
+                    confirm_password
+                })
+            });
+            const data = await resp.json().catch(() => ({}));
+            if (resp.ok && data.success) {
+                closeAdminChangePasswordModal();
+                showToast(data.message || 'Password updated successfully.', 'success', 'Password Updated');
+            } else {
+                showToast(data.message || 'Could not update password.', 'error');
+            }
+        } catch (err) {
+            showToast('Network error updating password.', 'error');
+        } finally {
+            if (btn) {
+                btn.disabled = false;
+                btn.textContent = 'Update Password';
+            }
+        }
+    };
+
+    document.getElementById('adminChangePasswordModal')?.addEventListener('click', (e) => {
+        if (e.target && e.target.id === 'adminChangePasswordModal') closeAdminChangePasswordModal();
+    });
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && document.getElementById('adminChangePasswordModal')?.classList.contains('show')) {
+            closeAdminChangePasswordModal();
+        }
+    });
+

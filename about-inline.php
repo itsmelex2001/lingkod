@@ -20,49 +20,47 @@ if (empty($aboutGalleryImages)) {
     ];
 }
 
-// Ensure at least 5 tiles per half-track so marquee stays wider than viewport
+// Ensure enough tiles to fill the 3D curved panoramic arc seamlessly
 $aboutHalfTrack = [];
 $aboutCount = count($aboutGalleryImages);
-$repeatFactor = max(1, (int)ceil(5 / max(1, $aboutCount)));
+$minTiles = 8;
+$repeatFactor = max(1, (int)ceil($minTiles / max(1, $aboutCount)));
 for ($r = 0; $r < $repeatFactor; $r++) {
     foreach ($aboutGalleryImages as $idx => $imgItem) {
         $aboutHalfTrack[] = ['idx' => $idx, 'url' => $imgItem['url'], 'caption' => $imgItem['caption'] ?? ''];
     }
 }
-$aboutScrollSeconds = max(24, count($aboutHalfTrack) * 7);
 ?>
 <!-- Inline About Section -->
 <div id="about-new" style="display: block; width: 100%; scroll-margin-top: 86px;">
-<section class="about-section-inline">
+<section class="about-section-inline" id="aboutSectionBg">
   <div class="container-inline-about">
     <h2 class="about-heading-inline" data-aos="fade-up">
       <img src="/sdn/public/assets/about_us_brush.png?v=<?= time() ?>" alt="About Us" class="about-brush-inline max-md:h-[38px] max-md:max-w-[168px] max-md:object-contain" />
     </h2>
   </div>
   
-  <!-- Infinite Carousel Container (Full Width) -->
-  <div class="carousel-wrapper-inline" data-aos="fade-up" data-aos-delay="100">
-    <div class="fade-left-inline"></div>
-    <div class="fade-right-inline"></div>
+  <!-- 3D Concave Curved Panoramic Carousel (Full Width) -->
+  <div class="carousel-wrapper-inline" id="aboutCarouselStage" data-aos="fade-up" data-aos-delay="100">
+    <div class="fade-left-inline" aria-hidden="true"></div>
+    <div class="fade-right-inline" aria-hidden="true"></div>
       
-      <div class="carousel-track-inline" id="aboutCarouselTrack" style="--about-duration: <?= (int)$aboutScrollSeconds ?>s;">
-        <?php for ($loop = 0; $loop < 2; $loop++): ?>
-          <?php foreach ($aboutHalfTrack as $tile):
-            $tileUrl = htmlspecialchars((string)$tile['url'], ENT_QUOTES, 'UTF-8');
-            $tileCap = htmlspecialchars((string)$tile['caption'], ENT_QUOTES, 'UTF-8');
-            $tileAlt = $tileCap !== '' ? $tileCap : 'About Us';
-          ?>
-          <div class="carousel-item-inline" role="button" tabindex="0" data-about-index="<?= (int)$tile['idx'] ?>" aria-label="View image: <?= $tileAlt ?>">
-            <img src="<?= $tileUrl ?>" alt="<?= $tileAlt ?>" loading="lazy" />
-            <div class="image-overlay-inline"></div>
-            <span class="about-zoom-hint" aria-hidden="true">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg>
-            </span>
-          </div>
-          <?php endforeach; ?>
-        <?php endfor; ?>
+    <div class="carousel-track-inline" id="aboutCarouselTrack">
+      <?php foreach ($aboutHalfTrack as $tile):
+        $tileUrl = htmlspecialchars((string)$tile['url'], ENT_QUOTES, 'UTF-8');
+        $tileCap = htmlspecialchars((string)$tile['caption'], ENT_QUOTES, 'UTF-8');
+        $tileAlt = $tileCap !== '' ? $tileCap : 'About Us';
+      ?>
+      <div class="carousel-item-inline" role="button" tabindex="0" data-about-index="<?= (int)$tile['idx'] ?>" aria-label="View image: <?= $tileAlt ?>">
+        <img src="<?= $tileUrl ?>" alt="<?= $tileAlt ?>" loading="lazy" draggable="false" />
+        <div class="image-overlay-inline"></div>
+        <span class="about-zoom-hint" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg>
+        </span>
       </div>
+      <?php endforeach; ?>
     </div>
+  </div>
 
   <!-- Lightbox Viewer for About Us Images -->
   <div id="aboutLightbox" class="about-lightbox" role="dialog" aria-modal="true" aria-label="About Us image viewer" hidden>
@@ -126,8 +124,15 @@ $aboutScrollSeconds = max(24, count($aboutHalfTrack) * 7);
 <style>
   .about-section-inline {
     min-height: calc(100vh - 76px);
-    padding: 2.5rem 2rem 3rem;
-    background: radial-gradient(ellipse at 50% 45%, #155608 0%, #0d4204 55%, #093502 100%);
+    padding: 2.5rem 0 3rem;
+    background-color: #000000;
+    background-image:
+      radial-gradient(150% 62% at 59.32% 38%, rgba(56, 122, 56, 0.92) 0%, rgba(56, 122, 56, 0.7764800000000001) 17.5%, rgba(56, 122, 56, 0.46) 35%, rgba(56, 122, 56, 0.14352) 52.5%, rgba(56, 122, 56, 0) 70%),
+      radial-gradient(150% 62% at 57.21% 94%, rgba(0, 0, 0, 0.92) 0%, rgba(0, 0, 0, 0.7764800000000001) 17.5%, rgba(0, 0, 0, 0.46) 35%, rgba(0, 0, 0, 0.14352) 52.5%, rgba(0, 0, 0, 0) 70%),
+      radial-gradient(150% 62% at 48.62% 16%, rgba(161, 205, 142, 0.92) 0%, rgba(161, 205, 142, 0.7764800000000001) 17.5%, rgba(161, 205, 142, 0.46) 35%, rgba(161, 205, 142, 0.14352) 52.5%, rgba(161, 205, 142, 0) 70%),
+      radial-gradient(150% 62% at 59.6% 94%, rgba(0, 0, 0, 0.92) 0%, rgba(0, 0, 0, 0.7764800000000001) 17.5%, rgba(0, 0, 0, 0.46) 35%, rgba(0, 0, 0, 0.14352) 52.5%, rgba(0, 0, 0, 0) 70%),
+      radial-gradient(150% 62% at 41.74% 86%, rgba(82, 78, 85, 0.92) 0%, rgba(82, 78, 85, 0.7764800000000001) 17.5%, rgba(82, 78, 85, 0.46) 35%, rgba(82, 78, 85, 0.14352) 52.5%, rgba(82, 78, 85, 0) 70%),
+      radial-gradient(150% 62% at 41.96% 63%, rgba(70, 86, 69, 0.92) 0%, rgba(70, 86, 69, 0.7764800000000001) 17.5%, rgba(70, 86, 69, 0.46) 35%, rgba(70, 86, 69, 0.14352) 52.5%, rgba(70, 86, 69, 0) 70%);
     color: white;
     overflow: hidden;
     width: 100%;
@@ -141,10 +146,12 @@ $aboutScrollSeconds = max(24, count($aboutHalfTrack) * 7);
     max-width: 1400px; 
     margin: 0 auto; 
     padding: 0 2rem;
+    width: 100%;
+    box-sizing: border-box;
   }
   
   .about-heading-inline { 
-    margin: 0 0 1.75rem 0 !important; 
+    margin: 0 0 1.25rem 0 !important; 
     text-align: center;
     display: flex;
     justify-content: center;
@@ -163,104 +170,62 @@ $aboutScrollSeconds = max(24, count($aboutHalfTrack) * 7);
   .carousel-wrapper-inline {
     position: relative;
     width: 100%;
-    max-width: 1240px;
-    margin: 0 auto 1.75rem;
+    height: clamp(240px, 26vw, 330px);
+    margin: 0 auto 1.5rem;
     overflow: hidden;
-    padding: 1.25rem 0;
+    perspective: clamp(680px, 72vw, 980px);
+    perspective-origin: 50% 50%;
     -webkit-mask-image: linear-gradient(
       to right,
       transparent 0%,
-      rgba(0, 0, 0, 0.06) 5%,
-      rgba(0, 0, 0, 0.25) 12%,
-      rgba(0, 0, 0, 0.6) 20%,
-      rgba(0, 0, 0, 0.9) 27%,
-      #000000 33%,
-      #000000 67%,
-      rgba(0, 0, 0, 0.9) 73%,
-      rgba(0, 0, 0, 0.6) 80%,
-      rgba(0, 0, 0, 0.25) 88%,
-      rgba(0, 0, 0, 0.06) 95%,
+      rgba(0, 0, 0, 0.35) 4%,
+      #000000 12%,
+      #000000 88%,
+      rgba(0, 0, 0, 0.35) 96%,
       transparent 100%
     );
     mask-image: linear-gradient(
       to right,
       transparent 0%,
-      rgba(0, 0, 0, 0.06) 5%,
-      rgba(0, 0, 0, 0.25) 12%,
-      rgba(0, 0, 0, 0.6) 20%,
-      rgba(0, 0, 0, 0.9) 27%,
-      #000000 33%,
-      #000000 67%,
-      rgba(0, 0, 0, 0.9) 73%,
-      rgba(0, 0, 0, 0.6) 80%,
-      rgba(0, 0, 0, 0.25) 88%,
-      rgba(0, 0, 0, 0.06) 95%,
+      rgba(0, 0, 0, 0.35) 4%,
+      #000000 12%,
+      #000000 88%,
+      rgba(0, 0, 0, 0.35) 96%,
       transparent 100%
     );
   }
   
   .fade-left-inline, .fade-right-inline {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    width: 30%;
-    z-index: 2;
-    pointer-events: none;
-  }
-  .fade-left-inline {
-    left: 0;
-    background: radial-gradient(
-      ellipse 100% 70% at 0% 50%,
-      rgba(4, 26, 1, 0.68) 0%,
-      rgba(6, 36, 2, 0.35) 50%,
-      rgba(9, 48, 3, 0) 100%
-    );
-  }
-  .fade-right-inline {
-    right: 0;
-    background: radial-gradient(
-      ellipse 100% 70% at 100% 50%,
-      rgba(4, 26, 1, 0.68) 0%,
-      rgba(6, 36, 2, 0.35) 50%,
-      rgba(9, 48, 3, 0) 100%
-    );
+    display: none;
   }
   
   .carousel-track-inline {
-    display: flex;
-    gap: 1.5rem;
-    width: max-content;
-    animation: scroll-left-inline var(--about-duration, 35s) linear infinite;
-    will-change: transform;
-  }
-
-  .carousel-track-inline.is-paused,
-  .carousel-track-inline:has(.carousel-item-inline:hover) {
-    animation-play-state: paused;
-  }
-  
-  @keyframes scroll-left-inline {
-    0% { transform: translateX(0); }
-    100% { transform: translateX(calc(-50% - 0.75rem)); }
+    position: relative;
+    width: 100%;
+    height: 100%;
+    transform-style: preserve-3d;
   }
   
   .carousel-item-inline {
-    flex: 0 0 auto;
-    width: clamp(210px, 28vh, 260px);
-    height: clamp(210px, 28vh, 260px);
-    border-radius: 14px;
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: clamp(270px, 28vw, 390px);
+    height: clamp(164px, 17vw, 236px);
+    border-radius: 16px;
     overflow: hidden;
-    box-shadow: 0 10px 25px rgba(0,0,0,0.35);
-    background-color: #f0fdf4;
-    position: relative;
+    box-shadow: 0 16px 36px rgba(0, 0, 0, 0.38);
+    background-color: #092c04;
     cursor: pointer;
-    transition: transform 0.25s ease, box-shadow 0.25s ease;
+    transform-style: preserve-3d;
+    backface-visibility: hidden;
+    will-change: transform, opacity;
+    transition: box-shadow 0.25s ease;
   }
 
   .carousel-item-inline:hover,
   .carousel-item-inline:focus-visible {
-    transform: scale(1.03);
-    box-shadow: 0 14px 32px rgba(0,0,0,0.55);
+    box-shadow: 0 22px 44px rgba(0, 0, 0, 0.55);
     outline: 2px solid rgba(187, 247, 208, 0.85);
     outline-offset: 2px;
   }
@@ -518,10 +483,11 @@ $aboutScrollSeconds = max(24, count($aboutHalfTrack) * 7);
   }
 
   @media (max-width: 768px) {
-    .about-heading-inline { margin-bottom: 0.35rem !important; }
+    .about-heading-inline { margin-bottom: 0.5rem !important; }
     .about-brush-inline { height: 38px; max-width: 168px; }
-    .carousel-item-inline { width: 104px; height: 104px; }
-    .about-description-inline p { font-size: 0.8125rem; line-height: 1.45; padding: 0; }
+    .carousel-wrapper-inline { height: 180px; perspective: 540px; margin-bottom: 1rem; }
+    .carousel-item-inline { width: 215px; height: 132px; border-radius: 12px; }
+    .about-description-inline p { font-size: 0.8125rem; line-height: 1.5; padding: 0; }
     
     .vision-mission-section {
       display: grid;
@@ -558,6 +524,8 @@ $aboutScrollSeconds = max(24, count($aboutHalfTrack) * 7);
       'caption' => (string)($i['caption'] ?? ''),
   ], $aboutGalleryImages)), JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) ?>;
 
+  const sectionBg = document.getElementById('aboutSectionBg');
+  const stage = document.getElementById('aboutCarouselStage');
   const track = document.getElementById('aboutCarouselTrack');
   const lightbox = document.getElementById('aboutLightbox');
   const lbImg = document.getElementById('aboutLbImg');
@@ -566,15 +534,121 @@ $aboutScrollSeconds = max(24, count($aboutHalfTrack) * 7);
   const lbClose = document.getElementById('aboutLbClose');
   const lbPrev = document.getElementById('aboutLbPrev');
   const lbNext = document.getElementById('aboutLbNext');
-  if (!track || !lightbox || !images.length) return;
+  if (!stage || !track || !lightbox || !images.length) return;
 
+  const items = Array.from(track.querySelectorAll('.carousel-item-inline'));
   let activeIdx = 0;
   let isHoveringItem = false;
   let isLightboxOpen = false;
+  let isInView = true;
+  let scrollOffset = 0;
+  let lastTs = 0;
+  let gradElapsed = 0;
+  const prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // Layered Tide "green to gray" animated wave layers (exact 0 modulation at ph = 0, unquantised floats)
+  const tideWaves = [
+    { rgb: '56, 122, 56',   x0: 59.32, y0: 38, p: 0.7,  fx: 0.85, fy: 0.65 },
+    { rgb: '0, 0, 0',       x0: 57.21, y0: 94, p: 1.9,  fx: 0.72, fy: 0.58 },
+    { rgb: '161, 205, 142', x0: 48.62, y0: 16, p: 3.1,  fx: 0.95, fy: 0.70 },
+    { rgb: '0, 0, 0',       x0: 59.6,  y0: 94, p: 4.3,  fx: 0.68, fy: 0.52 },
+    { rgb: '82, 78, 85',    x0: 41.74, y0: 86, p: 5.2,  fx: 0.80, fy: 0.60 },
+    { rgb: '70, 86, 69',    x0: 41.96, y0: 63, p: 2.5,  fx: 0.90, fy: 0.66 },
+  ];
+
+  const updateLayeredTideBg = (t) => {
+    if (!sectionBg) return;
+    const ph = t * 0.88;
+    const amt = 0.50;
+    const dir = 1;
+    const spin = ph * dir;
+    const layers = tideWaves.map((w) => {
+      const dx = (Math.sin(spin * w.fx + w.p) - Math.sin(w.p)) * (10 * amt * 1.6);
+      const dy = (Math.sin(spin * w.fy + w.p * 1.3) - Math.sin(w.p * 1.3)) * (10 * amt * 0.5);
+      const swellX = (Math.cos(spin * 0.6 + w.p) - Math.cos(w.p)) * (6 * amt);
+      const swellY = (Math.cos(spin * 0.5 + w.p) - Math.cos(w.p)) * (4 * amt);
+      const rx = 150 + swellX;
+      const ry = 62 + swellY;
+      const cx = w.x0 + dx;
+      const cy = w.y0 + dy;
+      return `radial-gradient(${rx}% ${ry}% at ${cx}% ${cy}%, rgba(${w.rgb}, 0.92) 0%, rgba(${w.rgb}, 0.7764800000000001) 17.5%, rgba(${w.rgb}, 0.46) 35%, rgba(${w.rgb}, 0.14352) 52.5%, rgba(${w.rgb}, 0) 70%)`;
+    });
+    sectionBg.style.backgroundImage = layers.join(', ');
+  };
 
   const syncPaused = () => {
     track.classList.toggle('is-paused', isHoveringItem || isLightboxOpen);
   };
+
+  // Position every card along a concave 3D cylindrical arc:
+  // Outer left/right cards angle inward and curve closer in Z; center cards flatten out.
+  const layoutCurvedArc = () => {
+    const stageW = stage.clientWidth || window.innerWidth;
+    const sample = items[0];
+    if (!sample) return;
+    const cardW = sample.offsetWidth || 320;
+    const gap = Math.max(14, Math.min(26, cardW * 0.065));
+    const step = cardW + gap;
+    const total = items.length * step;
+    const halfTotal = total / 2;
+    const radius = Math.max(stageW * 0.82, cardW * 2.8);
+    const maxVisibleAngle = 1.18; // radians (~67deg)
+
+    items.forEach((el, i) => {
+      let rawX = (i * step - scrollOffset) % total;
+      if (rawX < -halfTotal) rawX += total;
+      if (rawX > halfTotal) rawX -= total;
+
+      const theta = rawX / radius;
+      if (Math.abs(theta) > maxVisibleAngle) {
+        el.style.opacity = '0';
+        el.style.pointerEvents = 'none';
+        return;
+      }
+
+      const arcX = Math.sin(theta) * radius;
+      // Positive Z as |theta| grows creates the concave inner-cylinder curvature
+      const arcZ = (1 - Math.cos(theta)) * radius * 0.82;
+      const rotYDeg = -(theta * 180) / Math.PI;
+      const fadeStart = 0.85;
+      const absT = Math.abs(theta);
+      const opacity = absT > fadeStart
+        ? Math.max(0, 1 - (absT - fadeStart) / (maxVisibleAngle - fadeStart))
+        : 1;
+
+      el.style.transform = `translate3d(calc(-50% + ${arcX.toFixed(1)}px), -50%, ${arcZ.toFixed(1)}px) rotateY(${rotYDeg.toFixed(2)}deg)`;
+      el.style.opacity = opacity.toFixed(3);
+      el.style.pointerEvents = opacity > 0.15 ? 'auto' : 'none';
+      el.style.zIndex = String(Math.round(100 - absT * 40));
+    });
+  };
+
+  const tick = (ts) => {
+    if (!lastTs) lastTs = ts;
+    const dt = Math.min(0.05, (ts - lastTs) / 1000);
+    lastTs = ts;
+
+    if (!prefersReduced && isInView) {
+      gradElapsed += dt;
+      updateLayeredTideBg(gradElapsed);
+      if (!isHoveringItem && !isLightboxOpen) {
+        const speedPxPerSec = window.innerWidth <= 768 ? 38 : 52;
+        scrollOffset += speedPxPerSec * dt;
+      }
+    }
+    layoutCurvedArc();
+    requestAnimationFrame(tick);
+  };
+
+  if ('IntersectionObserver' in window) {
+    const io = new IntersectionObserver((entries) => {
+      isInView = Boolean(entries[0]?.isIntersecting);
+    }, { threshold: 0.05 });
+    io.observe(stage);
+  }
+  window.addEventListener('resize', layoutCurvedArc);
+  layoutCurvedArc();
+  requestAnimationFrame(tick);
 
   const renderLightbox = () => {
     const item = images[activeIdx];

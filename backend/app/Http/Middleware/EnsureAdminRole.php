@@ -14,7 +14,7 @@ class EnsureAdminRole
 
         if ($user) {
             $role = strtolower(trim((string) ($user->role ?? '')));
-            if (! in_array($role, ['admin', 'superadmin'], true)) {
+            if ($role !== 'admin') {
                 return response()->json(['message' => 'Forbidden. System Administrator access required.'], 403);
             }
             return $next($request);
@@ -25,7 +25,7 @@ class EnsureAdminRole
             @session_start();
         }
         $sessionRole = strtolower((string) ($_SESSION['role'] ?? ''));
-        if (!empty($_SESSION['user']) && in_array($sessionRole, ['admin', 'superadmin'], true)) {
+        if (!empty($_SESSION['user']) && $sessionRole === 'admin') {
             return $next($request);
         }
 

@@ -12,7 +12,7 @@ use Illuminate\Validation\Rule;
 
 class UserManagementController extends Controller
 {
-    private const STAFF_ROLES = ['superadmin', 'admin', 'staff'];
+    private const STAFF_ROLES = ['admin', 'staff'];
 
     public function listStaff(Request $request): JsonResponse
     {
@@ -168,19 +168,19 @@ class UserManagementController extends Controller
             'status'     => ['sometimes', 'required', Rule::in(['active', 'inactive'])],
         ]);
 
-        // Prevent demoting or disabling the last active superadmin
+        // Prevent demoting or disabling the last active admin
         $newRole   = $data['role'] ?? strtolower((string) $record->role);
         $newStatus = $data['status'] ?? strtolower((string) ($record->status ?? 'active'));
-        if (strtolower((string) $record->role) === 'superadmin' && ($newRole !== 'superadmin' || $newStatus !== 'active')) {
-            $otherSuperAdmins = DB::table('users')
-                ->where('role', 'superadmin')
+        if (strtolower((string) $record->role) === 'admin' && ($newRole !== 'admin' || $newStatus !== 'active')) {
+            $otherAdmins = DB::table('users')
+                ->where('role', 'admin')
                 ->where('id', '<>', $user)
                 ->when(Schema::hasColumn('users', 'status'), fn ($q) => $q->whereRaw('LOWER(COALESCE(status, "active")) = "active"'))
                 ->count();
-            if ($otherSuperAdmins === 0) {
+            if ($otherAdmins === 0) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Cannot demote or disable the only active Super Administrator.',
+                    'message' => 'Cannot demote or disable the only active Administrator.',
                 ], 422);
             }
         }

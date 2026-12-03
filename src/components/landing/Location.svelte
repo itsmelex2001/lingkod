@@ -613,12 +613,13 @@
     top: 12px;
     left: 12px;
     z-index: 500;
-    background: rgba(255, 255, 255, 0.95);
-    backdrop-filter: blur(8px);
+    background: rgba(255, 255, 255, 0.62);
+    backdrop-filter: blur(14px) saturate(140%);
+    -webkit-backdrop-filter: blur(14px) saturate(140%);
     border-radius: 12px;
     padding: 0.8rem;
-    box-shadow: 0 8px 24px rgba(0,0,0,0.12);
-    border: 1px solid #e5e7eb;
+    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.7);
     max-width: 380px;
     width: calc(100% - 24px);
   }

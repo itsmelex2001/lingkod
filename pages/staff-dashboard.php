@@ -308,7 +308,7 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                             <p>Here&#8217;s your patient services overview for today.</p>
                         </div>
                         <div class="view-header-actions">
-                            <button type="button" class="btn-clean primary btn-new-walkin" onclick="openWalkinModal()"><span class="plus-mark">+</span> WALK-IN / UNSCHEDULED</button>
+                            <button type="button" class="btn-clean primary btn-new-walkin" onclick="openWalkinModal()"><span class="plus-mark">+</span> WALK-IN</button>
                         </div>
                     </div>
 
@@ -390,7 +390,7 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                         </div>
                         <div class="view-header-actions">
                             <button type="button" class="btn-clean outline" onclick="switchView('schedules')">Doctor Schedules</button>
-                            <button type="button" class="btn-clean primary" onclick="openWalkinModal()">+ Walk-in / Unscheduled</button>
+                            <button type="button" class="btn-clean primary" onclick="openWalkinModal()">+ Walk-in</button>
                         </div>
                     </div>
 
@@ -757,8 +757,8 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
         </div>
     </div>
 
-    <div id="patientDetailsModal" class="clean-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="patientDetailsModalTitle">
-        <div class="clean-modal-box pdr-modal-box">
+    <div id="patientDetailsModal" class="clean-modal-backdrop" role="presentation">
+        <div class="clean-modal-box pdr-modal-box" role="dialog" aria-modal="true" aria-labelledby="patientDetailsModalTitle">
             <div class="clean-modal-header pdr-modal-header">
                 <div class="pdr-header-title-group">
                     <h3 id="patientDetailsModalTitle">Patient Consultation Record</h3>
@@ -783,8 +783,8 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                     </button>
                 </div>
                 <div class="pdr-footer-actions">
-                    <button type="button" id="staffDetailsPrimaryBtn" class="btn-clean primary" style="display:none;"></button>
                     <button type="button" class="btn-clean outline pdr-close-footer-btn" onclick="closePatientDetailsModal()">Close</button>
+                    <button type="button" id="staffDetailsPrimaryBtn" class="btn-clean primary" style="display:none;"></button>
                 </div>
             </div>
         </div>
@@ -916,7 +916,7 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
         <div class="clean-modal-box walkin-modal-box" role="dialog" aria-modal="true" aria-labelledby="walkinModalTitle">
             <div class="clean-modal-header">
                 <div>
-                    <h3 id="walkinModalTitle">Walk-in / Unscheduled Patient</h3>
+                    <h3 id="walkinModalTitle">Walk-in Patient</h3>
                     <p class="walkin-modal-sub">Admit a face-to-face arrival to <?= htmlspecialchars($deptLabel) ?></p>
                 </div>
                 <button type="button" class="clean-modal-close" onclick="closeWalkinModal()" aria-label="Close walk-in form">&times;</button>

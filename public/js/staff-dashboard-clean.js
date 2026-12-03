@@ -875,7 +875,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   window.closeStaffCalDayModal = function () {
     const m = document.getElementById('staffCalDayModal');
-    if (m) m.classList.remove('active');
+    if (m) m.classList.remove('open');
     staffCalActiveYmd = null;
   };
 
@@ -1001,7 +1001,7 @@ document.addEventListener('DOMContentLoaded', () => {
     ` : '';
 
     bodyEl.innerHTML = (doctorsSection + patientsSection) || '<div style="padding:24px;text-align:center;color:#64748b;">No doctor schedules for this date.</div>';
-    modal.classList.add('active');
+    modal.classList.add('open');
   }
 
   function groupDoctorsBySpecialization(docs) {
@@ -1349,7 +1349,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (staffCalActiveYmd && dayLookupMap.has(staffCalActiveYmd)) {
       const modal = document.getElementById('staffCalDayModal');
-      if (modal && modal.classList.contains('active')) {
+      if (modal && modal.classList.contains('open')) {
         const entry = dayLookupMap.get(staffCalActiveYmd);
         openStaffCalDayModal(entry.dateObj, entry.docs, entry.patients);
       }
@@ -1358,6 +1358,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
   document.getElementById('staffCalDayModal')?.addEventListener('click', (e) => {
     if (e.target && e.target.id === 'staffCalDayModal') closeStaffCalDayModal();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && document.getElementById('staffCalDayModal')?.classList.contains('open')) {
+      closeStaffCalDayModal();
+    }
   });
 
   // ── 6. Consultations View Renderer ──
@@ -1478,7 +1483,7 @@ document.addEventListener('DOMContentLoaded', () => {
         ? '<span class="patient-type-badge" style="background:#fef3c7;color:#92400e;border:1px solid #fde68a;">Inquiry Only</span>'
         : (isOnline
           ? `<span class="patient-type-badge online">Online</span>${teleBadge}`
-          : `<span class="patient-type-badge walkin">Walk-in / Unscheduled</span>${teleBadge}`);
+          : `<span class="patient-type-badge walkin">Walk-in</span>${teleBadge}`);
 
       const dateParts = formatDateBadge(p.appointment_date || p.created_at);
       const timeLabel = p.preferred_time_slot || formatTime12(p.scheduled_time) || '8:00 AM';
@@ -3394,7 +3399,13 @@ document.addEventListener('DOMContentLoaded', () => {
     renderSuggestedMedChips(activeSuggestedMedicines);
   };
 
-  function populateMedicineDropdown(dept) {
+  function renderMedicinePlaceholder(cbWrap) {
+    if (!cbWrap) return;
+    cbWrap.dataset.populated = '0';
+    cbWrap.innerHTML = '<div style="font-size:0.78rem; color:#64748b; padding:10px 6px; text-align:center;">Enter a Diagnosis and Treatment Plan above to view suggested formulary medicines.</div>';
+  }
+
+  function populateMedicineDropdown(dept, forcePopulate = false) {
     const key = getDepartmentDrugKey(dept);
     const list = DOH_MEDICINES[key] || DOH_MEDICINES.general;
 
@@ -3404,29 +3415,45 @@ document.addEventListener('DOMContentLoaded', () => {
       noticeEl.textContent = labels[key] || 'General Medicine';
     }
 
-    // Populate multi-select checkbox list (#noteMedicineCheckboxes) without auto-filling prescription fields
     const cbWrap = document.getElementById('noteMedicineCheckboxes');
-    if (cbWrap) {
-      const seen = new Set();
-      const combined = [];
-      list.forEach(m => {
-        const n = String(m.name || '').trim();
-        if (n && !seen.has(n.toLowerCase())) {
-          seen.add(n.toLowerCase());
-          combined.push({ name: n, dose: m.defaultDose || '', qty: m.defaultQty || '' });
-        }
-      });
+    if (!cbWrap) return;
 
-      cbWrap.innerHTML = combined.map(m => `
+    const diagText = (document.getElementById('noteDiagnosis')?.value || '').trim();
+    const treatText = (document.getElementById('noteTreatment')?.value || '').trim();
+    if (!forcePopulate && (!diagText || !treatText)) {
+      renderMedicinePlaceholder(cbWrap);
+      return;
+    }
+
+    // Preserve already-checked medicines when refreshing while typing
+    const prevChecked = new Set(
+      Array.from(cbWrap.querySelectorAll('.note-med-checkbox:checked'))
+        .map(cb => String(cb.dataset.medName || '').toLowerCase().trim())
+    );
+
+    const seen = new Set();
+    const combined = [];
+    list.forEach(m => {
+      const n = String(m.name || '').trim();
+      if (n && !seen.has(n.toLowerCase())) {
+        seen.add(n.toLowerCase());
+        combined.push({ name: n, dose: m.defaultDose || '', qty: m.defaultQty || '' });
+      }
+    });
+
+    cbWrap.dataset.populated = '1';
+    cbWrap.innerHTML = combined.map(m => {
+      const isChecked = prevChecked.has(m.name.toLowerCase()) ? ' checked' : '';
+      return `
         <label style="display:flex; align-items:flex-start; gap:8px; font-size:0.8rem; color:#1e293b; cursor:pointer; padding:3px 2px;">
-          <input type="checkbox" class="note-med-checkbox" data-med-name="${escapeHtml(m.name)}" style="accent-color:#15803d; margin-top:2px; flex-shrink:0;" onchange="onMedicineCheckboxChange()">
+          <input type="checkbox" class="note-med-checkbox" data-med-name="${escapeHtml(m.name)}" style="accent-color:#15803d; margin-top:2px; flex-shrink:0;" onchange="onMedicineCheckboxChange()"${isChecked}>
           <span>
             <strong style="font-weight:600;">${escapeHtml(m.name)}</strong>
             ${m.dose ? `<div style="font-size:0.72rem; color:#64748b;">${escapeHtml(m.dose)}${m.qty ? ' · #' + escapeHtml(m.qty) : ''}</div>` : ''}
           </span>
         </label>
-      `).join('');
-    }
+      `;
+    }).join('');
   }
 
   function getCheckedMedicines() {
@@ -3593,6 +3620,18 @@ document.addEventListener('DOMContentLoaded', () => {
     const diagText = diagInput ? diagInput.value.trim() : '';
     const treatText = treatInputEl ? treatInputEl.value.trim() : '';
     const dept = window.activeConcludePatientDept || window.STAFF_DEPT || '';
+    const cbWrap = document.getElementById('noteMedicineCheckboxes');
+
+    if (!diagText || !treatText) {
+      activeSuggestedMedicines = [];
+      renderSuggestedMedChips([]);
+      renderMedicinePlaceholder(cbWrap);
+      return;
+    }
+
+    if (cbWrap && cbWrap.dataset.populated !== '1') {
+      populateMedicineDropdown(dept, true);
+    }
     activeSuggestedMedicines = getSuggestedMedicinesFromClinicalText(diagText, treatText, dept);
     renderSuggestedMedChips(activeSuggestedMedicines);
   }
@@ -4626,14 +4665,22 @@ document.addEventListener('DOMContentLoaded', () => {
           ? 'Booking Note'
           : `Progress Note · ${p.latest_progress_note?.noted_by || 'Staff'}`;
 
+        const scheduleHtml = isInquiry
+          ? '<span class="pdr-kv-val is-muted">No clinic slot (Inquiry Only)</span>'
+          : `<span class="pdr-kv-val"><span>${escapeHtml(dateParts.full)}</span><span class="pdr-kv-sub">${escapeHtml(timeLabel)}</span></span>`;
+        const isDocUnassigned = !isInquiry && (!p.assigned_doctor || p.assigned_doctor === 'None');
+        const avatarHtml = p.profile_image
+          ? `<img src="${escapeHtml(p.profile_image)}" alt="" onerror="this.remove();"><span class="pdr-avatar-fallback">${escapeHtml(initials)}</span>`
+          : escapeHtml(initials);
+
         bodyEl.innerHTML = `
           ${isInquiry ? `
           <div class="pdr-section is-inquiry">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0; margin-top:1px;" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="pdr-inquiry-icon" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
             <div>
               <strong>Inquiry Follow-up:</strong> Contact ${escapeHtml(p.full_name || 'inquirer')} via
-              ${p.contact_number ? `<a href="tel:${escapeHtml(p.contact_number)}" style="color:#92400e; font-weight:700; text-decoration:underline;">${escapeHtml(p.contact_number)}</a>` : 'phone'}
-              ${p.email ? ` or <a href="mailto:${escapeHtml(p.email)}" style="color:#92400e; font-weight:700; text-decoration:underline;">${escapeHtml(p.email)}</a>` : ''}.
+              ${p.contact_number ? `<a href="tel:${escapeHtml(p.contact_number)}">${escapeHtml(p.contact_number)}</a>` : 'phone'}
+              ${p.email ? ` or <a href="mailto:${escapeHtml(p.email)}">${escapeHtml(p.email)}</a>` : ''}.
             </div>
           </div>
           ` : ''}
@@ -4641,7 +4688,7 @@ document.addEventListener('DOMContentLoaded', () => {
           <!-- Patient Identity Header -->
           <div class="pdr-hero">
             <div class="pdr-hero-main">
-              <div class="pdr-avatar" aria-hidden="true">${escapeHtml(initials)}</div>
+              <div class="pdr-avatar${p.profile_image ? ' has-photo' : ''}" aria-hidden="true">${avatarHtml}</div>
               <div class="pdr-hero-identity">
                 <div class="pdr-hero-name">${escapeHtml(p.full_name || 'Patient')}</div>
                 <div class="pdr-hero-sub">${escapeHtml(demoParts.join(' · '))}</div>
@@ -4660,15 +4707,15 @@ document.addEventListener('DOMContentLoaded', () => {
               <div class="pdr-kv-list">
                 <div class="pdr-kv">
                   <span class="pdr-kv-label">Phone</span>
-                  <span class="pdr-kv-val">${p.contact_number ? `<a href="tel:${escapeHtml(p.contact_number)}">${escapeHtml(p.contact_number)}</a>` : 'Not provided'}</span>
+                  <span class="pdr-kv-val${p.contact_number ? '' : ' is-muted'}">${p.contact_number ? `<a href="tel:${escapeHtml(p.contact_number)}">${escapeHtml(p.contact_number)}</a>` : 'Not provided'}</span>
                 </div>
                 <div class="pdr-kv">
                   <span class="pdr-kv-label">Email</span>
-                  <span class="pdr-kv-val">${p.email ? `<a href="mailto:${escapeHtml(p.email)}">${escapeHtml(p.email)}</a>` : 'Not provided'}</span>
+                  <span class="pdr-kv-val${p.email ? '' : ' is-muted'}">${p.email ? `<a href="mailto:${escapeHtml(p.email)}">${escapeHtml(p.email)}</a>` : 'Not provided'}</span>
                 </div>
                 <div class="pdr-kv">
                   <span class="pdr-kv-label">Address</span>
-                  <span class="pdr-kv-val">${escapeHtml(p.address || 'Not specified')}</span>
+                  <span class="pdr-kv-val${p.address ? '' : ' is-muted'}">${escapeHtml(p.address || 'Not specified')}</span>
                 </div>
                 ${referralSrc && referralSrc.toLowerCase() !== 'none' ? `
                 <div class="pdr-kv">
@@ -4683,11 +4730,11 @@ document.addEventListener('DOMContentLoaded', () => {
               <div class="pdr-kv-list">
                 <div class="pdr-kv">
                   <span class="pdr-kv-label">Schedule</span>
-                  <span class="pdr-kv-val">${escapeHtml(scheduleDisplay)}</span>
+                  ${scheduleHtml}
                 </div>
                 <div class="pdr-kv">
                   <span class="pdr-kv-label">Physician</span>
-                  <span class="pdr-kv-val">${escapeHtml(docDisplay)}</span>
+                  <span class="pdr-kv-val${isDocUnassigned ? ' is-muted' : ''}">${escapeHtml(docDisplay)}</span>
                 </div>
                 <div class="pdr-kv">
                   <span class="pdr-kv-label">Mode</span>
@@ -4704,7 +4751,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
           ${isTele ? `
           <div class="pdr-section is-tele">
-            <div class="pdr-section-title" style="color:#1e40af;">
+            <div class="pdr-section-title">
               <span>Teleconsultation Session</span>
               ${isLocked ? '' : `<button type="button" class="btn-clean outline sm" onclick="closePatientDetailsModal(); openScheduleAssistModal('${escapeHtml(p.patient_id)}')">${(telePlatform || safeTeleLink) ? 'Edit Link' : 'Set Link'}</button>`}
             </div>
@@ -4730,7 +4777,7 @@ document.addEventListener('DOMContentLoaded', () => {
           <!-- Clinical Reason & Background -->
           <div class="pdr-section">
             <div class="pdr-section-title">${isInquiry ? 'Inquiry Question / Concern' : 'Chief Complaint / Reason for Consultation'}</div>
-            <div class="pdr-prose">${escapeHtml(p.chief_complaints || 'General consultation')}</div>
+            <div class="pdr-complaint-box">${escapeHtml(p.chief_complaints || 'General consultation')}</div>
           </div>
 
           <div class="pdr-two-col">
@@ -4787,11 +4834,15 @@ document.addEventListener('DOMContentLoaded', () => {
             </div>
           </div>` : ''}
 
-          ${cleanedNote ? `
+          ${cleanedNote ? (isInitialBookingLog ? `
+          <div class="pdr-note-audit">
+            <span class="pdr-note-audit-label">${escapeHtml(noteHeading)}:</span>
+            <span>${escapeHtml(cleanedNote)}</span>
+          </div>` : `
           <div class="pdr-section">
             <div class="pdr-section-title">${escapeHtml(noteHeading)}</div>
             <div class="pdr-prose">${escapeHtml(cleanedNote)}</div>
-          </div>` : ''}
+          </div>`) : ''}
 
           ${!isLocked ? `
           <div class="pdr-transfer-bar">
@@ -4809,12 +4860,12 @@ document.addEventListener('DOMContentLoaded', () => {
             <div class="pdr-history-list">
               ${completedHistory.map(prev => `
                 <div class="pdr-history-item">
-                  <div>
-                    <div style="font-weight:600; font-size:0.83rem; color:#0f172a;">${escapeHtml(prev.date_formatted || prev.appointment_date)} &middot; <span style="color:#475569; font-weight:500;">${escapeHtml(prev.time_formatted || '8:00 AM')}</span></div>
-                    <div style="color:#64748b; font-size:0.78rem; margin-top:2px;">${escapeHtml(prev.department || 'Clinic')} &middot; ${escapeHtml(prev.assigned_doctor || 'Attending Physician')} (${escapeHtml(prev.patient_id)})</div>
-                    ${prev.diagnosis ? `<div style="color:#0f172a; font-size:0.79rem; margin-top:3px;"><span style="color:#64748b; font-weight:600;">Dx:</span> ${escapeHtml(prev.diagnosis)}</div>` : ''}
+                  <div class="pdr-history-main">
+                    <div class="pdr-history-title">${escapeHtml(prev.date_formatted || prev.appointment_date)} &middot; <span class="pdr-history-time">${escapeHtml(prev.time_formatted || '8:00 AM')}</span></div>
+                    <div class="pdr-history-meta">${escapeHtml(prev.department || 'Clinic')} &middot; ${escapeHtml(prev.assigned_doctor || 'Attending Physician')} (${escapeHtml(prev.patient_id)})</div>
+                    ${prev.diagnosis ? `<div class="pdr-history-dx"><span>Dx:</span> ${escapeHtml(prev.diagnosis)}</div>` : ''}
                   </div>
-                  <span class="status-pill completed" style="font-size:0.7rem;">Completed</span>
+                  <span class="status-pill completed pdr-history-badge">Completed</span>
                 </div>
               `).join('')}
             </div>

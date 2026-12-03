@@ -9,12 +9,15 @@
  * NEW: Tracks login/logout in login_history table
  */
 
-session_start();
-require_once __DIR__ . '/config/cors.php';
 require_once __DIR__ . '/config/db.php';
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+require_once __DIR__ . '/config/cors.php';
 
 $method = $_SERVER['REQUEST_METHOD'];
-$action = $_GET['action'] ?? (getBody()['action'] ?? '');
+$parsedBody = $method === 'POST' ? getBody() : [];
+$action = $_GET['action'] ?? ($parsedBody['action'] ?? '');
 $ip = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
 
 // ── CHECK SESSION ────────────────────────────────────────────────────────────
@@ -65,9 +68,52 @@ if ($action === 'logout') {
     respondOk(['message' => 'Logged out.']);
 }
 
+// ── CHANGE PASSWORD (AUTHENTICATED ADMIN) ────────────────────────────────────
+if ($method === 'POST' && $action === 'change_password') {
+    requireAuth();
+    requireCsrfToken($parsedBody);
+
+    $role = strtolower(trim((string)($_SESSION['role'] ?? '')));
+    if ($role !== 'admin') {
+        respondErr('Access denied. Administrator privileges required.', 403);
+    }
+
+    $currentPass = (string)($parsedBody['current_password'] ?? '');
+    $newPass     = (string)($parsedBody['new_password'] ?? '');
+    $confirmPass = (string)($parsedBody['confirm_password'] ?? '');
+
+    if ($currentPass === '' || $newPass === '' || $confirmPass === '') {
+        respondErr('Please fill in all password fields.', 422);
+    }
+    if (strlen($newPass) < 8) {
+        respondErr('New password must be at least 8 characters long.', 422);
+    }
+    if ($newPass !== $confirmPass) {
+        respondErr('New password and confirmation do not match.', 422);
+    }
+
+    $username = (string)($_SESSION['user'] ?? '');
+    $stmt = $pdo->prepare("SELECT id, username, password FROM users WHERE username = ? LIMIT 1");
+    $stmt->execute([$username]);
+    $adminRow = $stmt->fetch(PDO::FETCH_ASSOC);
+
+    if (!$adminRow || !password_verify($currentPass, (string)$adminRow['password'])) {
+        respondErr('Current password is incorrect.', 422);
+    }
+    if (password_verify($newPass, (string)$adminRow['password'])) {
+        respondErr('New password must be different from your current password.', 422);
+    }
+
+    $hashed = password_hash($newPass, PASSWORD_DEFAULT);
+    $pdo->prepare("UPDATE users SET password = ? WHERE id = ?")->execute([$hashed, (int)$adminRow['id']]);
+    addLog($pdo, 'info', 'Admin Password Changed', $username, "Administrator '{$username}' updated their account password.");
+    session_write_close();
+    respondOk(['message' => 'Password updated successfully.']);
+}
+
 // ── LOGIN ────────────────────────────────────────────────────────────────────
 if ($method === 'POST') {
-    $body     = getBody();
+    $body     = $parsedBody;
     $username = trim($body['username'] ?? '');
     $password = $body['password'] ?? '';
 

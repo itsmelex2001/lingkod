@@ -9,6 +9,7 @@
  */
 
 date_default_timezone_set('Asia/Manila');
+@ini_set('display_errors', '0');
 
 require_once __DIR__ . '/config/db.php';
 if (session_status() === PHP_SESSION_NONE) {
@@ -534,10 +535,10 @@ try {
         $apptParams[]  = $patientId;
     }
     if (!empty($profile['email'])) {
-        $apptClauses[] = "email = ?";
+        $apptClauses[] = "LOWER(TRIM(email)) = LOWER(TRIM(?))";
         $apptParams[]  = $profile['email'];
     } elseif ($patientEmail !== '') {
-        $apptClauses[] = "email = ?";
+        $apptClauses[] = "LOWER(TRIM(email)) = LOWER(TRIM(?))";
         $apptParams[]  = $patientEmail;
     }
     if (!empty($profile['hrn'])) {
@@ -808,7 +809,7 @@ try {
         }
 
         // Build notifications strictly from appointment & appointment-progress events
-        if ($isRescheduledByStaff && !$isExplicitCancelled && !$isPast) {
+        if (($isForceRescheduled || $isMovedByStaff) && !$isExplicitCancelled && !$isPast) {
             $fromNote = $reschedFromFormatted ? " from {$reschedFromFormatted}" : '';
             $notifications[] = [
                 'id'    => 'notif-resched-' . $appt['id'],
@@ -1041,7 +1042,7 @@ try {
             'gender'         => $profile['gender'] ?? '',
             'birthdate'      => $profile['birthdate'] ?? '',
             'address'        => $profile['address'] ?? '',
-            'profile_image'  => $profile['profile_image'] ?? ($_SESSION['patient_profile_image'] ?? null),
+            'profile_image'  => $profile['profile_image'] ?? null,
             'is_otp_enabled' => !empty($profile['is_otp_enabled']),
             'total_visits'   => count($chronologicalAppts)
         ],

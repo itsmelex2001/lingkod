@@ -303,6 +303,9 @@ document.addEventListener('DOMContentLoaded', () => {
     updateModeCards();
   }
 
+  let lastPatientStatusKey = '';
+  let pendingPatientStatusPromise = null;
+
   async function refreshPatientFirstTimeStatus() {
     const recipient = document.querySelector('input[name="booking_for"]:checked')?.value || 'Patient (Me)';
     const first = inputFirstName?.value.trim() || '';
@@ -312,28 +315,49 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (recipient === 'Other Patient' && (!first || !last)) {
       isFirstTimePatient = true;
+      lastPatientStatusKey = '';
       applyPatientTypeModeLock();
       return;
     }
 
-    try {
-      const qs = new URLSearchParams({
-        action: 'check_patient_status',
-        recipient,
-        first_name: first,
-        last_name: last,
-        birthdate: birth,
-        email: emailVal
-      });
-      const res = await fetch(`/sdn/api/patient_book_appointment.php?${qs.toString()}&_=${Date.now()}`);
-      const data = await res.json();
-      if (res.ok && data && data.success && typeof data.is_first_time === 'boolean') {
-        isFirstTimePatient = data.is_first_time;
-      }
-    } catch (err) {
-      console.warn('Could not check patient visit history:', err);
+    const statusKey = `${recipient}|${first.toLowerCase()}|${last.toLowerCase()}|${birth}|${emailVal.toLowerCase()}`;
+    if (statusKey === lastPatientStatusKey) {
+      applyPatientTypeModeLock();
+      return;
     }
-    applyPatientTypeModeLock();
+    if (pendingPatientStatusPromise && pendingPatientStatusPromise.key === statusKey) {
+      await pendingPatientStatusPromise.promise;
+      return;
+    }
+
+    const reqPromise = (async () => {
+      try {
+        const qs = new URLSearchParams({
+          action: 'check_patient_status',
+          recipient,
+          first_name: first,
+          last_name: last,
+          birthdate: birth,
+          email: emailVal
+        });
+        const res = await fetch(`/sdn/api/patient_book_appointment.php?${qs.toString()}&_=${Date.now()}`);
+        const data = await res.json();
+        if (res.ok && data && data.success && typeof data.is_first_time === 'boolean') {
+          isFirstTimePatient = data.is_first_time;
+          lastPatientStatusKey = statusKey;
+        }
+      } catch (err) {
+        console.warn('Could not check patient visit history:', err);
+      } finally {
+        if (pendingPatientStatusPromise && pendingPatientStatusPromise.key === statusKey) {
+          pendingPatientStatusPromise = null;
+        }
+        applyPatientTypeModeLock();
+      }
+    })();
+
+    pendingPatientStatusPromise = { key: statusKey, promise: reqPromise };
+    await reqPromise;
   }
 
   if (cardModeTele) {
@@ -834,6 +858,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (currentStep === 1) {
       if (!validateStep1()) return;
+      // Prefetch first-time status in the background while user completes Step 2
+      if (!isInquiryMode()) refreshPatientFirstTimeStatus();
       currentStep = 2;
       updateStepUI();
       scrollFormToTop();
@@ -846,7 +872,9 @@ document.addEventListener('DOMContentLoaded', () => {
         populateReviewStep();
         currentStep = 4;
       } else {
-        await refreshPatientFirstTimeStatus();
+        // Transition to Step 3 immediately; background check updates mode lock if not already cached
+        applyPatientTypeModeLock();
+        refreshPatientFirstTimeStatus();
         currentStep = 3;
       }
       updateStepUI();

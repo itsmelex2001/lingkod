@@ -450,7 +450,6 @@
       <select id="umAddRole" bind:value={staffForm.role} class="h-9 w-full rounded-lg border border-gray-300 bg-white px-3 text-sm focus:border-[#166534] focus:outline-none focus:ring-2 focus:ring-[#166534]/20">
         <option value="staff">Medical Staff</option>
         <option value="admin">Administrator</option>
-        <option value="superadmin">Super Administrator</option>
       </select>
     </div>
     <div class="sm:col-span-2">
@@ -498,7 +497,6 @@
       <select id="umEditRole" bind:value={staffForm.role} class="h-9 w-full rounded-lg border border-gray-300 bg-white px-3 text-sm focus:border-[#166534] focus:outline-none focus:ring-2 focus:ring-[#166534]/20">
         <option value="staff">Medical Staff</option>
         <option value="admin">Administrator</option>
-        <option value="superadmin">Super Administrator</option>
       </select>
     </div>
     <div>

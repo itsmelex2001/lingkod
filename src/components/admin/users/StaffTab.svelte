@@ -11,7 +11,6 @@
   let query = '';
 
   const roleLabels = {
-    superadmin: 'Super Admin',
     admin: 'Administrator',
     staff: 'Medical Staff',
   };
@@ -160,11 +159,9 @@
                 </div>
               </td>
               <td class="whitespace-nowrap px-5 py-3.5">
-                <span class="inline-flex items-center rounded-md border px-2.5 py-0.5 text-xs font-medium {member.role === 'superadmin'
-                  ? 'border-[#166534] bg-[#166534] text-white'
-                  : member.role === 'admin'
-                    ? 'border-[#bbf7d0] bg-[#f0fdf4] text-[#166534]'
-                    : 'border-gray-200 bg-gray-50 text-gray-700'}">
+                <span class="inline-flex items-center rounded-md border px-2.5 py-0.5 text-xs font-medium {member.role === 'admin'
+                  ? 'border-[#bbf7d0] bg-[#f0fdf4] text-[#166534]'
+                  : 'border-gray-200 bg-gray-50 text-gray-700'}">
                   {roleLabels[member.role] || member.role}
                 </span>
               </td>

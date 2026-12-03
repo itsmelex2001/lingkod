@@ -233,6 +233,13 @@ $csrfToken = $_SESSION['csrf_token'];
                             </div>
                         </div>
                         <div class="admin-profile-dd-foot">
+                            <button type="button" class="admin-profile-action-btn" onclick="openAdminChangePasswordModal()">
+                                <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true">
+                                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                                    <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                                </svg>
+                                <span>Change Password</span>
+                            </button>
                             <a href="/sdn/pages/logout.php?portal=admin" class="admin-profile-logout-btn">
                                 <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
                                     <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
@@ -910,6 +917,56 @@ $csrfToken = $_SESSION['csrf_token'];
                     <button type="button" class="staff-btn-save" onclick="submitEditStaff()">Save Changes</button>
                 </div>
             </div>
+        </div>
+    </div>
+
+    <!-- Admin Change Password Modal -->
+    <div id="adminChangePasswordModal" class="modal" role="presentation">
+        <div class="modal-content staff-modal-card" role="dialog" aria-modal="true" aria-labelledby="adminChangePassTitle" style="max-width: 460px;">
+            <div class="staff-modal-head">
+                <div>
+                    <h2 id="adminChangePassTitle">Change Password</h2>
+                    <p>Update your administrator account password.</p>
+                </div>
+                <button type="button" class="staff-modal-close" onclick="closeAdminChangePasswordModal()" aria-label="Close change password modal">&times;</button>
+            </div>
+            <form id="adminChangePasswordForm" onsubmit="event.preventDefault(); submitAdminChangePassword();">
+                <div class="staff-modal-body" style="display:flex; flex-direction:column; gap:0.9rem;">
+                    <div class="form-group" style="margin:0;">
+                        <label for="adminCurrentPass">Current Password <span class="required">*</span></label>
+                        <div class="staff-pass-wrap">
+                            <input type="password" id="adminCurrentPass" class="form-control" autocomplete="current-password" placeholder="Enter current password" required>
+                            <button type="button" class="staff-eye-btn" onclick="togglePasswordVisibility('adminCurrentPass')" aria-label="Toggle current password visibility">
+                                <svg id="eyeIcon-adminCurrentPass" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="form-group" style="margin:0;">
+                        <label for="adminNewPass">New Password <span class="required">*</span></label>
+                        <div class="staff-pass-wrap">
+                            <input type="password" id="adminNewPass" class="form-control" autocomplete="new-password" placeholder="Min. 8 characters" minlength="8" required>
+                            <button type="button" class="staff-eye-btn" onclick="togglePasswordVisibility('adminNewPass')" aria-label="Toggle new password visibility">
+                                <svg id="eyeIcon-adminNewPass" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="form-group" style="margin:0;">
+                        <label for="adminConfirmPass">Confirm New Password <span class="required">*</span></label>
+                        <div class="staff-pass-wrap">
+                            <input type="password" id="adminConfirmPass" class="form-control" autocomplete="new-password" placeholder="Re-enter new password" minlength="8" required>
+                            <button type="button" class="staff-eye-btn" onclick="togglePasswordVisibility('adminConfirmPass')" aria-label="Toggle confirm password visibility">
+                                <svg id="eyeIcon-adminConfirmPass" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div class="staff-modal-foot" style="justify-content:flex-end;">
+                    <div class="staff-foot-right">
+                        <button type="button" class="btn btn-outline" onclick="closeAdminChangePasswordModal()">Cancel</button>
+                        <button type="submit" id="btnSubmitAdminPass" class="staff-btn-save">Update Password</button>
+                    </div>
+                </div>
+            </form>
         </div>
     </div>
 

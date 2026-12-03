@@ -25,10 +25,10 @@ if ($route === '') {
 }
 $route = '/' . ltrim(rtrim($route, '/'), '/');
 
-// ── Admin / Superadmin Guard ─────────────────────────────────────────────────
+// ── Admin Guard ──────────────────────────────────────────────────────────────
 requireAuth();
 $sessionRole = strtolower(trim((string)($_SESSION['role'] ?? '')));
-if (!in_array($sessionRole, ['admin', 'superadmin'], true)) {
+if ($sessionRole !== 'admin') {
     respondErr('Forbidden. System Administrator access required.', 403);
 }
 if (in_array($method, ['POST', 'PUT', 'PATCH', 'DELETE'], true)) {
@@ -39,7 +39,7 @@ $actorName = sessionUser();
 // ── Self-Healing Schema Helpers ──────────────────────────────────────────────
 ensurePatientOtpColumns($pdo);
 
-$staffRoles = ['superadmin', 'admin', 'staff'];
+$staffRoles = ['admin', 'staff'];
 
 function generateReadableTempPassword(string $prefix): string {
     $digits = str_pad((string)random_int(0, 9999), 4, '0', STR_PAD_LEFT);
@@ -74,7 +74,7 @@ if ($method === 'GET' && $route === '/admin/users/staff') {
     $dept   = strtolower(trim((string)($_GET['department'] ?? '')));
     $status = strtolower(trim((string)($_GET['status'] ?? '')));
 
-    $where  = ["LOWER(role) IN ('superadmin', 'admin', 'staff')"];
+    $where  = ["LOWER(role) IN ('admin', 'staff')"];
     $params = [];
 
     if ($status !== '' && $status !== 'all') {
@@ -105,7 +105,7 @@ if ($method === 'GET' && $route === '/admin/users/staff') {
     $sql = "SELECT id, username, full_name, role, department, status, profile_image, created_at
             FROM users
             WHERE " . implode(' AND ', $where) . "
-            ORDER BY CASE LOWER(role) WHEN 'superadmin' THEN 1 WHEN 'admin' THEN 2 WHEN 'staff' THEN 3 ELSE 4 END, department ASC, full_name ASC";
+            ORDER BY CASE LOWER(role) WHEN 'admin' THEN 1 WHEN 'staff' THEN 2 ELSE 3 END, department ASC, full_name ASC";
     $st = $pdo->prepare($sql);
     $st->execute($params);
 
@@ -192,7 +192,7 @@ if ($method === 'POST' && $route === '/admin/users/staff') {
 // ── PUT /admin/users/staff/{id} ──────────────────────────────────────────────
 if ($method === 'PUT' && preg_match('#^/admin/users/staff/(\d+)$#', $route, $m)) {
     $id = (int)$m[1];
-    $st = $pdo->prepare("SELECT * FROM users WHERE id = ? AND LOWER(role) IN ('superadmin', 'admin', 'staff') LIMIT 1");
+    $st = $pdo->prepare("SELECT * FROM users WHERE id = ? AND LOWER(role) IN ('admin', 'staff') LIMIT 1");
     $st->execute([$id]);
     $existing = $st->fetch(PDO::FETCH_ASSOC);
     if (!$existing) {
@@ -209,11 +209,11 @@ if ($method === 'PUT' && preg_match('#^/admin/users/staff/(\d+)$#', $route, $m))
         respondErr('Invalid staff details provided.', 422);
     }
 
-    if (strtolower((string)$existing['role']) === 'superadmin' && ($role !== 'superadmin' || $status !== 'active')) {
-        $cnt = $pdo->prepare("SELECT COUNT(*) FROM users WHERE LOWER(role) = 'superadmin' AND id <> ? AND LOWER(COALESCE(status, 'active')) = 'active'");
+    if (strtolower((string)$existing['role']) === 'admin' && ($role !== 'admin' || $status !== 'active')) {
+        $cnt = $pdo->prepare("SELECT COUNT(*) FROM users WHERE LOWER(role) = 'admin' AND id <> ? AND LOWER(COALESCE(status, 'active')) = 'active'");
         $cnt->execute([$id]);
         if ((int)$cnt->fetchColumn() === 0) {
-            respondErr('Cannot demote or disable the only active Super Administrator.', 422);
+            respondErr('Cannot demote or disable the only active Administrator.', 422);
         }
     }
 
@@ -232,7 +232,7 @@ if ($method === 'PUT' && preg_match('#^/admin/users/staff/(\d+)$#', $route, $m))
 // ── POST /admin/users/staff/{id}/reset-password ──────────────────────────────
 if ($method === 'POST' && preg_match('#^/admin/users/staff/(\d+)/reset-password$#', $route, $m)) {
     $id = (int)$m[1];
-    $st = $pdo->prepare("SELECT id, username FROM users WHERE id = ? AND LOWER(role) IN ('superadmin', 'admin', 'staff') LIMIT 1");
+    $st = $pdo->prepare("SELECT id, username FROM users WHERE id = ? AND LOWER(role) IN ('admin', 'staff') LIMIT 1");
     $st->execute([$id]);
     $existing = $st->fetch(PDO::FETCH_ASSOC);
     if (!$existing) {

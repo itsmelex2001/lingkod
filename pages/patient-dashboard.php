@@ -1,4 +1,4 @@
-<?php
+/<?php
 /**
  * pages/patient-dashboard.php
  * MMWGH LINGKOD â€” Patient Portal
