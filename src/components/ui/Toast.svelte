@@ -1,6 +1,4 @@
 <script>
-  import { fly, fade } from 'svelte/transition';
-  import { cubicOut } from 'svelte/easing';
   import { toastStore } from '../../stores/toastStore.js';
 
   const titles = {
@@ -25,8 +23,6 @@
     <div
       class="toast-card toast-{toast.type}"
       role={toast.type === 'error' ? 'alert' : 'status'}
-      in:fly={{ y: 12, duration: 190, easing: cubicOut }}
-      out:fade={{ duration: 130 }}
     >
       <div class="toast-icon" aria-hidden="true">
         {#if toast.type === 'success'}

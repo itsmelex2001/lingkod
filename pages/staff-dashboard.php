@@ -617,16 +617,12 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                                     <div class="staff-avatar-sub">PNG, JPG, or WEBP up to 5MB. Click photo to view full size.</div>
                                     <div class="staff-avatar-actions">
                                         <input type="file" id="staffSettingsAvatarInput" accept="image/png,image/jpeg,image/webp" hidden />
-                                        <button type="button" class="btn-clean outline sm" onclick="document.getElementById('staffSettingsAvatarInput').click()">Upload Photo</button>
+                                        <button type="button" class="btn-clean outline sm" id="staffSettingsAvatarUploadBtn" onclick="document.getElementById('staffSettingsAvatarInput').click()">Upload Photo</button>
                                         <button type="button" class="btn-clean outline sm" id="staffSettingsAvatarViewBtn" style="<?= empty($staffProfileImg) ? 'display:none;' : '' ?>">
                                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
                                             <span>View Photo</span>
                                         </button>
                                         <button type="button" class="btn-clean outline sm" id="staffSettingsAvatarRemoveBtn" style="color:#b91c1c; <?= empty($staffProfileImg) ? 'display:none;' : '' ?>">Remove</button>
-                                        <button type="button" class="btn-clean primary sm" id="btnSaveProfile" style="display:none;">
-                                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
-                                            <span>Save Photo</span>
-                                        </button>
                                     </div>
                                 </div>
                             </div>
@@ -1072,70 +1068,70 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
     </div>
 
     <!-- Schedule Availability & Patient Call Assist Modal -->
-    <div id="scheduleAssistModal" class="clean-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="saModalTitle">
-        <div class="clean-modal-box" style="max-width: 650px;">
+    <div id="scheduleAssistModal" class="clean-modal-backdrop" role="presentation">
+        <div class="clean-modal-box sa-modal-box" role="dialog" aria-modal="true" aria-labelledby="saModalTitle">
             <div class="clean-modal-header">
-                <div>
+                <div class="sa-modal-heading">
                     <h3 id="saModalTitle">Schedule Availability &amp; Patient Call Assist</h3>
-                    <p id="saModalSubtitle" style="font-size:0.78rem; color:#64748b; margin-top:2px;">Verify doctor time slots or call the patient to coordinate an available schedule</p>
+                    <p id="saModalSubtitle" class="sa-modal-sub">Verify doctor time slots or call the patient to coordinate an available schedule</p>
                 </div>
-                <button type="button" class="clean-modal-close" onclick="closeScheduleAssistModal()" aria-label="Close">&times;</button>
+                <button type="button" class="clean-modal-close" onclick="closeScheduleAssistModal()" aria-label="Close schedule assist modal">&times;</button>
             </div>
-            <div class="clean-modal-body" style="display:flex; flex-direction:column; gap:1rem;">
+            <div class="clean-modal-body sa-modal-body">
                 <input type="hidden" id="saPatientId">
 
-                <!-- Call Patient Protocol Alert -->
-                <div id="saCallAlertBox" class="sa-call-alert">
-                    <div class="sa-call-alert-top">
-                        <div class="sa-call-alert-text">
-                            <div id="saAlertTitle" class="sa-call-alert-title">Call patient if preferred schedule is unavailable</div>
-                            <p id="saAlertCopy" class="sa-call-alert-copy"></p>
-                        </div>
-                        <a id="saPatientPhone" href="#" class="btn-clean outline sm sa-call-link" style="white-space:nowrap;">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
-                            <span id="saPatientPhoneText">No phone on file</span>
-                        </a>
+                <!-- Patient Request & Call Bar -->
+                <div id="saCallAlertBox" class="sa-call-bar">
+                    <div class="sa-call-bar-text">
+                        <div id="saAlertTitle" class="sa-call-bar-title">Requested schedule</div>
+                        <p id="saAlertCopy" class="sa-call-bar-copy"></p>
                     </div>
+                    <a id="saPatientPhone" href="#" class="btn-clean outline sm sa-call-link">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+                        <span id="saPatientPhoneText">No phone on file</span>
+                    </a>
                 </div>
 
-                <!-- Department Available Days & Time Blocks -->
+                <!-- Department Physicians & Time Blocks -->
                 <div class="sa-dept-box">
                     <div class="sa-dept-box-head">
-                        <span id="saDeptHeading">Department Available Time Blocks</span>
+                        <span id="saDeptHeading">Department Physicians</span>
                         <span class="sa-clinic-days-pill">Clinic Days: Mon – Sat</span>
                     </div>
                     <div id="saDeptAvailabilityList" class="sa-dept-list"></div>
                 </div>
 
-                <!-- Coordinate Schedule & Attending Physician -->
-                <div class="sa-form-grid">
-                    <div class="form-group-clean">
-                        <label for="saApptDate">Appointment Date <span style="color:#e11d48;">*</span></label>
-                        <input type="date" id="saApptDate" class="form-control-clean" min="<?= date('Y-m-d') ?>" onchange="refreshScheduleAssistOptions()">
+                <!-- Schedule & Attending Physician -->
+                <div class="sa-form-section">
+                    <div class="sa-form-grid">
+                        <div class="form-group-clean">
+                            <label for="saApptDate">Appointment Date <span class="sa-req" aria-hidden="true">*</span></label>
+                            <input type="date" id="saApptDate" class="form-control-clean" min="<?= date('Y-m-d') ?>" onchange="refreshScheduleAssistOptions()">
+                        </div>
+                        <div class="form-group-clean">
+                            <label for="saTimeSlot">Time Block <span class="sa-req" aria-hidden="true">*</span></label>
+                            <select id="saTimeSlot" class="form-control-clean" onchange="refreshScheduleAssistOptions()">
+                                <option value="Morning (8:00 AM - 12:00 PM)">Morning (8:00 AM – 12:00 PM)</option>
+                                <option value="Afternoon (1:00 PM - 5:00 PM)">Afternoon (1:00 PM – 5:00 PM)</option>
+                            </select>
+                        </div>
                     </div>
-                    <div class="form-group-clean">
-                        <label for="saTimeSlot">Time Block <span style="color:#e11d48;">*</span></label>
-                        <select id="saTimeSlot" class="form-control-clean" onchange="refreshScheduleAssistOptions()">
-                            <option value="Morning (8:00 AM - 12:00 PM)">Morning (8:00 AM – 12:00 PM)</option>
-                            <option value="Afternoon (1:00 PM - 5:00 PM)">Afternoon (1:00 PM – 5:00 PM)</option>
-                        </select>
-                    </div>
-                </div>
 
-                <div class="form-group-clean">
-                    <label for="saDoctorSelect">Attending Physician <span style="color:#e11d48;">*</span></label>
-                    <select id="saDoctorSelect" class="form-control-clean">
-                        <option value="">Select available physician...</option>
-                    </select>
-                    <p id="saDoctorSlotHint" style="font-size:0.75rem; color:#64748b; margin-top:4px;"></p>
+                    <div class="form-group-clean">
+                        <label for="saDoctorSelect">Attending Physician <span class="sa-req" aria-hidden="true">*</span></label>
+                        <select id="saDoctorSelect" class="form-control-clean" onchange="refreshScheduleAssistOptions(this.value)">
+                            <option value="">Select available physician...</option>
+                        </select>
+                        <p id="saDoctorSlotHint" class="sa-slot-hint" role="status" aria-live="polite"></p>
+                    </div>
                 </div>
 
                 <!-- Teleconsultation Session Details (shown only for Teleconsultation patients) -->
-                <div id="saTeleconsultSection" style="display:none; background:#f8fafc; border:1px solid #dbeafe; border-radius:10px; padding:12px 14px;">
-                    <div style="font-size:0.8rem; font-weight:700; color:#1e3a8a; margin-bottom:10px;">Teleconsultation Session Details</div>
+                <div id="saTeleconsultSection" class="sa-teleconsult-box" style="display:none;">
+                    <div class="sa-teleconsult-title">Teleconsultation Session Details</div>
                     <div class="sa-form-grid">
                         <div class="form-group-clean">
-                            <label for="saTeleconsultPlatform">Consultation Channel <span style="color:#e11d48;">*</span></label>
+                            <label for="saTeleconsultPlatform">Consultation Channel <span class="sa-req" aria-hidden="true">*</span></label>
                             <select id="saTeleconsultPlatform" class="form-control-clean" onchange="toggleSaTeleconsultLinkField()">
                                 <option value="Google Meet">Google Meet</option>
                                 <option value="Zoom">Zoom</option>
@@ -1144,20 +1140,19 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                             </select>
                         </div>
                         <div class="form-group-clean" id="saTeleconsultLinkWrap">
-                            <label for="saTeleconsultLink">Meeting Link <span style="color:#64748b; font-weight:400;">(https://...)</span></label>
+                            <label for="saTeleconsultLink">Meeting Link <span class="sa-optional">(https://...)</span></label>
                             <input type="url" id="saTeleconsultLink" class="form-control-clean" placeholder="https://meet.google.com/xxx-xxxx-xxx" maxlength="500">
                         </div>
                     </div>
-                    <div class="form-group-clean" style="margin-top:8px;">
-                        <label for="saTeleconsultNotes">Patient Instructions <span style="color:#64748b; font-weight:400;">(Optional)</span></label>
+                    <div class="form-group-clean">
+                        <label for="saTeleconsultNotes">Patient Instructions <span class="sa-optional">(Optional)</span></label>
                         <input type="text" id="saTeleconsultNotes" class="form-control-clean" placeholder="e.g., Join 5 mins early and keep your previous prescription ready" maxlength="255">
                     </div>
                 </div>
             </div>
             <div class="clean-modal-footer">
                 <button type="button" class="btn-clean outline" onclick="closeScheduleAssistModal()">Cancel</button>
-                <button type="button" class="btn-clean outline" id="btnSaSaveOnly" onclick="submitScheduleAssist(false)">Save Schedule &amp; Physician</button>
-                <button type="button" class="btn-clean primary" id="btnSaSaveApprove" onclick="submitScheduleAssist(true)">Save &amp; Approve</button>
+                <button type="button" class="btn-clean primary" id="btnSaSaveApprove" onclick="submitScheduleAssist()">Save &amp; Approve</button>
             </div>
         </div>
     </div>

@@ -46,6 +46,7 @@ function setPatientLoginSession(array $patient, ?int $userId = null): void {
     $_SESSION['patient_db_id']     = $patient['id'];
     $_SESSION['patient_name']      = $patient['full_name'];
     $_SESSION['patient_email']     = $patient['email'];
+    $_SESSION['patient_last_activity'] = time();
     if ($userId !== null) {
         $_SESSION['patient_user_id'] = $userId;
         if (!$hasStaffOrAdmin) {
@@ -143,16 +144,16 @@ function tryAutoLoginPatientFromCookie(PDO $pdo): bool {
             return false;
         }
 
-        // Rotate validator on each auto-login
-        $newValidator = bin2hex(random_bytes(32));
-        $newHash = hash('sha256', $newValidator);
-        $newExpiresAt = date('Y-m-d H:i:s', time() + LINGKOD_REMEMBER_TTL);
-        $pdo->prepare("UPDATE patient_remember_tokens SET token_hash = ?, expires_at = ? WHERE id = ?")
-            ->execute([$newHash, $newExpiresAt, (int)$row['token_id']]);
-
-        $exp = time() + LINGKOD_REMEMBER_TTL;
-        setPatientRememberCookie(LINGKOD_REMEMBER_COOKIE, $selector . ':' . $newValidator, $exp, true);
-        setPatientRememberCookie(LINGKOD_REMEMBER_EMAIL_COOKIE, (string)($row['email'] ?? ''), $exp, false);
+        // Keep validator stable to avoid concurrent reload race invalidations; extend expiry when under 15 days left
+        $remainingSec = strtotime($row['expires_at']) - time();
+        if ($remainingSec < (int)(LINGKOD_REMEMBER_TTL / 2)) {
+            $newExpiresAt = date('Y-m-d H:i:s', time() + LINGKOD_REMEMBER_TTL);
+            $pdo->prepare("UPDATE patient_remember_tokens SET expires_at = ? WHERE id = ?")
+                ->execute([$newExpiresAt, (int)$row['token_id']]);
+            $exp = time() + LINGKOD_REMEMBER_TTL;
+            setPatientRememberCookie(LINGKOD_REMEMBER_COOKIE, $selector . ':' . $validator, $exp, true);
+            setPatientRememberCookie(LINGKOD_REMEMBER_EMAIL_COOKIE, (string)($row['email'] ?? ''), $exp, false);
+        }
 
         $userId = !empty($row['user_id']) ? (int)$row['user_id'] : null;
         if ($userId) {

@@ -501,26 +501,128 @@
   }
 
   .sitemap-modal-holder-inline #map-nav-hud {
-    left: 14px;
+    left: 10px;
+    top: 10px;
     right: auto !important;
-    width: 280px;
-    max-width: calc(100% - 6.5rem);
+    width: 260px;
+    max-width: calc(100% - 6rem);
   }
 
   .sitemap-modal-holder-inline #map-nav-hud .nav-hud-footer {
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
-    gap: 0.5rem;
+    gap: 0.4rem;
   }
 
   .sitemap-modal-holder-inline #select-route-start {
     width: auto;
-    max-width: 9.5rem;
+    max-width: 9rem;
   }
 
   .sitemap-modal-holder-inline #btn-fit-route {
     align-self: center;
+  }
+
+  /* Compact Glassmorphism Walking Route HUD on Mobile */
+  @media (max-width: 768px) {
+    #map-nav-hud,
+    .sitemap-modal-holder-inline #map-nav-hud {
+      top: 8px !important;
+      left: 8px !important;
+      right: auto !important;
+      width: 214px !important;
+      max-width: calc(100% - 5.25rem) !important;
+      padding: 7px 9px !important;
+      border-radius: 12px !important;
+      background: rgba(255, 255, 255, 0.58) !important;
+      backdrop-filter: blur(12px) saturate(140%) !important;
+      -webkit-backdrop-filter: blur(12px) saturate(140%) !important;
+      border: 1px solid rgba(255, 255, 255, 0.7) !important;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12) !important;
+    }
+
+    #map-nav-hud > .flex {
+      gap: 6px !important;
+    }
+
+    #map-nav-hud > .flex > .flex {
+      gap: 7px !important;
+      min-width: 0;
+    }
+
+    #map-nav-hud .w-9.h-9 {
+      width: 24px !important;
+      height: 24px !important;
+      box-shadow: none !important;
+    }
+
+    #map-nav-hud .w-9.h-9 svg {
+      width: 14px !important;
+      height: 14px !important;
+    }
+
+    #map-nav-hud .text-\[10px\] {
+      font-size: 8.5px !important;
+      padding: 1px 5px !important;
+      line-height: 1.2 !important;
+    }
+
+    #map-nav-hud #nav-destination-title {
+      font-size: 11.5px !important;
+      margin-top: 2px !important;
+      line-height: 1.2 !important;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 132px;
+    }
+
+    #map-nav-hud .text-xs {
+      font-size: 10px !important;
+      margin-top: 2px !important;
+      gap: 4px !important;
+      flex-wrap: nowrap !important;
+    }
+
+    #map-nav-hud .text-xs > span:nth-child(4),
+    #map-nav-hud .text-xs > span:nth-child(5) {
+      display: none !important;
+    }
+
+    #map-nav-hud #btn-clear-route {
+      padding: 3px !important;
+    }
+
+    #map-nav-hud #btn-clear-route svg {
+      width: 13px !important;
+      height: 13px !important;
+    }
+
+    #map-nav-hud .nav-hud-footer {
+      margin-top: 6px !important;
+      padding-top: 5px !important;
+      gap: 4px !important;
+      border-top-color: rgba(15, 23, 42, 0.08) !important;
+      font-size: 10px !important;
+    }
+
+    #map-nav-hud .nav-hud-footer > div > span {
+      display: none;
+    }
+
+    #map-nav-hud #select-route-start,
+    .sitemap-modal-holder-inline #select-route-start {
+      max-width: 7.4rem !important;
+      font-size: 10px !important;
+      padding: 2px 4px !important;
+      background: rgba(255, 255, 255, 0.65) !important;
+      border-color: rgba(15, 23, 42, 0.14) !important;
+    }
+
+    #map-nav-hud #btn-fit-route {
+      font-size: 10px !important;
+    }
   }
 
   .sitemap-canvas-wrapper-inline {

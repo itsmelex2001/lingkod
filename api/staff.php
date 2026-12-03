@@ -286,6 +286,7 @@ if ($method === 'POST') {
 
         addLog($pdo, 'info', 'Profile / Staff Account Updated', $actor,
                "User '{$staffUser['username']}' details were updated.");
+        session_write_close();
         respondOk([
             'message' => 'Profile updated successfully.',
             'data' => $freshUser,

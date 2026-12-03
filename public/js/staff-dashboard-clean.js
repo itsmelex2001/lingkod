@@ -2499,6 +2499,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // ── 9.2 Schedule Availability & Patient Call Assist Modal ──
   const scheduleAssistModal = document.getElementById('scheduleAssistModal');
+  let saApproveOnSubmit = true;
 
   function getNextClinicDateStr(rawDate) {
     const clean = String(rawDate || '').split(' ')[0];
@@ -2525,15 +2526,17 @@ document.addEventListener('DOMContentLoaded', () => {
     const prefSlot = p.preferred_time_slot || (getPatientPreferredSlot(p) === 'Afternoon' ? 'Afternoon (1:00 PM - 5:00 PM)' : 'Morning (8:00 AM - 12:00 PM)');
     const deptAvail = evaluateDepartmentAvailabilityForPatient(p);
 
+    const alertBox = document.getElementById('saCallAlertBox');
     const alertTitle = document.getElementById('saAlertTitle');
     const alertCopy = document.getElementById('saAlertCopy');
     if (alertTitle && alertCopy) {
+      if (alertBox) alertBox.classList.toggle('is-unavailable', !deptAvail.hasAnyAvailable);
       if (!deptAvail.hasAnyAvailable) {
-        alertTitle.textContent = 'Preferred Schedule Unavailable — Call Patient Required';
-        alertCopy.textContent = `No ${formatDeptLabel(p.department)} physician is available for the patient's preferred schedule (${prefDate} · ${prefSlot}). Please call ${p.full_name || 'the patient'} to inform them and offer one of the available department days and time blocks below.`;
+        alertTitle.textContent = 'Preferred schedule unavailable';
+        alertCopy.textContent = `Requested ${prefDate} · ${prefSlot}. Call ${p.full_name || 'the patient'} to coordinate an open slot below.`;
       } else {
-        alertTitle.textContent = 'Confirm Schedule or Coordinate Reschedule with Patient';
-        alertCopy.textContent = `Patient requested ${prefDate} (${prefSlot}). If the chosen physician's time slot does not match, call ${p.full_name || 'the patient'} to agree on an available day and time block below.`;
+        alertTitle.textContent = 'Requested schedule';
+        alertCopy.textContent = `${prefDate} · ${prefSlot}. Call ${p.full_name || 'the patient'} if rescheduling is needed.`;
       }
     }
 
@@ -2544,17 +2547,19 @@ document.addEventListener('DOMContentLoaded', () => {
       if (rawPhone && rawPhone.toLowerCase() !== 'none') {
         phoneLink.href = `tel:${rawPhone.replace(/[^+\d]/g, '')}`;
         phoneLink.classList.remove('is-disabled');
+        phoneLink.removeAttribute('aria-disabled');
         phoneText.textContent = `Call ${rawPhone}`;
       } else {
         phoneLink.href = '#';
         phoneLink.classList.add('is-disabled');
+        phoneLink.setAttribute('aria-disabled', 'true');
         phoneText.textContent = 'No phone number';
       }
     }
 
     const deptHead = document.getElementById('saDeptHeading');
     if (deptHead) {
-      deptHead.textContent = `${formatDeptLabel(p.department)} — Available Time Blocks`;
+      deptHead.textContent = `${formatDeptLabel(p.department)} · Physicians`;
     }
 
     const dateInput = document.getElementById('saApptDate');
@@ -2570,13 +2575,10 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     const canApproveNow = inApprovalStatus(p.status);
+    saApproveOnSubmit = canApproveNow;
     const approveBtn = document.getElementById('btnSaSaveApprove');
-    const saveOnlyBtn = document.getElementById('btnSaSaveOnly');
     if (approveBtn) {
-      approveBtn.style.display = canApproveNow ? 'inline-flex' : 'none';
-    }
-    if (saveOnlyBtn) {
-      saveOnlyBtn.className = canApproveNow ? 'btn-clean outline' : 'btn-clean primary';
+      approveBtn.textContent = canApproveNow ? 'Save & Approve' : 'Save Changes';
     }
 
     const isTele = String(p.consultation_mode || '').trim().toLowerCase() === 'teleconsultation';
@@ -2585,7 +2587,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const tcLink = document.getElementById('saTeleconsultLink');
     const tcNotes = document.getElementById('saTeleconsultNotes');
     if (tcSection) {
-      tcSection.style.display = isTele ? 'block' : 'none';
+      tcSection.style.display = isTele ? 'flex' : 'none';
       if (isTele) {
         if (tcPlatform) tcPlatform.value = p.teleconsult_platform || 'Google Meet';
         if (tcLink) tcLink.value = p.teleconsult_link || '';
@@ -2614,6 +2616,11 @@ document.addEventListener('DOMContentLoaded', () => {
     scheduleAssistModal.addEventListener('click', (e) => {
       if (e.target === scheduleAssistModal) closeScheduleAssistModal();
     });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && scheduleAssistModal.classList.contains('open')) {
+        closeScheduleAssistModal();
+      }
+    });
   }
 
   window.pickDeptDoctorBlock = function (doctorName, slotBlock) {
@@ -2638,42 +2645,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const hintEl = document.getElementById('saDoctorSlotHint');
 
     const docs = getDoctorsForDept(p?.department);
-    if (listEl) {
-      if (!docs.length) {
-        listEl.innerHTML = '<div style="font-size:0.8rem;color:#64748b;padding:6px 0;">No physicians configured for this department.</div>';
-      } else {
-        listEl.innerHTML = docs.map(d => {
-          const cleanName = String(d.name || '').replace(/^Dr\.\s*/, '').trim();
-          const mEval = evaluateDoctorSlotForPatient(d, selectedDate, 'Morning', patientId);
-          const aEval = evaluateDoctorSlotForPatient(d, selectedDate, 'Afternoon', patientId);
-          const isIn = isDocAvailable(d.status);
-
-          const mBtn = mEval.coversMorning
-            ? `<button type="button" class="sa-block-btn ${mEval.isAvailable ? 'is-open' : 'is-closed'}" onclick="pickDeptDoctorBlock('${escapeHtml(d.name)}', 'Morning')">Morning · ${mEval.isAvailable ? mEval.remainingSlots + ' slots' : mEval.shortReason}</button>`
-            : '<span class="sa-block-none">No Morning</span>';
-
-          const aBtn = aEval.coversAfternoon
-            ? `<button type="button" class="sa-block-btn ${aEval.isAvailable ? 'is-open' : 'is-closed'}" onclick="pickDeptDoctorBlock('${escapeHtml(d.name)}', 'Afternoon')">Afternoon · ${aEval.isAvailable ? aEval.remainingSlots + ' slots' : aEval.shortReason}</button>`
-            : '<span class="sa-block-none">No Afternoon</span>';
-
-          return `
-            <div class="sa-dept-doc-row">
-              <div class="sa-dept-doc-info">
-                <div class="sa-dept-doc-name">
-                  <span>Dr. ${escapeHtml(cleanName)}</span>
-                  <span class="sa-doc-status-badge ${isIn ? 'is-in' : 'is-out'}">${isIn ? 'Available' : 'Out'}</span>
-                </div>
-                <div class="sa-dept-doc-meta">${escapeHtml(d.specialization || 'General Practice')} &middot; ${escapeHtml(mEval.hoursFull)}</div>
-              </div>
-              <div class="sa-dept-doc-blocks">
-                ${mBtn}
-                ${aBtn}
-              </div>
-            </div>
-          `;
-        }).join('');
-      }
-    }
+    let selectedDocNorm = '';
 
     if (docSelect) {
       const currentChoice = preferredDocName !== undefined ? preferredDocName : docSelect.value;
@@ -2698,24 +2670,69 @@ document.addEventListener('DOMContentLoaded', () => {
       } else {
         docSelect.value = firstAvailableVal || '';
       }
+      selectedDocNorm = normalizeDoctorName(docSelect.value);
 
       if (hintEl) {
+        hintEl.className = 'sa-slot-hint';
         const parsed = selectedDate ? new Date(selectedDate + 'T00:00:00') : null;
         if (parsed && !isNaN(parsed.getTime()) && parsed.getDay() === 0) {
-          hintEl.style.color = '#b91c1c';
-          hintEl.textContent = 'Sundays are closed. Please choose a Monday–Saturday date while speaking with the patient.';
+          hintEl.classList.add('is-error');
+          hintEl.textContent = 'Clinics are closed on Sundays. Choose a Monday–Saturday date.';
         } else if (!firstAvailableVal) {
-          hintEl.style.color = '#b45309';
-          hintEl.textContent = `No physician is available for ${slotBlock} on ${selectedDate || 'this date'}. Pick another day or time block above.`;
+          hintEl.classList.add('is-warn');
+          hintEl.textContent = `No physician available for ${slotBlock} on ${selectedDate || 'this date'}. Choose another date or time block.`;
         } else {
-          hintEl.style.color = '#15803d';
-          hintEl.textContent = `Available physician slots found for ${slotBlock} on ${selectedDate}.`;
+          hintEl.classList.add('is-ok');
+          hintEl.textContent = `Open ${slotBlock.toLowerCase()} slots available on ${selectedDate}.`;
         }
+      }
+    }
+
+    if (listEl) {
+      if (!docs.length) {
+        listEl.innerHTML = '<div class="sa-dept-empty">No physicians configured for this department.</div>';
+      } else {
+        listEl.innerHTML = docs.map(d => {
+          const cleanName = String(d.name || '').replace(/^Dr\.\s*/, '').trim();
+          const mEval = evaluateDoctorSlotForPatient(d, selectedDate, 'Morning', patientId);
+          const aEval = evaluateDoctorSlotForPatient(d, selectedDate, 'Afternoon', patientId);
+          const isDateAvailable = mEval.isAvailable || aEval.isAvailable;
+          const isSelectedDoc = selectedDocNorm && selectedDocNorm === normalizeDoctorName(d.name);
+          const metaText = `${d.specialization || 'General Practice'} · ${mEval.hoursFull}`;
+
+          const renderBlock = (label, ev, covers) => {
+            if (!covers) {
+              return `<span class="sa-block-none">No ${label}</span>`;
+            }
+            if (ev.isAvailable) {
+              const isSelected = isSelectedDoc && slotBlock === label;
+              return `<button type="button" class="sa-block-btn is-open${isSelected ? ' is-selected' : ''}" aria-pressed="${isSelected ? 'true' : 'false'}" onclick="pickDeptDoctorBlock('${escapeHtml(d.name)}', '${label}')">${label} · ${ev.remainingSlots} slots</button>`;
+            }
+            return `<span class="sa-block-chip is-closed">${label} · ${escapeHtml(ev.shortReason)}</span>`;
+          };
+
+          return `
+            <div class="sa-dept-doc-row${isDateAvailable ? '' : ' is-unavailable'}">
+              <div class="sa-dept-doc-info">
+                <div class="sa-dept-doc-name">
+                  <span class="sa-doc-title">Dr. ${escapeHtml(cleanName)}</span>
+                  <span class="sa-doc-status-badge ${isDateAvailable ? 'is-in' : 'is-out'}">${isDateAvailable ? 'Available' : 'Not Available'}</span>
+                </div>
+                <div class="sa-dept-doc-meta" title="${escapeHtml(metaText)}">${escapeHtml(metaText)}</div>
+              </div>
+              <div class="sa-dept-doc-blocks">
+                ${renderBlock('Morning', mEval, mEval.coversMorning)}
+                ${renderBlock('Afternoon', aEval, aEval.coversAfternoon)}
+              </div>
+            </div>
+          `;
+        }).join('');
       }
     }
   };
 
   window.submitScheduleAssist = async function (approveNow) {
+    const shouldApprove = approveNow !== undefined ? Boolean(approveNow) : saApproveOnSubmit;
     const patientId = document.getElementById('saPatientId')?.value || '';
     const newDate = document.getElementById('saApptDate')?.value || '';
     const slotVal = document.getElementById('saTimeSlot')?.value || '';
@@ -2753,9 +2770,7 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    const btnSave = document.getElementById('btnSaSaveOnly');
     const btnApprove = document.getElementById('btnSaSaveApprove');
-    if (btnSave) btnSave.disabled = true;
     if (btnApprove) btnApprove.disabled = true;
 
     try {
@@ -2765,7 +2780,7 @@ document.addEventListener('DOMContentLoaded', () => {
         doctor: doctorName,
         appointment_date: newDate,
         preferred_time_slot: slotVal,
-        approve_now: Boolean(approveNow)
+        approve_now: shouldApprove
       };
       if (isTeleVisible) {
         reqPayload.teleconsult_platform = tcPlatform;
@@ -2806,7 +2821,6 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch (e) {
       showToast('Network error updating schedule.', 2800, 'error');
     } finally {
-      if (btnSave) btnSave.disabled = false;
       if (btnApprove) btnApprove.disabled = false;
     }
   };
@@ -5136,21 +5150,29 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   // ── 14. Account Settings (Profile Photo & Password) ──
-  let pendingStaffAvatarData = null;
-  let pendingStaffAvatarRemove = false;
   const staffAvatarInput = document.getElementById('staffSettingsAvatarInput');
+  const staffAvatarUploadBtn = document.getElementById('staffSettingsAvatarUploadBtn');
   const staffAvatarPreview = document.getElementById('staffSettingsAvatarPreview');
   const staffAvatarViewBtn = document.getElementById('staffSettingsAvatarViewBtn');
   const staffAvatarRemoveBtn = document.getElementById('staffSettingsAvatarRemoveBtn');
-  const btnSaveProfile = document.getElementById('btnSaveProfile');
+  const staffHeaderAvatarCircle = document.getElementById('staffHeaderAvatarCircle');
   const staffAvatarLightbox = document.getElementById('staffAvatarLightbox');
   const staffAvatarLbImg = document.getElementById('staffAvatarLbImg');
   const staffAvatarLbClose = document.getElementById('staffAvatarLbClose');
   let currentStaffPhotoUrl = staffAvatarPreview?.dataset?.photoUrl || '';
+  let staffAvatarBusy = false;
   let avatarLbReturnFocus = null;
 
-  function syncStaffAvatarUI(photoUrl, isDirty) {
+  function getStaffInitials() {
+    const nameVal = (document.getElementById('settingsFullName')?.value || 'ST').trim();
+    return nameVal.split(/\s+/).slice(0, 2).map(p => p[0]?.toUpperCase() || '').join('') || 'ST';
+  }
+
+  function syncStaffAvatarUI(photoUrl) {
     currentStaffPhotoUrl = photoUrl || '';
+    const nameVal = (document.getElementById('settingsFullName')?.value || 'Staff').trim();
+    const initials = getStaffInitials();
+
     if (staffAvatarPreview) {
       staffAvatarPreview.dataset.photoUrl = currentStaffPhotoUrl;
       staffAvatarPreview.classList.toggle('has-photo', Boolean(currentStaffPhotoUrl));
@@ -5158,16 +5180,51 @@ document.addEventListener('DOMContentLoaded', () => {
       staffAvatarPreview.title = currentStaffPhotoUrl ? 'Click to view photo' : '';
       const overlayHtml = '<span class="staff-avatar-zoom-overlay" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg></span>';
       if (currentStaffPhotoUrl) {
-        staffAvatarPreview.innerHTML = `<img src="${escapeHtml(currentStaffPhotoUrl)}" alt="${escapeHtml(document.getElementById('settingsFullName')?.value || 'Staff profile photo')}" />${overlayHtml}`;
+        staffAvatarPreview.innerHTML = `<img src="${escapeHtml(currentStaffPhotoUrl)}" alt="${escapeHtml(nameVal)}" />${overlayHtml}`;
       } else {
-        const nameVal = (document.getElementById('settingsFullName')?.value || 'ST').trim();
-        const initials = nameVal.split(/\s+/).slice(0, 2).map(p => p[0]?.toUpperCase() || '').join('') || 'ST';
         staffAvatarPreview.innerHTML = `<span class="staff-avatar-initials-text">${escapeHtml(initials)}</span>${overlayHtml}`;
+      }
+    }
+    if (staffHeaderAvatarCircle) {
+      if (currentStaffPhotoUrl) {
+        staffHeaderAvatarCircle.innerHTML = `<img src="${escapeHtml(currentStaffPhotoUrl)}" alt="${escapeHtml(nameVal)}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;" />`;
+      } else {
+        staffHeaderAvatarCircle.textContent = initials;
       }
     }
     if (staffAvatarViewBtn) staffAvatarViewBtn.style.display = currentStaffPhotoUrl ? 'inline-flex' : 'none';
     if (staffAvatarRemoveBtn) staffAvatarRemoveBtn.style.display = currentStaffPhotoUrl ? 'inline-flex' : 'none';
-    if (btnSaveProfile) btnSaveProfile.style.display = isDirty ? 'inline-flex' : 'none';
+    if (!currentStaffPhotoUrl) closeStaffAvatarLightbox();
+  }
+
+  function setStaffAvatarBusy(busy) {
+    staffAvatarBusy = busy;
+    if (staffAvatarUploadBtn) staffAvatarUploadBtn.disabled = busy;
+    if (staffAvatarRemoveBtn) staffAvatarRemoveBtn.disabled = busy;
+  }
+
+  async function compressStaffAvatar(file) {
+    const MAX_BYTES = 500 * 1024;
+    if (file.size <= MAX_BYTES) return file;
+    const bitmap = await createImageBitmap(file);
+    const maxEdge = 800;
+    const scale = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    if (typeof bitmap.close === 'function') bitmap.close();
+
+    let quality = 0.84;
+    let blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
+    while (blob && blob.size > MAX_BYTES && quality > 0.45) {
+      quality = Math.round((quality - 0.08) * 100) / 100;
+      blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
+    }
+    return blob || file;
   }
 
   function openStaffAvatarLightbox() {
@@ -5210,82 +5267,90 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   if (staffAvatarInput && staffAvatarPreview) {
-    staffAvatarInput.addEventListener('change', (e) => {
+    staffAvatarInput.addEventListener('change', async (e) => {
       const file = e.target.files && e.target.files[0];
-      if (!file) return;
+      if (!file || staffAvatarBusy) return;
       if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
-        showToast('Please select a PNG, JPG, or WEBP image.');
+        showToast('Please select a PNG, JPG, or WEBP image.', 2800, 'error');
         staffAvatarInput.value = '';
         return;
       }
       if (file.size > 5 * 1024 * 1024) {
-        showToast('Image must be 5MB or less.');
+        showToast('Image must be 5MB or less.', 2800, 'error');
         staffAvatarInput.value = '';
         return;
       }
-      const reader = new FileReader();
-      reader.onload = () => {
-        pendingStaffAvatarData = reader.result;
-        pendingStaffAvatarRemove = false;
-        syncStaffAvatarUI(String(pendingStaffAvatarData || ''), true);
-      };
-      reader.readAsDataURL(file);
+
+      const prevUrl = currentStaffPhotoUrl;
+      setStaffAvatarBusy(true);
+      try {
+        const prepared = await compressStaffAvatar(file);
+        const dataUrl = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result || ''));
+          reader.onerror = () => reject(reader.error || new Error('read failed'));
+          reader.readAsDataURL(prepared);
+        });
+        syncStaffAvatarUI(dataUrl);
+
+        const resp = await fetch('/sdn/api/staff.php', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'update_profile',
+            user_id: window.STAFF_USER_ID,
+            image_data: dataUrl
+          })
+        });
+        const res = await resp.json().catch(() => ({}));
+        if (resp.ok && res.success) {
+          const imgUrl = res.profile_image || res.data?.profile_image || dataUrl;
+          syncStaffAvatarUI(imgUrl);
+          showToast('Profile photo updated.');
+        } else {
+          syncStaffAvatarUI(prevUrl);
+          showToast(res.message || 'Error updating profile photo.', 2800, 'error');
+        }
+      } catch (err) {
+        syncStaffAvatarUI(prevUrl);
+        showToast('Could not upload profile photo. Please try again.', 2800, 'error');
+      } finally {
+        staffAvatarInput.value = '';
+        setStaffAvatarBusy(false);
+      }
     });
   }
 
   if (staffAvatarRemoveBtn && staffAvatarPreview) {
-    staffAvatarRemoveBtn.addEventListener('click', () => {
-      pendingStaffAvatarData = null;
-      pendingStaffAvatarRemove = true;
-      if (staffAvatarInput) staffAvatarInput.value = '';
-      syncStaffAvatarUI('', true);
-    });
-  }
-
-  if (btnSaveProfile) {
-    btnSaveProfile.addEventListener('click', async () => {
-      if (!pendingStaffAvatarData && !pendingStaffAvatarRemove) {
-        showToast('No profile photo changes to save.', 2400, 'info');
-        return;
-      }
-      btnSaveProfile.disabled = true;
+    staffAvatarRemoveBtn.addEventListener('click', async () => {
+      if (staffAvatarBusy) return;
+      const prevUrl = currentStaffPhotoUrl;
+      setStaffAvatarBusy(true);
+      syncStaffAvatarUI('');
       try {
-        const payload = {
-          action: 'update_profile',
-          user_id: window.STAFF_USER_ID
-        };
-        if (pendingStaffAvatarData) payload.image_data = pendingStaffAvatarData;
-        if (pendingStaffAvatarRemove) payload.remove_image = true;
-
-        const res = await fetch('/sdn/api/staff.php', {
+        const resp = await fetch('/sdn/api/staff.php', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
-        }).then(r => r.json());
-
-        if (res.success) {
-          showToast('Profile photo updated.');
-          const imgUrl = res.profile_image || res.data?.profile_image || '';
-          pendingStaffAvatarData = null;
-          pendingStaffAvatarRemove = false;
-          syncStaffAvatarUI(imgUrl, false);
-          const name = document.getElementById('settingsFullName')?.value || 'Staff';
-          const headerCircle = document.getElementById('staffHeaderAvatarCircle');
-          if (headerCircle) {
-            if (imgUrl) {
-              headerCircle.innerHTML = `<img src="${escapeHtml(imgUrl)}" alt="${escapeHtml(name)}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;" />`;
-            } else if (payload.remove_image) {
-              const initials = name.split(/\s+/).slice(0, 2).map(p => p[0]?.toUpperCase() || '').join('') || 'ST';
-              headerCircle.textContent = initials;
-            }
-          }
+          body: JSON.stringify({
+            action: 'update_profile',
+            user_id: window.STAFF_USER_ID,
+            remove_image: true
+          })
+        });
+        const res = await resp.json().catch(() => ({}));
+        if (resp.ok && res.success) {
+          if (staffAvatarInput) staffAvatarInput.value = '';
+          syncStaffAvatarUI('');
+          showToast('Profile photo removed.');
         } else {
-          showToast(res.message || 'Error updating profile photo.', 2800, 'error');
+          syncStaffAvatarUI(prevUrl);
+          showToast(res.message || 'Could not remove profile photo.', 2800, 'error');
         }
-      } catch (e) {
-        showToast('Network error.', 2800, 'error');
+      } catch (err) {
+        syncStaffAvatarUI(prevUrl);
+        showToast('Network error removing profile photo.', 2800, 'error');
       } finally {
-        btnSaveProfile.disabled = false;
+        setStaffAvatarBusy(false);
       }
     });
   }

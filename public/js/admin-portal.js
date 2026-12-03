@@ -221,7 +221,7 @@ function showToast(msg, type = 'success', customTitle = null) {
         }
         if (!toast.parentNode) return;
         toast.classList.remove('is-visible');
-        setTimeout(() => toast.remove(), 170);
+        toast.remove();
     };
 
     toast.querySelector('.ep-toast-close').addEventListener('click', dismiss);
@@ -238,7 +238,7 @@ function showToast(msg, type = 'success', customTitle = null) {
     });
 
     container.appendChild(toast);
-    requestAnimationFrame(() => toast.classList.add('is-visible'));
+    toast.classList.add('is-visible');
     timer = setTimeout(dismiss, 3800);
 }
 

@@ -62,23 +62,42 @@
       if (fab) fab.classList.add('chatbot-hidden');
 
       const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      // Wait for stethSmoothJourney (1.8s), letterDGlideIn (1.9s), originalLogoLock (2.18s), and initial sheen pass (~2.85s)
-      const splashHoldMs = prefersReducedMotion ? 600 : 2900;
+      let dismissed = false;
 
-      setTimeout(() => {
-        splash.style.transition = 'opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1), transform 0.55s cubic-bezier(0.22, 1, 0.36, 1)';
-        splash.style.opacity = '0';
-        splash.style.transform = 'scale3d(1.03, 1.03, 1)';
+      function dismissSplash() {
+        if (dismissed) return;
+        dismissed = true;
 
-        setTimeout(() => {
+        const finishHide = () => {
+          if (splash.style.display === 'none') return;
           splash.style.display = 'none';
           if (document.body) {
             document.body.classList.remove('splash-active');
             document.body.classList.add('splash-done');
           }
           triggerChatbotPop();
-        }, 550);
-      }, splashHoldMs);
+        };
+
+        splash.style.transition = 'opacity 0.75s cubic-bezier(0.22, 1, 0.36, 1), transform 0.75s cubic-bezier(0.22, 1, 0.36, 1)';
+        splash.addEventListener('transitionend', (e) => {
+          if (e.target === splash && e.propertyName === 'opacity') finishHide();
+        }, { once: true });
+        splash.style.opacity = '0';
+        splash.style.transform = 'scale3d(1.03, 1.03, 1)';
+        setTimeout(finishHide, 800);
+      }
+
+      if (prefersReducedMotion) {
+        setTimeout(dismissSplash, 600);
+      } else {
+        const sheenEl = splash.querySelector('.splash-sheen-beam');
+        const onAnimComplete = () => setTimeout(dismissSplash, 150);
+        if (sheenEl) {
+          sheenEl.addEventListener('animationend', onAnimComplete, { once: true });
+        }
+        // Fallback if animationend does not fire (e.g. backgrounded tab): 1.95s delay + 2.6s sheen + 0.15s settle
+        setTimeout(dismissSplash, 4800);
+      }
     }
   }
 

@@ -1796,8 +1796,8 @@ body {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-  transform: translateY(12px) scale(0.98);
-  transition: opacity 0.15s ease-in, transform 0.15s ease-in, visibility 0.15s ease-in;
+  transform: none;
+  transition: none;
   z-index: 2400;
 }
 
@@ -1805,8 +1805,8 @@ body {
   opacity: 1;
   visibility: visible;
   pointer-events: auto;
-  transform: translateY(0) scale(1);
-  transition: opacity 0.22s cubic-bezier(0.16, 1, 0.3, 1), transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.22s ease;
+  transform: none;
+  transition: none;
 }
 
 .toast-clean-mark {

@@ -157,6 +157,28 @@
         <!-- Right Area: Leaflet Map -->
         <section id="map-wrapper" class="flex-1 relative transition-all duration-300 bg-gray-100">
             <!-- Google Maps Navigation Floating HUD -->
+            <style>
+                @media (max-width: 768px) {
+                    #map-nav-hud {
+                        top: 10px !important;
+                        left: 10px !important;
+                        right: auto !important;
+                        width: 224px !important;
+                        max-width: calc(100% - 4.5rem) !important;
+                        padding: 8px 10px !important;
+                        border-radius: 12px !important;
+                        background: rgba(255, 255, 255, 0.58) !important;
+                        backdrop-filter: blur(12px) saturate(140%) !important;
+                        -webkit-backdrop-filter: blur(12px) saturate(140%) !important;
+                        border: 1px solid rgba(255, 255, 255, 0.7) !important;
+                        box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12) !important;
+                    }
+                    #map-nav-hud .w-10.h-10 { width: 24px !important; height: 24px !important; }
+                    #map-nav-hud .w-10.h-10 svg { width: 14px !important; height: 14px !important; }
+                    #map-nav-hud #nav-destination-title { font-size: 12px !important; margin-top: 2px !important; }
+                    #map-nav-hud #select-route-start { max-width: 7.6rem !important; font-size: 10px !important; background: rgba(255, 255, 255, 0.65) !important; }
+                }
+            </style>
             <div id="map-nav-hud" class="absolute top-4 left-4 right-4 md:right-auto md:max-w-md bg-white/95 backdrop-blur-md rounded-xl p-3.5 shadow-xl border border-gray-200 transition-all duration-300 pointer-events-auto z-[500]" style="display: none;">
                 <div class="flex items-start justify-between gap-3">
                     <div class="flex items-start gap-3">

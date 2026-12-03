@@ -364,8 +364,21 @@ function enforcePortalSessionTimeout(?PDO $pdo, string $portal = 'admin'): bool 
 
     $tsKey = ($portal === 'patient') ? 'patient_last_activity' : 'last_activity';
     if (isset($_SESSION[$tsKey]) && (time() - (int)$_SESSION[$tsKey] > $ttl)) {
-        session_unset();
-        session_destroy();
+        if ($portal === 'patient') {
+            unset(
+                $_SESSION['patient_logged_in'],
+                $_SESSION['patient_id'],
+                $_SESSION['patient_db_id'],
+                $_SESSION['patient_name'],
+                $_SESSION['patient_email'],
+                $_SESSION['patient_user_id'],
+                $_SESSION['patient_profile_image'],
+                $_SESSION['patient_last_activity']
+            );
+        } else {
+            session_unset();
+            session_destroy();
+        }
         return true;
     }
     $_SESSION[$tsKey] = time();

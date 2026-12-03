@@ -4,11 +4,13 @@
  * Verifies or resends the 6-digit email OTP for first-time patient login.
  */
 
-session_start();
+require_once __DIR__ . '/config/db.php';
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 header('Content-Type: application/json; charset=utf-8');
 
 require_once __DIR__ . '/config/cors.php';
-require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/config/patient_remember.php';
 require_once __DIR__ . '/config/patient_otp.php';
 require_once __DIR__ . '/config/settings_helper.php';
@@ -155,6 +157,7 @@ try {
 
     $patient['is_verified'] = 1;
     completePatientLogin($pdo, $patient, $remember);
+    session_write_close();
 
     echo json_encode([
         'success'  => true,

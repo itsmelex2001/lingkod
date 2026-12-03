@@ -10,11 +10,13 @@
 
 date_default_timezone_set('Asia/Manila');
 
-session_start();
+require_once __DIR__ . '/config/db.php';
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 header('Content-Type: application/json; charset=utf-8');
 
 require_once __DIR__ . '/config/cors.php';
-require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/config/patient_otp.php';
 require_once __DIR__ . '/config/patient_remember.php';
 
@@ -32,6 +34,7 @@ if (empty($_SESSION['patient_logged_in']) || (empty($_SESSION['patient_id']) && 
     ]);
     exit;
 }
+$_SESSION['patient_last_activity'] = time();
 
 $patientId    = $_SESSION['patient_id'] ?? '';
 $patientEmail = $_SESSION['patient_email'] ?? '';
@@ -260,8 +263,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 } catch (Throwable $ignoreUserImg) {}
             }
             $_SESSION['patient_profile_image'] = $finalPath;
+            session_write_close();
 
-            echo json_encode(['success' => true, 'profile_image' => $finalPath, 'message' => 'Profile photo saved.']);
+            echo json_encode([
+                'success' => true,
+                'profile_image' => $finalPath,
+                'message' => $removeImage ? 'Profile photo removed.' : 'Profile photo saved.'
+            ]);
             exit;
         } catch (Throwable $e) {
             echo json_encode(['success' => false, 'message' => 'Could not update profile photo.']);
@@ -483,9 +491,6 @@ try {
                 }
             }
         } catch (Throwable $ignoreUserAvatar) {}
-    }
-    if ($resolvedAvatar === null && !empty($_SESSION['patient_profile_image'])) {
-        $resolvedAvatar = $_SESSION['patient_profile_image'];
     }
     $profile['profile_image'] = $resolvedAvatar;
     $_SESSION['patient_profile_image'] = $resolvedAvatar;

@@ -40,13 +40,12 @@ function showToast(message = 'Action completed successfully.', type = 'success')
   toast.className = 'toast';
   toast.classList.add(`toast-${type}`);
   toast.style.display = 'flex';
-
-  requestAnimationFrame(() => requestAnimationFrame(() => toast.classList.add('show')));
+  toast.classList.add('show');
 
   clearTimeout(toast._hideTimer);
   toast._hideTimer = setTimeout(() => {
     toast.classList.remove('show');
-    setTimeout(() => { toast.style.display = 'none'; }, 350);
+    toast.style.display = 'none';
   }, 4000);
 }
 

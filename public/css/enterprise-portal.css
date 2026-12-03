@@ -2392,44 +2392,80 @@ body.portal-layout .custom-table-header th {
   color: #92400e;
 }
 
-#scheduleAssistModal .clean-modal-body>*,
-.sa-call-alert,
-.sa-dept-box,
-.sa-form-grid {
+#scheduleAssistModal .sa-modal-box {
+  max-width: 680px;
+}
+
+.sa-modal-heading {
+  min-width: 0;
+}
+
+.sa-modal-sub {
+  font-size: 0.8rem;
+  color: #64748b;
+  margin-top: 3px;
+  line-height: 1.4;
+}
+
+#scheduleAssistModal .clean-modal-close {
+  width: 34px;
+  height: 34px;
   flex-shrink: 0;
 }
 
-.sa-call-alert {
-  background: #fffbeb;
-  border: 1px solid #fde68a;
-  border-radius: 10px;
-  padding: 0.85rem 1rem;
+#scheduleAssistModal .clean-modal-close:focus-visible,
+#scheduleAssistModal .sa-call-link:focus-visible,
+#scheduleAssistModal .sa-block-btn:focus-visible {
+  outline: 2px solid #0f172a;
+  outline-offset: 2px;
 }
 
-.sa-call-alert-top {
+.sa-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
+}
+
+#scheduleAssistModal .clean-modal-body>*,
+.sa-call-bar,
+.sa-dept-box,
+.sa-form-section,
+.sa-form-grid,
+.sa-teleconsult-box {
+  flex-shrink: 0;
+}
+
+.sa-call-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
-  flex-wrap: nowrap;
+  gap: 16px;
+  padding: 0.85rem 1rem;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
 }
 
-.sa-call-alert-text {
+.sa-call-bar.is-unavailable {
+  border-left: 3px solid #475569;
+}
+
+.sa-call-bar-text {
   flex: 1;
   min-width: 0;
 }
 
-.sa-call-alert-title {
-  font-size: 0.85rem;
-  font-weight: 700;
-  color: #92400e;
-  margin-bottom: 3px;
+.sa-call-bar-title {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #0f172a;
+  line-height: 1.35;
 }
 
-.sa-call-alert-copy {
-  margin: 0;
-  font-size: 0.79rem;
-  color: #78350f;
+.sa-call-bar-copy {
+  margin: 2px 0 0;
+  font-size: 0.78rem;
+  color: #475569;
   line-height: 1.45;
 }
 
@@ -2437,20 +2473,32 @@ body.portal-layout .custom-table-header th {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  height: 36px;
+  padding: 0 12px;
   text-decoration: none;
-  font-weight: 600;
+  font-weight: 500;
+  font-size: 0.78rem;
+  color: #0f172a;
+  background: #ffffff;
+  border-color: #cbd5e1;
+  white-space: nowrap;
   flex-shrink: 0;
+}
+
+.sa-call-link:hover {
+  background: #f1f5f9;
+  border-color: #94a3b8;
 }
 
 .sa-call-link.is-disabled {
   pointer-events: none;
-  opacity: 0.6;
+  opacity: 0.5;
 }
 
 .sa-dept-box {
-  border: 1px solid var(--ep-line);
+  border: 1px solid #e2e8f0;
   border-radius: 10px;
-  background: #f8fafc;
+  background: #ffffff;
   overflow: hidden;
 }
 
@@ -2459,27 +2507,19 @@ body.portal-layout .custom-table-header th {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  flex-wrap: nowrap;
-  padding: 0.6rem 1rem;
-  background: #EFEFEF;
-  border-bottom: 1px solid #E5E7EB;
+  padding: 0.65rem 1rem;
+  background: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
   font-size: 0.75rem;
-  font-weight: 700;
+  font-weight: 600;
   color: #334155;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.01em;
 }
 
 .sa-clinic-days-pill {
-  background: #ffffff;
-  border: 1px solid #cbd5e1;
-  color: #475569;
-  font-size: 0.7rem;
-  font-weight: 600;
-  text-transform: none;
-  letter-spacing: 0;
-  padding: 2px 9px;
-  border-radius: 999px;
+  color: #64748b;
+  font-size: 0.72rem;
+  font-weight: 500;
   white-space: nowrap;
   flex-shrink: 0;
 }
@@ -2487,24 +2527,35 @@ body.portal-layout .custom-table-header th {
 .sa-dept-list {
   display: flex;
   flex-direction: column;
-  max-height: 220px;
-  overflow-y: auto;
   background: #ffffff;
+}
+
+.sa-dept-empty {
+  font-size: 0.8rem;
+  color: #64748b;
+  padding: 1rem;
 }
 
 .sa-dept-doc-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 0.7rem 1rem;
+  gap: 14px;
+  padding: 0.75rem 1rem;
   border-bottom: 1px solid #f1f5f9;
-  flex-wrap: nowrap;
-  flex-shrink: 0;
+  transition: background-color 0.14s ease;
 }
 
 .sa-dept-doc-row:last-child {
   border-bottom: 0;
+}
+
+.sa-dept-doc-row:hover {
+  background: #fafafa;
+}
+
+.sa-dept-doc-row.is-unavailable .sa-doc-title {
+  color: #475569;
 }
 
 .sa-dept-doc-info {
@@ -2515,80 +2566,117 @@ body.portal-layout .custom-table-header th {
 .sa-dept-doc-name {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 0.84rem;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  font-size: 0.85rem;
   font-weight: 600;
   color: #0f172a;
+  line-height: 1.35;
+}
+
+.sa-doc-title {
+  min-width: 0;
 }
 
 .sa-dept-doc-meta {
-  font-size: 0.74rem;
+  font-size: 0.75rem;
   color: #64748b;
   margin-top: 2px;
+  line-height: 1.4;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .sa-doc-status-badge {
-  font-size: 0.68rem;
-  font-weight: 600;
-  padding: 1px 7px;
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.69rem;
+  font-weight: 500;
+  line-height: 1.2;
+  padding: 2px 8px;
   border-radius: 999px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .sa-doc-status-badge.is-in {
-  background: #f0fdf4;
-  color: #15803d;
-  border: 1px solid #bbf7d0;
+  background: #f3f7f4;
+  color: #166534;
+  border: 1px solid #d1e2d6;
 }
 
 .sa-doc-status-badge.is-out {
-  background: #fef2f2;
-  color: #b91c1c;
-  border: 1px solid #fecaca;
+  background: #f1f5f9;
+  color: #475569;
+  border: 1px solid #e2e8f0;
 }
 
 .sa-dept-doc-blocks {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   flex-shrink: 0;
 }
 
-.sa-block-btn {
+.sa-block-btn,
+.sa-block-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
   border-radius: 6px;
-  padding: 4px 9px;
+  padding: 0 10px;
   font-family: inherit;
   font-size: 0.72rem;
-  font-weight: 600;
-  cursor: pointer;
-  border: 1px solid transparent;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
-.sa-block-btn.is-open {
-  background: #f0fdf4;
-  color: #15803d;
-  border-color: #86efac;
+.sa-block-btn {
+  cursor: pointer;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
 }
 
 .sa-block-btn.is-open:hover {
-  background: #dcfce7;
+  background: #f8fafc;
+  border-color: #94a3b8;
 }
 
-.sa-block-btn.is-closed {
+.sa-block-btn.is-open.is-selected {
+  background: #f3f7f4;
+  border-color: #166534;
+  color: #14532d;
+  font-weight: 600;
+}
+
+.sa-block-chip.is-closed {
   background: #f8fafc;
-  color: #94a3b8;
-  border-color: #e2e8f0;
+  color: #64748b;
+  border: 1px solid #e2e8f0;
 }
 
 .sa-block-none {
-  font-size: 0.71rem;
+  font-size: 0.72rem;
   color: #94a3b8;
-  padding: 4px 6px;
+  padding: 0 4px;
   white-space: nowrap;
+}
+
+.sa-form-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.sa-form-section .form-group-clean,
+.sa-teleconsult-box .form-group-clean {
+  margin: 0;
 }
 
 .sa-form-grid {
@@ -2597,12 +2685,62 @@ body.portal-layout .custom-table-header th {
   gap: 0.85rem;
 }
 
+.sa-req {
+  color: #64748b;
+  font-weight: 500;
+}
+
+.sa-optional {
+  color: #64748b;
+  font-weight: 400;
+}
+
+.sa-slot-hint {
+  font-size: 0.75rem;
+  color: #64748b;
+  margin: 5px 0 0;
+  line-height: 1.4;
+}
+
+.sa-slot-hint.is-ok {
+  color: #166534;
+}
+
+.sa-slot-hint.is-warn {
+  color: #475569;
+}
+
+.sa-slot-hint.is-error {
+  color: #991b1b;
+}
+
+.sa-teleconsult-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 0.9rem 1rem;
+}
+
+.sa-teleconsult-title {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #0f172a;
+}
+
 @media (max-width: 640px) {
 
-  .sa-call-alert-top,
+  .sa-call-bar,
   .sa-dept-box-head,
   .sa-dept-doc-row {
-    flex-wrap: wrap;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .sa-dept-doc-blocks {
+    justify-content: flex-start;
   }
 
   .sa-form-grid {
@@ -4866,15 +5004,15 @@ body.portal-layout.admin-portal-v2 .admin-canvas {
   font-family: Inter, ui-sans-serif, system-ui, sans-serif;
   overflow: hidden;
   opacity: 0;
-  transform: translateY(12px) scale(0.98);
-  transition: opacity 0.15s ease-in, transform 0.15s ease-in;
+  transform: none;
+  transition: none;
   pointer-events: auto;
 }
 
 .ep-toast.is-visible {
   opacity: 1;
-  transform: translateY(0) scale(1);
-  transition: opacity 0.22s cubic-bezier(0.16, 1, 0.3, 1), transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  transform: none;
+  transition: none;
 }
 
 .ep-toast-icon {

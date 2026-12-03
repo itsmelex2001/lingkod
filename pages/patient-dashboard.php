@@ -4,17 +4,17 @@
  * MMWGH LINGKOD â€” Patient Portal
  */
 
-session_start();
+require_once __DIR__ . '/../api/config/db.php';
 require_once __DIR__ . '/../api/config/assets.php';
+require_once __DIR__ . '/../api/config/patient_remember.php';
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 header('Pragma: no-cache');
 header('Expires: 0');
-if (empty($_SESSION['patient_logged_in']) && !empty($_COOKIE['lingkod_patient_remember'])) {
-    require_once __DIR__ . '/../api/config/db.php';
-    require_once __DIR__ . '/../api/config/patient_remember.php';
-    if (isset($pdo)) {
-        tryAutoLoginPatientFromCookie($pdo);
-    }
+if (empty($_SESSION['patient_logged_in']) && !empty($_COOKIE['lingkod_patient_remember']) && isset($pdo)) {
+    tryAutoLoginPatientFromCookie($pdo);
 }
 if (empty($_SESSION['patient_logged_in']) || (empty($_SESSION['patient_id']) && empty($_SESSION['patient_email']))) {
     header('Location: /sdn/pages/patient-login.php');
@@ -25,14 +25,14 @@ if (empty($_SESSION['csrf_token'])) {
 }
 $patientCsrfToken = $_SESSION['csrf_token'];
 try {
-    if (!isset($pdo) && file_exists(__DIR__ . '/../api/config/db.php')) {
-        require_once __DIR__ . '/../api/config/db.php';
-    }
     if (file_exists(__DIR__ . '/../api/config/settings_helper.php')) {
         require_once __DIR__ . '/../api/config/settings_helper.php';
         if (enforcePortalSessionTimeout($pdo ?? null, 'patient')) {
-            header('Location: /sdn/pages/patient-login.php?timeout=1');
-            exit;
+            if (empty($_COOKIE['lingkod_patient_remember']) || !isset($pdo) || !tryAutoLoginPatientFromCookie($pdo)) {
+                header('Location: /sdn/pages/patient-login.php?timeout=1');
+                exit;
+            }
+            $_SESSION['patient_last_activity'] = time();
         }
     }
 } catch (Throwable $ignore) {}
@@ -45,6 +45,7 @@ if (function_exists('isBookingEnabled')) {
 $patientName  = $_SESSION['patient_name'] ?? 'Patient';
 $patientId    = $_SESSION['patient_id'] ?? '';
 $patientEmail = $_SESSION['patient_email'] ?? '';
+session_write_close();
 
 $nameParts = explode(' ', trim($patientName));
 $firstName = $nameParts[0] ?? $patientName;
@@ -2453,15 +2454,15 @@ $initials  = count($nameParts) >= 2
         box-shadow: 0 12px 32px -4px rgba(15, 23, 42, 0.12), 0 4px 10px -2px rgba(15, 23, 42, 0.05);
         overflow: hidden;
         opacity: 0;
-        transform: translateY(12px) scale(0.98);
+        transform: none;
         pointer-events: none;
-        transition: opacity 0.15s ease-in, transform 0.15s ease-in;
+        transition: none;
       }
       .portal-toast.is-visible {
         opacity: 1;
-        transform: translateY(0) scale(1);
+        transform: none;
         pointer-events: auto;
-        transition: opacity 0.22s cubic-bezier(0.16, 1, 0.3, 1), transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+        transition: none;
       }
       .portal-toast-icon {
         display: inline-flex;
@@ -3837,7 +3838,11 @@ $initials  = count($nameParts) >= 2
       async function initPortal() {
         try {
           applyLanguage(currentLang);
-          const res = await fetch('/sdn/api/patient_dashboard_data.php?_=' + Date.now());
+          let res = await fetch('/sdn/api/patient_dashboard_data.php?_=' + Date.now(), { credentials: 'same-origin' });
+          if (res.status === 401) {
+            await new Promise(r => setTimeout(r, 300));
+            res = await fetch('/sdn/api/patient_dashboard_data.php?_=' + Date.now(), { credentials: 'same-origin' });
+          }
           if (res.status === 401) {
             window.location.href = '/sdn/pages/patient-login.php';
             return;
@@ -4779,6 +4784,19 @@ $initials  = count($nameParts) >= 2
         const nextEnabled = switchEl.classList.contains('off');
         switchEl.dataset.saving = '1';
         syncTwoStepOtpToggle(nextEnabled);
+        if (nextEnabled) {
+          showPortalToast(
+            'Two-Step Verification Enabled',
+            'A 6-digit email code will be required whenever you sign in.',
+            'success'
+          );
+        } else {
+          showPortalToast(
+            'Two-Step Verification Disabled',
+            'You can sign in with your password without an email code.',
+            'muted'
+          );
+        }
 
         try {
           const res = await fetch('/sdn/api/patient_dashboard_data.php', {
@@ -4796,19 +4814,6 @@ $initials  = count($nameParts) >= 2
               portalData.profile.is_otp_enabled = isNowEnabled;
             }
             syncTwoStepOtpToggle(isNowEnabled);
-            if (isNowEnabled) {
-              showPortalToast(
-                'Two-Step Verification Enabled',
-                'A 6-digit email code will be required whenever you sign in.',
-                'success'
-              );
-            } else {
-              showPortalToast(
-                'Two-Step Verification Disabled',
-                'You can sign in with your password without an email code.',
-                'muted'
-              );
-            }
           }
         } catch (err) {
           syncTwoStepOtpToggle(!nextEnabled);
@@ -4823,8 +4828,13 @@ $initials  = count($nameParts) >= 2
       }
 
       let currentPatientAvatarUrl = null;
+      let patientAvatarBusy = false;
+
       function syncPatientAvatarUI(imgUrl) {
         currentPatientAvatarUrl = imgUrl || null;
+        if (portalData && portalData.profile) {
+          portalData.profile.profile_image = currentPatientAvatarUrl;
+        }
         const preview = document.getElementById('patientSettingsAvatarPreview');
         const topCircle = document.getElementById('topAvatarInitials');
         const qrAvatar = document.getElementById('qrCardAvatar');
@@ -4833,8 +4843,8 @@ $initials  = count($nameParts) >= 2
 
         const viewBtn = document.getElementById('patientSettingsAvatarViewBtn');
 
-        if (imgUrl) {
-          const imgHtml = `<img src="${escapeHtml(imgUrl)}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;" />`;
+        if (currentPatientAvatarUrl) {
+          const imgHtml = `<img src="${escapeHtml(currentPatientAvatarUrl)}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;" />`;
           if (preview) {
             preview.innerHTML = imgHtml;
             preview.classList.add('has-photo');
@@ -4857,11 +4867,23 @@ $initials  = count($nameParts) >= 2
             preview.setAttribute('aria-label', 'No profile photo yet');
           }
           if (qrAvatar) qrAvatar.textContent = fallbackInitials;
-          if (topCircle) topCircle.textContent = fallbackInitials;
+          if (topCircle) {
+            topCircle.style.padding = '';
+            topCircle.style.overflow = '';
+            topCircle.textContent = fallbackInitials;
+          }
           if (removeBtn) removeBtn.style.display = 'none';
           if (viewBtn) viewBtn.style.display = 'none';
           closePatientAvatarViewer();
         }
+      }
+
+      function setPatientAvatarBusy(busy) {
+        patientAvatarBusy = busy;
+        const removeBtn = document.getElementById('patientSettingsAvatarRemoveBtn');
+        const uploadInput = document.getElementById('patientSettingsAvatarInput');
+        if (removeBtn) removeBtn.disabled = busy;
+        if (uploadInput) uploadInput.disabled = busy;
       }
 
       let avatarViewReturnFocus = null;
@@ -4931,50 +4953,70 @@ $initials  = count($nameParts) >= 2
 
       document.getElementById('patientSettingsAvatarInput')?.addEventListener('change', async (e) => {
         const file = e.target.files && e.target.files[0];
-        if (!file) return;
+        if (!file || patientAvatarBusy) return;
         if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
-          alert('Please select a PNG, JPG, or WEBP image.');
+          showPortalToast('Invalid File Type', 'Please select a PNG, JPG, or WEBP image.', 'error');
           e.target.value = '';
           return;
         }
+        const prevUrl = currentPatientAvatarUrl;
+        setPatientAvatarBusy(true);
         try {
           const prepared = await compressPatientAvatar(file);
           const dataUrl = await readFileAsDataUrl(prepared);
-          const res = await fetch('/sdn/api/patient_dashboard_data.php', {
+          syncPatientAvatarUI(dataUrl);
+          const resp = await fetch('/sdn/api/patient_dashboard_data.php', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ action: 'update_avatar', image_data: dataUrl })
-          }).then(r => r.json());
-          if (res.success) {
+          });
+          const res = await resp.json().catch(() => ({}));
+          if (resp.ok && res.success) {
             syncPatientAvatarUI(res.profile_image || dataUrl);
+            showPortalToast('Profile Photo Updated', 'Your new profile photo has been saved.', 'success');
           } else {
-            alert(res.message || 'Failed to upload profile photo.');
+            syncPatientAvatarUI(prevUrl);
+            showPortalToast('Upload Failed', res.message || 'Failed to upload profile photo.', 'error');
           }
         } catch (err) {
+          syncPatientAvatarUI(prevUrl);
           if (err && err.message === 'too-large') {
-            alert('This photo is still over 500KB after compression. Choose a smaller image.');
+            showPortalToast('Image Too Large', 'This photo is still over 500KB after compression. Choose a smaller image.', 'error');
           } else {
-            alert('Could not prepare this photo. Try a PNG, JPG, or WEBP under 500KB.');
+            showPortalToast('Upload Failed', 'Could not prepare this photo. Try a PNG, JPG, or WEBP under 500KB.', 'error');
           }
         } finally {
           e.target.value = '';
+          setPatientAvatarBusy(false);
         }
       });
 
       async function removePatientAvatar() {
+        if (patientAvatarBusy) return;
+        const prevUrl = currentPatientAvatarUrl;
+        setPatientAvatarBusy(true);
+        syncPatientAvatarUI(null);
         try {
-          const res = await fetch('/sdn/api/patient_dashboard_data.php', {
+          const resp = await fetch('/sdn/api/patient_dashboard_data.php', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ action: 'update_avatar', remove_image: true })
-          }).then(r => r.json());
-          if (res.success) {
+          });
+          const res = await resp.json().catch(() => ({}));
+          if (resp.ok && res.success) {
             const inp = document.getElementById('patientSettingsAvatarInput');
             if (inp) inp.value = '';
             syncPatientAvatarUI(null);
+            showPortalToast('Profile Photo Removed', 'Your avatar has been reset to your initials.', 'muted');
+          } else {
+            syncPatientAvatarUI(prevUrl);
+            showPortalToast('Remove Failed', res.message || 'Could not remove profile photo.', 'error');
           }
         } catch (err) {
-          alert('Network error while removing profile photo.');
+          syncPatientAvatarUI(prevUrl);
+          showPortalToast('Connection Error', 'Network error while removing profile photo.', 'error');
+        } finally {
+          setPatientAvatarBusy(false);
         }
       }
 
