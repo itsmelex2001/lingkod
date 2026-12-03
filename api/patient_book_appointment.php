@@ -18,7 +18,16 @@ require_once __DIR__ . '/config/cors.php';
 require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/config/settings_helper.php';
 
-function isPatientFirstTime(PDO $pdo, string $sessionPatientId, string $email, string $firstName, string $lastName, string $birthdate, bool $isOtherPatient): bool {
+function normalizeBookingDeptBucket(string $dept): string {
+    $d = strtolower(trim($dept));
+    if ($d === '') return '';
+    if (str_contains($d, 'general') || str_contains($d, 'medical')) return 'general';
+    if (str_contains($d, 'neuro')) return 'neurology';
+    if (str_contains($d, 'psych') || str_contains($d, 'opu')) return 'psychiatry';
+    return $d;
+}
+
+function getPatientCompletedDepartments(PDO $pdo, string $sessionPatientId, string $email, string $firstName, string $lastName, string $birthdate, bool $isOtherPatient): array {
     $baseWhere = "COALESCE(inquiry_only, 0) = 0
         AND LOWER(COALESCE(status, '')) IN ('completed', 'attended')";
 
@@ -59,13 +68,22 @@ function isPatientFirstTime(PDO $pdo, string $sessionPatientId, string $email, s
     }
 
     if (empty($conditions)) {
-        return true;
+        return [];
     }
 
-    $sql = "SELECT COUNT(*) FROM patients WHERE ($baseWhere) AND (" . implode(' OR ', $conditions) . ')';
+    $sql = "SELECT DISTINCT department FROM patients WHERE ($baseWhere) AND (" . implode(' OR ', $conditions) . ')';
     $stmt = $pdo->prepare($sql);
     $stmt->execute($params);
-    return ((int)$stmt->fetchColumn() === 0);
+    $rawDepts = $stmt->fetchAll(PDO::FETCH_COLUMN) ?: [];
+
+    $buckets = [];
+    foreach ($rawDepts as $rd) {
+        $b = normalizeBookingDeptBucket((string)$rd);
+        if ($b !== '' && !in_array($b, $buckets, true)) {
+            $buckets[] = $b;
+        }
+    }
+    return $buckets;
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET' && ($_GET['action'] ?? '') === 'check_patient_status') {
@@ -76,12 +94,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && ($_GET['action'] ?? '') === 'check_p
     $qFirst      = trim((string)($_GET['first_name'] ?? ''));
     $qLast       = trim((string)($_GET['last_name'] ?? ''));
     $qBirth      = trim((string)($_GET['birthdate'] ?? ''));
+    $qDept       = trim((string)($_GET['department'] ?? ''));
 
-    $firstTime = isPatientFirstTime($pdo, $qSessionPid, $qEmail, $qFirst, $qLast, $qBirth, $isOther);
+    $completedDepts = getPatientCompletedDepartments($pdo, $qSessionPid, $qEmail, $qFirst, $qLast, $qBirth, $isOther);
+    $firstTime = empty($completedDepts);
+    $deptBucket = normalizeBookingDeptBucket($qDept);
+    $teleAllowed = $deptBucket !== '' ? in_array($deptBucket, $completedDepts, true) : !$firstTime;
+
     echo json_encode([
-        'success'       => true,
-        'is_first_time' => $firstTime,
-        'patient_type'  => $firstTime ? 'first-time' : 'returning',
+        'success'               => true,
+        'is_first_time'         => $firstTime,
+        'patient_type'          => $firstTime ? 'first-time' : 'returning',
+        'completed_departments' => $completedDepts,
+        'teleconsult_allowed'   => $teleAllowed,
     ]);
     exit;
 }
@@ -328,14 +353,20 @@ function buildIdentityCondition(string $sessionPatientId, string $email): array 
     return [implode(' OR ', $clauses), $params];
 }
 
-// Determine patient_type (first-time vs returning)
-$isFirstTimePatient = isPatientFirstTime($pdo, $sessionPatientId, $email, $firstName, $lastName, $birthdate, $isOtherPatient);
+// Determine patient_type (first-time vs returning) and per-department teleconsultation eligibility
+$completedDeptBuckets = getPatientCompletedDepartments($pdo, $sessionPatientId, $email, $firstName, $lastName, $birthdate, $isOtherPatient);
+$isFirstTimePatient = empty($completedDeptBuckets);
+$requestedDeptBucket = normalizeBookingDeptBucket($department);
+$hasDeptRecord = $requestedDeptBucket !== '' && in_array($requestedDeptBucket, $completedDeptBuckets, true);
 
-if (!$inquiryOnly && $isFirstTimePatient && strcasecmp($consultationMode, 'Teleconsultation') === 0) {
+if (!$inquiryOnly && !$hasDeptRecord && strcasecmp($consultationMode, 'Teleconsultation') === 0) {
+    $deptDisplayErr = $requestedDeptBucket === 'general' ? 'General Medical'
+        : ($requestedDeptBucket === 'neurology' ? 'Neurology'
+        : ($requestedDeptBucket === 'psychiatry' ? 'Psychiatry' : ($department ?: 'this department')));
     http_response_code(422);
     echo json_encode([
         'success' => false,
-        'message' => 'First-time patients are required to have an initial Face-to-Face consultation. Teleconsultation is only available for returning patients.'
+        'message' => "Face-to-Face consultation is required for {$deptDisplayErr} because you have no prior completed record in this department. Teleconsultation is only available for returning patients of the same department."
     ]);
     exit;
 }

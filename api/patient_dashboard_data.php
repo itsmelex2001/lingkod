@@ -560,6 +560,13 @@ try {
         }
     }
 
+    $hasFollowUpModeCol = false;
+    try {
+        $pColsCheck = dbTableColumns($pdo, 'patients');
+        $hasFollowUpModeCol = in_array('follow_up_mode', $pColsCheck, true);
+    } catch (Throwable $ignoreFu) {}
+    $fuModeColSql = $hasFollowUpModeCol ? 'follow_up_mode,' : 'NULL AS follow_up_mode,';
+
     $apptSql = !empty($apptClauses) ? implode(' OR ', $apptClauses) : "1=0";
     $stmtAppts = $pdo->prepare("
         SELECT 
@@ -596,6 +603,7 @@ try {
             medical_history_date,
             medical_history_recorded_by,
             next_visit_date,
+            {$fuModeColSql}
             follow_up_notes,
             rescheduled_by_staff,
             rescheduled_from_date,
@@ -776,6 +784,7 @@ try {
             'next_visit_date_formatted' => !empty($appt['next_visit_date']) ? date('M j, Y', strtotime($appt['next_visit_date'])) : null,
             'next_visit_month'          => !empty($appt['next_visit_date']) ? strtoupper(date('M', strtotime($appt['next_visit_date']))) : null,
             'next_visit_day'            => !empty($appt['next_visit_date']) ? date('j', strtotime($appt['next_visit_date'])) : null,
+            'follow_up_mode'            => !empty($appt['follow_up_mode']) ? trim((string)$appt['follow_up_mode']) : null,
             'follow_up_notes'           => !empty($appt['follow_up_notes']) ? trim((string)$appt['follow_up_notes']) : null,
             'previous_appointment_date' => $appt['_prev_date'] ?? null,
             'previous_appointment_time' => $appt['_prev_time'] ?? null,

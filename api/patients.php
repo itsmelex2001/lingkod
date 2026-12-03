@@ -53,13 +53,19 @@ if ($method === 'GET') {
     $resolveStaffDeptBucket = static function (PDO $pdo) use ($authRole, $normalizeDeptBucket): string {
         if ($authRole !== 'staff') return '';
         $dept = trim((string)($_SESSION['department'] ?? ''));
+        if ($dept !== '') {
+            return $normalizeDeptBucket($dept);
+        }
         $username = (string)($_SESSION['user'] ?? '');
         if ($username !== '') {
             try {
                 $stmtDept = $pdo->prepare("SELECT department FROM users WHERE username = ? LIMIT 1");
                 $stmtDept->execute([$username]);
                 $fetchedDept = trim((string)($stmtDept->fetchColumn() ?: ''));
-                if ($fetchedDept !== '') $dept = $fetchedDept;
+                if ($fetchedDept !== '') {
+                    $_SESSION['department'] = $fetchedDept;
+                    $dept = $fetchedDept;
+                }
             } catch (Throwable $ignore) {}
         }
         return $normalizeDeptBucket($dept);
@@ -74,8 +80,36 @@ if ($method === 'GET') {
             $histCols = $includeFullHistory
                 ? "id, patient_id, full_name, first_name, last_name, birthdate, email, hrn, status, department, appointment_date, scheduled_time, created_at, assigned_doctor, medical_history_diagnosis, medical_history_treatment, medical_history_prescription, active_medications"
                 : "id, patient_id, full_name, first_name, last_name, birthdate, email, hrn, status, department, appointment_date, scheduled_time, created_at";
-            $allStmt = $pdo->query("SELECT {$histCols} FROM patients ORDER BY id ASC");
-            $allRecords = $allStmt ? $allStmt->fetchAll(PDO::FETCH_ASSOC) : [];
+
+            if (count($rows) === 1) {
+                $target = $rows[0];
+                $conds = [];
+                $params = [];
+                $tEmail = strtolower(trim((string)($target['email'] ?? '')));
+                $tBirth = trim((string)($target['birthdate'] ?? ''));
+                $tHrn   = strtolower(trim((string)($target['hrn'] ?? '')));
+                $tName  = strtolower(trim((string)($target['full_name'] ?? '')));
+                $tLast  = strtolower(trim((string)($target['last_name'] ?? '')));
+                $tPid   = trim((string)($target['patient_id'] ?? ''));
+
+                if ($tEmail !== '') { $conds[] = "LOWER(COALESCE(email, '')) = ?"; $params[] = $tEmail; }
+                if ($tBirth !== '' && $tBirth !== '0000-00-00') { $conds[] = "birthdate = ?"; $params[] = $tBirth; }
+                if ($tHrn !== '')   { $conds[] = "LOWER(COALESCE(hrn, '')) = ?"; $params[] = $tHrn; }
+                if ($tName !== '')  { $conds[] = "LOWER(COALESCE(full_name, '')) = ?"; $params[] = $tName; }
+                if ($tLast !== '')  { $conds[] = "LOWER(COALESCE(last_name, '')) = ?"; $params[] = $tLast; }
+                if ($tPid !== '')   { $conds[] = "patient_id = ?"; $params[] = $tPid; }
+
+                if (!empty($conds)) {
+                    $allStmt = $pdo->prepare("SELECT {$histCols} FROM patients WHERE " . implode(' OR ', $conds) . " ORDER BY id ASC");
+                    $allStmt->execute($params);
+                    $allRecords = $allStmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+                } else {
+                    $allRecords = [$target];
+                }
+            } else {
+                $allStmt = $pdo->query("SELECT {$histCols} FROM patients ORDER BY id ASC");
+                $allRecords = $allStmt ? $allStmt->fetchAll(PDO::FETCH_ASSOC) : [];
+            }
         } catch (Throwable $e) {
             $allRecords = [];
         }
@@ -379,9 +413,19 @@ if ($method === 'GET') {
         }
 
         $hasRefNoCol = false;
+        $hasFollowUpModeCol = false;
         try {
             $cols = dbTableColumns($pdo, 'patients');
             $hasRefNoCol = in_array('reference_no', $cols, true);
+            $hasFollowUpModeCol = in_array('follow_up_mode', $cols, true);
+            if (!$hasFollowUpModeCol) {
+                if (dbIsPgsql()) {
+                    @$pdo->exec("ALTER TABLE patients ADD COLUMN IF NOT EXISTS follow_up_mode VARCHAR(40) NULL");
+                } else {
+                    @$pdo->exec("ALTER TABLE patients ADD COLUMN follow_up_mode VARCHAR(40) NULL");
+                }
+                $hasFollowUpModeCol = true;
+            }
             if (!dbIsPgsql()) {
                 if (!in_array('vitals_json', $cols, true)) {
                     @$pdo->exec("ALTER TABLE patients ADD COLUMN vitals_json TEXT NULL");
@@ -399,6 +443,7 @@ if ($method === 'GET') {
             }
         } catch (Throwable $ignoreRef) {}
         $refSelect = $hasRefNoCol ? 'p.reference_no,' : 'NULL AS reference_no,';
+        $fuModeSelect = $hasFollowUpModeCol ? 'p.follow_up_mode,' : 'NULL AS follow_up_mode,';
 
         $stmt = $pdo->prepare(
             "SELECT p.id, p.user_id, p.patient_id, $refSelect p.department, p.full_name, p.first_name, p.last_name, p.middle_initial,
@@ -411,7 +456,7 @@ if ($method === 'GET') {
                     p.recommendation_remarks, p.receiver, p.hrn, p.scheduled_time, p.preferred_time_slot,
                     p.medical_history_diagnosis, p.medical_history_treatment, p.medical_history_prescription, p.active_medications,
                     p.medical_history_recorded_by, p.medical_history_date,
-                    p.next_visit_date, p.vitals_json, p.follow_up_notes,
+                    p.next_visit_date, p.vitals_json, p.follow_up_notes, $fuModeSelect
                     p.rescheduled_by_staff, p.rescheduled_from_date, p.rescheduled_at,
                     p.teleconsult_platform, p.teleconsult_link, p.teleconsult_notes,
                     p.reminder_status, p.reminder_sent_at, p.created_at,
@@ -568,9 +613,19 @@ if ($method === 'GET') {
     $whereSql = count($whereClauses) > 0 ? "WHERE " . implode(" AND ", $whereClauses) : "";
     
     $hasRefNoCol = false;
+    $hasFollowUpModeCol = false;
     try {
         $cols = dbTableColumns($pdo, 'patients');
         $hasRefNoCol = in_array('reference_no', $cols, true);
+        $hasFollowUpModeCol = in_array('follow_up_mode', $cols, true);
+        if (!$hasFollowUpModeCol) {
+            if (dbIsPgsql()) {
+                @$pdo->exec("ALTER TABLE patients ADD COLUMN IF NOT EXISTS follow_up_mode VARCHAR(40) NULL");
+            } else {
+                @$pdo->exec("ALTER TABLE patients ADD COLUMN follow_up_mode VARCHAR(40) NULL");
+            }
+            $hasFollowUpModeCol = true;
+        }
         if (!dbIsPgsql()) {
             if (!in_array('vitals_json', $cols, true)) {
                 @$pdo->exec("ALTER TABLE patients ADD COLUMN vitals_json TEXT NULL");
@@ -588,6 +643,7 @@ if ($method === 'GET') {
         }
     } catch (Throwable $ignoreRef) {}
     $refSelect = $hasRefNoCol ? 'p.reference_no,' : 'NULL AS reference_no,';
+    $fuModeSelect = $hasFollowUpModeCol ? 'p.follow_up_mode,' : 'NULL AS follow_up_mode,';
 
     $stmt = $pdo->prepare(
         "SELECT p.id, p.user_id, p.patient_id, $refSelect p.department, p.full_name, p.first_name, p.last_name, p.middle_initial,
@@ -934,19 +990,19 @@ if (!in_array($action, $unrestrictedStaffActions, true)) {
         respondOk(['message' => 'Confirmation notice processed.', 'email_sent' => $emailSent, 'sms_sent' => $smsSent]);
     }
 
-    // ── 2. Arrived / Check-in (Facility Arrival) ─────────────────────────
+    // ── 2. Arrived / Check-in (Facility Arrival → Direct to Consultation) ─
     if ($action === 'arrived' || $action === 'check_in') {
         $currSt = strtolower(trim($patient['status'] ?? ''));
         if (!in_array($currSt, ['approved', 'confirmed'], true)) {
             respondErr('Check-in is available after the appointment is confirmed.');
         }
         $upd = $pdo->prepare(
-            "UPDATE patients SET status = 'arrived', updated_at = NOW() WHERE patient_id = ?"
+            "UPDATE patients SET status = 'ongoing', updated_at = NOW() WHERE patient_id = ?"
         );
         $upd->execute([$patientId]);
-        addLog($pdo, 'info', 'Patient Arrived', $actor,
-               "Patient $patientId ($name) checked in at facility/triage desk.");
-        respondOk(['message' => "$name is checked in and marked as Arrived."]);
+        addLog($pdo, 'info', 'Consultation Ongoing', $actor,
+               "Patient $patientId ($name) checked in and moved directly to consultation.");
+        respondOk(['message' => "$name is checked in and ready for consultation."]);
     }
 
     // ── 2B. Save Vital Signs (Triage / Pre-Consultation) ─────────────────
@@ -1191,8 +1247,8 @@ if (!in_array($action, $unrestrictedStaffActions, true)) {
     if ($action === 'completed') {
         $isInquiry = !empty($patient['inquiry_only']) || ($patient['consultation_nature'] ?? '') === 'General Inquiry';
         $completeStatus = strtolower(trim($patient['status'] ?? ''));
-        if (!$isInquiry && $completeStatus !== 'ongoing') {
-            respondErr('Complete the visit only while the consultation is in progress.');
+        if (!$isInquiry && !in_array($completeStatus, ['arrived', 'ongoing'], true)) {
+            respondErr('Complete the visit only for checked-in or in-consultation patients.');
         }
 
         $diag         = trim($body['diagnosis'] ?? '');
@@ -1203,6 +1259,7 @@ if (!in_array($action, $unrestrictedStaffActions, true)) {
         $medDosage    = trim($body['dosage'] ?? '');
         $medQuantity  = trim($body['quantity'] ?? '');
         $nextVisit    = trim($body['next_visit_date'] ?? '');
+        $followUpMode = trim($body['follow_up_mode'] ?? '');
         $followUpNote = trim($body['follow_up_notes'] ?? '');
         $vitalsInput  = is_array($body['vitals'] ?? null) ? $body['vitals'] : null;
         $medicinesArr = is_array($body['medicines'] ?? null) ? $body['medicines'] : [];
@@ -1298,7 +1355,29 @@ if (!in_array($action, $unrestrictedStaffActions, true)) {
             $cleanNextVisit = $nextVisit;
         }
 
-        if ($diag !== '' || $rx !== '' || $plan !== '' || $activeMedsJson !== null || $cleanNextVisit !== null || $followUpNote !== '' || $vitalsJson !== null) {
+        $cleanFollowUpMode = null;
+        if ($followUpMode !== '') {
+            if (strcasecmp($followUpMode, 'Teleconsultation') === 0) {
+                $cleanFollowUpMode = 'Teleconsultation';
+            } elseif (strcasecmp($followUpMode, 'Face-to-Face') === 0 || strcasecmp($followUpMode, 'In-Person') === 0) {
+                $cleanFollowUpMode = 'Face-to-Face';
+            } else {
+                respondErr('Follow-up mode must be Face-to-Face or Teleconsultation.', 422);
+            }
+        }
+
+        try {
+            $pCols = dbTableColumns($pdo, 'patients');
+            if (!in_array('follow_up_mode', $pCols, true)) {
+                if (dbIsPgsql()) {
+                    @$pdo->exec("ALTER TABLE patients ADD COLUMN IF NOT EXISTS follow_up_mode VARCHAR(40) NULL");
+                } else {
+                    @$pdo->exec("ALTER TABLE patients ADD COLUMN follow_up_mode VARCHAR(40) NULL");
+                }
+            }
+        } catch (Throwable $ignoreFuCol) {}
+
+        if ($diag !== '' || $rx !== '' || $plan !== '' || $activeMedsJson !== null || $cleanNextVisit !== null || $cleanFollowUpMode !== null || $followUpNote !== '' || $vitalsJson !== null) {
             $upd = $pdo->prepare(
                 "UPDATE patients 
                  SET status = 'completed', 
@@ -1311,6 +1390,7 @@ if (!in_array($action, $unrestrictedStaffActions, true)) {
                      medical_history_prescription = COALESCE(?, medical_history_prescription),
                      active_medications = COALESCE(?, active_medications),
                      next_visit_date = COALESCE(?, next_visit_date),
+                     follow_up_mode = COALESCE(?, follow_up_mode),
                      follow_up_notes = COALESCE(?, follow_up_notes),
                      vitals_json = COALESCE(?, vitals_json),
                      medical_history_recorded_by = ?,
@@ -1324,6 +1404,7 @@ if (!in_array($action, $unrestrictedStaffActions, true)) {
                 $rx ?: null,
                 $activeMedsJson,
                 $cleanNextVisit,
+                $cleanFollowUpMode,
                 $followUpNote ?: null,
                 $vitalsJson,
                 $actor,
@@ -1364,6 +1445,7 @@ if (!in_array($action, $unrestrictedStaffActions, true)) {
                 'medical_history_date'        => $encodedAt,
                 'medical_history_recorded_by' => $actor,
                 'next_visit_date'             => $cleanNextVisit,
+                'follow_up_mode'              => $cleanFollowUpMode,
                 'follow_up_notes'             => $followUpNote ?: null,
             ],
         ]);

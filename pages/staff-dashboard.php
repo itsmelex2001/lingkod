@@ -544,7 +544,6 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                                         </div>
                                     </div>
                                     <div class="cc-patient-banner-actions">
-                                        <button type="button" class="btn-clean primary sm" id="ccStartConsultBtn" style="display:none;" onclick="startActiveConsultation()">Start Consultation</button>
                                         <button type="button" class="btn-clean outline sm" id="ccViewRecordBtn" onclick="openActiveConsultationRecord()">View Record</button>
                                     </div>
                                 </div>
@@ -646,10 +645,19 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                                             <span>Requires follow-up</span>
                                         </label>
                                     </div>
-                                    <div id="noteFollowUpFields" class="settings-grid-2col" style="opacity:0.55; transition:opacity 0.15s ease;">
-                                        <div class="form-group-clean">
-                                            <label for="noteFollowUpDate">Next Follow-Up Date <span class="followup-req-star" style="display:none; color:#e11d48;">*</span></label>
-                                            <input type="date" id="noteFollowUpDate" class="form-control-clean" min="<?= date('Y-m-d', strtotime('+1 day')) ?>" disabled>
+                                    <div id="noteFollowUpFields" style="opacity:0.55; transition:opacity 0.15s ease; display:flex; flex-direction:column; gap:12px;">
+                                        <div class="settings-grid-2col">
+                                            <div class="form-group-clean">
+                                                <label for="noteFollowUpDate">Next Follow-Up Date <span class="followup-req-star" style="display:none; color:#e11d48;">*</span></label>
+                                                <input type="date" id="noteFollowUpDate" class="form-control-clean" min="<?= date('Y-m-d', strtotime('+1 day')) ?>" disabled>
+                                            </div>
+                                            <div class="form-group-clean">
+                                                <label for="noteFollowUpMode">Follow-Up Mode <span class="followup-req-star" style="display:none; color:#e11d48;">*</span></label>
+                                                <select id="noteFollowUpMode" class="form-control-clean" disabled>
+                                                    <option value="Face-to-Face">Face-to-Face</option>
+                                                    <option value="Teleconsultation">Teleconsultation</option>
+                                                </select>
+                                            </div>
                                         </div>
                                         <div class="form-group-clean">
                                             <label for="noteFollowUpNotes">Follow-Up Instructions <span class="followup-req-star" style="display:none; color:#e11d48;">*</span></label>

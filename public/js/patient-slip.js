@@ -85,10 +85,22 @@
     });
   }
 
+  function hasRequiredFollowUp(record) {
+    const r = record || {};
+    return Boolean(
+      (r.next_visit_date && String(r.next_visit_date).trim() !== '') ||
+      (r.next_visit_date_formatted && String(r.next_visit_date_formatted).trim() !== '') ||
+      (r.follow_up_notes && String(r.follow_up_notes).trim() !== '')
+    );
+  }
+
   function canGenerateSlip(record, explicitType) {
     const r = record || {};
     if (isMissedAppointment(r)) return false;
     const raw = String(r.status_raw || r.status || '').trim().toLowerCase();
+    if (raw === 'completed') {
+      return hasRequiredFollowUp(r);
+    }
     return [
       'approved',
       'confirmed',
@@ -97,7 +109,6 @@
       'ongoing',
       'in_consultation',
       'in consultation',
-      'completed',
       'rescheduled'
     ].includes(raw);
   }

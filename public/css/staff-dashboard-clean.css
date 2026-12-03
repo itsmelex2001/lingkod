@@ -2241,7 +2241,7 @@ body {
 
 /* ── Patient Consultation Record Modal (Clean Clinical Sheet) ── */
 .pdr-modal-box {
-  max-width: 820px;
+  max-width: 920px;
   max-height: min(88dvh, 840px);
   border-radius: 14px;
   border: 1px solid #e2e8f0;
@@ -2335,13 +2335,16 @@ body {
   white-space: nowrap;
 }
 
-/* Patient Identity Strip */
+/* Patient Identity Strip (sticky inside scroll body) */
 .pdr-hero {
+  position: sticky;
+  top: 0;
+  z-index: 4;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding: 1rem 1.5rem;
+  padding: 0.9rem 1.5rem;
   background: #f8fafc;
   border-bottom: 1px solid #e2e8f0;
 }
@@ -2433,6 +2436,116 @@ body {
   font-weight: 600;
   color: #475569;
   padding: 0;
+}
+
+/* 2-Column Clinical Chart Split */
+.pdr-inquiry-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  padding: 0.8rem 1.5rem;
+  background: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
+  border-left: 3px solid #475569;
+  font-size: 0.82rem;
+  color: #334155;
+}
+
+.pdr-inquiry-banner a {
+  color: #0f172a;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.pdr-grid {
+  display: grid;
+  grid-template-columns: 290px minmax(0, 1fr);
+  align-items: stretch;
+  min-width: 0;
+}
+
+.pdr-aside {
+  background: #f8fafc;
+  border-right: 1px solid #e2e8f0;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.pdr-aside-block {
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid #e2e8f0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.pdr-aside-block:last-child {
+  border-bottom: 0;
+}
+
+.pdr-bg-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.pdr-bg-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.pdr-inline-link {
+  background: none;
+  border: 0;
+  padding: 0;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--brand-green-dark);
+  cursor: pointer;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.pdr-inline-link:hover {
+  text-decoration: underline;
+}
+
+.pdr-main {
+  background: #ffffff;
+  padding: 1.15rem 1.35rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  min-width: 0;
+}
+
+.pdr-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 0.95rem 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+.pdr-card.is-clinical {
+  border-left: 3px solid #166534;
+}
+
+.pdr-card.is-followup {
+  background: #f8fafc;
+  border-left: 3px solid #166534;
+}
+
+.pdr-hydrating-hint {
+  font-size: 0.76rem;
+  color: #94a3b8;
+  padding: 0.25rem 0.1rem;
 }
 
 /* Hairline-divided sections */
@@ -2601,9 +2714,10 @@ body {
 }
 
 .pdr-note-audit {
-  padding: 0.7rem 1.5rem;
-  background: #ffffff;
-  border-bottom: 1px solid #e2e8f0;
+  padding: 0.65rem 0.9rem;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
   font-size: 0.76rem;
   color: #64748b;
   line-height: 1.45;
@@ -2794,13 +2908,14 @@ body {
   }
 }
 
-@media (max-width: 680px) {
+@media (max-width: 780px) {
   .pdr-modal-box {
     max-height: 92dvh;
   }
 
   .pdr-modal-header,
   .pdr-hero,
+  .pdr-inquiry-banner,
   .pdr-section,
   .pdr-col-pane,
   .pdr-transfer-bar,
@@ -2809,7 +2924,22 @@ body {
     padding-right: 1rem;
   }
 
+  .pdr-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .pdr-aside {
+    border-right: 0;
+    border-bottom: 1px solid #e2e8f0;
+  }
+
+  .pdr-aside-block,
+  .pdr-main {
+    padding: 0.95rem 1rem;
+  }
+
   .pdr-hero {
+    position: static;
     flex-direction: column;
     align-items: flex-start;
   }

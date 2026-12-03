@@ -462,6 +462,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const data = await res.json();
       if (data && data.success && Array.isArray(data.data)) {
         allPatients = data.data;
+        patientDetailsCache.clear();
         refreshActiveViews();
       }
     } catch (err) {
@@ -483,6 +484,7 @@ document.addEventListener('DOMContentLoaded', () => {
       ]);
       if (patRes && patRes.success && Array.isArray(patRes.data)) {
         allPatients = patRes.data;
+        patientDetailsCache.clear();
       } else if (!patRes) {
         showToast('Unable to fetch patient records.', 3200, 'error');
       }
@@ -2351,7 +2353,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const origText = triggerBtn ? triggerBtn.textContent : '';
 
     if (local) {
-      local.status = 'arrived';
+      local.status = 'ongoing';
       updateKPIsAndPillCounts();
       updateNotifications();
       openConsultationWorkspace(patientId);
@@ -3661,6 +3663,7 @@ document.addEventListener('DOMContentLoaded', () => {
   window.toggleFollowUpRequired = function () {
     const cb = document.getElementById('noteFollowUpRequired');
     const dateEl = document.getElementById('noteFollowUpDate');
+    const modeEl = document.getElementById('noteFollowUpMode');
     const notesEl = document.getElementById('noteFollowUpNotes');
     const fieldsWrap = document.getElementById('noteFollowUpFields');
     const badge = document.getElementById('noteFollowUpStatusBadge');
@@ -3670,6 +3673,10 @@ document.addEventListener('DOMContentLoaded', () => {
     if (dateEl) {
       dateEl.disabled = !isReq;
       dateEl.required = isReq;
+    }
+    if (modeEl) {
+      modeEl.disabled = !isReq;
+      modeEl.required = isReq;
     }
     if (notesEl) {
       notesEl.disabled = !isReq;
@@ -3718,9 +3725,6 @@ document.addEventListener('DOMContentLoaded', () => {
     if (pillEl) pillEl.innerHTML = renderStatusPill(statusNorm);
     const metaEl = document.getElementById('ccPatientMeta');
     if (metaEl) metaEl.textContent = `${patientObj.patient_id || ''} · ${deptLabel} · ${docName} · ${modeLabel}`;
-
-    const startBtn = document.getElementById('ccStartConsultBtn');
-    if (startBtn) startBtn.style.display = statusNorm === 'arrived' ? '' : 'none';
 
     const complaint = String(patientObj.chief_complaint || patientObj.reason_for_visit || '').trim();
     const stripEl = document.getElementById('ccComplaintStrip');
@@ -3836,6 +3840,10 @@ document.addEventListener('DOMContentLoaded', () => {
         fuEl.value = (existingNext && existingNext >= minFollowUp) ? existingNext : '';
         if (fuEl.value) hasExistingFollowUp = true;
       }
+      if (document.getElementById('noteFollowUpMode')) {
+        const existingMode = String(patientObj.follow_up_mode || '').trim();
+        document.getElementById('noteFollowUpMode').value = existingMode === 'Teleconsultation' ? 'Teleconsultation' : 'Face-to-Face';
+      }
       if (document.getElementById('noteFollowUpNotes')) {
         const existingNotes = String(patientObj.follow_up_notes || '').trim();
         document.getElementById('noteFollowUpNotes').value = existingNotes;
@@ -3861,12 +3869,6 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     renderConsultationWorkspaceList();
-  };
-
-  window.startActiveConsultation = function () {
-    if (!activeConsultPatientId) return;
-    const btn = document.getElementById('ccStartConsultBtn');
-    handleStartConsult(activeConsultPatientId, btn);
   };
 
   window.openActiveConsultationRecord = function () {
@@ -3903,6 +3905,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const quantity = qtyInput ? qtyInput.value.trim() : '';
     const followUpRequired = !!(document.getElementById('noteFollowUpRequired')?.checked);
     const nextVisitDate = followUpRequired && document.getElementById('noteFollowUpDate') ? document.getElementById('noteFollowUpDate').value.trim() : '';
+    const followUpMode = followUpRequired && document.getElementById('noteFollowUpMode') ? document.getElementById('noteFollowUpMode').value.trim() : '';
     const followUpNotes = followUpRequired && document.getElementById('noteFollowUpNotes') ? document.getElementById('noteFollowUpNotes').value.trim() : '';
     const vitals = {
       bp: (document.getElementById('vitalBp')?.value || '').trim(),
@@ -3922,6 +3925,11 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!nextVisitDate) {
         showToast('Please select a Next Follow-Up Date.', 3400, 'error');
         document.getElementById('noteFollowUpDate')?.focus();
+        return;
+      }
+      if (!followUpMode) {
+        showToast('Please select a Follow-Up Mode (Face-to-Face or Teleconsultation).', 3400, 'error');
+        document.getElementById('noteFollowUpMode')?.focus();
         return;
       }
       if (!followUpNotes) {
@@ -3972,6 +3980,7 @@ document.addEventListener('DOMContentLoaded', () => {
           quantity,
           medicines: checkedMeds,
           next_visit_date: nextVisitDate,
+          follow_up_mode: followUpMode,
           follow_up_notes: followUpNotes,
           vitals
         })
@@ -3993,6 +4002,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const completedP = allPatients.find(x => x.patient_id === patientId);
       const exactEncodedAt = savedMeta.medical_history_date || completedP?.medical_history_date || localTimestamp;
       const exactFollowUpDate = savedMeta.next_visit_date || nextVisitDate || completedP?.next_visit_date || '';
+      const exactFollowUpMode = savedMeta.follow_up_mode || followUpMode || completedP?.follow_up_mode || '';
       const exactFollowUpNotes = savedMeta.follow_up_notes || followUpNotes || completedP?.follow_up_notes || '';
       if ((exactFollowUpDate || exactFollowUpNotes) && window.PatientSlip) {
         window.PatientSlip.openModal({
@@ -4001,7 +4011,7 @@ document.addEventListener('DOMContentLoaded', () => {
           patientName: completedP?.full_name || '',
           patientType: completedP?.patient_type || 'Old',
           specialty: completedP?.department || window.STAFF_DEPT || '',
-          consultationMode: completedP?.consultation_mode || 'Face-to-Face',
+          consultationMode: exactFollowUpMode || completedP?.consultation_mode || 'Face-to-Face',
           attendedDate: exactEncodedAt,
           encodedDate: exactEncodedAt,
           nextVisitDate: exactFollowUpDate,
@@ -4670,7 +4680,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // ── 11. Patient Details Modal ──
   const detailsModal = document.getElementById('patientDetailsModal');
+  const patientDetailsCache = new Map();
   let detailsReturnFocus = null;
+  let detailsAbortCtrl = null;
 
   if (detailsModal) {
     detailsModal.addEventListener('click', (e) => {
@@ -4683,277 +4695,267 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  window.openPatientDetailsModal = async function (patientId) {
-    detailsReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    currentDetailsPatientId = patientId;
-    window.currentDetailsPatientId = patientId;
+  function renderPatientDetailsView(p, isHydrating) {
     const prePrimaryBtn = document.getElementById('staffDetailsPrimaryBtn');
     const preSlipBtn = document.getElementById('staffDetailsSlipBtn');
     const preMedCertBtn = document.getElementById('staffDetailsMedCertBtn');
     const preRxBtn = document.getElementById('staffDetailsRxBtn');
     const statusBadgeEl = document.getElementById('staffDetailsStatusBadge');
-    if (prePrimaryBtn) { prePrimaryBtn.style.display = 'none'; prePrimaryBtn.onclick = null; }
-    if (preSlipBtn) preSlipBtn.style.display = 'none';
-    if (preMedCertBtn) preMedCertBtn.style.display = 'none';
-    if (preRxBtn) preRxBtn.style.display = 'none';
-    if (statusBadgeEl) statusBadgeEl.innerHTML = '';
     const bodyEl = document.getElementById('patientDetailsContent');
+    if (!bodyEl) return;
+
+    const statusNorm = (p.status || '').toLowerCase();
+    const isInquiry = isInquiryRecord(p);
+    const isCompleted = statusNorm === 'completed';
+    const isCancelled = isCancelledStatus(statusNorm);
+    const isTransferred = statusNorm === 'transferred';
+    const isLocked = isCompleted || isCancelled || isTransferred;
+    const isTele = !isInquiry && String(p.consultation_mode || '').trim().toLowerCase() === 'teleconsultation';
+
+    if (statusBadgeEl) {
+      statusBadgeEl.innerHTML = renderOverviewStatusPill(statusNorm);
+    }
+
+    const slipLabelEl = document.getElementById('staffDetailsSlipBtnLabel');
+    const allowSlip = Boolean(window.PatientSlip && window.PatientSlip.canGenerateSlip(p));
+    if (preSlipBtn) preSlipBtn.style.display = allowSlip ? '' : 'none';
+    if (allowSlip && slipLabelEl) {
+      const st = window.PatientSlip.resolveSlipType(p);
+      if (st === 'followUp') {
+        slipLabelEl.textContent = 'Follow-Up Slip';
+      } else if (st === 'rescheduled') {
+        slipLabelEl.textContent = isTele ? 'Rescheduled Teleconsult' : 'Rescheduled Slip';
+      } else {
+        slipLabelEl.textContent = isTele ? 'Teleconsult Slip' : 'Appointment Slip';
+      }
+    }
+
+    const hasDiagnosis = Boolean((p.medical_history_diagnosis || '').trim());
+    const hasPrescription = Boolean((p.medical_history_prescription || '').trim() || formatMedicationsReadable(p.active_medications));
+    if (preMedCertBtn) preMedCertBtn.style.display = (isCompleted || hasDiagnosis) ? '' : 'none';
+    if (preRxBtn) preRxBtn.style.display = hasPrescription ? '' : 'none';
+
+    if (prePrimaryBtn) {
+      prePrimaryBtn.style.display = 'none';
+      prePrimaryBtn.onclick = null;
+      if (!isLocked) {
+        if (isInquiry) {
+          prePrimaryBtn.textContent = 'Resolve Inquiry';
+          prePrimaryBtn.style.display = '';
+          prePrimaryBtn.onclick = () => { closePatientDetailsModal(); openResolveInquiryModal(p.patient_id, p.full_name || ''); };
+        } else if (inApprovalStatus(statusNorm)) {
+          prePrimaryBtn.textContent = 'Approve';
+          prePrimaryBtn.style.display = '';
+          prePrimaryBtn.onclick = () => { closePatientDetailsModal(); handleApprove(p.patient_id); };
+        } else if (isConfirmedStatus(statusNorm)) {
+          prePrimaryBtn.textContent = 'Check In';
+          prePrimaryBtn.style.display = '';
+          prePrimaryBtn.onclick = () => { closePatientDetailsModal(); handleCheckIn(p.patient_id); };
+        } else if (statusNorm === 'arrived' || statusNorm === 'ongoing') {
+          prePrimaryBtn.textContent = 'Open Consultation';
+          prePrimaryBtn.style.display = '';
+          prePrimaryBtn.onclick = () => { closePatientDetailsModal(); openConsultationWorkspace(p.patient_id); };
+        }
+      }
+    }
+
+    const dateParts = formatDateBadge(p.appointment_date || p.created_at);
+    const timeLabel = p.preferred_time_slot || formatTime12(p.scheduled_time) || '8:00 AM';
+    const deptDisplay = formatDeptLabel(p.department);
+    const recipientLabel = p.appointment_recipient || 'Patient (Me)';
+    const companionLabel = (p.with_companion == 1 || p.with_companion === true || p.with_companion === '1') ? 'Yes' : 'No';
+    const consultModeDisplay = isInquiry
+      ? `${p.mode_of_inquiry || 'Online Portal'} (Inquiry Only)`
+      : ((!p.consultation_mode || /^in-person$/i.test(p.consultation_mode)) ? 'Face-to-Face' : p.consultation_mode);
+    const docDisplay = isInquiry
+      ? 'General Inquiry'
+      : (p.assigned_doctor && p.assigned_doctor !== 'None'
+        ? (p.assigned_doctor.startsWith('Dr.') ? p.assigned_doctor : `Dr. ${p.assigned_doctor}`)
+        : 'Unassigned');
+
+    const nameParts = String(p.full_name || 'PT').trim().split(/\s+/).filter(Boolean);
+    const initials = (nameParts.slice(0, 2).map(w => w[0]).join('') || 'PT').toUpperCase();
+    const demoParts = [
+      p.gender || null,
+      p.age != null && p.age !== '' ? `${p.age} yrs` : null,
+      p.birthdate && p.birthdate !== '0000-00-00' ? p.birthdate : null,
+      recipientLabel + (p.relationship_to_patient ? ` (${p.relationship_to_patient})` : '')
+    ].filter(Boolean);
+
+    const completedHistory = Array.isArray(p.previous_appointments)
+      ? p.previous_appointments.filter(prev => String(prev.status || '').toLowerCase().trim() === 'completed')
+      : [];
+    const rawTeleLink = String(p.teleconsult_link || '').trim();
+    const safeTeleLink = /^https?:\/\/\S+$/i.test(rawTeleLink) ? rawTeleLink : '';
+    const telePlatform = String(p.teleconsult_platform || '').trim();
+    const teleNotes = String(p.teleconsult_notes || '').trim();
+
+    const existingCond = String(p.existing_medical_conditions || '').trim();
+    const currentMeds = formatMedicationsReadable(p.current_medications) || formatMedicationsReadable(p.active_medications) || '';
+    const referralSrc = String(p.referral_source || '').trim();
+
+    let vitals = null;
+    if (p.vitals_json) {
+      try { vitals = typeof p.vitals_json === 'string' ? JSON.parse(p.vitals_json) : p.vitals_json; } catch (e) { }
+    }
+    const vitalChips = vitals ? [
+      vitals.bp ? { label: 'BP', val: vitals.bp } : null,
+      vitals.temp ? { label: 'Temp', val: `${vitals.temp} °C` } : null,
+      vitals.pulse ? { label: 'Pulse', val: `${vitals.pulse} bpm` } : null,
+      vitals.rr ? { label: 'RR', val: `${vitals.rr}/min` } : null,
+      vitals.spo2 ? { label: 'SpO2', val: `${vitals.spo2}%` } : null,
+      vitals.weight ? { label: 'Weight', val: `${vitals.weight} kg` } : null
+    ].filter(Boolean) : [];
+
+    const rawNote = String(p.latest_progress_note?.note || '').trim();
+    const isInitialBookingLog = /^Online Appointment Booked\b/i.test(rawNote);
+    const cleanedNote = (isInitialBookingLog && !inApprovalStatus(statusNorm))
+      ? rawNote.replace(/\s*Status:\s*For Approval\.?\s*$/i, '')
+      : rawNote;
+    const noteHeading = isInitialBookingLog
+      ? 'Booking Note'
+      : `Progress Note · ${p.latest_progress_note?.noted_by || 'Staff'}`;
+
+    const scheduleHtml = isInquiry
+      ? '<span class="pdr-kv-val is-muted">No clinic slot (Inquiry Only)</span>'
+      : `<span class="pdr-kv-val"><span>${escapeHtml(dateParts.full)}</span><span class="pdr-kv-sub">${escapeHtml(timeLabel)}</span></span>`;
+    const isDocUnassigned = !isInquiry && (!p.assigned_doctor || p.assigned_doctor === 'None');
+    const avatarHtml = p.profile_image
+      ? `<img src="${escapeHtml(p.profile_image)}" alt="" onerror="this.remove();"><span class="pdr-avatar-fallback">${escapeHtml(initials)}</span>`
+      : escapeHtml(initials);
+
+    const hasClinical = Boolean(p.medical_history_diagnosis || p.medical_history_treatment || p.medical_history_prescription);
+    const hasFollowUp = Boolean(p.next_visit_date || p.follow_up_notes);
+
     bodyEl.innerHTML = `
-      <div class="pdr-skeleton" aria-busy="true" aria-label="Loading patient record">
-        <div class="pdr-skel-bar" style="height:76px;"></div>
-        <div class="pdr-two-col">
-          <div class="pdr-skel-bar" style="height:140px;"></div>
-          <div class="pdr-skel-bar" style="height:140px;"></div>
+      <!-- Sticky Patient Identity Strip -->
+      <div class="pdr-hero">
+        <div class="pdr-hero-main">
+          <div class="pdr-avatar${p.profile_image ? ' has-photo' : ''}" aria-hidden="true">${avatarHtml}</div>
+          <div class="pdr-hero-identity">
+            <div class="pdr-hero-name">${escapeHtml(p.full_name || 'Patient')}</div>
+            <div class="pdr-hero-sub">${escapeHtml(demoParts.join(' · '))}</div>
+          </div>
         </div>
-        <div class="pdr-skel-bar" style="height:84px;"></div>
+        <div class="pdr-hero-badges">
+          <span class="pdr-ref-chip">${escapeHtml(p.reference_no || p.patient_id)}</span>
+          <span class="pdr-dept-chip">${escapeHtml(deptDisplay)}</span>
+        </div>
       </div>
-    `;
-    detailsModal.classList.add('open');
 
-    try {
-      const res = await fetch(`/sdn/api/patients.php?id=${encodeURIComponent(patientId)}&_=${Date.now()}`).then(r => r.json());
-      if (res && res.success && res.data) {
-        const p = res.data;
-        const statusNorm = (p.status || '').toLowerCase();
-        const isInquiry = isInquiryRecord(p);
-        const isCompleted = statusNorm === 'completed';
-        const isCancelled = isCancelledStatus(statusNorm);
-        const isTransferred = statusNorm === 'transferred';
-        const isLocked = isCompleted || isCancelled || isTransferred;
-        const isTele = !isInquiry && String(p.consultation_mode || '').trim().toLowerCase() === 'teleconsultation';
+      ${isInquiry ? `
+      <div class="pdr-inquiry-banner">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="pdr-inquiry-icon" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+        <div>
+          <strong>Inquiry Follow-up:</strong> Contact ${escapeHtml(p.full_name || 'inquirer')} via
+          ${p.contact_number ? `<a href="tel:${escapeHtml(p.contact_number)}">${escapeHtml(p.contact_number)}</a>` : 'phone'}
+          ${p.email ? ` or <a href="mailto:${escapeHtml(p.email)}">${escapeHtml(p.email)}</a>` : ''}.
+        </div>
+      </div>` : ''}
 
-        if (statusBadgeEl) {
-          statusBadgeEl.innerHTML = renderOverviewStatusPill(statusNorm);
-        }
-
-        const slipBtnEl = document.getElementById('staffDetailsSlipBtn');
-        const slipLabelEl = document.getElementById('staffDetailsSlipBtnLabel');
-        const allowSlip = Boolean(window.PatientSlip && window.PatientSlip.canGenerateSlip(p));
-        if (slipBtnEl) slipBtnEl.style.display = allowSlip ? '' : 'none';
-        if (allowSlip && slipLabelEl) {
-          const st = window.PatientSlip.resolveSlipType(p);
-          if (st === 'followUp') {
-            slipLabelEl.textContent = 'Follow-Up Slip';
-          } else if (st === 'rescheduled') {
-            slipLabelEl.textContent = isTele ? 'Rescheduled Teleconsult' : 'Rescheduled Slip';
-          } else {
-            slipLabelEl.textContent = isTele ? 'Teleconsult Slip' : 'Appointment Slip';
-          }
-        }
-
-        const hasDiagnosis = Boolean((p.medical_history_diagnosis || '').trim());
-        const hasPrescription = Boolean((p.medical_history_prescription || '').trim() || formatMedicationsReadable(p.active_medications));
-        if (preMedCertBtn) preMedCertBtn.style.display = (isCompleted || hasDiagnosis) ? '' : 'none';
-        if (preRxBtn) preRxBtn.style.display = hasPrescription ? '' : 'none';
-
-        if (prePrimaryBtn && !isLocked) {
-          if (isInquiry) {
-            prePrimaryBtn.textContent = 'Resolve Inquiry';
-            prePrimaryBtn.style.display = '';
-            prePrimaryBtn.onclick = () => { closePatientDetailsModal(); openResolveInquiryModal(p.patient_id, p.full_name || ''); };
-          } else if (inApprovalStatus(statusNorm)) {
-            prePrimaryBtn.textContent = 'Approve';
-            prePrimaryBtn.style.display = '';
-            prePrimaryBtn.onclick = () => { closePatientDetailsModal(); handleApprove(p.patient_id); };
-          } else if (isConfirmedStatus(statusNorm)) {
-            prePrimaryBtn.textContent = 'Check In';
-            prePrimaryBtn.style.display = '';
-            prePrimaryBtn.onclick = () => { closePatientDetailsModal(); handleCheckIn(p.patient_id); };
-          } else if (statusNorm === 'arrived' || statusNorm === 'ongoing') {
-            prePrimaryBtn.textContent = 'Open Consultation';
-            prePrimaryBtn.style.display = '';
-            prePrimaryBtn.onclick = () => { closePatientDetailsModal(); openConsultationWorkspace(p.patient_id); };
-          }
-        }
-
-        const dateParts = formatDateBadge(p.appointment_date || p.created_at);
-        const timeLabel = p.preferred_time_slot || formatTime12(p.scheduled_time) || '8:00 AM';
-        const deptDisplay = formatDeptLabel(p.department);
-        const recipientLabel = p.appointment_recipient || 'Patient (Me)';
-        const companionLabel = (p.with_companion == 1 || p.with_companion === true || p.with_companion === '1') ? 'Yes' : 'No';
-        const scheduleDisplay = isInquiry
-          ? 'No clinic slot (Inquiry Only)'
-          : `${dateParts.full} · ${timeLabel}`;
-        const consultModeDisplay = isInquiry
-          ? `${p.mode_of_inquiry || 'Online Portal'} (Inquiry Only)`
-          : ((!p.consultation_mode || /^in-person$/i.test(p.consultation_mode)) ? 'Face-to-Face' : p.consultation_mode);
-        const docDisplay = isInquiry
-          ? 'General Inquiry'
-          : (p.assigned_doctor && p.assigned_doctor !== 'None'
-            ? (p.assigned_doctor.startsWith('Dr.') ? p.assigned_doctor : `Dr. ${p.assigned_doctor}`)
-            : 'Unassigned');
-
-        const nameParts = String(p.full_name || 'PT').trim().split(/\s+/).filter(Boolean);
-        const initials = (nameParts.slice(0, 2).map(w => w[0]).join('') || 'PT').toUpperCase();
-        const demoParts = [
-          p.gender || null,
-          p.age != null && p.age !== '' ? `${p.age} yrs` : null,
-          p.birthdate && p.birthdate !== '0000-00-00' ? p.birthdate : null,
-          recipientLabel + (p.relationship_to_patient ? ` (${p.relationship_to_patient})` : '')
-        ].filter(Boolean);
-
-        const completedHistory = Array.isArray(p.previous_appointments)
-          ? p.previous_appointments.filter(prev => String(prev.status || '').toLowerCase().trim() === 'completed')
-          : [];
-        const rawTeleLink = String(p.teleconsult_link || '').trim();
-        const safeTeleLink = /^https?:\/\/\S+$/i.test(rawTeleLink) ? rawTeleLink : '';
-        const telePlatform = String(p.teleconsult_platform || '').trim();
-        const teleNotes = String(p.teleconsult_notes || '').trim();
-
-        const existingCond = String(p.existing_medical_conditions || '').trim();
-        const currentMeds = formatMedicationsReadable(p.current_medications) || formatMedicationsReadable(p.active_medications) || '';
-        const referralSrc = String(p.referral_source || '').trim();
-
-        let vitals = null;
-        if (p.vitals_json) {
-          try { vitals = typeof p.vitals_json === 'string' ? JSON.parse(p.vitals_json) : p.vitals_json; } catch (e) { }
-        }
-        const vitalChips = vitals ? [
-          vitals.bp ? { label: 'Blood Pressure', val: vitals.bp } : null,
-          vitals.temp ? { label: 'Temperature', val: `${vitals.temp} °C` } : null,
-          vitals.pulse ? { label: 'Pulse Rate', val: `${vitals.pulse} bpm` } : null,
-          vitals.rr ? { label: 'Resp. Rate', val: `${vitals.rr}/min` } : null,
-          vitals.spo2 ? { label: 'SpO2', val: `${vitals.spo2}%` } : null,
-          vitals.weight ? { label: 'Weight', val: `${vitals.weight} kg` } : null
-        ].filter(Boolean) : [];
-
-        const rawNote = String(p.latest_progress_note?.note || '').trim();
-        const isInitialBookingLog = /^Online Appointment Booked\b/i.test(rawNote);
-        const cleanedNote = (isInitialBookingLog && !inApprovalStatus(statusNorm))
-          ? rawNote.replace(/\s*Status:\s*For Approval\.?\s*$/i, '')
-          : rawNote;
-        const noteHeading = isInitialBookingLog
-          ? 'Booking Note'
-          : `Progress Note · ${p.latest_progress_note?.noted_by || 'Staff'}`;
-
-        const scheduleHtml = isInquiry
-          ? '<span class="pdr-kv-val is-muted">No clinic slot (Inquiry Only)</span>'
-          : `<span class="pdr-kv-val"><span>${escapeHtml(dateParts.full)}</span><span class="pdr-kv-sub">${escapeHtml(timeLabel)}</span></span>`;
-        const isDocUnassigned = !isInquiry && (!p.assigned_doctor || p.assigned_doctor === 'None');
-        const avatarHtml = p.profile_image
-          ? `<img src="${escapeHtml(p.profile_image)}" alt="" onerror="this.remove();"><span class="pdr-avatar-fallback">${escapeHtml(initials)}</span>`
-          : escapeHtml(initials);
-
-        bodyEl.innerHTML = `
-          ${isInquiry ? `
-          <div class="pdr-section is-inquiry">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="pdr-inquiry-icon" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
-            <div>
-              <strong>Inquiry Follow-up:</strong> Contact ${escapeHtml(p.full_name || 'inquirer')} via
-              ${p.contact_number ? `<a href="tel:${escapeHtml(p.contact_number)}">${escapeHtml(p.contact_number)}</a>` : 'phone'}
-              ${p.email ? ` or <a href="mailto:${escapeHtml(p.email)}">${escapeHtml(p.email)}</a>` : ''}.
-            </div>
-          </div>
-          ` : ''}
-
-          <!-- Patient Identity Header -->
-          <div class="pdr-hero">
-            <div class="pdr-hero-main">
-              <div class="pdr-avatar${p.profile_image ? ' has-photo' : ''}" aria-hidden="true">${avatarHtml}</div>
-              <div class="pdr-hero-identity">
-                <div class="pdr-hero-name">${escapeHtml(p.full_name || 'Patient')}</div>
-                <div class="pdr-hero-sub">${escapeHtml(demoParts.join(' · '))}</div>
+      <!-- 2-Column Clinical Chart Body -->
+      <div class="pdr-grid">
+        <!-- Left Context Rail: Visit, Contact, Background -->
+        <aside class="pdr-aside">
+          <div class="pdr-aside-block">
+            <div class="pdr-section-title">Visit Details</div>
+            <div class="pdr-kv-list">
+              <div class="pdr-kv">
+                <span class="pdr-kv-label">Schedule</span>
+                ${scheduleHtml}
               </div>
-            </div>
-            <div class="pdr-hero-badges">
-              <span class="pdr-ref-chip">${escapeHtml(p.reference_no || p.patient_id)}</span>
-              <span class="pdr-dept-chip">${escapeHtml(deptDisplay)}</span>
-            </div>
-          </div>
-
-          <!-- Hairline 2-Column Details -->
-          <div class="pdr-two-col">
-            <div class="pdr-col-pane">
-              <div class="pdr-section-title">Contact &amp; Address</div>
-              <div class="pdr-kv-list">
-                <div class="pdr-kv">
-                  <span class="pdr-kv-label">Phone</span>
-                  <span class="pdr-kv-val${p.contact_number ? '' : ' is-muted'}">${p.contact_number ? `<a href="tel:${escapeHtml(p.contact_number)}">${escapeHtml(p.contact_number)}</a>` : 'Not provided'}</span>
-                </div>
-                <div class="pdr-kv">
-                  <span class="pdr-kv-label">Email</span>
-                  <span class="pdr-kv-val${p.email ? '' : ' is-muted'}">${p.email ? `<a href="mailto:${escapeHtml(p.email)}">${escapeHtml(p.email)}</a>` : 'Not provided'}</span>
-                </div>
-                <div class="pdr-kv">
-                  <span class="pdr-kv-label">Address</span>
-                  <span class="pdr-kv-val${p.address ? '' : ' is-muted'}">${escapeHtml(p.address || 'Not specified')}</span>
-                </div>
-                ${referralSrc && referralSrc.toLowerCase() !== 'none' ? `
-                <div class="pdr-kv">
-                  <span class="pdr-kv-label">Referral</span>
-                  <span class="pdr-kv-val">${escapeHtml(referralSrc)}</span>
-                </div>` : ''}
+              <div class="pdr-kv">
+                <span class="pdr-kv-label">Physician</span>
+                <span class="pdr-kv-val${isDocUnassigned ? ' is-muted' : ''}">${escapeHtml(docDisplay)}</span>
               </div>
-            </div>
-
-            <div class="pdr-col-pane">
-              <div class="pdr-section-title">Visit Details</div>
-              <div class="pdr-kv-list">
-                <div class="pdr-kv">
-                  <span class="pdr-kv-label">Schedule</span>
-                  ${scheduleHtml}
-                </div>
-                <div class="pdr-kv">
-                  <span class="pdr-kv-label">Physician</span>
-                  <span class="pdr-kv-val${isDocUnassigned ? ' is-muted' : ''}">${escapeHtml(docDisplay)}</span>
-                </div>
-                <div class="pdr-kv">
-                  <span class="pdr-kv-label">Mode</span>
-                  <span class="pdr-kv-val">${escapeHtml(consultModeDisplay)}</span>
-                </div>
-                ${isTele ? '' : `
-                <div class="pdr-kv">
-                  <span class="pdr-kv-label">Companion</span>
-                  <span class="pdr-kv-val">${companionLabel}</span>
-                </div>`}
+              <div class="pdr-kv">
+                <span class="pdr-kv-label">Mode</span>
+                <span class="pdr-kv-val">${escapeHtml(consultModeDisplay)}</span>
               </div>
+              ${isTele ? '' : `
+              <div class="pdr-kv">
+                <span class="pdr-kv-label">Companion</span>
+                <span class="pdr-kv-val">${companionLabel}</span>
+              </div>`}
             </div>
           </div>
 
           ${isTele ? `
-          <div class="pdr-section is-tele">
+          <div class="pdr-aside-block">
             <div class="pdr-section-title">
-              <span>Teleconsultation Session</span>
-              ${isLocked ? '' : `<button type="button" class="btn-clean outline sm" onclick="closePatientDetailsModal(); openScheduleAssistModal('${escapeHtml(p.patient_id)}')">${(telePlatform || safeTeleLink) ? 'Edit Link' : 'Set Link'}</button>`}
+              <span>Teleconsultation</span>
+              ${isLocked ? '' : `<button type="button" class="pdr-inline-link" onclick="closePatientDetailsModal(); openScheduleAssistModal('${escapeHtml(p.patient_id)}')">${(telePlatform || safeTeleLink) ? 'Edit' : 'Set link'}</button>`}
             </div>
             <div class="pdr-kv-list">
               <div class="pdr-kv">
                 <span class="pdr-kv-label">Channel</span>
-                <span class="pdr-kv-val">${escapeHtml(telePlatform || 'Not configured yet')}</span>
+                <span class="pdr-kv-val">${escapeHtml(telePlatform || 'Not set')}</span>
               </div>
               ${safeTeleLink ? `
               <div class="pdr-kv">
-                <span class="pdr-kv-label">Meeting Link</span>
+                <span class="pdr-kv-label">Link</span>
                 <span class="pdr-kv-val"><a href="${escapeHtml(safeTeleLink)}" target="_blank" rel="noopener noreferrer">${escapeHtml(safeTeleLink)}</a></span>
               </div>` : ''}
               ${teleNotes ? `
               <div class="pdr-kv">
-                <span class="pdr-kv-label">Instructions</span>
+                <span class="pdr-kv-label">Notes</span>
                 <span class="pdr-kv-val">${escapeHtml(teleNotes)}</span>
               </div>` : ''}
             </div>
-          </div>
-          ` : ''}
+          </div>` : ''}
 
-          <!-- Clinical Reason & Background -->
-          <div class="pdr-section">
-            <div class="pdr-section-title">${isInquiry ? 'Inquiry Question / Concern' : 'Chief Complaint / Reason for Consultation'}</div>
-            <div class="pdr-complaint-box">${escapeHtml(p.chief_complaints || 'General consultation')}</div>
+          <div class="pdr-aside-block">
+            <div class="pdr-section-title">Contact &amp; Address</div>
+            <div class="pdr-kv-list">
+              <div class="pdr-kv">
+                <span class="pdr-kv-label">Phone</span>
+                <span class="pdr-kv-val${p.contact_number ? '' : ' is-muted'}">${p.contact_number ? `<a href="tel:${escapeHtml(p.contact_number)}">${escapeHtml(p.contact_number)}</a>` : 'Not provided'}</span>
+              </div>
+              <div class="pdr-kv">
+                <span class="pdr-kv-label">Email</span>
+                <span class="pdr-kv-val${p.email ? '' : ' is-muted'}">${p.email ? `<a href="mailto:${escapeHtml(p.email)}">${escapeHtml(p.email)}</a>` : 'Not provided'}</span>
+              </div>
+              <div class="pdr-kv">
+                <span class="pdr-kv-label">Address</span>
+                <span class="pdr-kv-val${p.address ? '' : ' is-muted'}">${escapeHtml(p.address || 'Not specified')}</span>
+              </div>
+              ${referralSrc && referralSrc.toLowerCase() !== 'none' ? `
+              <div class="pdr-kv">
+                <span class="pdr-kv-label">Referral</span>
+                <span class="pdr-kv-val">${escapeHtml(referralSrc)}</span>
+              </div>` : ''}
+            </div>
           </div>
 
-          <div class="pdr-two-col">
-            <div class="pdr-col-pane">
-              <div class="pdr-section-title">Existing Conditions</div>
+          <div class="pdr-aside-block">
+            <div class="pdr-section-title">Medical Background</div>
+            <div class="pdr-bg-group">
+              <div class="pdr-bg-label">Existing Conditions</div>
               <div class="pdr-prose${!existingCond || /^none$/i.test(existingCond) ? ' is-muted' : ''}">${escapeHtml(existingCond || 'None reported')}</div>
             </div>
-            <div class="pdr-col-pane">
-              <div class="pdr-section-title">Current Medications</div>
+            <div class="pdr-bg-group">
+              <div class="pdr-bg-label">Current Medications</div>
               <div class="pdr-prose is-scrollable${!currentMeds || /^none$/i.test(currentMeds) ? ' is-muted' : ''}">${escapeHtml(currentMeds || 'None reported')}</div>
             </div>
           </div>
 
+          ${!isLocked ? `
+          <div class="pdr-aside-block">
+            <div class="pdr-section-title">Department Routing</div>
+            <p class="pdr-transfer-copy">Currently in <strong>${escapeHtml(deptDisplay)}</strong>.</p>
+            <button type="button" class="btn-clean outline sm" style="width:100%;" onclick="closePatientDetailsModal(); openTransferModal('${escapeHtml(p.patient_id)}')">Transfer Department</button>
+          </div>` : ''}
+        </aside>
+
+        <!-- Right Primary Clinical Sheet -->
+        <div class="pdr-main">
+          <div class="pdr-card">
+            <div class="pdr-section-title">${isInquiry ? 'Inquiry Question / Concern' : 'Chief Complaint / Reason for Consultation'}</div>
+            <div class="pdr-complaint-box">${escapeHtml(p.chief_complaints || 'General consultation')}</div>
+          </div>
+
           ${vitalChips.length ? `
-          <div class="pdr-section">
+          <div class="pdr-card">
             <div class="pdr-section-title">Recorded Vital Signs</div>
             <div class="pdr-vitals-grid">
               ${vitalChips.map(v => `
@@ -4965,8 +4967,8 @@ document.addEventListener('DOMContentLoaded', () => {
             </div>
           </div>` : ''}
 
-          ${(p.medical_history_diagnosis || p.medical_history_treatment || p.medical_history_prescription) ? `
-          <div class="pdr-section is-clinical">
+          ${hasClinical ? `
+          <div class="pdr-card is-clinical">
             <div class="pdr-section-title">Clinical Assessment &amp; Prescription</div>
             <div class="pdr-clinical-rows">
               ${p.medical_history_diagnosis ? `
@@ -4987,11 +4989,14 @@ document.addEventListener('DOMContentLoaded', () => {
             </div>
           </div>` : ''}
 
-          ${p.next_visit_date ? `
-          <div class="pdr-section is-clinical">
-            <div class="pdr-section-title">Scheduled Follow-Up</div>
+          ${hasFollowUp ? `
+          <div class="pdr-card is-followup">
+            <div class="pdr-section-title">
+              <span>Scheduled Follow-Up</span>
+              ${p.follow_up_mode ? `<span class="pdr-ref-chip">${escapeHtml(p.follow_up_mode)}</span>` : ''}
+            </div>
             <div class="pdr-prose">
-              <strong>${escapeHtml(p.next_visit_date)}</strong>${p.follow_up_notes ? ' — ' + escapeHtml(p.follow_up_notes) : ''}
+              ${p.next_visit_date ? `<strong>${escapeHtml(p.next_visit_date)}</strong>` : ''}${p.next_visit_date && p.follow_up_notes ? ' — ' : ''}${p.follow_up_notes ? escapeHtml(p.follow_up_notes) : ''}
             </div>
           </div>` : ''}
 
@@ -5000,21 +5005,13 @@ document.addEventListener('DOMContentLoaded', () => {
             <span class="pdr-note-audit-label">${escapeHtml(noteHeading)}:</span>
             <span>${escapeHtml(cleanedNote)}</span>
           </div>` : `
-          <div class="pdr-section">
+          <div class="pdr-card">
             <div class="pdr-section-title">${escapeHtml(noteHeading)}</div>
             <div class="pdr-prose">${escapeHtml(cleanedNote)}</div>
           </div>`) : ''}
 
-          ${!isLocked ? `
-          <div class="pdr-transfer-bar">
-            <div class="pdr-transfer-copy">
-              <strong>Department Routing:</strong> Routed to ${escapeHtml(deptDisplay)}. Transfer if another clinic is more appropriate.
-            </div>
-            <button type="button" class="btn-clean outline sm" onclick="closePatientDetailsModal(); openTransferModal('${escapeHtml(p.patient_id)}')">Transfer Department</button>
-          </div>` : ''}
-
           ${completedHistory.length > 0 ? `
-          <div class="pdr-section">
+          <div class="pdr-card">
             <div class="pdr-section-title">
               <span>Previous Completed Visits (${completedHistory.length})</span>
             </div>
@@ -5030,17 +5027,81 @@ document.addEventListener('DOMContentLoaded', () => {
                 </div>
               `).join('')}
             </div>
-          </div>` : ''}
-        `;
-      } else {
-        bodyEl.innerHTML = '<div style="text-align:center; padding:2rem; color:#e11d48;">Unable to load patient details.</div>';
+          </div>` : (isHydrating ? `<div class="pdr-hydrating-hint">Checking prior visit history&hellip;</div>` : '')}
+        </div>
+      </div>
+    `;
+  }
+
+  window.openPatientDetailsModal = async function (patientId) {
+    detailsReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    currentDetailsPatientId = patientId;
+    window.currentDetailsPatientId = patientId;
+
+    if (detailsAbortCtrl) {
+      try { detailsAbortCtrl.abort(); } catch (e) { }
+    }
+    detailsAbortCtrl = new AbortController();
+
+    const cachedEntry = patientDetailsCache.get(patientId);
+    const isCacheFresh = cachedEntry && (Date.now() - cachedEntry.ts) < 45000;
+    const localRecord = (allPatients || []).find(x => x.patient_id === patientId);
+    const instantRecord = cachedEntry ? cachedEntry.data : localRecord;
+
+    if (instantRecord) {
+      renderPatientDetailsView(instantRecord, !isCacheFresh);
+      detailsModal.classList.add('open');
+      if (isCacheFresh) return;
+    } else {
+      const prePrimaryBtn = document.getElementById('staffDetailsPrimaryBtn');
+      const preSlipBtn = document.getElementById('staffDetailsSlipBtn');
+      const preMedCertBtn = document.getElementById('staffDetailsMedCertBtn');
+      const preRxBtn = document.getElementById('staffDetailsRxBtn');
+      const statusBadgeEl = document.getElementById('staffDetailsStatusBadge');
+      if (prePrimaryBtn) { prePrimaryBtn.style.display = 'none'; prePrimaryBtn.onclick = null; }
+      if (preSlipBtn) preSlipBtn.style.display = 'none';
+      if (preMedCertBtn) preMedCertBtn.style.display = 'none';
+      if (preRxBtn) preRxBtn.style.display = 'none';
+      if (statusBadgeEl) statusBadgeEl.innerHTML = '';
+      const bodyEl = document.getElementById('patientDetailsContent');
+      bodyEl.innerHTML = `
+        <div class="pdr-skeleton" aria-busy="true" aria-label="Loading patient record">
+          <div class="pdr-skel-bar" style="height:68px;"></div>
+          <div class="pdr-grid" style="padding:0;border:0;">
+            <div class="pdr-skel-bar" style="height:220px;"></div>
+            <div class="pdr-skel-bar" style="height:220px;"></div>
+          </div>
+        </div>
+      `;
+      detailsModal.classList.add('open');
+    }
+
+    try {
+      const res = await fetch(`/sdn/api/patients.php?id=${encodeURIComponent(patientId)}&_=${Date.now()}`, {
+        signal: detailsAbortCtrl.signal
+      }).then(r => r.json());
+
+      if (currentDetailsPatientId !== patientId || !detailsModal.classList.contains('open')) return;
+
+      if (res && res.success && res.data) {
+        patientDetailsCache.set(patientId, { data: res.data, ts: Date.now() });
+        renderPatientDetailsView(res.data, false);
+      } else if (!instantRecord) {
+        document.getElementById('patientDetailsContent').innerHTML = '<div style="text-align:center; padding:2rem; color:#e11d48;">Unable to load patient details.</div>';
       }
     } catch (e) {
-      bodyEl.innerHTML = '<div style="text-align:center; padding:2rem; color:#e11d48;">Network error loading record.</div>';
+      if (e && e.name === 'AbortError') return;
+      if (!instantRecord && currentDetailsPatientId === patientId) {
+        document.getElementById('patientDetailsContent').innerHTML = '<div style="text-align:center; padding:2rem; color:#e11d48;">Network error loading record.</div>';
+      }
     }
   };
 
   window.closePatientDetailsModal = function () {
+    if (detailsAbortCtrl) {
+      try { detailsAbortCtrl.abort(); } catch (e) { }
+      detailsAbortCtrl = null;
+    }
     detailsModal.classList.remove('open');
     if (detailsReturnFocus && detailsReturnFocus.isConnected) {
       detailsReturnFocus.focus();

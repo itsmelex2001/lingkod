@@ -79,6 +79,27 @@ document.addEventListener('DOMContentLoaded', () => {
   const teleModeLockTag = document.getElementById('teleModeLockTag');
   const firstTimeModeNotice = document.getElementById('firstTimeModeNotice');
   let isFirstTimePatient = profile.isFirstTime !== undefined ? Boolean(profile.isFirstTime) : true;
+  let completedDepartments = Array.isArray(profile.completedDepartments) ? profile.completedDepartments : [];
+
+  function normalizeDeptBucket(dept) {
+    const d = String(dept || '').toLowerCase().trim();
+    if (!d) return '';
+    if (d.includes('general') || d.includes('medical')) return 'general';
+    if (d.includes('neuro')) return 'neurology';
+    if (d.includes('psych') || d.includes('opu')) return 'psychiatry';
+    return d;
+  }
+
+  function isTeleconsultLocked() {
+    const deptBucket = normalizeDeptBucket(departmentSelect?.value || '');
+    if (!deptBucket) return true;
+    return !completedDepartments.includes(deptBucket);
+  }
+
+  function getTeleconsultLockMessage() {
+    const deptText = departmentSelect?.value ? departmentSelect.options[departmentSelect.selectedIndex]?.text || departmentSelect.value : 'this department';
+    return `Face-to-Face consultation is required for ${deptText} because there is no prior completed record in this department. Teleconsultation is only available for returning patients of the same department.`;
+  }
   const inputAppointmentDate = document.getElementById('inputAppointmentDate');
   const timeSlotRadios = document.querySelectorAll('input[name="preferred_time_slot"]');
   const slotMorningCard = document.getElementById('slotMorningCard');
@@ -275,7 +296,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (cardModeF2F) cardModeF2F.classList.toggle('is-selected', val === 'Face-to-Face');
     if (cardModeTele) cardModeTele.classList.toggle('is-selected', val === 'Teleconsultation');
     const teleInfoEl = document.getElementById('teleconsultModeInfo');
-    if (teleInfoEl) teleInfoEl.style.display = (!isFirstTimePatient && val === 'Teleconsultation') ? 'block' : 'none';
+    if (teleInfoEl) teleInfoEl.style.display = (!isTeleconsultLocked() && val === 'Teleconsultation') ? 'block' : 'none';
     const errEl = document.getElementById('errConsultationMode');
     if (errEl && val) {
       errEl.closest('.ba-field')?.classList.remove('has-error');
@@ -283,7 +304,8 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function applyPatientTypeModeLock() {
-    if (isFirstTimePatient) {
+    const locked = isTeleconsultLocked();
+    if (locked) {
       if (radioModeF2F) radioModeF2F.checked = true;
       if (radioModeTele) radioModeTele.checked = false;
       if (cardModeTele) {
@@ -291,7 +313,10 @@ document.addEventListener('DOMContentLoaded', () => {
         cardModeTele.setAttribute('aria-disabled', 'true');
       }
       if (teleModeLockTag) teleModeLockTag.style.display = 'inline';
-      if (firstTimeModeNotice) firstTimeModeNotice.style.display = 'block';
+      if (firstTimeModeNotice) {
+        firstTimeModeNotice.textContent = '* Hospital Policy: ' + getTeleconsultLockMessage();
+        firstTimeModeNotice.style.display = 'block';
+      }
     } else {
       if (cardModeTele) {
         cardModeTele.classList.remove('is-disabled');
@@ -301,6 +326,10 @@ document.addEventListener('DOMContentLoaded', () => {
       if (firstTimeModeNotice) firstTimeModeNotice.style.display = 'none';
     }
     updateModeCards();
+  }
+
+  if (departmentSelect) {
+    departmentSelect.addEventListener('change', applyPatientTypeModeLock);
   }
 
   let lastPatientStatusKey = '';
@@ -315,6 +344,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (recipient === 'Other Patient' && (!first || !last)) {
       isFirstTimePatient = true;
+      completedDepartments = [];
       lastPatientStatusKey = '';
       applyPatientTypeModeLock();
       return;
@@ -338,12 +368,14 @@ document.addEventListener('DOMContentLoaded', () => {
           first_name: first,
           last_name: last,
           birthdate: birth,
-          email: emailVal
+          email: emailVal,
+          department: departmentSelect?.value || ''
         });
         const res = await fetch(`/sdn/api/patient_book_appointment.php?${qs.toString()}&_=${Date.now()}`);
         const data = await res.json();
         if (res.ok && data && data.success && typeof data.is_first_time === 'boolean') {
           isFirstTimePatient = data.is_first_time;
+          completedDepartments = Array.isArray(data.completed_departments) ? data.completed_departments : [];
           lastPatientStatusKey = statusKey;
         }
       } catch (err) {
@@ -362,21 +394,21 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (cardModeTele) {
     cardModeTele.addEventListener('click', (e) => {
-      if (!isFirstTimePatient) return;
+      if (!isTeleconsultLocked()) return;
       e.preventDefault();
       if (radioModeF2F) radioModeF2F.checked = true;
       if (radioModeTele) radioModeTele.checked = false;
       updateModeCards();
-      showAlert('First-time patients are required to have an initial Face-to-Face consultation. Teleconsultation is only available for returning patients.');
+      showAlert(getTeleconsultLockMessage());
     });
   }
 
   modeRadios.forEach((r) => r.addEventListener('change', () => {
-    if (isFirstTimePatient && r.value === 'Teleconsultation' && r.checked) {
+    if (isTeleconsultLocked() && r.value === 'Teleconsultation' && r.checked) {
       if (radioModeF2F) radioModeF2F.checked = true;
       r.checked = false;
       updateModeCards();
-      showAlert('First-time patients are required to have an initial Face-to-Face consultation. Teleconsultation is only available for returning patients.');
+      showAlert(getTeleconsultLockMessage());
       return;
     }
     updateModeCards();
@@ -654,9 +686,9 @@ document.addEventListener('DOMContentLoaded', () => {
       showAlert('Please select a consultation mode.');
       return false;
     }
-    if (isFirstTimePatient && modeVal === 'Teleconsultation') {
+    if (isTeleconsultLocked() && modeVal === 'Teleconsultation') {
       applyPatientTypeModeLock();
-      showAlert('First-time patients are required to have an initial Face-to-Face consultation. Teleconsultation is only available for returning patients.');
+      showAlert(getTeleconsultLockMessage());
       return false;
     }
     if (modeErrEl) modeErrEl.closest('.ba-field')?.classList.remove('has-error');

@@ -3986,6 +3986,7 @@ $initials  = count($nameParts) >= 2
           const badgeMonth = item.next_visit_month || item.month || '';
           const badgeDay = item.next_visit_day || item.day || '';
           const fuDateLabel = item.next_visit_date_formatted || 'As advised by physician';
+          const fuModeLabel = item.follow_up_mode ? ` · ${item.follow_up_mode}` : '';
           const encodedInfo = item.encoded_date ? `Encoded ${escapeHtml(item.encoded_date)}` : '';
           const notesInfo = item.follow_up_notes ? `<span class="teleconsult-session-note">Instructions: ${escapeHtml(item.follow_up_notes)}</span>` : '';
           return `<div class="item-row" style="cursor:default;">
@@ -4009,7 +4010,7 @@ $initials  = count($nameParts) >= 2
             <div class="appt-schedule-col">
               <span class="appt-sched-line">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
-                <span>Follow-Up: ${escapeHtml(fuDateLabel)}</span>
+                <span>Follow-Up: ${escapeHtml(fuDateLabel)}${escapeHtml(fuModeLabel)}</span>
               </span>
               ${encodedInfo ? `<span class="appt-sched-sub">${encodedInfo}${item.encoded_by ? ' &middot; ' + escapeHtml(item.encoded_by) : ''}</span>` : ''}
             </div>
@@ -4401,11 +4402,13 @@ $initials  = count($nameParts) >= 2
         const stClass = getStatusBadgeClass(item.status);
         const stLabel = item.status;
         const reschedNote = renderMovedNote(item, isUpcomingTab);
-        const hasFollowUpInfo = Boolean(item.next_visit_date_formatted || item.follow_up_notes);
+        const hasFollowUpInfo = Boolean(item.next_visit_date || item.next_visit_date_formatted || item.follow_up_notes);
         const followUpMeta = (!isUpcomingTab && hasFollowUpInfo)
-          ? `<span class="followup-meta-pill">Follow-Up: ${escapeHtml(item.next_visit_date_formatted || 'As advised')}</span>${item.follow_up_notes ? `<span class="teleconsult-session-note">${escapeHtml(item.follow_up_notes)}</span>` : ''}`
+          ? `<span class="followup-meta-pill">Follow-Up: ${escapeHtml(item.next_visit_date_formatted || 'As advised')}${item.follow_up_mode ? ' · ' + escapeHtml(item.follow_up_mode) : ''}</span>${item.follow_up_notes ? `<span class="teleconsult-session-note">${escapeHtml(item.follow_up_notes)}</span>` : ''}`
           : '';
-        const isCompletedWithFollowUp = !isUpcomingTab && String(item.status_raw || item.status || '').toLowerCase() === 'completed';
+        const isCompletedWithFollowUp = !isUpcomingTab
+          && String(item.status_raw || item.status || '').toLowerCase() === 'completed'
+          && hasFollowUpInfo;
         const directFollowUpBtn = isCompletedWithFollowUp
           ? `<button type="button" class="followup-slip-btn" title="View Follow-Up Slip" aria-label="View Follow-Up Slip" onclick="openPatientSlipById(${Number(item.id)}, 'followUp')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg></button>`
           : '';
@@ -5476,7 +5479,7 @@ $initials  = count($nameParts) >= 2
           appointmentTime: item.time_label || item.time || '',
           specialty: item.department || '',
           consultType: item.consult_type || item.mode || '',
-          consultationMode: item.mode || item.consult_mode || 'Face-to-Face',
+          consultationMode: (slipType === 'followUp' && item.follow_up_mode) ? item.follow_up_mode : (item.mode || item.consult_mode || 'Face-to-Face'),
           teleconsultPlatform: item.teleconsult_platform || '',
           teleconsultLink: item.teleconsult_link || '',
           teleconsultNotes: item.teleconsult_notes || '',

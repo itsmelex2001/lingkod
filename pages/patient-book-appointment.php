@@ -99,14 +99,14 @@ $tomorrow       = date('Y-m-d', strtotime('+1 day'));
 $maxAdvanceDate = date('Y-m-d', strtotime('+1 year'));
 
 $isFirstTimePatient = true;
+$completedDeptBuckets = [];
 if ($isLoggedIn && isset($pdo)) {
     try {
         $stmtPrior = $pdo->prepare("
-            SELECT COUNT(*)
+            SELECT DISTINCT department
             FROM patients
             WHERE COALESCE(inquiry_only, 0) = 0
-              AND appointment_date IS NOT NULL
-              AND LOWER(COALESCE(status, '')) NOT IN ('cancelled', 'rejected', 'cancelled_by_patient', 'no-show')
+              AND LOWER(COALESCE(status, '')) IN ('completed', 'attended')
               AND COALESCE(appointment_recipient, 'Patient (Me)') NOT IN ('Other Patient', 'Someone Else / Dependent')
               AND ((? != '' AND patient_id = ?) OR (? != '' AND LOWER(TRIM(email)) = LOWER(?)))
         ");
@@ -116,9 +116,19 @@ if ($isLoggedIn && isset($pdo)) {
             strtolower(trim($sessionEmail ?: $email)),
             strtolower(trim($sessionEmail ?: $email)),
         ]);
-        $isFirstTimePatient = ((int)$stmtPrior->fetchColumn() === 0);
+        foreach ($stmtPrior->fetchAll(PDO::FETCH_COLUMN) ?: [] as $rawDept) {
+            $d = strtolower(trim((string)$rawDept));
+            $bucket = (str_contains($d, 'general') || str_contains($d, 'medical')) ? 'general'
+                : (str_contains($d, 'neuro') ? 'neurology'
+                : ((str_contains($d, 'psych') || str_contains($d, 'opu')) ? 'psychiatry' : $d));
+            if ($bucket !== '' && !in_array($bucket, $completedDeptBuckets, true)) {
+                $completedDeptBuckets[] = $bucket;
+            }
+        }
+        $isFirstTimePatient = empty($completedDeptBuckets);
     } catch (Throwable $e) {
         $isFirstTimePatient = true;
+        $completedDeptBuckets = [];
     }
 }
 
@@ -136,9 +146,10 @@ $displayBirthdate = ($birthdate !== '' && strtotime($birthdate) !== false)
     : $birthdate;
 
 $profileBootstrap = [
-    'isLoggedIn'          => $isLoggedIn,
-    'hasCompleteIdentity' => $hasCompleteIdentity,
-    'isFirstTime'         => $isFirstTimePatient,
+    'isLoggedIn'           => $isLoggedIn,
+    'hasCompleteIdentity'  => $hasCompleteIdentity,
+    'isFirstTime'          => $isFirstTimePatient,
+    'completedDepartments' => $completedDeptBuckets,
     'firstName'           => $firstName,
     'lastName'            => $lastName,
     'middleInitial'       => $middleInitial,
@@ -673,7 +684,7 @@ $profileBootstrap = [
                     </label>
                   </div>
                   <p id="firstTimeModeNotice" class="ba-mode-policy-notice" style="display: none;">
-                    * Hospital Policy: First-time patients are required to have an initial Face-to-Face consultation. Teleconsultation is only available for returning patients with a completed prior visit.
+                    * Hospital Policy: Face-to-Face consultation is required for any department where the patient has no prior completed record. Teleconsultation is only available for returning patients of the same department.
                   </p>
                   <p id="teleconsultModeInfo" class="ba-mode-policy-notice" style="display: none; color: #1e40af; background: #eff6ff; border-color: #bfdbfe;">
                     Once approved by clinic staff, your Teleconsultation meeting link or call instructions will appear inside your Patient Portal.
