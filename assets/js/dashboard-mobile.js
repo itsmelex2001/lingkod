@@ -117,7 +117,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const btnApptPast = document.getElementById('btnApptPast');
   let updatingPastLabel = false;
   function compactPastTabLabel() {
-    if (!btnApptPast || updatingPastLabel || window.innerWidth > 767) return;
+    if (!btnApptPast || updatingPastLabel || window.innerWidth > 768) return;
     const raw = btnApptPast.textContent || '';
     if (raw.includes('/ Completed')) {
       updatingPastLabel = true;
@@ -208,7 +208,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   document.querySelectorAll('.sidebar .nav-link').forEach((link) => {
     link.addEventListener('click', () => {
-      if (window.innerWidth <= 767) {
+      if (window.innerWidth <= 768) {
         setMobileSidebarOpen(false);
       }
     });
@@ -221,7 +221,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   window.addEventListener('resize', () => {
-    if (window.innerWidth > 767 && document.body.classList.contains('mobile-sidebar-open')) {
+    if (window.innerWidth > 768 && document.body.classList.contains('mobile-sidebar-open')) {
       setMobileSidebarOpen(false);
     }
   });
@@ -232,7 +232,7 @@ document.addEventListener('DOMContentLoaded', () => {
       originalSwitchView(viewName, element);
       const resolved = viewName === 'medications' ? 'dashboard' : viewName;
       updateMobileNavActive(resolved);
-      if (window.innerWidth <= 767) {
+      if (window.innerWidth <= 768) {
         setMobileSidebarOpen(false);
         window.scrollTo({ top: 0, behavior: 'auto' });
       }

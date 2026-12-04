@@ -278,7 +278,7 @@
       <div class="container-inline-services">
         <div class="header-content-inline">
           <h2 class="script-accent-inline">
-            <img src="/sdn/public/assets/our_specialties_brush.png?v=<?= time() ?>" alt="Our Specialties" class="specialties-brush-inline" />
+            <img src="/sdn/public/assets/our_specialties_brush.png?v=<?= @filemtime(__DIR__ . '/public/assets/our_specialties_brush.png') ?: '1' ?>" alt="Our Specialties" class="specialties-brush-inline" loading="lazy" decoding="async" />
           </h2>
           <h3 class="main-heading-inline" data-i18n="services_title">MEDICAL SERVICES</h3>
           <p class="subtitle-inline" data-i18n="services_sub">Comprehensive care across mental and physical wellness.</p>

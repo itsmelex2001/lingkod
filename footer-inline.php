@@ -24,7 +24,7 @@ $ftTelDigits = preg_replace('/[^0-9+]/', '', $ftHotline) ?: '0479354138';
     <div class="footer-bg-overlay-inline"></div>
     <div class="footer-bg-content-inline">
       <h2 class="footer-script-title-inline">
-        <img src="/sdn/public/assets/why_choose_us_brush.png?v=<?= time() ?>" alt="Why Choose Us?" class="why-choose-us-brush-inline" />
+        <img src="/sdn/public/assets/why_choose_us_brush.png?v=<?= @filemtime(__DIR__ . '/public/assets/why_choose_us_brush.png') ?: '1' ?>" alt="Why Choose Us?" class="why-choose-us-brush-inline" loading="lazy" decoding="async" />
       </h2>
       <p class="footer-desc-inline" data-i18n="why_body">
         Located in Mariveles, Bataan, we are a Department of Health (DOH) specialty hospital dedicated to providing accessible, high-quality mental health and general healthcare services delivered by skilled medical professionals with compassion and integrity.

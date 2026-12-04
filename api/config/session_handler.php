@@ -11,6 +11,8 @@ if (!class_exists('DbSessionHandler')) {
         private PDO $pdo;
         private bool $isPgsql;
         private int $ttl;
+        private array $lastReadData = [];
+        private array $lastExpires = [];
 
         public function __construct(PDO $pdo, int $ttl = 86400)
         {
@@ -32,10 +34,18 @@ if (!class_exists('DbSessionHandler')) {
         public function read(string $id): string|false
         {
             try {
-                $stmt = $this->pdo->prepare('SELECT data FROM php_sessions WHERE id = ? AND expires_at >= ? LIMIT 1');
+                $stmt = $this->pdo->prepare('SELECT data, expires_at FROM php_sessions WHERE id = ? AND expires_at >= ? LIMIT 1');
                 $stmt->execute([$id, time()]);
-                $data = $stmt->fetchColumn();
-                return $data !== false ? (string) $data : '';
+                $row = $stmt->fetch(PDO::FETCH_ASSOC);
+                if ($row !== false) {
+                    $data = (string) ($row['data'] ?? '');
+                    $this->lastReadData[$id] = $data;
+                    $this->lastExpires[$id]  = (int) ($row['expires_at'] ?? 0);
+                    return $data;
+                }
+                $this->lastReadData[$id] = '';
+                $this->lastExpires[$id]  = 0;
+                return '';
             } catch (Throwable $e) {
                 error_log('DbSessionHandler::read error: ' . $e->getMessage());
                 return '';
@@ -45,19 +55,37 @@ if (!class_exists('DbSessionHandler')) {
         public function write(string $id, string $data): bool
         {
             try {
-                $expires = time() + $this->ttl;
+                $now = time();
+                $hadRow = ($this->lastExpires[$id] ?? 0) > 0;
+                if ($data === '' && !$hadRow) {
+                    return true;
+                }
+                if (
+                    $hadRow
+                    && array_key_exists($id, $this->lastReadData)
+                    && $this->lastReadData[$id] === $data
+                    && (($this->lastExpires[$id] - $now) > ($this->ttl - 300))
+                ) {
+                    return true;
+                }
+                $expires = $now + $this->ttl;
                 if ($this->isPgsql) {
                     $stmt = $this->pdo->prepare(
                         'INSERT INTO php_sessions (id, data, expires_at) VALUES (?, ?, ?)
                          ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, expires_at = EXCLUDED.expires_at'
                     );
                 } else {
-                    $stmt = $this->pdo->prepare(
+                    $stmt = $pdo->prepare(
                         'INSERT INTO php_sessions (id, data, expires_at) VALUES (?, ?, ?)
                          ON DUPLICATE KEY UPDATE data = VALUES(data), expires_at = VALUES(expires_at)'
                     );
                 }
-                return $stmt->execute([$id, $data, $expires]);
+                $ok = $stmt->execute([$id, $data, $expires]);
+                if ($ok) {
+                    $this->lastReadData[$id] = $data;
+                    $this->lastExpires[$id]  = $expires;
+                }
+                return $ok;
             } catch (Throwable $e) {
                 error_log('DbSessionHandler::write error: ' . $e->getMessage());
                 return false;

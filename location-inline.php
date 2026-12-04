@@ -80,7 +80,7 @@
             
             <!-- Fixed Compass Icon on Top Right of Map Box (Image 2) -->
             <div class="sitemap-fixed-compass-inline" aria-hidden="true">
-              <img src="/sdn/public/assets/map_compass.png?v=<?= time() ?>" alt="Map Compass" />
+              <img src="/sdn/public/assets/map_compass.png?v=<?= @filemtime(__DIR__ . '/public/assets/map_compass.png') ?: '1' ?>" alt="Map Compass" loading="lazy" decoding="async" />
             </div>
 
             <!-- Google Maps Style Navigation Floating Card / HUD -->
@@ -814,7 +814,7 @@
           maxZoom: 3
       });
 
-      const mapImage = L.imageOverlay('/sdn/public/assets/MMWGH-site-map-clean.png?v=<?= time() ?>', imageBounds).addTo(map);
+      const mapImage = L.imageOverlay('/sdn/public/assets/MMWGH-site-map-clean.png?v=<?= @filemtime(__DIR__ . '/public/assets/MMWGH-site-map-clean.png') ?: '1' ?>', imageBounds).addTo(map);
       
       mapImage.on('error', function() {
           console.warn("MMWGH-site-map-clean.png not found, falling back to MMWGH-site-map.png.");

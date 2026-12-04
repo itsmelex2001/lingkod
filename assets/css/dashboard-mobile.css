@@ -1,9 +1,9 @@
 /* assets/css/dashboard-mobile.css
- * Mobile-only layout system (max-width: 767px) for MMWGH LINGKOD Patient Portal.
- * Desktop layout (>= 768px) remains pixel-identical.
+ * Mobile-only layout system (max-width: 768px) for MMWGH LINGKOD Patient Portal.
+ * Aligned with Staff & Admin mobile tokens across all phone widths (320px–768px).
  */
 
-@media (min-width: 768px) {
+@media (min-width: 769px) {
   .mobile-menu-btn,
   .mobile-sidebar-backdrop,
   .mobile-topbar-brand,
@@ -15,15 +15,15 @@
   }
 }
 
-@media (max-width: 767px) {
+@media (max-width: 768px) {
   :root {
     --gutter: 12px;
     --section-gap: 12px;
-    --card-pad: 12px;
+    --card-pad: 14px;
     --radius-card: 12px;
-    --radius-control: 8px;
+    --radius-control: 10px;
     --control-h: 40px;
-    --appbar-h: 52px;
+    --appbar-h: 56px;
     --bottomnav-h: 60px;
   }
 
@@ -62,13 +62,13 @@
     top: 0;
     left: 0;
     bottom: 0;
-    width: 272px;
-    max-width: 82vw;
-    height: 100vh;
-    padding: 20px 16px;
+    width: 276px;
+    max-width: 84vw;
+    height: 100dvh;
+    padding: calc(16px + env(safe-area-inset-top, 0px)) 14px calc(20px + env(safe-area-inset-bottom, 0px));
     z-index: 90;
     transform: translateX(-100%);
-    transition: transform 0.2s ease-out;
+    transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
     overflow-y: auto;
     box-shadow: 0 12px 32px rgba(15, 23, 42, 0.24);
   }
@@ -132,7 +132,9 @@
     display: none;
     position: fixed;
     inset: 0;
-    background: rgba(15, 23, 42, 0.45);
+    background: rgba(15, 23, 42, 0.48);
+    backdrop-filter: blur(2px);
+    -webkit-backdrop-filter: blur(2px);
     z-index: 85;
   }
 
@@ -144,7 +146,7 @@
     max-width: 100%;
   }
 
-  /* ── Shared App Bar (White Topbar with Hamburger + ID + Bell + Avatar) ── */
+  /* ── Shared App Bar (Aligned across Patient, Staff & Admin) ── */
   .topbar {
     position: fixed;
     top: 0;
@@ -153,14 +155,14 @@
     z-index: 60;
     height: calc(var(--appbar-h) + env(safe-area-inset-top, 0px));
     min-height: var(--appbar-h);
-    padding: env(safe-area-inset-top, 0px) var(--gutter) 0 var(--gutter);
+    padding: env(safe-area-inset-top, 0px) max(var(--gutter), env(safe-area-inset-right, 0px)) 0 max(var(--gutter), env(safe-area-inset-left, 0px));
     background: #ffffff;
     border-bottom: 1px solid #e2e8f0;
     display: flex;
     align-items: center;
     justify-content: space-between;
     flex-wrap: nowrap;
-    gap: 8px;
+    gap: 10px;
   }
 
   .topbar-left {
@@ -180,9 +182,9 @@
     min-width: 40px;
     min-height: 40px;
     padding: 0;
-    border: none;
-    background: transparent;
-    color: #334155;
+    border: 1px solid #e2e8f0;
+    background: #ffffff;
+    color: #0f172a;
     border-radius: var(--radius-control);
     cursor: pointer;
     flex-shrink: 0;
@@ -194,20 +196,21 @@
   }
 
   .topbar-id-chip {
-    display: inline-flex !important;
-    align-items: center;
-    background: #ffffff;
-    border: 1px solid #e2e8f0;
-    border-radius: var(--radius-control);
-    padding: 5px 10px;
-    font-size: 12.5px;
-    font-weight: 600;
-    color: #334155;
-    white-space: nowrap;
+    display: none !important;
   }
 
   .mobile-topbar-brand {
-    display: none !important;
+    display: inline-flex !important;
+    align-items: center;
+    min-width: 0;
+    text-decoration: none;
+  }
+
+  .mobile-topbar-logo {
+    height: 28px;
+    width: auto;
+    object-fit: contain;
+    display: block;
   }
 
   .topbar-right {
@@ -271,12 +274,12 @@
   }
 
   .user-avatar-circle {
-    width: 36px;
-    height: 36px;
+    width: 34px;
+    height: 34px;
     background: #16a34a;
     color: #ffffff;
     border: 2px solid #dcfce7;
-    font-size: 13px;
+    font-size: 12.5px;
     font-weight: 700;
   }
 
@@ -302,8 +305,9 @@
     width: 100%;
     max-width: 100%;
     margin: 0;
-    padding-top: calc(var(--appbar-h) + env(safe-area-inset-top, 0px) + 16px) !important;
-    padding-inline: var(--gutter) !important;
+    padding-top: calc(var(--appbar-h) + env(safe-area-inset-top, 0px) + 14px) !important;
+    padding-left: max(var(--gutter), env(safe-area-inset-left, 0px)) !important;
+    padding-right: max(var(--gutter), env(safe-area-inset-right, 0px)) !important;
     padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 24px) !important;
   }
 
@@ -347,23 +351,22 @@
     width: 100%;
     height: var(--control-h);
     min-height: var(--control-h);
-    border-radius: var(--radius-control);
+    border-radius: 9px;
     justify-content: center;
-    font-size: 13px;
+    font-size: 0.8125rem;
     font-weight: 600;
-    padding: 0 12px;
-    height: 38px;
-    min-height: 38px;
+    padding: 0 14px;
   }
 
   .view-header h1 {
-    font-size: 19px !important;
+    font-size: clamp(1.15rem, 4.4vw, 1.3rem) !important;
     line-height: 1.25;
+    font-weight: 700;
   }
 
   .view-header p {
-    font-size: 12.5px !important;
-    line-height: 1.4;
+    font-size: 0.8125rem !important;
+    line-height: 1.45;
   }
 
   /* ── DASHBOARD: Hero ── */
@@ -1278,6 +1281,107 @@
 
   .mobile-nav-badge.is-empty {
     display: none;
+  }
+
+  /* Prevent iOS Safari focus zoom on form controls */
+  input[type="text"],
+  input[type="search"],
+  input[type="email"],
+  input[type="password"],
+  input[type="tel"],
+  input[type="date"],
+  select,
+  textarea {
+    font-size: 16px;
+  }
+
+  button,
+  a {
+    touch-action: manipulation;
+  }
+}
+
+/* Compact phones (iPhone SE, Galaxy Fold cover, <= 380px) */
+@media (max-width: 380px) {
+  :root {
+    --gutter: 10px;
+    --card-pad: 12px;
+  }
+
+  .mobile-topbar-logo {
+    height: 24px;
+  }
+
+  .hero-banner {
+    padding: 12px 14px;
+  }
+
+  .metrics-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Large phones & phablets (520px–768px) */
+@media (min-width: 520px) and (max-width: 768px) {
+  :root {
+    --gutter: 16px;
+  }
+
+  .hero-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Tablet polish (769px–1180px): scaled readability & comfortable touch sizing */
+@media (min-width: 769px) and (max-width: 1180px) {
+  .dashboard-canvas {
+    padding: 1.75rem 2rem 3rem;
+    gap: 1.5rem;
+  }
+
+  #view-dashboard .hero-banner {
+    padding: 1.75rem 2rem;
+    gap: 1.25rem 1.75rem;
+  }
+
+  .hero-banner h1 {
+    font-size: 1.65rem;
+  }
+
+  .hero-banner p {
+    font-size: 0.96rem;
+    line-height: 1.55;
+  }
+
+  .btn-hero-white,
+  .btn-hero-outline,
+  .view-header .btn-primary-action {
+    min-height: 46px;
+    padding: 0.72rem 1.35rem;
+    font-size: 0.94rem;
+  }
+
+  .view-header h1,
+  #view-appointments .view-header h1 {
+    font-size: 1.55rem;
+  }
+
+  .view-header p,
+  #view-appointments .view-header p {
+    font-size: 0.98rem;
+  }
+
+  #view-dashboard .metric-card {
+    padding: 1.35rem 1.45rem;
+  }
+
+  #view-dashboard .metric-value {
+    font-size: 1.7rem;
+  }
+
+  .sidebar .nav-link {
+    min-height: 46px;
+    font-size: 0.94rem;
   }
 }
 

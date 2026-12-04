@@ -82,6 +82,9 @@ $initials  = count($nameParts) >= 2
   <link rel="apple-touch-icon" href="/sdn/public/assets/mmwgh_logo.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
 
     <style>
@@ -739,7 +742,7 @@ $initials  = count($nameParts) >= 2
         font-size: 0.875rem;
         line-height: 1.5;
         color: rgba(255, 255, 255, 0.9);
-        max-width: min(62ch, 100%);
+        max-width: 100%;
         white-space: normal;
         overflow-wrap: break-word;
       }
@@ -3014,7 +3017,7 @@ $initials  = count($nameParts) >= 2
         .metrics-row { grid-template-columns: repeat(2, 1fr); }
         .dept-cards-grid, .content-grid { grid-template-columns: 1fr; }
       }
-      @media (min-width: 768px) {
+      @media (min-width: 769px) {
         .sidebar.is-collapsed {
           width: 80px;
           padding: 1.2rem 0.75rem;
@@ -3184,6 +3187,14 @@ $initials  = count($nameParts) >= 2
               </span>
               <span class="nav-pill-count" id="sideApptCount" hidden>0</span>
             </a>
+
+            <a class="nav-link" data-tooltip="Follow-up" aria-label="Follow-up" title="Follow-up" onclick="switchView('followups', this)">
+              <span class="nav-link-left">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
+                <span data-i18n="nav_followups">Follow-up</span>
+              </span>
+              <span class="nav-pill-count" id="sideFollowUpCount" hidden>0</span>
+            </a>
           </nav>
         </div>
 
@@ -3207,7 +3218,7 @@ $initials  = count($nameParts) >= 2
       <script>
         (function () {
           try {
-            if (window.innerWidth >= 768 && localStorage.getItem('lingkod_patient_sidebar_collapsed') === '1') {
+            if (window.innerWidth >= 769 && localStorage.getItem('lingkod_patient_sidebar_collapsed') === '1') {
               var s = document.getElementById('patientSidebar');
               var b = document.getElementById('sidebarToggleBtn');
               if (s) s.classList.add('is-collapsed');
@@ -3324,7 +3335,7 @@ $initials  = count($nameParts) >= 2
                 </div>
                 <a href="/sdn/pages/schedules.php" class="btn-hero-outline">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-                  <span data-i18n="view_schedule">Hospital Schedules</span>
+                  <span data-i18n="view_schedule">Hospital Schedule</span>
                 </a>
               </div>
             </div>
@@ -3377,8 +3388,8 @@ $initials  = count($nameParts) >= 2
                       <div style="font-size:0.78rem; color:var(--text-secondary);">Follow-up schedules encoded by your clinic staff</div>
                     </div>
                   </div>
-                  <button type="button" class="section-link" onclick="switchView('appointments'); filterApptTab('completed', document.getElementById('btnApptPast'));">
-                    <span>View history</span>
+                  <button type="button" class="section-link" onclick="switchView('followups')">
+                    <span data-i18n="view_all">View all</span>
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
                   </button>
                 </div>
@@ -3545,6 +3556,49 @@ $initials  = count($nameParts) >= 2
                   </table>
                 </div>
               </div>
+            </div>
+          </section>
+
+          <section id="view-followups" class="view-section">
+            <div class="view-header">
+              <div>
+                <h1 data-i18n="followups_title">Follow-Up Appointments</h1>
+                <p data-i18n="followups_sub">Active follow-up visits and instructions from your clinic team. Completed follow-ups automatically move to Appointments &rarr; Completed.</p>
+              </div>
+              <button type="button" class="btn-outline-sm" onclick="openCompletedAppointments()" style="height:40px; padding:0 16px; white-space:nowrap;">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+                <span>View Completed</span>
+              </button>
+            </div>
+
+            <div class="section-card">
+              <div class="section-header">
+                <div class="section-title-group">
+                  <div class="section-title-icon">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
+                  </div>
+                  <div>
+                    <div class="section-title">Scheduled Follow-Ups</div>
+                    <div style="font-size:0.78rem; color:var(--text-secondary);" id="followUpsMetaSub">Upcoming return visits and follow-up slips</div>
+                  </div>
+                </div>
+              </div>
+              <div class="card-item-list" id="followUpsPageList"></div>
+            </div>
+
+            <div id="followUpsCompletedNotice" class="section-card" style="display:none; margin-top:1rem; padding:1rem 1.25rem; flex-direction:row; align-items:center; justify-content:space-between; gap:1rem; flex-wrap:wrap; background:#f0fdf4; border-color:#bbf7d0;">
+              <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+                <span style="width:32px; height:32px; border-radius:8px; background:#dcfce7; color:#15803d; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+                </span>
+                <div style="min-width:0;">
+                  <div style="font-size:0.88rem; font-weight:600; color:#14532d;" id="followUpsCompletedNoticeTitle">Completed follow-up appointments</div>
+                  <div style="font-size:0.78rem; color:#166534;">Completed follow-up visits are kept under Appointments &rarr; Completed.</div>
+                </div>
+              </div>
+              <button type="button" class="btn-outline-sm" onclick="openCompletedAppointments()" style="border-color:#86efac; color:#14532d; background:#ffffff;">
+                Go to Completed &rarr;
+              </button>
             </div>
           </section>
 
@@ -3723,6 +3777,13 @@ $initials  = count($nameParts) >= 2
             <span class="mobile-nav-badge is-empty" id="mobileApptCount">0</span>
           </span>
           <span>Appointments</span>
+        </button>
+        <button type="button" class="mobile-nav-item" data-view="followups">
+          <span class="mobile-nav-icon-wrap" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
+            <span class="mobile-nav-badge is-empty" id="mobileFollowUpCount">0</span>
+          </span>
+          <span>Follow-up</span>
         </button>
         <button type="button" class="mobile-nav-item" data-view="settings">
           <span class="mobile-nav-icon-wrap" aria-hidden="true">
@@ -3904,6 +3965,7 @@ $initials  = count($nameParts) >= 2
         en: {
           nav_dashboard: "Dashboard",
           nav_appointments: "Appointments",
+          nav_followups: "Follow-up",
           nav_settings: "Settings",
           brand_sub: "Mariveles Mental Wellness and General Hospital",
           greeting_prefix: "Good morning",
@@ -3917,7 +3979,7 @@ $initials  = count($nameParts) >= 2
           view_all: "View all",
           book_appointment: "Book Appointment",
           booking_off: "New booking is not available",
-          view_schedule: "Hospital Schedules",
+          view_schedule: "Hospital Schedule",
           appts_title: "Appointments & Visit History",
           appts_sub: "Track your scheduled consultations, previous appointment dates, and completed clinical visits",
           tab_upcoming: "Upcoming",
@@ -3948,6 +4010,7 @@ $initials  = count($nameParts) >= 2
         tl: {
           nav_dashboard: "Dashboard",
           nav_appointments: "Mga Appointment",
+          nav_followups: "Follow-up",
           nav_settings: "Mga Setting",
           brand_sub: "Mariveles Mental Wellness and General Hospital",
           greeting_prefix: "Magandang araw",
@@ -4121,9 +4184,20 @@ $initials  = count($nameParts) >= 2
           sideAppt.textContent = upcomingCount;
           sideAppt.hidden = upcomingCount === 0;
         }
+        const followUpSplit = partitionFollowUps();
+        const sideFu = document.getElementById('sideFollowUpCount');
+        if (sideFu) {
+          sideFu.textContent = followUpSplit.active.length;
+          sideFu.hidden = followUpSplit.active.length === 0;
+        }
+        const mobFu = document.getElementById('mobileFollowUpCount');
+        if (mobFu) {
+          mobFu.textContent = followUpSplit.active.length > 99 ? '99+' : String(followUpSplit.active.length);
+          mobFu.classList.toggle('is-empty', followUpSplit.active.length <= 0);
+        }
 
         // KPI metrics
-        const upcoming = portalData.upcoming || [];
+        const upcoming = getDashboardUpcomingList();
         const past = portalData.past || [];
 
         const next = upcoming[0];
@@ -4156,6 +4230,125 @@ $initials  = count($nameParts) >= 2
         return 'status-waiting';
       }
 
+      function openCompletedAppointments() {
+        switchView('appointments');
+        filterApptTab('completed', document.getElementById('btnApptPast'));
+      }
+
+      function partitionFollowUps() {
+        const now = new Date();
+        const todayYmd = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        const lists = splitVisitLists();
+        const completedVisits = lists.completed || [];
+        const upcomingVisits = portalData.upcoming || [];
+
+        const rawSlips = (portalData.follow_ups && portalData.follow_ups.length)
+          ? portalData.follow_ups
+          : completedVisits.filter(r => String(r.status_raw || r.status || '').toLowerCase() === 'completed' && (r.next_visit_date || r.follow_up_notes));
+
+        const active = [];
+        const completed = [];
+        const seenActiveIds = new Set();
+
+        // 1. Upcoming booked follow-up appointments
+        upcomingVisits.forEach(item => {
+          const rawType = String(item.visit_type || '').toLowerCase();
+          const isBookedFollowUp = Boolean(item.is_follow_up) || rawType.includes('follow');
+          if (!isBookedFollowUp) return;
+          seenActiveIds.add(Number(item.id));
+          active.push(Object.assign({ _fuKind: 'appointment' }, item));
+        });
+
+        // 2. Staff-encoded follow-up slips (active until return visit is completed or date passes)
+        rawSlips.forEach(item => {
+          const idNum = Number(item.id);
+          const deptNorm = String(item.department || '').trim().toLowerCase();
+          const nextDate = String(item.next_visit_date || '').slice(0, 10);
+          const originDate = String(item.date_raw || item.date_iso || '').slice(0, 10);
+
+          const fulfilledByLaterVisit = completedVisits.some(other => {
+            if (Number(other.id) === idNum) return false;
+            if (deptNorm && String(other.department || '').trim().toLowerCase() !== deptNorm) return false;
+            const otherDate = String(other.date_raw || other.date_iso || '').slice(0, 10);
+            if (!otherDate) return false;
+            return nextDate ? otherDate >= nextDate : (originDate && otherDate > originDate);
+          });
+
+          const isDatePast = Boolean(nextDate && nextDate < todayYmd);
+          if (fulfilledByLaterVisit || isDatePast) {
+            completed.push(item);
+          } else if (!seenActiveIds.has(idNum)) {
+            seenActiveIds.add(idNum);
+            active.push(Object.assign({ _fuKind: 'slip' }, item));
+          }
+        });
+
+        // 3. Booked follow-up visits already marked Completed (live in Appointments -> Completed)
+        completedVisits.forEach(item => {
+          const idNum = Number(item.id);
+          if (seenActiveIds.has(idNum)) return;
+          const alreadyListed = completed.some(c => Number(c.id) === idNum);
+          if (alreadyListed) return;
+          const rawType = String(item.visit_type || '').toLowerCase();
+          if (Boolean(item.is_follow_up) || rawType.includes('follow')) {
+            completed.push(item);
+          }
+        });
+
+        return { active, completed };
+      }
+
+      function renderFollowUpCardRow(item) {
+        const isBookedAppt = item._fuKind === 'appointment';
+        const badgeMonth = isBookedAppt ? (item.month || '') : (item.next_visit_month || item.month || '');
+        const badgeDay = isBookedAppt ? (item.day || '') : (item.next_visit_day || item.day || '');
+        const fuDateLabel = isBookedAppt
+          ? `${item.date || ''}${item.time_label ? ' · ' + item.time_label : ''}`
+          : (item.next_visit_date_formatted || 'As advised by physician');
+        const fuModeLabel = isBookedAppt
+          ? (item.mode ? ` · ${item.mode}` : '')
+          : (item.follow_up_mode ? ` · ${item.follow_up_mode}` : '');
+        const encodedInfo = isBookedAppt
+          ? (item.doctor ? `Physician: ${escapeHtml(item.doctor)}` : '')
+          : (item.encoded_date ? `Encoded ${escapeHtml(item.encoded_date)}` : '');
+        const notesInfo = item.follow_up_notes ? `<span class="teleconsult-session-note">Instructions: ${escapeHtml(item.follow_up_notes)}</span>` : '';
+        const pillHtml = isBookedAppt
+          ? `<div class="status-pill ${getStatusBadgeClass(item.status)}"><span class="status-dot" aria-hidden="true"></span><span>${escapeHtml(item.status || 'Confirmed')}</span></div>`
+          : `<button type="button" class="followup-slip-btn" title="View Follow-Up Slip" aria-label="View Follow-Up Slip" onclick="openPatientSlipById(${Number(item.id)}, 'followUp')">
+               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
+             </button>`;
+
+        return `<div class="item-row" style="cursor:default;">
+          <div class="appt-info-left">
+            <div class="date-badge">
+              <span class="date-month">${escapeHtml(badgeMonth)}</span>
+              <span class="date-day">${escapeHtml(badgeDay)}</span>
+            </div>
+            <div class="appt-desc">
+              <div class="appt-title-row">
+                <span class="appt-title">${escapeHtml(item.department)} Follow-Up</span>
+                <span class="appt-visit-badge is-followup">${isBookedAppt ? 'Follow-Up Visit' : 'Follow-Up Slip'}</span>
+              </div>
+              <div class="appt-meta-row">
+                <span class="appt-code-tag">${escapeHtml(item.patient_code)}</span>
+                ${renderOtherPatientBadge(item)}
+              </div>
+              ${notesInfo}
+            </div>
+          </div>
+          <div class="appt-schedule-col">
+            <span class="appt-sched-line">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+              <span>Follow-Up: ${escapeHtml(fuDateLabel)}${escapeHtml(fuModeLabel)}</span>
+            </span>
+            ${encodedInfo ? `<span class="appt-sched-sub">${encodedInfo}${!isBookedAppt && item.encoded_by ? ' &middot; ' + escapeHtml(item.encoded_by) : ''}</span>` : ''}
+          </div>
+          <div class="appt-status-col" style="display:flex; align-items:center; gap:8px;">
+            ${pillHtml}
+          </div>
+        </div>`;
+      }
+
       let dashFollowUpsExpanded = false;
       function toggleDashFollowUps() {
         dashFollowUpsExpanded = !dashFollowUpsExpanded;
@@ -4167,9 +4360,7 @@ $initials  = count($nameParts) >= 2
         const list = document.getElementById('dashFollowUpsList');
         const toggleBtn = document.getElementById('dashFollowUpsToggle');
         if (!card || !list) return;
-        const items = (portalData.follow_ups && portalData.follow_ups.length)
-          ? portalData.follow_ups
-          : (portalData.past || []).filter(r => r.status_raw === 'completed' && (r.next_visit_date || r.follow_up_notes));
+        const items = partitionFollowUps().active;
         if (!items.length) {
           card.style.display = 'none';
           list.innerHTML = '';
@@ -4189,45 +4380,46 @@ $initials  = count($nameParts) >= 2
             toggleBtn.style.display = 'none';
           }
         }
-        list.innerHTML = visibleItems.map(item => {
-          const badgeMonth = item.next_visit_month || item.month || '';
-          const badgeDay = item.next_visit_day || item.day || '';
-          const fuDateLabel = item.next_visit_date_formatted || 'As advised by physician';
-          const fuModeLabel = item.follow_up_mode ? ` · ${item.follow_up_mode}` : '';
-          const encodedInfo = item.encoded_date ? `Encoded ${escapeHtml(item.encoded_date)}` : '';
-          const notesInfo = item.follow_up_notes ? `<span class="teleconsult-session-note">Instructions: ${escapeHtml(item.follow_up_notes)}</span>` : '';
-          return `<div class="item-row" style="cursor:default;">
-            <div class="appt-info-left">
-              <div class="date-badge">
-                <span class="date-month">${escapeHtml(badgeMonth)}</span>
-                <span class="date-day">${escapeHtml(badgeDay)}</span>
-              </div>
-              <div class="appt-desc">
-                <div class="appt-title-row">
-                  <span class="appt-title">${escapeHtml(item.department)} Follow-Up</span>
-                  <span class="appt-visit-badge is-followup">Follow-Up Slip</span>
-                </div>
-                <div class="appt-meta-row">
-                  <span class="appt-code-tag">${escapeHtml(item.patient_code)}</span>
-                  ${renderOtherPatientBadge(item)}
-                </div>
-                ${notesInfo}
-              </div>
+        list.innerHTML = visibleItems.map(renderFollowUpCardRow).join('');
+      }
+
+      function renderFollowUpsView() {
+        const list = document.getElementById('followUpsPageList');
+        const metaSub = document.getElementById('followUpsMetaSub');
+        const completedNotice = document.getElementById('followUpsCompletedNotice');
+        const completedTitle = document.getElementById('followUpsCompletedNoticeTitle');
+        if (!list) return;
+
+        const { active, completed } = partitionFollowUps();
+        if (metaSub) {
+          metaSub.textContent = active.length
+            ? `${active.length} active follow-up ${active.length === 1 ? 'schedule' : 'schedules'}`
+            : 'No pending follow-up schedules right now';
+        }
+
+        if (!active.length) {
+          list.innerHTML = `<div class="empty-state-box">
+            <div class="empty-state-icon">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
             </div>
-            <div class="appt-schedule-col">
-              <span class="appt-sched-line">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
-                <span>Follow-Up: ${escapeHtml(fuDateLabel)}${escapeHtml(fuModeLabel)}</span>
-              </span>
-              ${encodedInfo ? `<span class="appt-sched-sub">${encodedInfo}${item.encoded_by ? ' &middot; ' + escapeHtml(item.encoded_by) : ''}</span>` : ''}
-            </div>
-            <div class="appt-status-col">
-              <button type="button" class="followup-slip-btn" title="View Follow-Up Slip" aria-label="View Follow-Up Slip" onclick="openPatientSlipById(${Number(item.id)}, 'followUp')">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
-              </button>
-            </div>
+            <div class="empty-state-title">No Active Follow-Up Appointments</div>
+            <p class="empty-state-desc" style="margin-bottom:${completed.length ? '0.9rem' : '0'};">Scheduled follow-up visits and clinic return slips will appear here. Once completed, they move to Appointments &rarr; Completed.</p>
+            ${completed.length ? '<button type="button" class="btn-outline-sm" onclick="openCompletedAppointments()">View Completed Visits</button>' : ''}
           </div>`;
-        }).join('');
+        } else {
+          list.innerHTML = active.map(renderFollowUpCardRow).join('');
+        }
+
+        if (completedNotice) {
+          if (completed.length > 0) {
+            completedNotice.style.display = 'flex';
+            if (completedTitle) {
+              completedTitle.textContent = `${completed.length} completed follow-up ${completed.length === 1 ? 'appointment' : 'appointments'} in Visit History`;
+            }
+          } else {
+            completedNotice.style.display = 'none';
+          }
+        }
       }
 
       function scheduleSortKey(item) {
@@ -4289,8 +4481,51 @@ $initials  = count($nameParts) >= 2
         paintAppointmentList();
       }
 
+      function calendarDaysUntil(ymd) {
+        if (!ymd || !/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return null;
+        const now = new Date();
+        const todayUtc = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+        const parts = ymd.split('-').map(Number);
+        const targetUtc = Date.UTC(parts[0], parts[1] - 1, parts[2]);
+        return Math.round((targetUtc - todayUtc) / 86400000);
+      }
+
+      function getDashboardUpcomingList() {
+        const base = (portalData.upcoming || []).slice();
+        const seenIds = new Set(base.map(i => Number(i.id)));
+        const activeFollowUps = partitionFollowUps().active || [];
+
+        activeFollowUps.forEach(item => {
+          if (item._fuKind !== 'slip') return;
+          const nextYmd = String(item.next_visit_date || '').slice(0, 10);
+          const daysUntil = calendarDaysUntil(nextYmd);
+          if (daysUntil === null || daysUntil < 0 || daysUntil > 2) return;
+          if (seenIds.has(Number(item.id))) return;
+          seenIds.add(Number(item.id));
+          const whenLabel = daysUntil === 0 ? 'Today' : (daysUntil === 1 ? 'Tomorrow' : 'In 2 days');
+          base.push(Object.assign({}, item, {
+            _isImminentFollowUp: true,
+            title: `${item.department || 'Clinic'} Follow-Up`,
+            month: item.next_visit_month || item.month || '',
+            day: item.next_visit_day || item.day || '',
+            date: item.next_visit_date_formatted || nextYmd,
+            date_raw: nextYmd,
+            date_iso: nextYmd,
+            time_iso: '08:00:00',
+            time_label: whenLabel,
+            mode: item.follow_up_mode || item.mode || 'Face-to-Face',
+            consult_mode: item.follow_up_mode || item.consult_mode || 'Face-to-Face',
+            is_follow_up: true,
+            visit_type: 'Follow-up',
+            status: 'Confirmed'
+          }));
+        });
+
+        return base.sort((a, b) => compareAppointments(a, b, { key: 'schedule', dir: 'asc' }));
+      }
+
       function renderAppointmentViews() {
-        const upcoming = (portalData.upcoming || []).slice().sort((a, b) => compareAppointments(a, b, { key: 'schedule', dir: 'asc' }));
+        const upcoming = getDashboardUpcomingList();
         const dash = document.getElementById('dashUpcomingList');
         const dashTable = document.getElementById('dashVisitTable');
         if (dashTable) dashTable.classList.toggle('is-empty', upcoming.length === 0);
@@ -4308,6 +4543,7 @@ $initials  = count($nameParts) >= 2
             </td></tr>`;
         }
         renderDashFollowUps();
+        renderFollowUpsView();
         paintAppointmentList();
       }
 
@@ -4392,7 +4628,12 @@ $initials  = count($nameParts) >= 2
       function apptDashRow(item) {
         const stClass = getStatusBadgeClass(item.status);
         const movedNote = renderMovedNote(item, true);
-        const actionsBtn = renderRowActionTrigger(item, (item.is_rescheduled || item.moved_by_staff) ? 'rescheduled' : '');
+        const fuNote = (item._isImminentFollowUp && item.follow_up_notes)
+          ? `<span class="teleconsult-session-note">${escapeHtml(item.follow_up_notes)}</span>`
+          : '';
+        const actionsBtn = item._isImminentFollowUp
+          ? `<button type="button" class="followup-slip-btn" title="View Follow-Up Slip" aria-label="View Follow-Up Slip" onclick="openPatientSlipById(${Number(item.id)}, 'followUp')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg></button>`
+          : renderRowActionTrigger(item, (item.is_rescheduled || item.moved_by_staff) ? 'rescheduled' : '');
         return `<tr class="item-row visit-row">
           <td class="col-consult">
           <div class="appt-info-left">
@@ -4417,6 +4658,7 @@ $initials  = count($nameParts) >= 2
           <div class="appt-schedule-col">
             <span class="appt-sched-line">${escapeHtml(item.date)} &middot; ${escapeHtml(item.time_label)}</span>
             ${renderModeAndTeleconsultBlock(item)}
+            ${fuNote}
             ${movedNote}
           </div>
           </td>
@@ -4593,7 +4835,7 @@ $initials  = count($nameParts) >= 2
               <div class="empty-state-actions">
                 <a href="/sdn/pages/schedules.php" class="btn-outline-sm">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-                  <span data-i18n="view_schedule">Hospital Schedules</span>
+                  <span data-i18n="view_schedule">Hospital Schedule</span>
                 </a>
               </div>
             </div>
@@ -4728,7 +4970,11 @@ $initials  = count($nameParts) >= 2
           persistNotificationAction('mark_notifications_read', [notifId]);
         }
         document.getElementById('notifDropdown').classList.remove('show');
-        switchView(viewName);
+        if (notifId && String(notifId).startsWith('notif-done-') && viewName === 'appointments') {
+          openCompletedAppointments();
+        } else {
+          switchView(viewName);
+        }
       }
 
       function markAllNotifsRead(event) {
@@ -5809,7 +6055,7 @@ $initials  = count($nameParts) >= 2
         initNotificationServiceWorker();
         renderPatientQrCode(<?= json_encode($patientId) ?>, <?= json_encode($patientName) ?>);
         const initialView = new URLSearchParams(window.location.search).get('view');
-        if (initialView && ['dashboard', 'appointments', 'settings'].includes(initialView)) {
+        if (initialView && ['dashboard', 'appointments', 'followups', 'settings'].includes(initialView)) {
           switchView(initialView);
         }
         initPortal();

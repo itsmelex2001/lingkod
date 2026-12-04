@@ -16,6 +16,7 @@ $assetVer = static function (string $relPath): string {
     <link rel="preload" as="image" href="/sdn/public/assets/hero-bg.webp?v=<?= $assetVer('/public/assets/hero-bg.webp') ?>" fetchpriority="high">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&family=Outfit:wght@400;500;600;700;800;900&family=Montserrat:wght@400;500;600;700;800;900&family=Kaushan+Script&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/sdn/public/css/global.css?v=<?= $assetVer('/public/css/global.css') ?>" />
     <link rel="stylesheet" href="/sdn/public/css/navigation.css?v=<?= $assetVer('/public/css/navigation.css') ?>">
@@ -160,10 +161,10 @@ $assetVer = static function (string $relPath): string {
     <?php include __DIR__ . '/pages/patient-booking-modal.php'; ?>
     <link rel="stylesheet" href="/sdn/public/css/mobile-refine.css?v=<?= $assetVer('/public/css/mobile-refine.css') ?>">
 
-    <script src="/sdn/public/js/utils.js?v=<?= $assetVer('/public/js/utils.js') ?>"></script>
-    <script src="/sdn/public/js/navigation.js?v=<?= $assetVer('/public/js/navigation.js') ?>"></script>
-    <script src="/sdn/public/js/landing.js?v=<?= $assetVer('/public/js/landing.js') ?>"></script>
-    <script src="/sdn/public/js/landing-lang.js?v=<?= $assetVer('/public/js/landing-lang.js') ?>"></script>
+    <script defer src="/sdn/public/js/utils.js?v=<?= $assetVer('/public/js/utils.js') ?>"></script>
+    <script defer src="/sdn/public/js/navigation.js?v=<?= $assetVer('/public/js/navigation.js') ?>"></script>
+    <script defer src="/sdn/public/js/landing.js?v=<?= $assetVer('/public/js/landing.js') ?>"></script>
+    <script defer src="/sdn/public/js/landing-lang.js?v=<?= $assetVer('/public/js/landing-lang.js') ?>"></script>
     <!-- AOS Library JS and Init (deferred so external CDN never blocks page render) -->
     <script defer src="https://cdn.jsdelivr.net/npm/aos@2.3.1/dist/aos.js"></script>
     <script>

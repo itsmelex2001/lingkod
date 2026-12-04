@@ -40,7 +40,7 @@ $mode = $_GET['mode']       ?? null;
 // Ensure profile_image, license_number, and title columns exist (local MySQL only)
 if (!dbIsPgsql()) {
     try {
-        $docCols = $pdo->query("SHOW COLUMNS FROM doctors")->fetchAll(PDO::FETCH_COLUMN);
+        $docCols = dbTableColumns($pdo, 'doctors');
         if (!in_array('profile_image', $docCols, true)) {
             @$pdo->exec("ALTER TABLE doctors ADD COLUMN profile_image VARCHAR(255) NULL");
         }
@@ -62,6 +62,7 @@ if ($method === 'GET') {
         if (!in_array(strtolower((string)($_SESSION['role'] ?? '')), ['admin', 'superadmin'], true)) {
             respondErr('Access denied. Admin only.', 403);
         }
+        session_write_close();
         date_default_timezone_set('Asia/Manila');
         $today = date('Y-m-d');
         $stmt = $pdo->query(
@@ -139,6 +140,8 @@ if ($method === 'GET') {
             ],
         ]);
     }
+
+    session_write_close();
 
     // Assign-doctor dropdown (admin patient profile)
     if ($mode === 'assign') {

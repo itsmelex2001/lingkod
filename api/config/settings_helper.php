@@ -76,10 +76,33 @@ function getAboutGalleryImages(?PDO $pdo): array {
     return count($clean) > 0 ? $clean : defaultAboutGalleryImages();
 }
 
+function runtimeSettingsCacheFile(): string {
+    $drv = defined('DB_DRIVER') ? DB_DRIVER : 'mysql';
+    $db  = defined('DB_NAME') ? DB_NAME : 'sdn';
+    $hst = defined('DB_HOST') ? DB_HOST : 'localhost';
+    return rtrim(sys_get_temp_dir(), '/\\') . DIRECTORY_SEPARATOR
+        . 'sdn_runtime_settings_' . md5($drv . '|' . $hst . '|' . $db) . '.json';
+}
+
+function invalidateRuntimeSettingsCache(): void {
+    @unlink(runtimeSettingsCacheFile());
+}
+
 function getRuntimeSettings(?PDO $pdo): array {
     static $cache = null;
     if ($cache !== null) {
         return $cache;
+    }
+
+    $cacheFile = runtimeSettingsCacheFile();
+    if (is_file($cacheFile) && (time() - (int)@filemtime($cacheFile)) < 30) {
+        $raw = @file_get_contents($cacheFile);
+        if ($raw !== false) {
+            $decoded = json_decode($raw, true);
+            if (is_array($decoded)) {
+                return $cache = array_merge(defaultRuntimeSettings(), $decoded);
+            }
+        }
     }
 
     $settings = defaultRuntimeSettings();
@@ -128,6 +151,7 @@ function getRuntimeSettings(?PDO $pdo): array {
                 $settings[$key] = $parsed;
             }
         }
+        @file_put_contents($cacheFile, json_encode($settings), LOCK_EX);
     } catch (Throwable $ignore) {
         // Fallback to defaults if table is not yet initialized
     }

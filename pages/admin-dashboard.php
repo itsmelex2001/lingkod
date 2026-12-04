@@ -58,13 +58,16 @@ $csrfToken = $_SESSION['csrf_token'];
     <title>Admin Portal | LINGKOD</title>
   <link rel="icon" type="image/png" href="/sdn/public/assets/mmwgh_logo.png" />
   <link rel="apple-touch-icon" href="/sdn/public/assets/mmwgh_logo.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="<?= assetUrl('/sdn/public/css/global.css') ?>" />
     <link rel="stylesheet" href="<?= assetUrl('/sdn/public/css/admin-portal.css') ?>" />
     <link rel="stylesheet" href="<?= assetUrl('/sdn/public/css/portal-chrome.css') ?>" />
     <link rel="stylesheet" href="<?= assetUrl('/sdn/public/css/enterprise-portal.css') ?>" />
     <link rel="stylesheet" href="<?= assetUrl('/sdn/dist/assets/main.css') ?>" />
-    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
     <style>
         body, body * {
             caret-color: transparent;
@@ -1138,10 +1141,10 @@ $csrfToken = $_SESSION['csrf_token'];
         </div>
     </div>
 
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script src="<?= assetUrl('/sdn/public/js/patient-slip.js') ?>"></script>
-    <script src="<?= assetUrl('/sdn/public/js/admin-portal.js') ?>"></script>
-    <script src="<?= assetUrl('/sdn/public/js/search-no-retain.js') ?>"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script defer src="<?= assetUrl('/sdn/public/js/patient-slip.js') ?>"></script>
+    <script defer src="<?= assetUrl('/sdn/public/js/admin-portal.js') ?>"></script>
+    <script defer src="<?= assetUrl('/sdn/public/js/search-no-retain.js') ?>"></script>
     <script type="module" src="<?= assetUrl('/sdn/dist/assets/main.js') ?>"></script>
     <script>
       (function () {

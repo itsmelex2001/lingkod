@@ -35,7 +35,10 @@ if (empty($_SESSION['patient_logged_in']) || (empty($_SESSION['patient_id']) && 
     ]);
     exit;
 }
-$_SESSION['patient_last_activity'] = time();
+$nowActivity = time();
+if (empty($_SESSION['patient_last_activity']) || ($nowActivity - (int)$_SESSION['patient_last_activity']) >= 60) {
+    $_SESSION['patient_last_activity'] = $nowActivity;
+}
 
 $patientId    = $_SESSION['patient_id'] ?? '';
 $patientEmail = $_SESSION['patient_email'] ?? '';
@@ -359,6 +362,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     echo json_encode(['success' => false, 'message' => 'Unsupported action.']);
     exit;
 }
+
+session_write_close(); // release session lock before read-only dashboard queries
 
 try {
     // 0. Auto-link appointments for patient across their stable identifiers (user_id / email / patient_id)
@@ -873,7 +878,7 @@ try {
                 'title' => !empty($item['next_visit_date_formatted']) ? ($deptLabel . ' Follow-Up Scheduled') : ($deptLabel . ' Visit Completed'),
                 'text'  => "Your consultation{$forWhoSuffix} with {$doctor} ({$item['patient_code']}) was completed.{$fuSnippet}",
                 'time'  => $item['encoded_date'] ?: date('M j, Y', strtotime($apptDate)),
-                'view'  => 'appointments',
+                'view'  => !empty($item['next_visit_date_formatted']) ? 'followups' : 'appointments',
                 'warn'  => false
             ];
         } elseif ($isExplicitCancelled) {

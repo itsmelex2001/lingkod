@@ -1943,22 +1943,21 @@ document.addEventListener('DOMContentLoaded', () => {
     const coversSlot = slotBlock === 'Afternoon' ? coversAfternoon : coversMorning;
 
     const cleanDate = String(dateStr || '').split(' ')[0];
+    const todayNow = new Date();
+    const todayYmd = `${todayNow.getFullYear()}-${String(todayNow.getMonth() + 1).padStart(2, '0')}-${String(todayNow.getDate()).padStart(2, '0')}`;
+    const effectiveDate = cleanDate || todayYmd;
     let isOpenDay = true;
-    if (cleanDate) {
-      const parsed = new Date(cleanDate + 'T00:00:00');
+    if (effectiveDate) {
+      const parsed = new Date(effectiveDate + 'T00:00:00');
       if (!isNaN(parsed.getTime()) && parsed.getDay() === 0) {
         isOpenDay = false;
       }
     }
-    const todayNow = new Date();
-    const todayYmd = `${todayNow.getFullYear()}-${String(todayNow.getMonth() + 1).padStart(2, '0')}-${String(todayNow.getDate()).padStart(2, '0')}`;
     const docSchedDate = doc.schedule_date ? String(doc.schedule_date).slice(0, 10) : '';
-    const isScheduledDate = !(docSchedDate && docSchedDate > todayYmd && cleanDate && docSchedDate !== cleanDate);
+    const isScheduledDate = !(docSchedDate && docSchedDate >= todayYmd && docSchedDate !== effectiveDate);
 
     const totalSlots = Math.min(100, Math.max(1, parseInt(doc.total_slots, 10) || 20));
-    const bookedCount = cleanDate
-      ? getDoctorLoadOnDate(doc.name, cleanDate, excludePatientId)
-      : getDoctorTodayLoad(doc.name);
+    const bookedCount = getDoctorLoadOnDate(doc.name, effectiveDate, excludePatientId);
     const remainingSlots = Math.max(0, totalSlots - bookedCount);
 
     const startFmt = doc.schedule_start_fmt || formatTime12(doc.schedule_start) || '8:00 AM';
@@ -1978,13 +1977,13 @@ document.addEventListener('DOMContentLoaded', () => {
       reason = 'Hospital clinics are closed on Sundays (Mon–Sat only)';
     } else if (!isScheduledDate) {
       shortReason = 'Not Scheduled';
-      reason = `${docLabel} is scheduled for ${docSchedDate}, not ${cleanDate}`;
+      reason = `${docLabel} is scheduled for ${docSchedDate}, not ${effectiveDate}`;
     } else if (!coversSlot) {
       shortReason = 'Outside Hours';
       reason = `${docLabel} (${hoursFull}) does not cover the ${slotBlock} time block`;
     } else if (remainingSlots <= 0) {
       shortReason = 'Slots Full';
-      reason = `${docLabel} has 0 remaining slots on ${cleanDate}`;
+      reason = `${docLabel} has 0 remaining slots on ${effectiveDate}`;
     }
 
     return {
@@ -2056,19 +2055,19 @@ document.addEventListener('DOMContentLoaded', () => {
       triggerCls += ' is-unassigned';
     }
 
-    const itemsHtml = deptAvail.evaluated.map(entry => {
+    const availableEntries = deptAvail.evaluated.filter(entry => entry.eval.isAvailable);
+    const itemsHtml = availableEntries.map(entry => {
       const { doc, cleanName, normName, eval: ev } = entry;
       const isSelected = hasAssigned && normName === assignedNorm;
-      const badgeText = ev.isAvailable ? `${ev.remainingSlots} slots` : ev.shortReason;
       return `
         <button type="button"
-                class="doc-picker-item${isSelected ? ' is-selected' : ''}${ev.isAvailable ? '' : ' is-unavail'}"
+                class="doc-picker-item${isSelected ? ' is-selected' : ''}"
                 onclick="closeAllDocPickers(); handleAssignDoctor('${pidEsc}', '${escapeHtml(doc.name)}')">
           <div class="doc-picker-item-info">
             <div class="doc-picker-item-name">Dr. ${escapeHtml(cleanName)}</div>
             <div class="doc-picker-item-hours">${escapeHtml(ev.hoursFull)}</div>
           </div>
-          <span class="doc-picker-badge ${ev.isAvailable ? 'is-open' : 'is-unavail'}">${escapeHtml(badgeText)}</span>
+          <span class="doc-picker-badge is-open">${escapeHtml(`${ev.remainingSlots} slots`)}</span>
         </button>
       `;
     }).join('');
@@ -2089,7 +2088,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <span>Select Physician</span>
             <span class="doc-picker-slot-tag">${escapeHtml(deptAvail.slotBlock)}</span>
           </div>
-          <div class="doc-picker-list">${itemsHtml || '<div style="padding:12px;font-size:0.78rem;color:#64748b;">No physicians found for this department.</div>'}</div>
+          <div class="doc-picker-list">${itemsHtml || '<div style="padding:12px;font-size:0.78rem;color:#64748b;">No available physicians for this schedule.</div>'}</div>
           <div class="doc-picker-foot">
             <button type="button" class="doc-picker-resched-btn" onclick="closeAllDocPickers(); openScheduleAssistModal('${pidEsc}')">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
@@ -2746,20 +2745,20 @@ document.addEventListener('DOMContentLoaded', () => {
       let firstAvailableVal = '';
       let matchedVal = '';
 
-      const opts = ['<option value="">Select available physician...</option>'];
+      const availOpts = [];
       docs.forEach(d => {
         const cleanName = String(d.name || '').replace(/^Dr\.\s*/, '').trim();
         const ev = evaluateDoctorSlotForPatient(d, selectedDate, slotBlock, patientId);
-        if (ev.isAvailable && !firstAvailableVal) firstAvailableVal = d.name;
+        if (!ev.isAvailable) return;
+        if (!firstAvailableVal) firstAvailableVal = d.name;
         if (currentNorm && currentNorm === normalizeDoctorName(d.name)) matchedVal = d.name;
-        const suffix = ev.isAvailable ? `${ev.remainingSlots} slots available` : ev.shortReason;
-        opts.push(`<option value="${escapeHtml(d.name)}" ${ev.isAvailable ? '' : 'disabled'}>Dr. ${escapeHtml(cleanName)} (${escapeHtml(ev.hoursCompact)} · ${escapeHtml(suffix)})</option>`);
+        availOpts.push(`<option value="${escapeHtml(d.name)}">Dr. ${escapeHtml(cleanName)} (${escapeHtml(ev.hoursCompact)} · ${escapeHtml(`${ev.remainingSlots} slots available`)})</option>`);
       });
-      docSelect.innerHTML = opts.join('');
+      const placeholder = availOpts.length ? 'Select available physician...' : 'No available physicians for this schedule';
+      docSelect.innerHTML = [`<option value="">${placeholder}</option>`, ...availOpts].join('');
 
       if (matchedVal) {
-        const matchedOpt = Array.from(docSelect.options).find(o => o.value === matchedVal && !o.disabled);
-        docSelect.value = matchedOpt ? matchedVal : (firstAvailableVal || '');
+        docSelect.value = matchedVal;
       } else {
         docSelect.value = firstAvailableVal || '';
       }
@@ -2782,14 +2781,17 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     if (listEl) {
-      if (!docs.length) {
-        listEl.innerHTML = '<div class="sa-dept-empty">No physicians configured for this department.</div>';
+      const schedRows = docs.map(d => {
+        const mEval = evaluateDoctorSlotForPatient(d, selectedDate, 'Morning', patientId);
+        const aEval = evaluateDoctorSlotForPatient(d, selectedDate, 'Afternoon', patientId);
+        return { d, mEval, aEval, isDateAvailable: mEval.isAvailable || aEval.isAvailable };
+      }).filter(item => item.isDateAvailable);
+
+      if (!schedRows.length) {
+        listEl.innerHTML = '<div class="sa-dept-empty">No available physicians scheduled for this date.</div>';
       } else {
-        listEl.innerHTML = docs.map(d => {
+        listEl.innerHTML = schedRows.map(({ d, mEval, aEval }) => {
           const cleanName = String(d.name || '').replace(/^Dr\.\s*/, '').trim();
-          const mEval = evaluateDoctorSlotForPatient(d, selectedDate, 'Morning', patientId);
-          const aEval = evaluateDoctorSlotForPatient(d, selectedDate, 'Afternoon', patientId);
-          const isDateAvailable = mEval.isAvailable || aEval.isAvailable;
           const isSelectedDoc = selectedDocNorm && selectedDocNorm === normalizeDoctorName(d.name);
           const metaText = `${d.specialization || 'General Practice'} · ${mEval.hoursFull}`;
 
@@ -2805,11 +2807,11 @@ document.addEventListener('DOMContentLoaded', () => {
           };
 
           return `
-            <div class="sa-dept-doc-row${isDateAvailable ? '' : ' is-unavailable'}">
+            <div class="sa-dept-doc-row">
               <div class="sa-dept-doc-info">
                 <div class="sa-dept-doc-name">
                   <span class="sa-doc-title">Dr. ${escapeHtml(cleanName)}</span>
-                  <span class="sa-doc-status-badge ${isDateAvailable ? 'is-in' : 'is-out'}">${isDateAvailable ? 'Available' : 'Not Available'}</span>
+                  <span class="sa-doc-status-badge is-in">Available</span>
                 </div>
                 <div class="sa-dept-doc-meta" title="${escapeHtml(metaText)}">${escapeHtml(metaText)}</div>
               </div>
@@ -3487,10 +3489,60 @@ document.addEventListener('DOMContentLoaded', () => {
     renderSuggestedMedChips(activeSuggestedMedicines);
   };
 
+  function createCustomMedLabel(medName) {
+    const label = document.createElement('label');
+    label.dataset.customMed = '1';
+    label.style.cssText = 'display:flex; align-items:flex-start; gap:8px; font-size:0.8rem; color:#1e293b; cursor:pointer; padding:3px 2px;';
+    label.innerHTML = `
+      <input type="checkbox" class="note-med-checkbox" data-med-name="${escapeHtml(medName)}" data-custom-med="1" style="accent-color:#15803d; margin-top:2px; flex-shrink:0;" onchange="onMedicineCheckboxChange()" checked>
+      <span style="flex:1; min-width:0;">
+        <strong style="font-weight:600;">${escapeHtml(medName)}</strong>
+        <span style="margin-left:5px; font-size:0.68rem; font-weight:700; color:#166534; background:#dcfce7; padding:1px 6px; border-radius:999px;">Custom</span>
+      </span>
+      <button type="button" aria-label="Remove ${escapeHtml(medName)}" title="Remove" style="border:0;background:transparent;color:#94a3b8;cursor:pointer;font-size:0.9rem;line-height:1;padding:0 4px;" onclick="event.preventDefault(); this.closest('label').remove(); onMedicineCheckboxChange();">&times;</button>
+    `;
+    return label;
+  }
+
+  window.addCustomMedicineItem = function () {
+    const input = document.getElementById('noteCustomMedicineInput');
+    const cbWrap = document.getElementById('noteMedicineCheckboxes');
+    if (!input || !cbWrap) return;
+    const raw = input.value.trim();
+    if (!raw) {
+      input.focus();
+      return;
+    }
+
+    const entries = raw.split(/[,;]+/).map(s => s.trim()).filter(Boolean);
+    if (!entries.length) return;
+
+    if (cbWrap.dataset.populated !== '1' && !cbWrap.querySelector('.note-med-checkbox')) {
+      cbWrap.innerHTML = '';
+    }
+
+    entries.forEach(medName => {
+      const targetLower = medName.toLowerCase();
+      const existing = Array.from(cbWrap.querySelectorAll('.note-med-checkbox')).find(
+        el => String(el.dataset.medName || '').toLowerCase().trim() === targetLower
+      );
+      if (existing) {
+        existing.checked = true;
+      } else {
+        cbWrap.prepend(createCustomMedLabel(medName));
+      }
+    });
+
+    input.value = '';
+    input.focus();
+    renderSuggestedMedChips(activeSuggestedMedicines);
+  };
+
   function renderMedicinePlaceholder(cbWrap) {
     if (!cbWrap) return;
+    if (cbWrap.querySelector('.note-med-checkbox[data-custom-med="1"]')) return;
     cbWrap.dataset.populated = '0';
-    cbWrap.innerHTML = '<div style="font-size:0.78rem; color:#64748b; padding:10px 6px; text-align:center;">Enter a Diagnosis and Treatment Plan above to view suggested formulary medicines.</div>';
+    cbWrap.innerHTML = '<div style="font-size:0.78rem; color:#64748b; padding:10px 6px; text-align:center;">Enter a Diagnosis and Treatment Plan above to view suggested formulary medicines, or add a specific medicine below.</div>';
   }
 
   function populateMedicineDropdown(dept, forcePopulate = false) {
@@ -3513,11 +3565,15 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    // Preserve already-checked medicines when refreshing while typing
-    const prevChecked = new Set(
-      Array.from(cbWrap.querySelectorAll('.note-med-checkbox:checked'))
-        .map(cb => String(cb.dataset.medName || '').toLowerCase().trim())
-    );
+    // Preserve already-checked medicines (including custom entries) when refreshing while typing
+    const prevChecked = new Set();
+    const prevCustomNames = [];
+    Array.from(cbWrap.querySelectorAll('.note-med-checkbox:checked')).forEach(cb => {
+      const n = String(cb.dataset.medName || '').trim();
+      if (!n) return;
+      prevChecked.add(n.toLowerCase());
+      if (cb.dataset.customMed === '1') prevCustomNames.push(n);
+    });
 
     const seen = new Set();
     const combined = [];
@@ -3542,16 +3598,34 @@ document.addEventListener('DOMContentLoaded', () => {
         </label>
       `;
     }).join('');
+
+    prevCustomNames.forEach(customName => {
+      if (!seen.has(customName.toLowerCase())) {
+        cbWrap.prepend(createCustomMedLabel(customName));
+      }
+    });
   }
 
   function getCheckedMedicines() {
     const dose = (document.getElementById('noteDosage')?.value || '').trim();
     const qty = (document.getElementById('noteQuantity')?.value || '').trim();
-    return Array.from(document.querySelectorAll('#noteMedicineCheckboxes .note-med-checkbox:checked')).map(cb => ({
+    const selected = Array.from(document.querySelectorAll('#noteMedicineCheckboxes .note-med-checkbox:checked')).map(cb => ({
       medicine_name: cb.dataset.medName || '',
       dosage: dose,
       quantity: qty
     })).filter(m => m.medicine_name);
+
+    const seen = new Set(selected.map(m => m.medicine_name.toLowerCase().trim()));
+    const pendingCustom = (document.getElementById('noteCustomMedicineInput')?.value || '').trim();
+    if (pendingCustom) {
+      pendingCustom.split(/[,;]+/).map(s => s.trim()).filter(Boolean).forEach(name => {
+        if (!seen.has(name.toLowerCase())) {
+          seen.add(name.toLowerCase());
+          selected.push({ medicine_name: name, dosage: dose, quantity: qty });
+        }
+      });
+    }
+    return selected;
   }
 
   // ── 9.9 Live Medicine Suggestions from Diagnosis & Treatment Plan (No Auto-Fill) ──
@@ -3898,6 +3972,7 @@ document.addEventListener('DOMContentLoaded', () => {
       document.getElementById('noteDiagnosis').value = '';
       document.getElementById('noteTreatment').value = '';
       document.getElementById('notePrescription').value = '';
+      if (document.getElementById('noteCustomMedicineInput')) document.getElementById('noteCustomMedicineInput').value = '';
       if (document.getElementById('noteDosage')) document.getElementById('noteDosage').value = '';
       if (document.getElementById('noteQuantity')) document.getElementById('noteQuantity').value = '';
 
@@ -4857,6 +4932,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function renderPatientDetailsView(p, isHydrating) {
     currentDetailsRecord = p;
     const prePrimaryBtn = document.getElementById('staffDetailsPrimaryBtn');
+    const preConsultFormBtn = document.getElementById('staffDetailsConsultFormBtn');
     const preSlipBtn = document.getElementById('staffDetailsSlipBtn');
     const preMedCertBtn = document.getElementById('staffDetailsMedCertBtn');
     const preRxBtn = document.getElementById('staffDetailsRxBtn');
@@ -4892,6 +4968,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const hasDiagnosis = Boolean((p.medical_history_diagnosis || '').trim());
     const hasPrescription = Boolean((p.medical_history_prescription || '').trim() || formatMedicationsReadable(p.active_medications));
+    if (preConsultFormBtn) preConsultFormBtn.style.display = isInquiry ? 'none' : '';
     if (preMedCertBtn) preMedCertBtn.style.display = (isCompleted || hasDiagnosis) ? '' : 'none';
     if (preRxBtn) preRxBtn.style.display = hasPrescription ? '' : 'none';
 
@@ -5074,11 +5151,11 @@ document.addEventListener('DOMContentLoaded', () => {
         </div>
       </div>` : ''}
 
-      <!-- 2-Column Clinical Chart Body -->
-      <div class="pdr-grid">
-        <!-- Left Context Rail: Visit, Contact, Background -->
-        <aside class="pdr-aside">
-          <div class="pdr-aside-block">
+      <!-- Stacked Clinical Sheet: Highlighted Summary Row Above, Clinical Details Below -->
+      <div class="pdr-sheet">
+        <!-- Highlighted Details: Visit Details, Contact & Address, Medical Background -->
+        <div class="pdr-highlight-band">
+          <div class="pdr-highlight-card">
             <div class="pdr-section-title">Visit Details</div>
             <div class="pdr-visit-grid">
               <div class="pdr-visit-cell is-wide">
@@ -5099,33 +5176,36 @@ document.addEventListener('DOMContentLoaded', () => {
                 <span class="pdr-kv-val">${companionLabel}</span>
               </div>`}
             </div>
+            ${isTele ? `
+            <div class="pdr-tele-inline">
+              <div class="pdr-section-title" style="margin-top:0.25rem;">
+                <span>Teleconsultation</span>
+                ${isLocked ? '' : `<button type="button" class="pdr-inline-link" onclick="closePatientDetailsModal(); openScheduleAssistModal('${escapeHtml(p.patient_id)}')">${(telePlatform || safeTeleLink) ? 'Edit' : 'Set link'}</button>`}
+              </div>
+              <div class="pdr-stack-list">
+                <div class="pdr-stack-item">
+                  <span class="pdr-kv-label">Channel</span>
+                  <span class="pdr-kv-val">${escapeHtml(telePlatform || 'Not set')}</span>
+                </div>
+                ${safeTeleLink ? `
+                <div class="pdr-stack-item">
+                  <span class="pdr-kv-label">Link</span>
+                  <span class="pdr-kv-val"><a href="${escapeHtml(safeTeleLink)}" target="_blank" rel="noopener noreferrer">${escapeHtml(safeTeleLink)}</a></span>
+                </div>` : ''}
+                ${teleNotes ? `
+                <div class="pdr-stack-item">
+                  <span class="pdr-kv-label">Notes</span>
+                  <span class="pdr-kv-val">${escapeHtml(teleNotes)}</span>
+                </div>` : ''}
+              </div>
+            </div>` : ''}
+            ${!isLocked ? `
+            <div class="pdr-transfer-inline">
+              <button type="button" class="btn-clean outline sm" style="width:100%;" onclick="closePatientDetailsModal(); openTransferModal('${escapeHtml(p.patient_id)}')">Transfer Department</button>
+            </div>` : ''}
           </div>
 
-          ${isTele ? `
-          <div class="pdr-aside-block">
-            <div class="pdr-section-title">
-              <span>Teleconsultation</span>
-              ${isLocked ? '' : `<button type="button" class="pdr-inline-link" onclick="closePatientDetailsModal(); openScheduleAssistModal('${escapeHtml(p.patient_id)}')">${(telePlatform || safeTeleLink) ? 'Edit' : 'Set link'}</button>`}
-            </div>
-            <div class="pdr-stack-list">
-              <div class="pdr-stack-item">
-                <span class="pdr-kv-label">Channel</span>
-                <span class="pdr-kv-val">${escapeHtml(telePlatform || 'Not set')}</span>
-              </div>
-              ${safeTeleLink ? `
-              <div class="pdr-stack-item">
-                <span class="pdr-kv-label">Link</span>
-                <span class="pdr-kv-val"><a href="${escapeHtml(safeTeleLink)}" target="_blank" rel="noopener noreferrer">${escapeHtml(safeTeleLink)}</a></span>
-              </div>` : ''}
-              ${teleNotes ? `
-              <div class="pdr-stack-item">
-                <span class="pdr-kv-label">Notes</span>
-                <span class="pdr-kv-val">${escapeHtml(teleNotes)}</span>
-              </div>` : ''}
-            </div>
-          </div>` : ''}
-
-          <div class="pdr-aside-block">
+          <div class="pdr-highlight-card">
             <div class="pdr-section-title">Contact &amp; Address</div>
             <div class="pdr-stack-list">
               <div class="pdr-stack-item">
@@ -5148,7 +5228,7 @@ document.addEventListener('DOMContentLoaded', () => {
             </div>
           </div>
 
-          <div class="pdr-aside-block">
+          <div class="pdr-highlight-card">
             <div class="pdr-section-title">Medical Background</div>
             <div class="pdr-bg-group">
               <div class="pdr-bg-label">Existing Conditions</div>
@@ -5159,16 +5239,9 @@ document.addEventListener('DOMContentLoaded', () => {
               <div class="pdr-prose is-scrollable${!currentMeds || /^none$/i.test(currentMeds) ? ' is-muted' : ''}">${escapeHtml(currentMeds || 'None reported')}</div>
             </div>
           </div>
+        </div>
 
-          ${!isLocked ? `
-          <div class="pdr-aside-block">
-            <div class="pdr-section-title">Department Routing</div>
-            <p class="pdr-transfer-copy">Currently in <strong>${escapeHtml(deptDisplay)}</strong>.</p>
-            <button type="button" class="btn-clean outline sm" style="width:100%;" onclick="closePatientDetailsModal(); openTransferModal('${escapeHtml(p.patient_id)}')">Transfer Department</button>
-          </div>` : ''}
-        </aside>
-
-        <!-- Right Primary Clinical Sheet -->
+        <!-- Primary Clinical Details: Chief Complaint down to Progress Notes -->
         <div class="pdr-main">
           <div class="pdr-card">
             <div class="pdr-section-title">${isInquiry ? 'Inquiry Question / Concern' : 'Chief Complaint / Reason for Consultation'}</div>
@@ -5260,11 +5333,13 @@ document.addEventListener('DOMContentLoaded', () => {
       if (isCacheFresh) return;
     } else {
       const prePrimaryBtn = document.getElementById('staffDetailsPrimaryBtn');
+      const preConsultFormBtn = document.getElementById('staffDetailsConsultFormBtn');
       const preSlipBtn = document.getElementById('staffDetailsSlipBtn');
       const preMedCertBtn = document.getElementById('staffDetailsMedCertBtn');
       const preRxBtn = document.getElementById('staffDetailsRxBtn');
       const statusBadgeEl = document.getElementById('staffDetailsStatusBadge');
       if (prePrimaryBtn) { prePrimaryBtn.style.display = 'none'; prePrimaryBtn.onclick = null; }
+      if (preConsultFormBtn) preConsultFormBtn.style.display = 'none';
       if (preSlipBtn) preSlipBtn.style.display = 'none';
       if (preMedCertBtn) preMedCertBtn.style.display = 'none';
       if (preRxBtn) preRxBtn.style.display = 'none';
@@ -5273,10 +5348,12 @@ document.addEventListener('DOMContentLoaded', () => {
       bodyEl.innerHTML = `
         <div class="pdr-skeleton" aria-busy="true" aria-label="Loading patient record">
           <div class="pdr-skel-bar" style="height:68px;"></div>
-          <div class="pdr-grid" style="padding:0;border:0;">
-            <div class="pdr-skel-bar" style="height:220px;"></div>
-            <div class="pdr-skel-bar" style="height:220px;"></div>
+          <div class="pdr-highlight-band" style="padding:0;border:0;background:transparent;">
+            <div class="pdr-skel-bar" style="height:140px;"></div>
+            <div class="pdr-skel-bar" style="height:140px;"></div>
+            <div class="pdr-skel-bar" style="height:140px;"></div>
           </div>
+          <div class="pdr-skel-bar" style="height:180px;"></div>
         </div>
       `;
       detailsModal.classList.add('open');

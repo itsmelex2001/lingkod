@@ -73,7 +73,7 @@
       0% 0%,
       73.1% 32%, 90% 32%, 90% 60%, 73.1% 60%, 73.1% 32%);
   transform-origin: 44% 50%;
-  animation: stethSmoothJourney 1.8s cubic-bezier(0.37, 0, 0.63, 1) forwards;
+  animation: stethSmoothJourney 0.9s cubic-bezier(0.37, 0, 0.63, 1) forwards;
   z-index: 2;
 }
 
@@ -81,7 +81,7 @@
   clip-path: polygon(29.2% 40.5%, 36.5% 37.5%, 46% 36%, 50% 32%, 61% 32%, 61% 47%, 60.7% 51.2%, 60.7% 56%, 55% 62%, 45% 64.5%, 36% 61%, 28.8% 56.5%);
   transform-origin: 45% 48%;
   opacity: 0;
-  animation: lettersGlideIn 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.9s forwards;
+  animation: lettersGlideIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.42s forwards;
   z-index: 3;
 }
 
@@ -89,13 +89,13 @@
   clip-path: polygon(73.1% 32%, 90% 32%, 90% 60%, 73.1% 60%);
   transform-origin: 79% 48%;
   opacity: 0;
-  animation: letterDGlideIn 0.85s cubic-bezier(0.22, 1, 0.36, 1) 1.05s forwards;
+  animation: letterDGlideIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.5s forwards;
   z-index: 3;
 }
 
 .splash-layer-original {
   opacity: 0;
-  animation: originalLogoLock 0.4s ease 1.78s forwards;
+  animation: originalLogoLock 0.25s ease 0.88s forwards;
   z-index: 4;
 }
 
@@ -135,7 +135,7 @@
   mix-blend-mode: overlay;
   opacity: 0;
   transform: translate3d(-110%, 0, 0) rotateZ(25deg);
-  animation: sheenGlance 2.6s cubic-bezier(0.4, 0, 0.2, 1) 1.95s 1 both;
+  animation: sheenGlance 0.75s cubic-bezier(0.4, 0, 0.2, 1) 0.95s 1 both;
   will-change: transform, opacity;
 }
 

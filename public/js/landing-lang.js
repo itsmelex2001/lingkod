@@ -4,7 +4,7 @@
       nav_home: 'Home',
       nav_services: 'Services',
       nav_book: 'Book Appointment',
-      nav_schedule: 'View Schedule',
+      nav_schedule: 'Hospital Schedule',
       nav_about: 'About',
       nav_location: 'Location',
       nav_contact: 'Contact Us',

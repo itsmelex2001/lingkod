@@ -7,7 +7,8 @@
   <link rel="icon" type="image/png" href="/sdn/public/assets/mmwgh_logo.png" />
   <link rel="apple-touch-icon" href="/sdn/public/assets/mmwgh_logo.png" />
     <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://unpkg.com" crossorigin>
+    <script defer src="https://cdn.tailwindcss.com"></script>
     <!-- Leaflet CSS -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     

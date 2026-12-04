@@ -260,7 +260,7 @@ $profileBootstrap = [
           </div>
 
           <div class="privacy-modal-actions">
-            <a href="/sdn/pages/patient-dashboard.php" class="btn-cancel-privacy">Back to Portal</a>
+            <a href="<?= $isLoggedIn ? '/sdn/pages/patient-dashboard.php' : '/sdn/index.php' ?>" class="btn-cancel-privacy"><?= $isLoggedIn ? 'Back to Portal' : 'Back to Home' ?></a>
             <button type="button" id="btnProceedBooking" class="btn-proceed-privacy" disabled>
               <span>Agree &amp; Proceed</span>
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
@@ -280,15 +280,13 @@ $profileBootstrap = [
       </a>
 
       <div class="nav-actions">
-        <?php if ($isLoggedIn): ?>
-        <a href="/sdn/pages/patient-dashboard.php" class="nav-back-link" aria-label="Back to Patient Portal">
+        <a href="<?= $isLoggedIn ? '/sdn/pages/patient-dashboard.php' : '/sdn/index.php' ?>" class="nav-back-link" aria-label="<?= $isLoggedIn ? 'Back to Patient Portal' : 'Back to Home' ?>">
           <svg class="nav-back-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <line x1="19" y1="12" x2="5" y2="12"></line>
             <polyline points="12 19 5 12 12 5"></polyline>
           </svg>
-          <span>Back<span class="nav-back-ext"> to Portal</span></span>
+          <span>Back<span class="nav-back-ext"><?= $isLoggedIn ? ' to Portal' : ' to Home' ?></span></span>
         </a>
-        <?php endif; ?>
 
         <a href="/sdn/index.php#footer-new" class="nav-contact-link" aria-label="Contact Us">
           <svg class="nav-contact-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -891,7 +889,7 @@ $profileBootstrap = [
         </div>
         <h2 class="ba-success-title" id="successTitle">Appointment Submitted</h2>
         <div class="ba-success-actions" style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
-          <a href="/sdn/pages/patient-dashboard.php" class="ba-btn ba-btn-next">Go to Dashboard</a>
+          <a href="<?= $isLoggedIn ? '/sdn/pages/patient-dashboard.php' : '/sdn/index.php' ?>" class="ba-btn ba-btn-next"><?= $isLoggedIn ? 'Go to Dashboard' : 'Back to Home' ?></a>
         </div>
       </div>
     </div>

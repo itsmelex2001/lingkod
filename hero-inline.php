@@ -253,7 +253,7 @@ $lingkodBrushVer = @filemtime(__DIR__ . '/public/assets/lingkod_brush.png') ?: '
     border: 0;
   }
 
-  @media (max-width: 768px) {
+  @media (max-width: 767px) {
     .hero-container-inline {
       margin-bottom: 0;
       box-sizing: border-box;

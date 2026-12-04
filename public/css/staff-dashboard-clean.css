@@ -1349,10 +1349,14 @@ body {
   background: #f8fafc;
 }
 
-/* Consultation Column Widths to eliminate horizontal scrolling & prevent cut-off buttons */
+/* Consultation Column Widths: prevent header & picker overlap across desktop widths */
+.clean-table.consult-table {
+  min-width: 1040px;
+}
+
 .clean-table.consult-table th:nth-child(1),
 .clean-table.consult-table td:nth-child(1) {
-  width: 22%;
+  width: 21%;
 }
 
 .clean-table.consult-table th:nth-child(2),
@@ -1362,22 +1366,33 @@ body {
 
 .clean-table.consult-table th:nth-child(3),
 .clean-table.consult-table td:nth-child(3) {
-  width: 18%;
+  width: 19%;
 }
 
 .clean-table.consult-table th:nth-child(4),
 .clean-table.consult-table td:nth-child(4) {
-  width: 15%;
+  width: 18%;
 }
 
 .clean-table.consult-table th:nth-child(5),
 .clean-table.consult-table td:nth-child(5) {
-  width: 11%;
+  width: 12%;
 }
 
 .clean-table.consult-table th:nth-child(6),
 .clean-table.consult-table td:nth-child(6) {
-  width: 20%;
+  width: 16%;
+}
+
+.clean-table.consult-table .doc-picker-wrap {
+  width: 100%;
+  max-width: 100%;
+}
+
+.clean-table.consult-table .doc-picker-trigger {
+  width: 100%;
+  min-width: 0;
+  max-width: 196px;
 }
 
 /* Records Table Column Widths */
@@ -2216,27 +2231,34 @@ body {
   font: inherit;
   text-transform: inherit;
   letter-spacing: inherit;
+  white-space: nowrap;
+  max-width: 100%;
   cursor: pointer;
 }
 
 .consult-th-sort:hover {
-  color: #0f172a;
+  color: #166534;
 }
 
 .consult-sort-caret::after {
   content: '↕';
   font-size: 0.72rem;
-  color: #94a3b8;
+  color: #16a34a;
+  opacity: 0.72;
 }
 
 .consult-table thead th[aria-sort="ascending"] .consult-sort-caret::after {
   content: '↑';
-  color: var(--brand-green-dark);
+  color: #14532d;
+  opacity: 1;
+  font-weight: 800;
 }
 
 .consult-table thead th[aria-sort="descending"] .consult-sort-caret::after {
   content: '↓';
-  color: var(--brand-green-dark);
+  color: #14532d;
+  opacity: 1;
+  font-weight: 800;
 }
 
 /* ── Patient Consultation Record Modal (Clean Clinical Sheet) ── */
@@ -2251,8 +2273,8 @@ body {
 .pdr-modal-header {
   padding: 0.95rem 1.5rem;
   gap: 0.75rem;
-  background: #ffffff;
-  border-bottom: 1px solid #e2e8f0;
+  background: linear-gradient(135deg, #ecfdf5 0%, #dcfce7 100%);
+  border-bottom: 1px solid #86efac;
 }
 
 .pdr-header-actions {
@@ -2274,15 +2296,20 @@ body {
   padding: 0 0.75rem;
   font-size: 0.8rem;
   font-weight: 600;
-  color: #1e293b;
-  border-color: #cbd5e1;
+  color: #14532d;
+  border-color: #86efac;
   background: #ffffff;
 }
 
-.pdr-history-trigger.is-active {
+.pdr-history-trigger:hover {
   background: #f0fdf4;
-  border-color: #86efac;
-  color: #166534;
+  border-color: #4ade80;
+}
+
+.pdr-history-trigger.is-active {
+  background: #166534;
+  border-color: #166534;
+  color: #ffffff;
 }
 
 .pdr-history-count {
@@ -2293,16 +2320,16 @@ body {
   height: 19px;
   padding: 0 5px;
   border-radius: 999px;
-  background: #f1f5f9;
-  color: #475569;
+  background: #dcfce7;
+  color: #166534;
   font-size: 0.7rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
 .pdr-history-trigger.is-active .pdr-history-count {
-  background: #dcfce7;
-  color: #166534;
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
 }
 
 .pdr-history-menu {
@@ -2374,7 +2401,7 @@ body {
   margin: 0;
   font-size: 1rem;
   font-weight: 700;
-  color: #0f172a;
+  color: #14532d;
   letter-spacing: -0.015em;
 }
 
@@ -2382,6 +2409,12 @@ body {
   width: 34px;
   height: 34px;
   flex-shrink: 0;
+  color: #14532d;
+}
+
+.pdr-close-btn:hover {
+  background: rgba(22, 101, 52, 0.12);
+  color: #052e16;
 }
 
 .pdr-close-btn:focus-visible,
@@ -2588,6 +2621,68 @@ body {
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 2px;
+}
+
+.pdr-consult-form-btn {
+  border-color: #86efac !important;
+  background: #f0fdf4 !important;
+  color: #166534 !important;
+  font-weight: 600 !important;
+}
+
+.pdr-consult-form-btn:hover {
+  background: #dcfce7 !important;
+  border-color: #4ade80 !important;
+  color: #14532d !important;
+}
+
+/* Stacked Clinical Sheet: Highlighted Top Band + Full-Width Body Below */
+.pdr-sheet {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.pdr-highlight-band {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.9rem;
+  padding: 1.1rem 1.5rem;
+  background: #f0fdf4;
+  border-bottom: 1px solid #bbf7d0;
+  min-width: 0;
+}
+
+.pdr-highlight-card {
+  background: #ffffff;
+  border: 1px solid #bbf7d0;
+  border-top: 3px solid #15803d;
+  border-radius: 10px;
+  padding: 0.95rem 1.05rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  min-width: 0;
+  box-shadow: 0 1px 3px rgba(20, 83, 45, 0.05);
+}
+
+.pdr-highlight-card .pdr-section-title {
+  color: #166534;
+}
+
+.pdr-tele-inline {
+  margin-top: 0.25rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid #e2e8f0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.pdr-transfer-inline {
+  margin-top: auto;
+  padding-top: 0.55rem;
+  border-top: 1px solid #f1f5f9;
 }
 
 .pdr-grid {
@@ -3173,8 +3268,13 @@ body {
     padding-right: 1rem;
   }
 
-  .pdr-grid {
+  .pdr-grid,
+  .pdr-highlight-band {
     grid-template-columns: 1fr;
+  }
+
+  .pdr-highlight-band {
+    padding: 0.95rem 1rem;
   }
 
   .pdr-aside {
@@ -3582,6 +3682,18 @@ body {
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+.cc-custom-med-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.cc-custom-med-row .form-control-clean {
+  flex: 1;
+  min-width: 0;
 }
 
 .cc-followup-sub {

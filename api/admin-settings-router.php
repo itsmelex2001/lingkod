@@ -687,6 +687,9 @@ function upsertSettingsGroup(PDO $pdo, string $group, array $entries, ?int $acto
     foreach ($entries as $key => [$val, $type]) {
         $stmt->execute([$group, $key, $val, $type, $actorId]);
     }
+    if (function_exists('invalidateRuntimeSettingsCache')) {
+        invalidateRuntimeSettingsCache();
+    }
     safeAddLog($pdo, 'info', 'System Settings Updated', $actorName, "Updated '{$group}' configuration (" . implode(', ', array_keys($entries)) . ').');
 }
 

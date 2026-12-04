@@ -78,25 +78,25 @@
           triggerChatbotPop();
         };
 
-        splash.style.transition = 'opacity 0.75s cubic-bezier(0.22, 1, 0.36, 1), transform 0.75s cubic-bezier(0.22, 1, 0.36, 1)';
+        splash.style.transition = 'opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1), transform 0.42s cubic-bezier(0.22, 1, 0.36, 1)';
         splash.addEventListener('transitionend', (e) => {
           if (e.target === splash && e.propertyName === 'opacity') finishHide();
         }, { once: true });
         splash.style.opacity = '0';
         splash.style.transform = 'scale3d(1.03, 1.03, 1)';
-        setTimeout(finishHide, 800);
+        setTimeout(finishHide, 460);
       }
 
       if (prefersReducedMotion) {
-        setTimeout(dismissSplash, 600);
+        setTimeout(dismissSplash, 350);
       } else {
         const sheenEl = splash.querySelector('.splash-sheen-beam');
-        const onAnimComplete = () => setTimeout(dismissSplash, 150);
+        const onAnimComplete = () => setTimeout(dismissSplash, 80);
         if (sheenEl) {
           sheenEl.addEventListener('animationend', onAnimComplete, { once: true });
         }
-        // Fallback if animationend does not fire (e.g. backgrounded tab): 1.95s delay + 2.6s sheen + 0.15s settle
-        setTimeout(dismissSplash, 4800);
+        // Fallback if animationend does not fire (e.g. backgrounded tab)
+        setTimeout(dismissSplash, 1950);
       }
     }
   }

@@ -93,6 +93,7 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
     <link rel="apple-touch-icon" href="/sdn/public/assets/mmwgh_logo.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://unpkg.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="<?= assetUrl('/sdn/public/css/staff-dashboard-clean.css') ?>">
     <link rel="stylesheet" href="<?= assetUrl('/sdn/public/css/enterprise-portal.css') ?>">
@@ -616,6 +617,10 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                                     <div class="form-group-clean">
                                         <label>Select Medicine(s) / Drug(s)</label>
                                         <div id="noteMedicineCheckboxes" class="cc-med-list"></div>
+                                        <div class="cc-custom-med-row">
+                                            <input type="text" id="noteCustomMedicineInput" class="form-control-clean" placeholder="Not in the suggested list? Type specific medicine / drug name..." autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault(); addCustomMedicineItem();}">
+                                            <button type="button" class="btn-clean outline sm" id="btnAddCustomMedicine" onclick="addCustomMedicineItem()">+ Add Medicine</button>
+                                        </div>
                                     </div>
                                     <div class="settings-grid-2col">
                                         <div class="form-group-clean">
@@ -973,6 +978,10 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
             <div class="clean-modal-body pdr-modal-body" id="patientDetailsContent"></div>
             <div class="clean-modal-footer pdr-modal-footer">
                 <div class="pdr-footer-docs">
+                    <button type="button" id="staffDetailsConsultFormBtn" class="btn-clean outline pdr-doc-btn pdr-consult-form-btn" onclick="printPatientSlipFromDetails()" style="display:none;">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
+                        <span>Consultation Form</span>
+                    </button>
                     <button type="button" id="staffDetailsSlipBtn" class="btn-clean outline pdr-doc-btn" onclick="openPatientSlipFromDetails()" style="display:none;">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
                         <span id="staffDetailsSlipBtnLabel">Follow-Up Slip</span>
@@ -1333,9 +1342,9 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
         window.STAFF_USER_ID = <?= json_encode($userId) ?>;
         window.STAFF_FIRST_NAME = <?= json_encode($firstName) ?>;
     </script>
-    <script src="<?= assetUrl('/sdn/public/js/avatar-cropper.js') ?>"></script>
-    <script src="<?= assetUrl('/sdn/public/js/patient-slip.js') ?>"></script>
-    <script src="<?= assetUrl('/sdn/public/js/staff-dashboard-clean.js') ?>"></script>
-    <script src="<?= assetUrl('/sdn/public/js/search-no-retain.js') ?>"></script>
+    <script defer src="<?= assetUrl('/sdn/public/js/avatar-cropper.js') ?>"></script>
+    <script defer src="<?= assetUrl('/sdn/public/js/patient-slip.js') ?>"></script>
+    <script defer src="<?= assetUrl('/sdn/public/js/staff-dashboard-clean.js') ?>"></script>
+    <script defer src="<?= assetUrl('/sdn/public/js/search-no-retain.js') ?>"></script>
 </body>
 </html>

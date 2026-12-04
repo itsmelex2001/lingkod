@@ -183,20 +183,61 @@ if (!function_exists('dbDriver')) {
             : "DATE_SUB(NOW(), INTERVAL $amount $u)";
     }
 
+    function dbSchemaCacheFile(): string
+    {
+        return rtrim(sys_get_temp_dir(), '/\\') . DIRECTORY_SEPARATOR
+            . 'sdn_schema_meta_' . md5(DB_DRIVER . '|' . DB_HOST . '|' . DB_NAME) . '.json';
+    }
+
+    function dbSchemaCacheLoad(): array
+    {
+        static $loaded = null;
+        if ($loaded !== null) {
+            return $loaded;
+        }
+        $file = dbSchemaCacheFile();
+        if (is_file($file) && (time() - (int)@filemtime($file)) < 300) {
+            $raw = @file_get_contents($file);
+            if ($raw !== false) {
+                $decoded = json_decode($raw, true);
+                if (is_array($decoded)) {
+                    return $loaded = $decoded;
+                }
+            }
+        }
+        return $loaded = ['columns' => [], 'tables' => []];
+    }
+
+    function dbSchemaCacheSave(array $data): void
+    {
+        @file_put_contents(dbSchemaCacheFile(), json_encode($data), LOCK_EX);
+    }
+
     function dbTableColumns(PDO $pdo, string $table): array
     {
         static $cache = [];
         if (isset($cache[$table])) {
             return $cache[$table];
         }
+        $disk = dbSchemaCacheLoad();
+        if (!empty($disk['columns'][$table]) && is_array($disk['columns'][$table])) {
+            return $cache[$table] = $disk['columns'][$table];
+        }
         if (dbIsPgsql()) {
             $stmt = $pdo->prepare(
                 "SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = ?"
             );
             $stmt->execute([$table]);
-            return $cache[$table] = $stmt->fetchAll(PDO::FETCH_COLUMN);
+            $cols = $stmt->fetchAll(PDO::FETCH_COLUMN);
+        } else {
+            $cols = $pdo->query("SHOW COLUMNS FROM `" . str_replace('`', '', $table) . "`")->fetchAll(PDO::FETCH_COLUMN);
         }
-        return $cache[$table] = $pdo->query("SHOW COLUMNS FROM `" . str_replace('`', '', $table) . "`")->fetchAll(PDO::FETCH_COLUMN);
+        $cache[$table] = $cols;
+        if (!empty($cols)) {
+            $disk['columns'][$table] = $cols;
+            dbSchemaCacheSave($disk);
+        }
+        return $cols;
     }
 
     function dbTableExists(PDO $pdo, string $table): bool
@@ -205,16 +246,27 @@ if (!function_exists('dbDriver')) {
         if (isset($cache[$table])) {
             return $cache[$table];
         }
+        $disk = dbSchemaCacheLoad();
+        if (isset($disk['tables'][$table]) && $disk['tables'][$table] === true) {
+            return $cache[$table] = true;
+        }
         if (dbIsPgsql()) {
             $stmt = $pdo->prepare(
                 "SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = ? LIMIT 1"
             );
             $stmt->execute([$table]);
-            return $cache[$table] = (bool) $stmt->fetchColumn();
+            $exists = (bool) $stmt->fetchColumn();
+        } else {
+            $stmt = $pdo->prepare("SHOW TABLES LIKE ?");
+            $stmt->execute([$table]);
+            $exists = (bool) $stmt->fetchColumn();
         }
-        $stmt = $pdo->prepare("SHOW TABLES LIKE ?");
-        $stmt->execute([$table]);
-        return $cache[$table] = (bool) $stmt->fetchColumn();
+        $cache[$table] = $exists;
+        if ($exists) {
+            $disk['tables'][$table] = true;
+            dbSchemaCacheSave($disk);
+        }
+        return $exists;
     }
 
     function dbInsertGetId(PDO $pdo, string $sql, array $params = []): int

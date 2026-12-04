@@ -651,6 +651,20 @@ body.portal-layout .custom-table-header th {
   box-shadow: none !important;
 }
 
+.clean-table.consult-table thead th {
+  background: #ecfdf5 !important;
+  color: #14532d !important;
+  border-top: 1px solid #bbf7d0 !important;
+  border-bottom: 1px solid #86efac !important;
+  padding: 12px 14px !important;
+}
+
+.clean-table.consult-table thead th[aria-sort="ascending"],
+.clean-table.consult-table thead th[aria-sort="descending"] {
+  background: #dcfce7 !important;
+  color: #14532d !important;
+}
+
 .data-table td,
 .clean-table td {
   color: var(--ep-body);
@@ -778,17 +792,42 @@ body.portal-layout .custom-table-header th {
 }
 
 /* Underline tabs */
+#view-consultation .card-toolbar {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.9rem;
+  padding: 0.75rem 1.5rem 1rem;
+}
+
+#view-consultation .toolbar-left {
+  width: 100%;
+  flex: 1 1 100%;
+}
+
+#view-consultation .toolbar-right {
+  width: 100%;
+  justify-content: flex-start;
+}
+
 .filter-pills-group,
 .report-view-nav {
   display: flex !important;
   align-items: flex-end !important;
-  gap: 4px !important;
+  gap: 6px !important;
   background: transparent !important;
   padding: 0 !important;
   border-radius: 0 !important;
   border-bottom: 1px solid var(--ep-line);
   width: 100%;
+  flex-wrap: nowrap !important;
+  overflow-x: auto;
+  scrollbar-width: none;
   box-shadow: none !important;
+}
+
+.filter-pills-group::-webkit-scrollbar,
+.report-view-nav::-webkit-scrollbar {
+  display: none;
 }
 
 .filter-pill-btn,
@@ -802,6 +841,8 @@ body.portal-layout .custom-table-header th {
   font-weight: 500 !important;
   padding: 10px 12px !important;
   margin-bottom: -1px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .filter-pill-btn span {
@@ -8723,5 +8764,230 @@ body.portal-layout.admin-portal-v2 .admin-sidebar .nav-link:focus-visible {
 
   #view-pmi .pmi-stats-grid .admin-ov-kpi-card:last-child {
     grid-column: 1 / -1;
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   UNIFIED MOBILE ALIGNMENT (<= 768px) — STAFF & ADMIN MATCH PATIENT
+   Shared 56px topbar, 40px touch controls, 276px drawer, safe areas
+   ══════════════════════════════════════════════════════════════════ */
+@media (max-width: 768px) {
+  body:has(.staff-app-container),
+  .staff-app-container,
+  .staff-main-wrap,
+  body.portal-layout.admin-portal-v2,
+  body.portal-layout.admin-portal-v2 .main-content {
+    overflow-x: clip !important;
+  }
+
+  /* Unified 56px mobile topbar + notch/safe-area support */
+  .staff-header,
+  body.portal-layout.admin-portal-v2 .admin-topbar {
+    height: calc(56px + env(safe-area-inset-top, 0px)) !important;
+    min-height: 56px !important;
+    padding: env(safe-area-inset-top, 0px) max(12px, env(safe-area-inset-right, 0px)) 0 max(12px, env(safe-area-inset-left, 0px)) !important;
+    background: #ffffff !important;
+    border-bottom: 1px solid #e2e8f0 !important;
+    gap: 10px !important;
+  }
+
+  .staff-mobile-header-left,
+  .admin-mobile-header-left {
+    gap: 10px !important;
+  }
+
+  .staff-header .header-right-meta,
+  body.portal-layout.admin-portal-v2 .admin-topbar-right {
+    gap: 8px !important;
+  }
+
+  /* Unified 40x40px touch targets across Patient, Staff, Admin topbars */
+  .staff-mobile-menu-btn,
+  .staff-notif-btn,
+  .staff-header .user-avatar-btn,
+  .admin-sidebar-toggle,
+  body.portal-layout.admin-portal-v2 .admin-notif-btn,
+  body.portal-layout.admin-portal-v2 .admin-avatar-btn {
+    width: 40px !important;
+    height: 40px !important;
+    min-width: 40px !important;
+    min-height: 40px !important;
+    border-radius: 10px !important;
+    touch-action: manipulation;
+  }
+
+  .staff-header .user-avatar-btn,
+  body.portal-layout.admin-portal-v2 .admin-avatar-btn {
+    border-radius: 9999px !important;
+    background: transparent !important;
+    border: none !important;
+  }
+
+  .staff-header .user-avatar-circle,
+  body.portal-layout.admin-portal-v2 .admin-avatar-btn .user-avatar-circle {
+    width: 34px !important;
+    height: 34px !important;
+    font-size: 12.5px !important;
+  }
+
+  .staff-mobile-brand-name,
+  .admin-mobile-brand-name {
+    font-size: 0.85rem !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.03em !important;
+    color: var(--ep-forest) !important;
+  }
+
+  .staff-mobile-brand-dept,
+  .admin-mobile-brand-sub {
+    font-size: 0.7rem !important;
+    color: var(--ep-meta) !important;
+  }
+
+  /* Unified slide-out drawer geometry & safe-area padding */
+  .staff-sidebar,
+  body.portal-layout.admin-portal-v2 .sidebar.admin-sidebar {
+    width: 276px !important;
+    min-width: 276px !important;
+    max-width: 84vw !important;
+    height: 100dvh !important;
+    padding: calc(16px + env(safe-area-inset-top, 0px)) 14px calc(20px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  .staff-sidebar .sidebar-nav-item,
+  body.portal-layout.admin-portal-v2 .admin-sidebar .sidebar-nav .nav-link {
+    min-height: 44px !important;
+    font-size: 0.875rem !important;
+    padding: 10px 12px !important;
+  }
+
+  /* Unified page canvas padding, gap & safe-area bottom breathing room */
+  .staff-main-wrap .dashboard-canvas,
+  body.portal-layout.admin-portal-v2 .admin-canvas {
+    padding: 14px max(12px, env(safe-area-inset-right, 0px)) calc(24px + env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px)) !important;
+    gap: 12px !important;
+  }
+
+  /* Unified page header scale across all 3 portals */
+  .staff-main-wrap .view-header h1,
+  #view-overview .view-header h1,
+  .admin-ov-header h1,
+  body.portal-layout.admin-portal-v2 .header-flex h1 {
+    font-size: clamp(1.15rem, 4.4vw, 1.3rem) !important;
+    line-height: 1.25 !important;
+    font-weight: 700 !important;
+  }
+
+  .staff-main-wrap .view-header p,
+  #view-overview .view-header p,
+  .admin-ov-header p,
+  body.portal-layout.admin-portal-v2 .header-flex p {
+    font-size: 0.8125rem !important;
+    line-height: 1.45 !important;
+  }
+
+  /* Touch-friendly primary buttons & dropdowns */
+  #view-consultation .view-header-actions .btn-clean,
+  body.portal-layout.admin-portal-v2 .header-flex > .btn,
+  body.portal-layout.admin-portal-v2 .header-flex .btn-primary,
+  body.portal-layout.admin-portal-v2 .header-flex .btn-outline {
+    min-height: 40px !important;
+    height: auto !important;
+    border-radius: 9px !important;
+    font-size: 0.8125rem !important;
+    padding: 8px 14px !important;
+  }
+
+  .staff-notif-dropdown,
+  .staff-header .profile-dropdown,
+  body.portal-layout.admin-portal-v2 .admin-notif-dropdown,
+  body.portal-layout.admin-portal-v2 .admin-profile-dropdown {
+    width: min(340px, calc(100vw - 24px)) !important;
+    max-width: calc(100vw - 24px) !important;
+  }
+
+  /* Prevent iOS auto-zoom on form fields */
+  .staff-main-wrap input[type="text"],
+  .staff-main-wrap input[type="search"],
+  .staff-main-wrap input[type="email"],
+  .staff-main-wrap input[type="date"],
+  .staff-main-wrap select,
+  .staff-main-wrap textarea,
+  body.portal-layout.admin-portal-v2 input[type="text"],
+  body.portal-layout.admin-portal-v2 input[type="search"],
+  body.portal-layout.admin-portal-v2 input[type="email"],
+  body.portal-layout.admin-portal-v2 input[type="date"],
+  body.portal-layout.admin-portal-v2 select,
+  body.portal-layout.admin-portal-v2 textarea {
+    font-size: 16px;
+  }
+}
+
+/* Compact phones (<= 380px): prevent tight KPI & action crowding */
+@media (max-width: 380px) {
+  .staff-main-wrap .dashboard-canvas,
+  body.portal-layout.admin-portal-v2 .admin-canvas {
+    padding-left: 10px !important;
+    padding-right: 10px !important;
+  }
+
+  #view-pmi .pmi-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  #view-pmi .pmi-stats-grid .admin-ov-kpi-card:last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Large phones / phablets (520px–768px): comfortable horizontal breathing room */
+@media (min-width: 520px) and (max-width: 768px) {
+  .staff-header,
+  body.portal-layout.admin-portal-v2 .admin-topbar {
+    padding-left: 16px !important;
+    padding-right: 16px !important;
+  }
+
+  .staff-main-wrap .dashboard-canvas,
+  body.portal-layout.admin-portal-v2 .admin-canvas {
+    padding-left: 16px !important;
+    padding-right: 16px !important;
+  }
+}
+
+/* Tablet UI Enhancement (769px–1180px): scaled typography, padding & touch controls */
+@media (min-width: 769px) and (max-width: 1180px) {
+  .staff-main-wrap .dashboard-canvas,
+  body.portal-layout.admin-portal-v2 .admin-canvas {
+    padding: 1.5rem 1.75rem 2.5rem !important;
+    gap: 1.25rem !important;
+  }
+
+  .staff-main-wrap .view-header h1,
+  #view-overview .view-header h1,
+  .admin-ov-header h1,
+  body.portal-layout.admin-portal-v2 .header-flex h1 {
+    font-size: 1.55rem !important;
+    line-height: 1.25 !important;
+  }
+
+  .staff-main-wrap .view-header p,
+  .admin-ov-header p,
+  body.portal-layout.admin-portal-v2 .header-flex p {
+    font-size: 0.94rem !important;
+  }
+
+  .staff-main-wrap .btn-clean,
+  body.portal-layout.admin-portal-v2 .btn-primary,
+  body.portal-layout.admin-portal-v2 .btn-outline {
+    min-height: 44px;
+    font-size: 0.9rem;
+    padding: 0.6rem 1.15rem;
+  }
+
+  .staff-sidebar .sidebar-nav-item,
+  body.portal-layout.admin-portal-v2 .admin-sidebar .sidebar-nav .nav-link {
+    min-height: 44px;
+    font-size: 0.92rem;
   }
 }

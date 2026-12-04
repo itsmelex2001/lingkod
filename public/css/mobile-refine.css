@@ -804,3 +804,178 @@
     border-radius: 16px;
   }
 }
+
+/* ══════════════════════════════════════════════════════════════════
+   TABLET UI SCALE (768px–1180px: iPad Mini, Air, Pro, Android Tablets)
+   Expanded presence & legibility across Home page, especially Hero
+   ══════════════════════════════════════════════════════════════════ */
+@media (min-width: 768px) and (max-width: 1180px) {
+  /* Home Section (Hero) — bold, spacious tablet composition */
+  .hero-container-inline {
+    min-height: calc(100dvh - 80px);
+    padding: 92px 36px 76px;
+    justify-content: center;
+  }
+
+  .hero-content-inline {
+    max-width: 980px;
+    padding: 0 24px;
+  }
+
+  .hero-brand-group {
+    gap: 28px;
+    margin-bottom: 30px;
+  }
+
+  .mmwgh-text-inline {
+    font-size: clamp(6.1rem, 11vw, 8.6rem);
+    letter-spacing: 2.5px;
+    line-height: 0.98;
+  }
+
+  .hero-subtitle-inline {
+    font-size: clamp(1.12rem, 1.85vw, 1.3rem);
+    line-height: 1.48;
+    margin-top: 8px;
+  }
+
+  .lingkod-brush-inline {
+    height: clamp(205px, 25vw, 285px);
+  }
+
+  .hero-description-inline {
+    font-size: clamp(1.12rem, 1.8vw, 1.28rem);
+    line-height: 1.68;
+    max-width: 780px;
+    margin-top: 34px;
+  }
+
+  .hero-cta-group-inline {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 22px;
+    margin-top: 42px;
+  }
+
+  .hero-btn-inline {
+    min-width: 280px;
+    height: 62px;
+    padding: 0 34px;
+    font-size: 1.12rem;
+    border-radius: 14px;
+  }
+
+  /* How It Works & Services sections on tablet */
+  .howto-stepper-section {
+    padding: 4rem 2.25rem 4.25rem;
+  }
+
+  .howto-stepper-heading,
+  .main-heading-inline {
+    font-size: clamp(2.45rem, 4.4vw, 3.25rem);
+  }
+
+  .howto-stepper-sub,
+  .subtitle-inline {
+    font-size: 1.08rem;
+    line-height: 1.55;
+  }
+
+  .step-circle {
+    width: 188px;
+    height: 188px;
+  }
+
+  .step-title {
+    font-size: 1.12rem;
+  }
+
+  .step-desc {
+    font-size: 0.98rem;
+    line-height: 1.55;
+  }
+
+  .services-header-band-inline {
+    padding: 2.75rem 2.25rem 2.25rem;
+  }
+
+  .services-cards-area-inline {
+    padding: 1.5rem 2.25rem 4.25rem;
+  }
+
+  .tiles-grid-inline {
+    gap: 1.5rem;
+  }
+
+  .dept-tile-inline {
+    min-height: 230px;
+  }
+
+  /* About & Vision/Mission on tablet */
+  .about-brush-inline {
+    height: 62px;
+    max-width: 290px;
+  }
+
+  .carousel-wrapper-inline {
+    height: 310px;
+    margin-bottom: 2rem;
+  }
+
+  .carousel-item-inline {
+    width: 390px;
+    height: 245px;
+    border-radius: 18px;
+  }
+
+  .about-description-inline p {
+    font-size: 1.1rem;
+    line-height: 1.72;
+    max-width: 820px;
+  }
+
+  .vm-text,
+  .qp-text-group .vm-text {
+    font-size: 1.04rem;
+    line-height: 1.65;
+  }
+
+  /* Location / Campus Map on tablet */
+  .sitemap-section-inline {
+    padding: 3.5rem 2.25rem 4rem;
+  }
+
+  .sitemap-canvas-wrapper-inline {
+    min-height: 500px;
+  }
+
+  /* Footer on tablet */
+  .footer-dark-box-inline {
+    padding: 2.75rem 2.25rem;
+    gap: 1.75rem;
+  }
+
+  .footer-script-title-inline {
+    font-size: 3.45rem;
+  }
+
+  .footer-desc-inline {
+    font-size: 1.05rem;
+    line-height: 1.6;
+  }
+}
+
+/* Portrait tablets (768px–900px): stack hero brand lockup so display text stays bold */
+@media (min-width: 768px) and (max-width: 900px) {
+  .hero-brand-group {
+    flex-direction: column;
+    align-items: center;
+    gap: 18px;
+  }
+
+  .hero-left-col {
+    align-items: center;
+    text-align: center;
+  }
+}

@@ -88,12 +88,15 @@ function requireAuth(): void {
         }
     }
     $timeoutSeconds = $timeoutMinutes * 60;
-    if (isset($_SESSION['last_activity']) && (time() - $_SESSION['last_activity'] > $timeoutSeconds)) {
+    $nowTs = time();
+    if (isset($_SESSION['last_activity']) && ($nowTs - $_SESSION['last_activity'] > $timeoutSeconds)) {
         session_unset();
         session_destroy();
         respondErr('Session has expired due to inactivity. Please log in again.', 401);
     }
-    $_SESSION['last_activity'] = time();
+    if (empty($_SESSION['last_activity']) || ($nowTs - (int)$_SESSION['last_activity']) >= 60) {
+        $_SESSION['last_activity'] = $nowTs;
+    }
 }
 
 /** Abort with 403 if active user does not have required role. */

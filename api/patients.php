@@ -875,7 +875,7 @@ if (!in_array($action, $unrestrictedStaffActions, true)) {
 
     function findDoctorByName(PDO $pdo, string $doctor): ?array {
         $stmt = $pdo->prepare(
-            "SELECT id, name, status
+            "SELECT id, name, status, schedule_date
              FROM doctors
              WHERE name = ?
                 OR REPLACE(name, 'Dr. ', '') = REPLACE(?, 'Dr. ', '')
@@ -1167,6 +1167,12 @@ if (!in_array($action, $unrestrictedStaffActions, true)) {
         if (in_array($docSt, ['leave', 'out', 'on_break', 'emergency'], true)) {
             respondErr("{$doc['name']} is currently unavailable ($docSt). Please choose another physician or reschedule the patient.", 422);
         }
+        $todayYmd = date('Y-m-d');
+        $targetDate = !empty($patient['appointment_date']) ? substr((string)$patient['appointment_date'], 0, 10) : $todayYmd;
+        $docSchedDate = !empty($doc['schedule_date']) ? substr((string)$doc['schedule_date'], 0, 10) : '';
+        if ($docSchedDate !== '' && $docSchedDate >= $todayYmd && $docSchedDate !== $targetDate) {
+            respondErr("{$doc['name']} is scheduled for {$docSchedDate}, not {$targetDate}. Please select an available physician.", 422);
+        }
 
         $canonicalDoc = $doc['name'];
         $upd = $pdo->prepare(
@@ -1211,6 +1217,11 @@ if (!in_array($action, $unrestrictedStaffActions, true)) {
         $docSt = strtolower(trim($doc['status'] ?? ''));
         if (in_array($docSt, ['leave', 'out', 'on_break', 'emergency'], true)) {
             respondErr("{$doc['name']} is currently unavailable ($docSt). Please select an available physician.", 422);
+        }
+        $todayYmd = date('Y-m-d');
+        $docSchedDate = !empty($doc['schedule_date']) ? substr((string)$doc['schedule_date'], 0, 10) : '';
+        if ($docSchedDate !== '' && $docSchedDate >= $todayYmd && $docSchedDate !== $newDate) {
+            respondErr("{$doc['name']} is scheduled for {$docSchedDate}, not {$newDate}. Please select an available physician.", 422);
         }
 
         $isMorning = stripos($rawSlot, 'morning') !== false || stripos($rawSlot, '8:00') !== false;

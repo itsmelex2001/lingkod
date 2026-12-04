@@ -36,7 +36,7 @@ for ($r = 0; $r < $repeatFactor; $r++) {
 <section class="about-section-inline" id="aboutSectionBg">
   <div class="container-inline-about">
     <h2 class="about-heading-inline" data-aos="fade-up">
-      <img src="/sdn/public/assets/about_us_brush.png?v=<?= time() ?>" alt="About Us" class="about-brush-inline max-md:h-[38px] max-md:max-w-[168px] max-md:object-contain" />
+      <img src="/sdn/public/assets/about_us_brush.png?v=<?= @filemtime(__DIR__ . '/public/assets/about_us_brush.png') ?: '1' ?>" alt="About Us" class="about-brush-inline max-md:h-[38px] max-md:max-w-[168px] max-md:object-contain" loading="lazy" decoding="async" />
     </h2>
   </div>
   
@@ -91,14 +91,14 @@ for ($r = 0; $r < $repeatFactor; $r++) {
   <div class="vm-container">
     <div class="vm-card" data-aos="fade-up">
       <h3 class="vm-title">
-        <img src="/sdn/public/assets/vision_brush.png?v=<?= time() ?>" alt="Vision" class="vm-brush-inline" />
+        <img src="/sdn/public/assets/vision_brush.png?v=<?= @filemtime(__DIR__ . '/public/assets/vision_brush.png') ?: '1' ?>" alt="Vision" class="vm-brush-inline" loading="lazy" decoding="async" />
       </h3>
       <p class="vm-text" data-i18n="vision_body">Mariveles Mental Wellness and General Hospital is the premier client-oriented DOH hospital, providing safe. efficient, and quality services.</p>
       <div class="vm-line"></div>
     </div>
     <div class="vm-card" data-aos="fade-up" data-aos-delay="100">
       <h3 class="vm-title">
-        <img src="/sdn/public/assets/mission_brush.png?v=<?= time() ?>" alt="Mission" class="vm-brush-inline" />
+        <img src="/sdn/public/assets/mission_brush.png?v=<?= @filemtime(__DIR__ . '/public/assets/mission_brush.png') ?: '1' ?>" alt="Mission" class="vm-brush-inline" loading="lazy" decoding="async" />
       </h3>
       <p class="vm-text" data-i18n="mission_body">We are committed to delivering compassionate, safe, and high-quality healthcare in every encounter by preserving dignity, strengthening hope, and promoting holistic well-being for a healthier and more resilient community.</p>
       <div class="vm-line"></div>
@@ -108,7 +108,7 @@ for ($r = 0; $r < $repeatFactor; $r++) {
   <div class="qp-container">
     <div class="vm-card qp-card" data-aos="fade-up" data-aos-delay="150">
       <h3 class="vm-title">
-        <img src="/sdn/public/assets/quality_policy_brush.png?v=<?= time() ?>" alt="Quality Policy" class="vm-brush-inline" />
+        <img src="/sdn/public/assets/quality_policy_brush.png?v=<?= @filemtime(__DIR__ . '/public/assets/quality_policy_brush.png') ?: '1' ?>" alt="Quality Policy" class="vm-brush-inline" loading="lazy" decoding="async" />
       </h3>
       <div class="qp-text-group">
         <p class="vm-text" data-i18n="quality_1">The Mariveles Mental Wellness and General Hospital is committed to provide affordable quality mental and medical health care with Fairness, Accountability, and Continuous improvement. We shall ensure compliance with statutory and regulatory requirements. We pledge to continually improve our Quality Management System to exceed our client's satisfaction.</p>
@@ -482,7 +482,7 @@ for ($r = 0; $r < $repeatFactor; $r++) {
     margin-top: auto;
   }
 
-  @media (max-width: 768px) {
+  @media (max-width: 767px) {
     .about-heading-inline { margin-bottom: 0.5rem !important; }
     .about-brush-inline { height: 38px; max-width: 168px; }
     .carousel-wrapper-inline { height: 180px; perspective: 540px; margin-bottom: 1rem; }
