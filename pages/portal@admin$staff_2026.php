@@ -46,7 +46,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt = $pdo->prepare("
                 SELECT id, username, password, role, status, full_name, department
                 FROM users
-                WHERE username = :input
+                WHERE LOWER(username) = LOWER(:input)
                 LIMIT 1
             ");
             $stmt->execute([':input' => $input]);
@@ -59,28 +59,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } elseif ($user['status'] !== 'active') {
                 $error = 'Your staff account is currently inactive. Please contact the administrator.';
             } else {
-                $storedPass = $user['password'];
-                $isHashed   = str_starts_with($storedPass, '$2y$');
+                $storedPass = (string)($user['password'] ?? '');
+                $isHashed   = password_get_info($storedPass)['algo'] !== null;
                 $passwordOk = false;
 
                 if ($isHashed) {
                     $passwordOk = password_verify($password, $storedPass);
-
-                    // Emergency recovery fallback for system administrator
-                    if (!$passwordOk && strtolower($user['username']) === 'admin') {
-                        if (
-                            $password === '@LinkodAdminPassword2026.' ||
-                            $password === '@LinkodAdminPassword2026' ||
-                            $password === 'admin123'
-                        ) {
-                            $passwordOk = true;
-                            $newHash = password_hash($password, PASSWORD_BCRYPT);
-                            $pdo->prepare("UPDATE users SET password = ? WHERE id = ?")
-                                ->execute([$newHash, $user['id']]);
-                        }
-                    }
-                } else {
-                    $passwordOk = ($storedPass === $password) || ($storedPass === md5($password));
+                } elseif ($storedPass !== '') {
+                    $passwordOk = hash_equals($storedPass, $password) || hash_equals($storedPass, md5($password));
 
                     if ($passwordOk) {
                         $newHash = password_hash($password, PASSWORD_BCRYPT);

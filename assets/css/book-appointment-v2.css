@@ -781,6 +781,13 @@ body {
   margin-bottom: 14px;
 }
 
+.ba-row-name {
+  display: grid;
+  grid-template-columns: 1fr 1fr 94px 104px;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
 .ba-row-contact {
   display: grid;
   grid-template-columns: 230px 1fr;
@@ -1552,6 +1559,7 @@ body {
   }
 
   .ba-row-3,
+  .ba-row-name,
   .ba-row-contact,
   .ba-row-2-med,
   .ba-recipient-grid,

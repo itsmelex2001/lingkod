@@ -201,11 +201,11 @@ try {
 
     $patientId = generatePatientId($pdo);
 
-    // Resolve user account link
-    $userId = $_SESSION['user_id'] ?? $_SESSION['patient_user_id'] ?? null;
+    // Resolve user account link (never attach a staff member's user_id to a walk-in patient)
+    $userId = !$isStaffUser ? ($_SESSION['patient_user_id'] ?? $_SESSION['user_id'] ?? null) : null;
     $validEmail = filter_var(trim($b['email'] ?? ''), FILTER_VALIDATE_EMAIL) ?: null;
-    if (!$userId && $validEmail) {
-        $uStmt = $pdo->prepare("SELECT id FROM users WHERE email = ? LIMIT 1");
+    if (!$isStaffUser && !$userId && $validEmail) {
+        $uStmt = $pdo->prepare("SELECT id FROM users WHERE LOWER(email) = LOWER(?) LIMIT 1");
         $uStmt->execute([$validEmail]);
         $userId = $uStmt->fetchColumn() ?: null;
     }
@@ -223,14 +223,21 @@ try {
                receiver, informant, recommendation_remarks, unscheduled_walkin, inquiry_only,
                mode_of_inquiry, employee_type, select_type, hrn, specialty, scheduled_time)
             VALUES
-              (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-               ?, ?,
-               ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+              (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
     $clean = fn(?string $val) => ($val !== null && trim($val) !== '') ? strip_tags(trim($val)) : null;
+    $cleanDate = static function ($val): ?string {
+        $s = trim((string)($val ?? ''));
+        return ($s !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $s)) ? $s : null;
+    };
 
     $cleanGuardianName = ($age !== null && $age < 18) ? $clean($guardianName) : null;
     $cleanGuardianContact = ($age !== null && $age < 18) ? $clean($guardianContact) : null;
+    $rawApptType = strtolower(trim((string)($b['appointment_type'] ?? '')));
+    $normalizedApptType = ($isWalkinQuick || $rawApptType === 'walk-in' || $rawApptType === 'walkin') ? 'walk-in' : 'online';
+    $normalizedPatientType = strtolower(trim((string)$patientType)) === 'returning' ? 'returning' : 'first-time';
+    $cleanBirthdate = $cleanDate($b['birthdate'] ?? null);
+    $cleanApptDate = $cleanDate($b['appointment_date'] ?? null) ?? ($isWalkinQuick ? date('Y-m-d') : null);
 
     $stmt = $pdo->prepare($sql);
     $stmt->execute([
@@ -242,7 +249,7 @@ try {
         $lastName !== '' ? strip_tags($lastName) : null,
         $cleanMI,
         $clean($b['gender'] ?? null),
-        $b['birthdate'] ?? null,
+        $cleanBirthdate,
         $age,
         $clean($b['contact_number'] ?? null),
         $validEmail,
@@ -253,10 +260,10 @@ try {
         $clean($b['chief_complaints'] ?? null),
         $clean($b['consultation_nature'] ?? ($isInquiryOnly ? 'General Inquiry' : null)),
         $clean($b['illness_description'] ?? null),
-        $patientType,
-        $clean($b['appointment_type'] ?? ($isWalkinQuick ? 'walk-in' : 'online')),
+        $normalizedPatientType,
+        $normalizedApptType,
         $clean($b['consultation_mode'] ?? 'Face-to-Face'),
-        $b['appointment_date'] ?? null,
+        $cleanApptDate,
         $clean($b['referral_source'] ?? null),
         $initialStatus,
 
@@ -270,22 +277,26 @@ try {
         $isInquiryOnly ? 1 : 0,
         $clean($b['mode_of_inquiry'] ?? ($isInquiryOnly ? 'Online Portal' : null)),
         $clean($b['employee_type'] ?? null),
-        $clean($b['select_type'] ?? 'Scheduled'),
+        $clean($b['select_type'] ?? ($isWalkinQuick ? 'Walk-in' : 'Scheduled')),
         $hrn,
         $clean($b['specialty'] ?? null),
         $scheduledTime
     ]);
 
     // Add progress note linking returning records or initial entry
-    $noteText = $isInquiryOnly ? "General Inquiry Submitted. Awaiting review." : "Online Appointment Pre-Registration Submitted. Status: For Approval.";
+    $noteText = $isInquiryOnly
+        ? 'General Inquiry Submitted. Awaiting review.'
+        : ($isWalkinQuick ? 'Walk-in patient admitted at clinic desk.' : 'Online Appointment Pre-Registration Submitted. Status: For Approval.');
+    $noteActor = $isWalkinQuick ? ((string)($_SESSION['user'] ?? 'Staff')) : 'System';
 
     $noteStmt = $pdo->prepare(
-        "INSERT INTO progress_notes (patient_id, note, noted_by) VALUES (?, ?, 'System')"
+        "INSERT INTO progress_notes (patient_id, note, noted_by) VALUES (?, ?, ?)"
     );
-    $noteStmt->execute([$patientId, $noteText]);
+    $noteStmt->execute([$patientId, $noteText, $noteActor]);
 
-    addLog($pdo, 'info', $isInquiryOnly ? 'Inquiry Registered' : 'Patient Registered', 'Public Booking Portal',
-           "New {$initialStatus} " . ($isInquiryOnly ? "inquiry" : "registration") . ": $patientId ($fullName) for $dept" . ($assignedDoctor ? " with Dr. $assignedDoctor" : "") . ".");
+    addLog($pdo, 'info', $isInquiryOnly ? 'Inquiry Registered' : ($isWalkinQuick ? 'Walk-in Admitted' : 'Patient Registered'),
+           $isWalkinQuick ? $noteActor : 'Public Booking Portal',
+           "New {$initialStatus} " . ($isInquiryOnly ? "inquiry" : ($isWalkinQuick ? "walk-in" : "registration")) . ": $patientId ($fullName) for $dept" . ($assignedDoctor ? " with Dr. $assignedDoctor" : "") . ".");
 
     $pdo->commit();
 

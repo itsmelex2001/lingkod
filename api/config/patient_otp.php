@@ -103,9 +103,28 @@ function sendPatientOtpEmail(string $email, string $fullName, string $otp, int $
             }
 
             $mail->addAddress($email, $fullName);
-            $mail->isHTML(false);
+            $mail->CharSet = 'UTF-8';
+            $mail->isHTML(true);
             $mail->Subject = 'Your Lingkod Verification Code';
-            $mail->Body = "MMWGH LINGKOD Patient Portal\n\n"
+
+            $safeName = htmlspecialchars($fullName, ENT_QUOTES, 'UTF-8');
+            $safeOtp  = htmlspecialchars($otp, ENT_QUOTES, 'UTF-8');
+            $mail->Body = '<!DOCTYPE html><html lang="en"><body style="margin:0;padding:28px 16px;background:#f4f7f5;font-family:Inter,Arial,Helvetica,sans-serif;color:#0f172a;">'
+                . '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:480px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;">'
+                . '<tr><td style="padding:28px 28px 24px;">'
+                . '<p style="margin:0 0 6px;font-size:12px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:#166534;">MMWGH LINGKOD Patient Portal</p>'
+                . '<h1 style="margin:0 0 14px;font-size:20px;font-weight:700;color:#0f172a;">Verification Code</h1>'
+                . '<p style="margin:0 0 20px;font-size:14px;line-height:1.6;color:#334155;">Hello ' . $safeName . ', use the 6-digit verification code below to continue:</p>'
+                . '<div style="margin:0 0 20px;padding:18px 16px;background:#dcfce7;border:2px solid #16a34a;border-radius:10px;text-align:center;">'
+                . '<div style="font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#166534;margin-bottom:6px;">Your Verification Code</div>'
+                . '<strong style="display:inline-block;padding:6px 14px;background:#fef08a;border-radius:8px;font-family:\'Courier New\',Courier,monospace;font-size:32px;font-weight:800;letter-spacing:0.28em;color:#14532d;">' . $safeOtp . '</strong>'
+                . '</div>'
+                . '<p style="margin:0 0 8px;font-size:13px;line-height:1.5;color:#475569;">This code expires in <strong>' . (int)$expiresMinutes . ' minutes</strong>.</p>'
+                . '<p style="margin:0 0 18px;font-size:12px;line-height:1.5;color:#64748b;">If you did not request this code, you can safely ignore this email.</p>'
+                . '<p style="margin:0;padding-top:14px;border-top:1px solid #e2e8f0;font-size:12px;color:#64748b;">Mariveles Mental Wellness and General Hospital</p>'
+                . '</td></tr></table></body></html>';
+
+            $mail->AltBody = "MMWGH LINGKOD Patient Portal\n\n"
                 . "Hello {$fullName},\n\n"
                 . "Your 6-digit verification code is: {$otp}\n\n"
                 . "This code expires in {$expiresMinutes} minutes.\n"

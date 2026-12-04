@@ -219,15 +219,15 @@ function validatePatientUsername(?PDO $pdo, string $username): ?string {
 
     $regex = match ($pattern) {
         'alphanumeric'            => '/^[A-Za-z0-9]+$/',
-        'alphanumeric_underscore' => '/^[A-Za-z0-9_]+$/',
-        default                   => '/^[A-Za-z0-9_-]+$/',
+        'alphanumeric_underscore' => '/^[A-Za-z0-9._]+$/',
+        default                   => '/^[A-Za-z0-9._-]+$/',
     };
 
     if (!preg_match($regex, $username)) {
         $label = match ($pattern) {
             'alphanumeric'            => 'letters and numbers only',
-            'alphanumeric_underscore' => 'letters, numbers, and underscores only',
-            default                   => 'letters, numbers, underscores, and hyphens only',
+            'alphanumeric_underscore' => 'letters, numbers, dots (.), and underscores (_) only',
+            default                   => 'letters, numbers, dots (.), underscores (_), and hyphens (-) only',
         };
         return "Username may contain {$label}.";
     }

@@ -108,7 +108,7 @@
                     </div>
                   </div>
                 </div>
-                <button id="btn-clear-route" class="text-gray-400 hover:text-gray-700 hover:bg-gray-100 p-1.5 rounded-lg transition-colors shrink-0" title="Clear route">
+                <button id="btn-clear-route" class="text-gray-400 hover:text-gray-700 hover:bg-gray-100 p-1.5 rounded-lg transition-colors shrink-0" title="Hide route card" aria-label="Hide route card">
                   <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"/></svg>
                 </button>
               </div>
@@ -125,6 +125,16 @@
                 <button id="btn-fit-route" class="shrink-0 whitespace-nowrap text-[11px] text-blue-600 font-semibold hover:text-blue-800 transition-colors">Fit Route</button>
               </div>
             </div>
+
+            <!-- Reopen Walking Route Pill (shown after dismissing HUD while route stays active) -->
+            <button id="btn-reopen-route" type="button" class="absolute top-3 left-3 items-center gap-2 bg-white/95 backdrop-blur-md rounded-full pl-2 pr-3.5 py-1.5 shadow-lg border border-blue-200 text-xs font-semibold text-blue-700 hover:bg-blue-50 transition-all cursor-pointer pointer-events-auto" style="z-index: 500; display: none;" aria-label="Show walking route details">
+              <span class="w-6 h-6 rounded-full bg-blue-600 text-white inline-flex items-center justify-center shrink-0">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M13 7a2 2 0 11-4 0 2 2 0 014 0zM9 13a4 4 0 00-4 4v4h3v-3.5l1.5-1.5 2 3H15v-4.5l-2-2.5 1-2.5 2 1.5V11h2V9l-3-2.5-2.5 1.5L9.5 9A4 4 0 009 13z" />
+                </svg>
+              </span>
+              <span id="reopen-route-label" class="max-w-[170px] truncate">Show Walking Route</span>
+            </button>
 
             <!-- Leaflet Map Container -->
             <div id="inline-map-container" class="absolute inset-0" style="z-index: 1;"></div>
@@ -1184,10 +1194,14 @@
 
           // 6. Update HUD Card
           const hud = document.getElementById('map-nav-hud');
+          const reopenBtn = document.getElementById('btn-reopen-route');
+          const reopenLabel = document.getElementById('reopen-route-label');
           document.getElementById('nav-badge').textContent = `Bldg ${loc.id > 99 ? '•' : loc.id}`;
           document.getElementById('nav-destination-title').textContent = loc.name;
           document.getElementById('nav-time').textContent = `~${minutes} min`;
           document.getElementById('nav-dist').textContent = `${meters} meters`;
+          if (reopenLabel) reopenLabel.textContent = `${loc.name} · ~${minutes} min`;
+          if (reopenBtn) reopenBtn.style.display = 'none';
           hud.style.display = 'block';
 
           // 7. Highlight in Sidebar
@@ -1201,6 +1215,8 @@
           clearRouteLayers();
           activeDestinationId = null;
           document.getElementById('map-nav-hud').style.display = 'none';
+          const reopenBtn = document.getElementById('btn-reopen-route');
+          if (reopenBtn) reopenBtn.style.display = 'none';
           document.querySelectorAll('#inline-directory-list li, #modal-directory-list [data-loc-id]').forEach(el => {
               el.classList.remove('active-dir-item', 'modal-dest-active');
           });
@@ -1223,7 +1239,20 @@
       }
 
       // HUD Button Events
-      document.getElementById('btn-clear-route').addEventListener('click', clearRoute);
+      document.getElementById('btn-clear-route').addEventListener('click', (e) => {
+          e.stopPropagation();
+          document.getElementById('map-nav-hud').style.display = 'none';
+          const reopenBtn = document.getElementById('btn-reopen-route');
+          if (reopenBtn && activeDestinationId) reopenBtn.style.display = 'inline-flex';
+      });
+      document.getElementById('btn-reopen-route')?.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const reopenBtn = document.getElementById('btn-reopen-route');
+          if (reopenBtn) reopenBtn.style.display = 'none';
+          if (activeDestinationId) {
+              document.getElementById('map-nav-hud').style.display = 'block';
+          }
+      });
       document.getElementById('btn-fit-route').addEventListener('click', () => {
           if (currentRouteLayers.length > 1) {
               map.fitBounds(currentRouteLayers[1].getBounds(), { padding: [60, 60], maxZoom: 0.65, animate: true, duration: 0.6 });
@@ -1461,7 +1490,7 @@
       cardFrame.addEventListener('click', (e) => {
           if (isSitemapModalOpen) return;
           // Don't trigger modal open if clicking HUD clear/fit buttons or zoom controls directly
-          if (e.target && e.target.closest && e.target.closest('#map-nav-hud, .leaflet-control-zoom, #btn-close-sitemap-modal, #modal-dest-panel')) {
+          if (e.target && e.target.closest && e.target.closest('#map-nav-hud, #btn-reopen-route, .leaflet-control-zoom, #btn-close-sitemap-modal, #modal-dest-panel')) {
               return;
           }
           openSitemapModal();

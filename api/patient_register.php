@@ -62,6 +62,7 @@ if (!is_array($input)) {
 $firstName     = trim($input['first_name'] ?? '');
 $lastName      = trim($input['last_name'] ?? '');
 $middleInitial = trim($input['middle_initial'] ?? '');
+$suffix        = trim((string)($input['suffix'] ?? ''));
 $gender        = trim($input['gender'] ?? '');
 $birthdate     = trim($input['birthdate'] ?? '');
 $age           = isset($input['age']) ? (int)$input['age'] : 0;
@@ -90,9 +91,12 @@ if ($lastName === '') {
     $errors[] = 'Last name is required.';
 }
 
-// Middle initial is optional
+// Middle initial & suffix are optional (supports 1–2 letter initials)
 if ($middleInitial !== '' && strlen($middleInitial) > 5) {
     $errors[] = 'Middle initial is too long (maximum 5 characters).';
+}
+if ($suffix !== '' && strlen($suffix) > 10) {
+    $errors[] = 'Suffix is too long (maximum 10 characters).';
 }
 
 if ($gender === '' || !in_array($gender, ['Male', 'Female', 'Other'], true)) {
@@ -252,9 +256,15 @@ try {
     $otpHash = password_hash($otp, PASSWORD_BCRYPT, ['cost' => 10]);
     $otpExpiry = date('Y-m-d H:i:s', strtotime('+30 minutes'));
 
-    // Normalize full name
+    // Normalize full name (supports optional 1-2 letter MI and optional suffix)
     $cleanMI = rtrim($middleInitial, '.');
-    $fullName = $cleanMI !== '' ? trim("$firstName {$cleanMI}. $lastName") : trim("$firstName $lastName");
+    $nameParts = array_filter([
+        $firstName,
+        $cleanMI !== '' ? "{$cleanMI}." : '',
+        $lastName,
+        $suffix
+    ], static fn($v) => $v !== '');
+    $fullName = trim(implode(' ', $nameParts));
 
     $cleanGuardianName    = ($age < 18 && $guardianName !== '') ? $guardianName : null;
     $cleanGuardianContact = ($age < 18 && $guardianContactNumber !== '') ? $guardianContactNumber : null;
@@ -430,10 +440,40 @@ try {
 
             $loginPortalUrl = "{$basePortalUrl}/pages/patient-login.php";
 
-            // Plain text content only
-            $mail->isHTML(false);
+            $mail->CharSet = 'UTF-8';
+            $mail->isHTML(true);
             $mail->Subject = 'Verify Your MMWGH LINGKOD Patient Portal Account';
-            $mail->Body = "MMWGH LINGKOD Patient Portal\n\n"
+
+            $safeName = htmlspecialchars($fullName, ENT_QUOTES, 'UTF-8');
+            $safePid  = htmlspecialchars($patientId, ENT_QUOTES, 'UTF-8');
+            $safeUser = htmlspecialchars($username, ENT_QUOTES, 'UTF-8');
+            $safeMail = htmlspecialchars($email, ENT_QUOTES, 'UTF-8');
+            $safeOtp  = htmlspecialchars($otp, ENT_QUOTES, 'UTF-8');
+            $safeVerifyUrl = htmlspecialchars($verificationUrl, ENT_QUOTES, 'UTF-8');
+            $safeLoginUrl  = htmlspecialchars($loginPortalUrl, ENT_QUOTES, 'UTF-8');
+
+            $mail->Body = '<!DOCTYPE html><html lang="en"><body style="margin:0;padding:28px 16px;background:#f4f7f5;font-family:Inter,Arial,Helvetica,sans-serif;color:#0f172a;">'
+                . '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:520px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;">'
+                . '<tr><td style="padding:28px 28px 24px;">'
+                . '<p style="margin:0 0 6px;font-size:12px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:#166534;">MMWGH LINGKOD Patient Portal</p>'
+                . '<h1 style="margin:0 0 12px;font-size:20px;font-weight:700;color:#0f172a;">Verify Your Account</h1>'
+                . '<p style="margin:0 0 16px;font-size:14px;line-height:1.6;color:#334155;">Hello ' . $safeName . ', thank you for registering with the MMWGH LINGKOD Patient Portal.</p>'
+                . '<div style="margin:0 0 18px;padding:18px 16px;background:#dcfce7;border:2px solid #16a34a;border-radius:10px;text-align:center;">'
+                . '<div style="font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#166534;margin-bottom:6px;">6-Digit Verification Code</div>'
+                . '<strong style="display:inline-block;padding:6px 14px;background:#fef08a;border-radius:8px;font-family:\'Courier New\',Courier,monospace;font-size:32px;font-weight:800;letter-spacing:0.28em;color:#14532d;">' . $safeOtp . '</strong>'
+                . '</div>'
+                . '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 18px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;font-size:13px;color:#334155;">'
+                . '<tr><td style="padding:10px 14px;"><strong>Patient ID:</strong> ' . $safePid . '<br><strong>Username:</strong> ' . $safeUser . '<br><strong>Email:</strong> ' . $safeMail . '</td></tr>'
+                . '</table>'
+                . '<p style="margin:0 0 18px;text-align:center;">'
+                . '<a href="' . $safeVerifyUrl . '" style="display:inline-block;padding:11px 22px;background:#166534;color:#ffffff;text-decoration:none;font-size:14px;font-weight:700;border-radius:8px;">Verify Account</a>'
+                . '</p>'
+                . '<p style="margin:0 0 10px;font-size:12px;line-height:1.5;color:#475569;">Or copy this verification link: <a href="' . $safeVerifyUrl . '" style="color:#166534;word-break:break-all;">' . $safeVerifyUrl . '</a></p>'
+                . '<p style="margin:0 0 14px;font-size:12px;line-height:1.5;color:#64748b;">After verifying, sign in at <a href="' . $safeLoginUrl . '" style="color:#166534;">' . $safeLoginUrl . '</a>. This link expires in 24 hours.</p>'
+                . '<p style="margin:0;padding-top:14px;border-top:1px solid #e2e8f0;font-size:12px;color:#64748b;">Mariveles Mental Wellness and General Hospital &middot; Mariveles, Bataan, Philippines</p>'
+                . '</td></tr></table></body></html>';
+
+            $mail->AltBody = "MMWGH LINGKOD Patient Portal\n\n"
                 . "Hello {$fullName},\n\n"
                 . "Thank you for registering with the MMWGH LINGKOD Patient Portal.\n\n"
                 . "Patient ID: {$patientId}\n"

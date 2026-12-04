@@ -9,8 +9,9 @@
         <p style="margin:0 0 24px;font-size:14px;line-height:1.6;color:#4b5563;">
           Hello {{ $patientName }}, enter the code below to finish signing in. It expires in {{ $expiresInMinutes }} minutes.
         </p>
-        <div style="padding:16px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;text-align:center;">
-          <span style="font-family:monospace;font-size:28px;font-weight:700;letter-spacing:0.3em;color:#14532d;">{{ $otp }}</span>
+        <div style="padding:18px 16px;background:#dcfce7;border:2px solid #16a34a;border-radius:10px;text-align:center;">
+          <div style="font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#166534;margin-bottom:6px;">Your Verification Code</div>
+          <strong style="display:inline-block;padding:6px 14px;background:#fef08a;border-radius:8px;font-family:'Courier New',Courier,monospace;font-size:32px;font-weight:800;letter-spacing:0.28em;color:#14532d;">{{ $otp }}</strong>
         </div>
         <p style="margin:24px 0 0;font-size:12px;line-height:1.5;color:#6b7280;">
           If you did not try to sign in, ignore this email and change your password.

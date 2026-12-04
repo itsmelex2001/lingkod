@@ -38,7 +38,7 @@ $lingkodBrushVer = @filemtime(__DIR__ . '/public/assets/lingkod_brush.png') ?: '
         <span data-i18n="hero_book">Book an Appointment</span>
       </a>
       <a href="/sdn/pages/schedules.php" target="_blank" rel="noopener noreferrer" class="hero-btn-inline hero-btn-schedule-inline">
-        <span data-i18n="hero_schedule">View Schedule</span>
+        <span data-i18n="hero_schedule">Hospital Schedule</span>
         <svg class="hero-btn-arrow-inline" width="24" height="18" viewBox="0 0 26 20" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
           <path d="M1 10H24M24 10L16 2M24 10L16 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>

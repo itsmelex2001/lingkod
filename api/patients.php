@@ -509,6 +509,50 @@ if ($method === 'GET') {
     $pYearStart  = date('Y-01-01');
     $pYearEnd    = date('Y-12-31');
 
+    $buildOptionalSelects = static function (PDO $pdo): array {
+        $pCols = [];
+        $dCols = [];
+        try {
+            $pCols = dbTableColumns($pdo, 'patients');
+            $dCols = dbTableColumns($pdo, 'doctors');
+            if (!in_array('follow_up_mode', $pCols, true)) {
+                try {
+                    $sqlAlter = dbIsPgsql()
+                        ? "ALTER TABLE patients ADD COLUMN IF NOT EXISTS follow_up_mode VARCHAR(40) NULL"
+                        : "ALTER TABLE patients ADD COLUMN follow_up_mode VARCHAR(40) NULL";
+                    $pdo->exec($sqlAlter);
+                    $pCols[] = 'follow_up_mode';
+                } catch (Throwable $ignoreAlter) {}
+            }
+            if (!dbIsPgsql()) {
+                if (!in_array('vitals_json', $pCols, true)) {
+                    try { $pdo->exec("ALTER TABLE patients ADD COLUMN vitals_json TEXT NULL"); $pCols[] = 'vitals_json'; } catch (Throwable $ignore) {}
+                }
+                if (!in_array('follow_up_notes', $pCols, true)) {
+                    try { $pdo->exec("ALTER TABLE patients ADD COLUMN follow_up_notes TEXT NULL"); $pCols[] = 'follow_up_notes'; } catch (Throwable $ignore) {}
+                }
+                if (!in_array('title', $dCols, true)) {
+                    try { $pdo->exec("ALTER TABLE doctors ADD COLUMN title VARCHAR(80) NULL"); $dCols[] = 'title'; } catch (Throwable $ignore) {}
+                }
+                if (!in_array('license_number', $dCols, true)) {
+                    try { $pdo->exec("ALTER TABLE doctors ADD COLUMN license_number VARCHAR(100) NULL"); $dCols[] = 'license_number'; } catch (Throwable $ignore) {}
+                }
+            }
+        } catch (Throwable $ignoreCols) {}
+
+        $pHas = static fn(string $c): bool => empty($pCols) || in_array($c, $pCols, true);
+        $dHas = static fn(string $c): bool => empty($dCols) || in_array($c, $dCols, true);
+        return [
+            'ref'       => $pHas('reference_no') ? 'p.reference_no,' : 'NULL AS reference_no,',
+            'img'       => (!empty($pCols) && in_array('profile_image', $pCols, true)) ? 'p.profile_image,' : 'NULL AS profile_image,',
+            'fu_mode'   => (!empty($pCols) && in_array('follow_up_mode', $pCols, true)) ? 'p.follow_up_mode,' : 'NULL AS follow_up_mode,',
+            'vitals'    => $pHas('vitals_json') ? 'p.vitals_json,' : 'NULL AS vitals_json,',
+            'fu_notes'  => $pHas('follow_up_notes') ? 'p.follow_up_notes,' : 'NULL AS follow_up_notes,',
+            'doc_title' => $dHas('title') ? 'd.title AS doctor_title,' : 'NULL AS doctor_title,',
+            'doc_lic'   => $dHas('license_number') ? 'd.license_number AS doctor_license' : 'NULL AS doctor_license',
+        ];
+    };
+
     if (in_array(strtolower((string)$role), ['admin', 'superadmin'], true)) {
         $filterSql = "AND $bookedOnlySql";
         if ($filter === 'week') {
@@ -519,64 +563,36 @@ if ($method === 'GET') {
             $filterSql .= " AND {$pCreatedDateExpr} BETWEEN '{$pYearStart}' AND '{$pYearEnd}'";
         }
 
-        $hasRefNoCol = false;
-        $hasFollowUpModeCol = false;
+        $opt = $buildOptionalSelects($pdo);
         try {
-            $cols = dbTableColumns($pdo, 'patients');
-            $hasRefNoCol = in_array('reference_no', $cols, true);
-            $hasFollowUpModeCol = in_array('follow_up_mode', $cols, true);
-            if (!$hasFollowUpModeCol) {
-                if (dbIsPgsql()) {
-                    @$pdo->exec("ALTER TABLE patients ADD COLUMN IF NOT EXISTS follow_up_mode VARCHAR(40) NULL");
-                } else {
-                    @$pdo->exec("ALTER TABLE patients ADD COLUMN follow_up_mode VARCHAR(40) NULL");
-                }
-                $hasFollowUpModeCol = true;
-            }
-            if (!dbIsPgsql()) {
-                if (!in_array('vitals_json', $cols, true)) {
-                    @$pdo->exec("ALTER TABLE patients ADD COLUMN vitals_json TEXT NULL");
-                }
-                if (!in_array('follow_up_notes', $cols, true)) {
-                    @$pdo->exec("ALTER TABLE patients ADD COLUMN follow_up_notes TEXT NULL");
-                }
-                $docCols = $pdo->query("SHOW COLUMNS FROM doctors")->fetchAll(PDO::FETCH_COLUMN);
-                if (!in_array('title', $docCols, true)) {
-                    @$pdo->exec("ALTER TABLE doctors ADD COLUMN title VARCHAR(80) NULL");
-                }
-                if (!in_array('license_number', $docCols, true)) {
-                    @$pdo->exec("ALTER TABLE doctors ADD COLUMN license_number VARCHAR(100) NULL");
-                }
-            }
-        } catch (Throwable $ignoreRef) {}
-        $refSelect = $hasRefNoCol ? 'p.reference_no,' : 'NULL AS reference_no,';
-        $fuModeSelect = $hasFollowUpModeCol ? 'p.follow_up_mode,' : 'NULL AS follow_up_mode,';
-        $imgSelect = (isset($cols) && in_array('profile_image', $cols, true)) ? 'p.profile_image,' : 'NULL AS profile_image,';
-
-        $stmt = $pdo->prepare(
-            "SELECT p.id, p.user_id, p.patient_id, $refSelect $imgSelect p.department, p.full_name, p.first_name, p.last_name, p.middle_initial,
-                    p.gender, p.birthdate, p.age, p.contact_number, p.email,
-                    p.address, p.with_companion, p.relationship_to_patient, p.appointment_recipient,
-                    p.chief_complaints, p.consultation_nature, p.illness_description,
-                    p.existing_medical_conditions, p.current_medications, p.referral_source,
-                    p.patient_type, p.appointment_type, p.consultation_mode, p.appointment_date,
-                    p.status, p.assigned_doctor, p.unscheduled_walkin, p.inquiry_only, p.mode_of_inquiry,
-                    p.recommendation_remarks, p.receiver, p.hrn, p.scheduled_time, p.preferred_time_slot,
-                    p.medical_history_diagnosis, p.medical_history_treatment, p.medical_history_prescription, p.active_medications,
-                    p.medical_history_recorded_by, p.medical_history_date,
-                    p.next_visit_date, p.vitals_json, p.follow_up_notes, $fuModeSelect
-                    p.rescheduled_by_staff, p.rescheduled_from_date, p.rescheduled_at,
-                    p.teleconsult_platform, p.teleconsult_link, p.teleconsult_notes,
-                    p.reminder_status, p.reminder_sent_at, p.created_at,
-                    d.id AS doctor_id, d.status AS doctor_status, d.title AS doctor_title, d.license_number AS doctor_license
-             FROM patients p
-             LEFT JOIN doctors d ON (p.assigned_doctor = d.name OR p.assigned_doctor = CONCAT('Dr. ', d.name) OR REPLACE(p.assigned_doctor, 'Dr. ', '') = REPLACE(d.name, 'Dr. ', ''))
-             WHERE 1=1 $filterSql
-             ORDER BY p.created_at DESC"
-        );
-        $stmt->execute();
-        $rows = $stmt->fetchAll();
-        $attachPreviousHistory($pdo, $rows, false);
+            $stmt = $pdo->prepare(
+                "SELECT p.id, p.user_id, p.patient_id, {$opt['ref']} {$opt['img']} p.department, p.full_name, p.first_name, p.last_name, p.middle_initial,
+                        p.gender, p.birthdate, p.age, p.contact_number, p.email,
+                        p.address, p.with_companion, p.relationship_to_patient, p.appointment_recipient,
+                        p.chief_complaints, p.consultation_nature, p.illness_description,
+                        p.existing_medical_conditions, p.current_medications, p.referral_source,
+                        p.patient_type, p.appointment_type, p.consultation_mode, p.appointment_date,
+                        p.status, p.assigned_doctor, p.unscheduled_walkin, p.inquiry_only, p.mode_of_inquiry,
+                        p.recommendation_remarks, p.receiver, p.hrn, p.scheduled_time, p.preferred_time_slot,
+                        p.medical_history_diagnosis, p.medical_history_treatment, p.medical_history_prescription, p.active_medications,
+                        p.medical_history_recorded_by, p.medical_history_date,
+                        p.next_visit_date, {$opt['vitals']} {$opt['fu_notes']} {$opt['fu_mode']}
+                        p.rescheduled_by_staff, p.rescheduled_from_date, p.rescheduled_at,
+                        p.teleconsult_platform, p.teleconsult_link, p.teleconsult_notes,
+                        p.reminder_status, p.reminder_sent_at, p.created_at,
+                        d.id AS doctor_id, d.status AS doctor_status, {$opt['doc_title']} {$opt['doc_lic']}
+                 FROM patients p
+                 LEFT JOIN doctors d ON (p.assigned_doctor = d.name OR p.assigned_doctor = CONCAT('Dr. ', d.name) OR REPLACE(p.assigned_doctor, 'Dr. ', '') = REPLACE(d.name, 'Dr. ', ''))
+                 WHERE 1=1 $filterSql
+                 ORDER BY p.created_at DESC"
+            );
+            $stmt->execute();
+            $rows = $stmt->fetchAll();
+            $attachPreviousHistory($pdo, $rows, false);
+        } catch (Throwable $e) {
+            error_log('[patients.php admin GET] ' . $e->getMessage());
+            respondErr('Unable to fetch patient records.', 500);
+        }
 
         if (!empty($_GET['deduplicate'])) {
             $totalEncounters = count($rows);
@@ -720,65 +736,37 @@ if ($method === 'GET') {
     
     $whereSql = count($whereClauses) > 0 ? "WHERE " . implode(" AND ", $whereClauses) : "";
     
-    $hasRefNoCol = false;
-    $hasFollowUpModeCol = false;
+    $opt = $buildOptionalSelects($pdo);
     try {
-        $cols = dbTableColumns($pdo, 'patients');
-        $hasRefNoCol = in_array('reference_no', $cols, true);
-        $hasFollowUpModeCol = in_array('follow_up_mode', $cols, true);
-        if (!$hasFollowUpModeCol) {
-            if (dbIsPgsql()) {
-                @$pdo->exec("ALTER TABLE patients ADD COLUMN IF NOT EXISTS follow_up_mode VARCHAR(40) NULL");
-            } else {
-                @$pdo->exec("ALTER TABLE patients ADD COLUMN follow_up_mode VARCHAR(40) NULL");
-            }
-            $hasFollowUpModeCol = true;
-        }
-        if (!dbIsPgsql()) {
-            if (!in_array('vitals_json', $cols, true)) {
-                @$pdo->exec("ALTER TABLE patients ADD COLUMN vitals_json TEXT NULL");
-            }
-            if (!in_array('follow_up_notes', $cols, true)) {
-                @$pdo->exec("ALTER TABLE patients ADD COLUMN follow_up_notes TEXT NULL");
-            }
-            $docCols = $pdo->query("SHOW COLUMNS FROM doctors")->fetchAll(PDO::FETCH_COLUMN);
-            if (!in_array('title', $docCols, true)) {
-                @$pdo->exec("ALTER TABLE doctors ADD COLUMN title VARCHAR(80) NULL");
-            }
-            if (!in_array('license_number', $docCols, true)) {
-                @$pdo->exec("ALTER TABLE doctors ADD COLUMN license_number VARCHAR(100) NULL");
-            }
-        }
-    } catch (Throwable $ignoreRef) {}
-    $refSelect = $hasRefNoCol ? 'p.reference_no,' : 'NULL AS reference_no,';
-    $fuModeSelect = $hasFollowUpModeCol ? 'p.follow_up_mode,' : 'NULL AS follow_up_mode,';
-    $imgSelect = (isset($cols) && in_array('profile_image', $cols, true)) ? 'p.profile_image,' : 'NULL AS profile_image,';
-
-    $stmt = $pdo->prepare(
-        "SELECT p.id, p.user_id, p.patient_id, $refSelect $imgSelect p.department, p.full_name, p.first_name, p.last_name, p.middle_initial,
-                p.gender, p.birthdate, p.age, p.contact_number, p.email,
-                p.address, p.with_companion, p.relationship_to_patient, p.appointment_recipient,
-                p.chief_complaints, p.consultation_nature, p.illness_description,
-                p.existing_medical_conditions, p.current_medications,
-                p.patient_type, p.appointment_type, p.consultation_mode, p.appointment_date,
-                p.status, p.assigned_doctor, p.unscheduled_walkin, p.inquiry_only, p.mode_of_inquiry,
-                p.recommendation_remarks, p.receiver, p.hrn, p.scheduled_time, p.preferred_time_slot, p.referral_source,
-                p.medical_history_diagnosis, p.medical_history_treatment, p.medical_history_prescription, p.active_medications,
-                p.medical_history_recorded_by, p.medical_history_date,
-                p.next_visit_date, p.vitals_json, p.follow_up_notes,
-                p.rescheduled_by_staff, p.rescheduled_from_date, p.rescheduled_at,
-                p.teleconsult_platform, p.teleconsult_link, p.teleconsult_notes,
-                p.reminder_status, p.reminder_sent_at, p.created_at,
-                d.id AS doctor_id, d.status AS doctor_status, d.title AS doctor_title, d.license_number AS doctor_license
-         FROM patients p
-         LEFT JOIN doctors d ON (p.assigned_doctor = d.name OR p.assigned_doctor = CONCAT('Dr. ', d.name) OR REPLACE(p.assigned_doctor, 'Dr. ', '') = REPLACE(d.name, 'Dr. ', ''))
-         $whereSql
-         ORDER BY p.created_at DESC"
-    );
-    $stmt->execute($params);
-    $rows = $stmt->fetchAll();
-    $attachPreviousHistory($pdo, $rows, false);
-    respondOk(['data' => $rows]);
+        $stmt = $pdo->prepare(
+            "SELECT p.id, p.user_id, p.patient_id, {$opt['ref']} {$opt['img']} p.department, p.full_name, p.first_name, p.last_name, p.middle_initial,
+                    p.gender, p.birthdate, p.age, p.contact_number, p.email,
+                    p.address, p.with_companion, p.relationship_to_patient, p.appointment_recipient,
+                    p.chief_complaints, p.consultation_nature, p.illness_description,
+                    p.existing_medical_conditions, p.current_medications,
+                    p.patient_type, p.appointment_type, p.consultation_mode, p.appointment_date,
+                    p.status, p.assigned_doctor, p.unscheduled_walkin, p.inquiry_only, p.mode_of_inquiry,
+                    p.recommendation_remarks, p.receiver, p.hrn, p.scheduled_time, p.preferred_time_slot, p.referral_source,
+                    p.medical_history_diagnosis, p.medical_history_treatment, p.medical_history_prescription, p.active_medications,
+                    p.medical_history_recorded_by, p.medical_history_date,
+                    p.next_visit_date, {$opt['vitals']} {$opt['fu_notes']} {$opt['fu_mode']}
+                    p.rescheduled_by_staff, p.rescheduled_from_date, p.rescheduled_at,
+                    p.teleconsult_platform, p.teleconsult_link, p.teleconsult_notes,
+                    p.reminder_status, p.reminder_sent_at, p.created_at,
+                    d.id AS doctor_id, d.status AS doctor_status, {$opt['doc_title']} {$opt['doc_lic']}
+             FROM patients p
+             LEFT JOIN doctors d ON (p.assigned_doctor = d.name OR p.assigned_doctor = CONCAT('Dr. ', d.name) OR REPLACE(p.assigned_doctor, 'Dr. ', '') = REPLACE(d.name, 'Dr. ', ''))
+             $whereSql
+             ORDER BY p.created_at DESC"
+        );
+        $stmt->execute($params);
+        $rows = $stmt->fetchAll();
+        $attachPreviousHistory($pdo, $rows, false);
+        respondOk(['data' => $rows]);
+    } catch (Throwable $e) {
+        error_log('[patients.php staff GET] ' . $e->getMessage());
+        respondErr('Unable to fetch patient records.', 500);
+    }
 }
 
 // ── POST ────────────────────────────────────────────────────────────────────
@@ -1099,7 +1087,6 @@ if (!in_array($action, $unrestrictedStaffActions, true)) {
         respondOk(['message' => 'Confirmation notice processed.', 'email_sent' => $emailSent, 'sms_sent' => $smsSent]);
     }
 
-    // ── 2. Arrived / Check-in (Facility Arrival) ─────────────────────────
     // ── 2. Arrived / Check-in (Facility Arrival → Direct to Consultation) ─
     if ($action === 'arrived' || $action === 'check_in') {
         $currSt = strtolower(trim($patient['status'] ?? ''));
@@ -1107,13 +1094,9 @@ if (!in_array($action, $unrestrictedStaffActions, true)) {
             respondErr('Check-in is available after the appointment is confirmed.');
         }
         $upd = $pdo->prepare(
-            "UPDATE patients SET status = 'arrived', updated_at = NOW() WHERE patient_id = ?"
             "UPDATE patients SET status = 'ongoing', updated_at = NOW() WHERE patient_id = ?"
         );
         $upd->execute([$patientId]);
-        addLog($pdo, 'info', 'Patient Arrived', $actor,
-               "Patient $patientId ($name) checked in at facility/triage desk.");
-        respondOk(['message' => "$name is checked in and marked as Arrived."]);
         addLog($pdo, 'info', 'Consultation Ongoing', $actor,
                "Patient $patientId ($name) checked in and moved directly to consultation.");
         respondOk(['message' => "$name is checked in and ready for consultation."]);
@@ -1361,8 +1344,6 @@ if (!in_array($action, $unrestrictedStaffActions, true)) {
     if ($action === 'completed') {
         $isInquiry = !empty($patient['inquiry_only']) || ($patient['consultation_nature'] ?? '') === 'General Inquiry';
         $completeStatus = strtolower(trim($patient['status'] ?? ''));
-        if (!$isInquiry && $completeStatus !== 'ongoing') {
-            respondErr('Complete the visit only while the consultation is in progress.');
         if (!$isInquiry && !in_array($completeStatus, ['arrived', 'ongoing'], true)) {
             respondErr('Complete the visit only for checked-in or in-consultation patients.');
         }

@@ -2292,20 +2292,29 @@ function resetPMIFilter() {
 }
 
 async function loadPMI() {
+    const tbody = document.getElementById('pmi-tbody');
     try {
         const filterEl = document.getElementById('pmi-filter');
         const filterVal = filterEl ? filterEl.value : 'all';
 
         const resp = await fetch(`/sdn/api/patients.php?filter=${encodeURIComponent(filterVal)}&deduplicate=1&_=${Date.now()}`);
-        const res = await resp.json();
+        const res = await resp.json().catch(() => null);
         if (resp.ok && res && res.success && Array.isArray(res.data)) {
             cachedPMIPatients = res.data;
             filterPMITable();
             updateAdminOverviewKPIs();
             renderAdminOverviewDoctors();
             renderAdminOverviewCalendar();
+        } else if (tbody) {
+            const msg = (res && res.message) ? res.message : `Failed to load patient records (HTTP ${resp.status}).`;
+            tbody.innerHTML = `<tr><td colspan="5" class="modern-table-empty">${escapeHtml(msg)}</td></tr>`;
         }
-    } catch (e) { console.error(e); }
+    } catch (e) {
+        console.error(e);
+        if (tbody) {
+            tbody.innerHTML = '<tr><td colspan="5" class="modern-table-empty">Unable to load patient records. Click Refresh to try again.</td></tr>';
+        }
+    }
 }
 
 const adminPatientDetailCache = new Map();

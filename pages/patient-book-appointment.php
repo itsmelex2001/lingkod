@@ -485,8 +485,8 @@ $profileBootstrap = [
               <?php endif; ?>
 
               <div id="baIdentityInputsWrap" <?= $hasCompleteIdentity ? 'hidden' : '' ?>>
-                <!-- Row 1: First Name, Last Name, M.I. -->
-                <div class="ba-row-3">
+                <!-- Row 1: First Name, Last Name, M.I., Suffix -->
+                <div class="ba-row-name">
                   <div class="ba-field">
                     <label for="inputFirstName" class="ba-label">First Name <span class="req-mark">*</span></label>
                     <input type="text" id="inputFirstName" class="ba-input" placeholder="Enter First Name" value="<?= htmlspecialchars($firstName) ?>" required />
@@ -500,8 +500,26 @@ $profileBootstrap = [
                   </div>
 
                   <div class="ba-field">
-                    <label for="inputMiddleInitial" class="ba-label">M.I. (Optional)</label>
-                    <input type="text" id="inputMiddleInitial" class="ba-input" placeholder="e.g., B." maxlength="5" value="<?= htmlspecialchars($middleInitial) ?>" />
+                    <label for="inputMiddleInitial" class="ba-label">M.I. (Opt.)</label>
+                    <input type="text" id="inputMiddleInitial" class="ba-input" placeholder="B / DL" maxlength="2" value="<?= htmlspecialchars(preg_replace('/[^A-Za-z]/', '', $middleInitial)) ?>" oninput="this.value = this.value.replace(/[^a-zA-Z]/g, '').toUpperCase().slice(0, 2);" />
+                  </div>
+
+                  <div class="ba-field">
+                    <label for="selectSuffix" class="ba-label">Suffix (Opt.)</label>
+                    <div class="ba-select-wrap">
+                      <select id="selectSuffix" class="ba-select is-placeholder" aria-label="Suffix (optional)">
+                        <option value="">None</option>
+                        <option value="Jr.">Jr.</option>
+                        <option value="Sr.">Sr.</option>
+                        <option value="II">II</option>
+                        <option value="III">III</option>
+                        <option value="IV">IV</option>
+                        <option value="V">V</option>
+                      </select>
+                      <svg class="chevron-arrow" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polyline points="6 9 12 15 18 9"></polyline>
+                      </svg>
+                    </div>
                   </div>
                 </div>
 

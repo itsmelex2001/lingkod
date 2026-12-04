@@ -10,6 +10,7 @@
 
   // Navigation State
   let activeDestination = null;
+  let showNavHud = false;
   let currentStartPoint = 'you_are_here';
   let routeLayers = [];
   let startMarker = null;
@@ -262,6 +263,7 @@
   function drawRouteTo(loc) {
     if (!loc || !map) return;
     activeDestination = loc;
+    showNavHud = true;
     clearRouteLayers();
 
     const startKey = currentStartPoint;
@@ -413,7 +415,7 @@
       <div class="map-card">
         
         <!-- Google Maps Navigation HUD -->
-        {#if activeDestination}
+        {#if activeDestination && showNavHud}
           <div class="nav-hud-card">
             <div class="nav-hud-header">
               <div class="walk-badge">
@@ -432,7 +434,7 @@
                   <span>Via Walkway</span>
                 </div>
               </div>
-              <button class="nav-clear-btn" on:click={clearRoute} title="Clear route">✕</button>
+              <button class="nav-clear-btn" on:click={() => (showNavHud = false)} title="Hide route card" aria-label="Hide route card">✕</button>
             </div>
             <div class="nav-hud-footer">
               <div class="origin-selector">
@@ -445,6 +447,15 @@
               <button class="btn-fit" on:click={() => { if (routeLayers.length > 1) map.fitBounds(routeLayers[1].getBounds(), { padding: [60, 60], maxZoom: 0.65, animate: true }); }}>Fit Route</button>
             </div>
           </div>
+        {:else if activeDestination}
+          <button type="button" class="nav-reopen-btn" on:click={() => (showNavHud = true)} aria-label="Show walking route details">
+            <span class="nav-reopen-icon" aria-hidden="true">
+              <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M13 7a2 2 0 11-4 0 2 2 0 014 0zM9 13a4 4 0 00-4 4v4h3v-3.5l1.5-1.5 2 3H15v-4.5l-2-2.5 1-2.5 2 1.5V11h2V9l-3-2.5-2.5 1.5L9.5 9A4 4 0 009 13z" />
+              </svg>
+            </span>
+            <span class="nav-reopen-label">{activeDestination.name} · ~{routeMinutes} min</span>
+          </button>
         {/if}
 
         <!-- Map Container -->
@@ -457,6 +468,49 @@
 </section>
 
 <style>
+  .nav-reopen-btn {
+    position: absolute;
+    top: 14px;
+    left: 14px;
+    z-index: 500;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 14px 6px 8px;
+    border-radius: 999px;
+    border: 1px solid #bfdbfe;
+    background: rgba(255, 255, 255, 0.95);
+    backdrop-filter: blur(8px);
+    color: #1d4ed8;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.14);
+  }
+
+  .nav-reopen-btn:hover {
+    background: #eff6ff;
+  }
+
+  .nav-reopen-icon {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: #2563eb;
+    color: #ffffff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .nav-reopen-label {
+    max-width: 190px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
   .location-section {
     padding: 3rem 1.5rem;
     background: #f4f7f4;

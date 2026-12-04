@@ -135,6 +135,13 @@ $inquiryOnly    = !empty($b['inquiry_only']) ? 1 : 0;
 $firstName      = trim((string)($b['first_name'] ?? ''));
 $lastName       = trim((string)($b['last_name'] ?? ''));
 $middleInitial  = trim((string)($b['middle_initial'] ?? ''));
+$suffix         = trim((string)($b['suffix'] ?? ''));
+if (strlen($middleInitial) > 5) {
+    $middleInitial = substr($middleInitial, 0, 5);
+}
+if (strlen($suffix) > 10) {
+    $suffix = substr($suffix, 0, 10);
+}
 $gender         = trim((string)($b['gender'] ?? ''));
 $birthdate      = trim((string)($b['birthdate'] ?? ''));
 $contactNumber  = trim((string)($b['contact_number'] ?? ''));
@@ -371,12 +378,20 @@ if (!$inquiryOnly && !$hasDeptRecord && strcasecmp($consultationMode, 'Teleconsu
     exit;
 }
 
-// Clean and format middle initial
+// Clean and format middle initial & optional suffix
 $cleanMI = null;
 if ($middleInitial !== '') {
     $cleanMI = str_ends_with($middleInitial, '.') ? strtoupper($middleInitial) : strtoupper($middleInitial) . '.';
 }
-$fullName = $cleanMI ? "$firstName $cleanMI $lastName" : "$firstName $lastName";
+$ownerVerifiedFull = (!empty($isSignedInPatient) && !$isOtherPatient && !empty($ownerProfile['full_name']))
+    ? trim((string)$ownerProfile['full_name'])
+    : '';
+if ($ownerVerifiedFull !== '') {
+    $fullName = $ownerVerifiedFull;
+} else {
+    $nameParts = array_filter([$firstName, $cleanMI ?? '', $lastName, $suffix], static fn($v) => $v !== '');
+    $fullName = trim(implode(' ', $nameParts));
+}
 
 // Calculate age
 $age = null;

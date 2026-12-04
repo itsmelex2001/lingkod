@@ -98,19 +98,47 @@ if ($method === 'POST' && $action === 'change_password') {
     }
 
     $username = (string)($_SESSION['user'] ?? '');
-    $stmt = $pdo->prepare("SELECT id, username, password FROM users WHERE username = ? LIMIT 1");
-    $stmt->execute([$username]);
+    $sessionUserId = isset($_SESSION['user_id']) && is_numeric($_SESSION['user_id']) ? (int)$_SESSION['user_id'] : 0;
+    if ($sessionUserId > 0) {
+        $stmt = $pdo->prepare("SELECT id, username, password FROM users WHERE id = ? LIMIT 1");
+        $stmt->execute([$sessionUserId]);
+    } else {
+        $stmt = $pdo->prepare("SELECT id, username, password FROM users WHERE LOWER(username) = LOWER(?) LIMIT 1");
+        $stmt->execute([$username]);
+    }
     $userRow = $stmt->fetch(PDO::FETCH_ASSOC);
 
-    if (!$userRow || !password_verify($currentPass, (string)$userRow['password'])) {
+    $storedHash = (string)($userRow['password'] ?? '');
+    $isHashed = $storedHash !== '' && password_get_info($storedHash)['algo'] !== null;
+    $currentOk = $userRow && (
+        $isHashed
+            ? password_verify($currentPass, $storedHash)
+            : ($storedHash !== '' && (hash_equals($storedHash, $currentPass) || hash_equals($storedHash, md5($currentPass))))
+    );
+    if (!$currentOk) {
         respondErr('Current password is incorrect.', 422);
     }
-    if (password_verify($newPass, (string)$userRow['password'])) {
+    $sameAsOld = $isHashed
+        ? password_verify($newPass, $storedHash)
+        : hash_equals($storedHash, $newPass);
+    if ($sameAsOld) {
         respondErr('New password must be different from your current password.', 422);
     }
 
-    $hashed = password_hash($newPass, PASSWORD_DEFAULT);
-    $pdo->prepare("UPDATE users SET password = ? WHERE id = ?")->execute([$hashed, (int)$userRow['id']]);
+    $hashed = password_hash($newPass, PASSWORD_BCRYPT);
+    $upd = $pdo->prepare("UPDATE users SET password = ? WHERE id = ?");
+    $upd->execute([$hashed, (int)$userRow['id']]);
+
+    // Confirm the new hash persisted and the previous password is no longer accepted
+    $verifyStmt = $pdo->prepare("SELECT password FROM users WHERE id = ?");
+    $verifyStmt->execute([(int)$userRow['id']]);
+    $persistedHash = (string)($verifyStmt->fetchColumn() ?: '');
+    if ($persistedHash === '' || !password_verify($newPass, $persistedHash) || password_verify($currentPass, $persistedHash)) {
+        respondErr('Could not confirm password update. Please try again.', 500);
+    }
+
+    session_regenerate_id(true);
+    $_SESSION['user_id'] = (int)$userRow['id'];
     $roleLabel = $role === 'admin' ? 'Administrator' : 'Medical Staff';
     addLog($pdo, 'info', "{$roleLabel} Password Changed", $username, "{$roleLabel} '{$username}' updated their account password.");
     session_write_close();
@@ -148,11 +176,11 @@ if ($method === 'POST') {
         // If table query fails, continue gracefully
     }
 
-    $stmt = $pdo->prepare("SELECT id, username, password, role, status, full_name, department, profile_image FROM users WHERE username = ? LIMIT 1");
+    $stmt = $pdo->prepare("SELECT id, username, password, role, status, full_name, department, profile_image FROM users WHERE LOWER(username) = LOWER(?) LIMIT 1");
     $stmt->execute([$username]);
     $user = $stmt->fetch();
 
-    if ($user && password_verify($password, $user['password'])) {
+    if ($user && password_verify($password, (string)$user['password'])) {
         
         // Check if account is active
         if ($user['status'] === 'inactive') {

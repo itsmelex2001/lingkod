@@ -181,10 +181,13 @@ if ($method === 'POST') {
             if (!$staffUser) respondErr('Staff user profile not found.', 404);
             $userId = $staffUser['id'];
 
-            // Optional verification of current password if provided
-            if ($password !== '' && !empty($currentPassword)) {
-                if (!password_verify($currentPassword, $staffUser['password'])) {
+            // Always require & verify current password when staff changes their own password
+            if ($password !== '') {
+                if ($currentPassword === '' || !password_verify($currentPassword, (string)$staffUser['password'])) {
                     respondErr('Current password does not match.', 400);
+                }
+                if (password_verify($password, (string)$staffUser['password'])) {
+                    respondErr('New password must be different from your current password.', 400);
                 }
             }
         } else {
@@ -227,7 +230,7 @@ if ($method === 'POST') {
             if (strlen($password) < 6) {
                 respondErr('Password must be at least 6 characters long.');
             }
-            $hashedPassword = password_hash($password, PASSWORD_DEFAULT);
+            $hashedPassword = password_hash($password, PASSWORD_BCRYPT);
             $updates[] = "password = ?";
             $params[] = $hashedPassword;
         }

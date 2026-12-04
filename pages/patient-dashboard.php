@@ -5178,10 +5178,28 @@ $initials  = count($nameParts) >= 2
           e.target.value = '';
           return;
         }
+        let sourceBlob = file;
+        if (typeof window.openAvatarCropModal === 'function') {
+          try {
+            sourceBlob = await window.openAvatarCropModal(file, {
+              outputSize: 512,
+              maxBytes: PATIENT_AVATAR_MAX_BYTES,
+              title: 'Crop Profile Photo'
+            });
+          } catch (_) {
+            showPortalToast('Upload Failed', 'Could not open this photo for cropping.', 'error');
+            e.target.value = '';
+            return;
+          }
+          if (!sourceBlob) {
+            e.target.value = '';
+            return;
+          }
+        }
         const prevUrl = currentPatientAvatarUrl;
         setPatientAvatarBusy(true);
         try {
-          const prepared = await compressPatientAvatar(file);
+          const prepared = await compressPatientAvatar(sourceBlob);
           const dataUrl = await readFileAsDataUrl(prepared);
           syncPatientAvatarUI(dataUrl);
           const resp = await fetch('/sdn/api/patient_dashboard_data.php', {
@@ -5830,6 +5848,7 @@ $initials  = count($nameParts) >= 2
         }
       });
     </script>
+      <script src="<?= assetUrl('/sdn/public/js/avatar-cropper.js') ?>"></script>
       <script src="<?= assetUrl('/sdn/public/js/patient-slip.js') ?>"></script>
       <script src="<?= assetUrl('/sdn/assets/js/dashboard-mobile.js') ?>"></script>
       <script src="<?= assetUrl('/sdn/public/js/search-no-retain.js') ?>"></script>

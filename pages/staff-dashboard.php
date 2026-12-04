@@ -1333,6 +1333,7 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
         window.STAFF_USER_ID = <?= json_encode($userId) ?>;
         window.STAFF_FIRST_NAME = <?= json_encode($firstName) ?>;
     </script>
+    <script src="<?= assetUrl('/sdn/public/js/avatar-cropper.js') ?>"></script>
     <script src="<?= assetUrl('/sdn/public/js/patient-slip.js') ?>"></script>
     <script src="<?= assetUrl('/sdn/public/js/staff-dashboard-clean.js') ?>"></script>
     <script src="<?= assetUrl('/sdn/public/js/search-no-retain.js') ?>"></script>

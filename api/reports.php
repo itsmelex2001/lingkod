@@ -671,19 +671,199 @@ if ($category !== '') {
             $rangeLabel = 'All Dates';
             $rangeSlug = 'All_Dates';
         }
-        header('Content-Type: text/csv; charset=utf-8');
-        header('Content-Disposition: attachment; filename="MMWGH_' . $catTitle . '_Report_' . $rangeSlug . '.csv"');
-        $out = fopen('php://output', 'w');
-        fwrite($out, "\xEF\xBB\xBF");
-        fputcsv($out, ['MARIVELES MENTAL WELLNESS AND GENERAL HOSPITAL'], ',', '"', '\\');
-        fputcsv($out, [strtoupper($catTitle) . ' REPORT'], ',', '"', '\\');
-        fputcsv($out, ['Date Range', $rangeLabel, 'Department', $deptLabel, 'Generated', date('M d, Y h:i A')], ',', '"', '\\');
-        fputcsv($out, [], ',', '"', '\\');
-        fputcsv($out, array_column($columns, 'label'), ',', '"', '\\');
-        foreach ($rows as $row) {
-            fputcsv($out, array_map(static fn($c) => $row[$c['key']] ?? '', $columns), ',', '"', '\\');
+
+        $xmlEsc = static function ($v): string {
+            $s = (string)$v;
+            // Strip illegal XML 1.0 control chars except tab, LF, CR
+            $s = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F]/u', '', $s) ?? $s;
+            return htmlspecialchars($s, ENT_XML1 | ENT_QUOTES, 'UTF-8');
+        };
+
+        $colCount = max(1, count($columns));
+        $mergeAcross = $colCount - 1;
+
+        // Compute balanced column widths from headers & content (points)
+        $colWidths = [];
+        foreach ($columns as $ci => $c) {
+            $maxLen = mb_strlen((string)($c['label'] ?? ''));
+            foreach ($rows as $r) {
+                $cellStr = trim((string)($r[$c['key']] ?? ''));
+                $cellLen = mb_strlen($cellStr);
+                if ($cellLen > $maxLen) $maxLen = $cellLen;
+            }
+            $keyLower = strtolower((string)($c['key'] ?? ''));
+            $minW = 82;
+            $maxW = 240;
+            if (str_contains($keyLower, 'complaint') || str_contains($keyLower, 'diagnosis') || str_contains($keyLower, 'prescription') || str_contains($keyLower, 'address') || str_contains($keyLower, 'note')) {
+                $minW = 140;
+                $maxW = 270;
+            } elseif (str_contains($keyLower, 'name') || str_contains($keyLower, 'doctor') || str_contains($keyLower, 'email')) {
+                $minW = 120;
+                $maxW = 210;
+            } elseif (str_contains($keyLower, 'date') || str_contains($keyLower, 'time') || str_contains($keyLower, 'phone') || str_contains($keyLower, 'contact') || str_contains($keyLower, 'id')) {
+                $minW = 100;
+                $maxW = 155;
+            }
+            $colWidths[$ci] = min($maxW, max($minW, (int)round($maxLen * 6.4 + 22)));
         }
-        fclose($out);
+
+        $safeSheetName = preg_replace('/[\[\]\:\*\?\/\\\\]/', '', $catTitle . ' Report');
+        $safeSheetName = substr(trim($safeSheetName ?: 'Report'), 0, 31);
+        $generatedAt = date('M d, Y h:i A');
+        $totalRecords = count($rows);
+
+        header('Content-Type: application/vnd.ms-excel; charset=utf-8');
+        header('Content-Disposition: attachment; filename="MMWGH_' . $catTitle . '_Report_' . $rangeSlug . '.xls"');
+        header('Cache-Control: no-store, no-cache, must-revalidate');
+
+        echo "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
+        echo "<?mso-application progid=\"Excel.Sheet\"?>\n";
+        echo "<Workbook xmlns=\"urn:schemas-microsoft-com:office:spreadsheet\"\n";
+        echo " xmlns:o=\"urn:schemas-microsoft-com:office:office\"\n";
+        echo " xmlns:x=\"urn:schemas-microsoft-com:office:excel\"\n";
+        echo " xmlns:ss=\"urn:schemas-microsoft-com:office:spreadsheet\">\n";
+        echo " <Styles>\n";
+        echo "  <Style ss:ID=\"Default\" ss:Name=\"Normal\">\n";
+        echo "   <Alignment ss:Vertical=\"Center\"/>\n";
+        echo "   <Font ss:FontName=\"Calibri\" ss:Size=\"10\" ss:Color=\"#0F172A\"/>\n";
+        echo "  </Style>\n";
+        echo "  <Style ss:ID=\"HospitalBanner\">\n";
+        echo "   <Alignment ss:Horizontal=\"Left\" ss:Vertical=\"Center\"/>\n";
+        echo "   <Font ss:FontName=\"Calibri\" ss:Size=\"13\" ss:Bold=\"1\" ss:Color=\"#166534\"/>\n";
+        echo "   <Interior ss:Color=\"#F0FDF4\" ss:Pattern=\"Solid\"/>\n";
+        echo "   <Borders><Border ss:Position=\"Bottom\" ss:LineStyle=\"Continuous\" ss:Weight=\"2\" ss:Color=\"#166534\"/></Borders>\n";
+        echo "  </Style>\n";
+        echo "  <Style ss:ID=\"ReportTitle\">\n";
+        echo "   <Alignment ss:Horizontal=\"Left\" ss:Vertical=\"Center\"/>\n";
+        echo "   <Font ss:FontName=\"Calibri\" ss:Size=\"11\" ss:Bold=\"1\" ss:Color=\"#0F172A\"/>\n";
+        echo "  </Style>\n";
+        echo "  <Style ss:ID=\"MetaLine\">\n";
+        echo "   <Alignment ss:Horizontal=\"Left\" ss:Vertical=\"Center\"/>\n";
+        echo "   <Font ss:FontName=\"Calibri\" ss:Size=\"9\" ss:Color=\"#475569\"/>\n";
+        echo "  </Style>\n";
+        echo "  <Style ss:ID=\"TableHeader\">\n";
+        echo "   <Alignment ss:Horizontal=\"Left\" ss:Vertical=\"Center\" ss:WrapText=\"1\"/>\n";
+        echo "   <Font ss:FontName=\"Calibri\" ss:Size=\"10\" ss:Bold=\"1\" ss:Color=\"#FFFFFF\"/>\n";
+        echo "   <Interior ss:Color=\"#166534\" ss:Pattern=\"Solid\"/>\n";
+        echo "   <Borders>\n";
+        echo "    <Border ss:Position=\"Top\" ss:LineStyle=\"Continuous\" ss:Weight=\"1\" ss:Color=\"#14532D\"/>\n";
+        echo "    <Border ss:Position=\"Bottom\" ss:LineStyle=\"Continuous\" ss:Weight=\"1\" ss:Color=\"#14532D\"/>\n";
+        echo "    <Border ss:Position=\"Left\" ss:LineStyle=\"Continuous\" ss:Weight=\"1\" ss:Color=\"#15803D\"/>\n";
+        echo "    <Border ss:Position=\"Right\" ss:LineStyle=\"Continuous\" ss:Weight=\"1\" ss:Color=\"#15803D\"/>\n";
+        echo "   </Borders>\n";
+        echo "  </Style>\n";
+        echo "  <Style ss:ID=\"CellEven\">\n";
+        echo "   <Alignment ss:Horizontal=\"Left\" ss:Vertical=\"Top\" ss:WrapText=\"1\"/>\n";
+        echo "   <Font ss:FontName=\"Calibri\" ss:Size=\"10\" ss:Color=\"#0F172A\"/>\n";
+        echo "   <Interior ss:Color=\"#FFFFFF\" ss:Pattern=\"Solid\"/>\n";
+        echo "   <Borders>\n";
+        echo "    <Border ss:Position=\"Bottom\" ss:LineStyle=\"Continuous\" ss:Weight=\"1\" ss:Color=\"#E2E8F0\"/>\n";
+        echo "    <Border ss:Position=\"Left\" ss:LineStyle=\"Continuous\" ss:Weight=\"1\" ss:Color=\"#E2E8F0\"/>\n";
+        echo "    <Border ss:Position=\"Right\" ss:LineStyle=\"Continuous\" ss:Weight=\"1\" ss:Color=\"#E2E8F0\"/>\n";
+        echo "   </Borders>\n";
+        echo "  </Style>\n";
+        echo "  <Style ss:ID=\"CellOdd\">\n";
+        echo "   <Alignment ss:Horizontal=\"Left\" ss:Vertical=\"Top\" ss:WrapText=\"1\"/>\n";
+        echo "   <Font ss:FontName=\"Calibri\" ss:Size=\"10\" ss:Color=\"#0F172A\"/>\n";
+        echo "   <Interior ss:Color=\"#F8FAFC\" ss:Pattern=\"Solid\"/>\n";
+        echo "   <Borders>\n";
+        echo "    <Border ss:Position=\"Bottom\" ss:LineStyle=\"Continuous\" ss:Weight=\"1\" ss:Color=\"#E2E8F0\"/>\n";
+        echo "    <Border ss:Position=\"Left\" ss:LineStyle=\"Continuous\" ss:Weight=\"1\" ss:Color=\"#E2E8F0\"/>\n";
+        echo "    <Border ss:Position=\"Right\" ss:LineStyle=\"Continuous\" ss:Weight=\"1\" ss:Color=\"#E2E8F0\"/>\n";
+        echo "   </Borders>\n";
+        echo "  </Style>\n";
+        echo "  <Style ss:ID=\"CellNumEven\">\n";
+        echo "   <Alignment ss:Horizontal=\"Right\" ss:Vertical=\"Top\"/>\n";
+        echo "   <Font ss:FontName=\"Calibri\" ss:Size=\"10\" ss:Color=\"#0F172A\"/>\n";
+        echo "   <Interior ss:Color=\"#FFFFFF\" ss:Pattern=\"Solid\"/>\n";
+        echo "   <Borders>\n";
+        echo "    <Border ss:Position=\"Bottom\" ss:LineStyle=\"Continuous\" ss:Weight=\"1\" ss:Color=\"#E2E8F0\"/>\n";
+        echo "    <Border ss:Position=\"Left\" ss:LineStyle=\"Continuous\" ss:Weight=\"1\" ss:Color=\"#E2E8F0\"/>\n";
+        echo "    <Border ss:Position=\"Right\" ss:LineStyle=\"Continuous\" ss:Weight=\"1\" ss:Color=\"#E2E8F0\"/>\n";
+        echo "   </Borders>\n";
+        echo "  </Style>\n";
+        echo "  <Style ss:ID=\"CellNumOdd\">\n";
+        echo "   <Alignment ss:Horizontal=\"Right\" ss:Vertical=\"Top\"/>\n";
+        echo "   <Font ss:FontName=\"Calibri\" ss:Size=\"10\" ss:Color=\"#0F172A\"/>\n";
+        echo "   <Interior ss:Color=\"#F8FAFC\" ss:Pattern=\"Solid\"/>\n";
+        echo "   <Borders>\n";
+        echo "    <Border ss:Position=\"Bottom\" ss:LineStyle=\"Continuous\" ss:Weight=\"1\" ss:Color=\"#E2E8F0\"/>\n";
+        echo "    <Border ss:Position=\"Left\" ss:LineStyle=\"Continuous\" ss:Weight=\"1\" ss:Color=\"#E2E8F0\"/>\n";
+        echo "    <Border ss:Position=\"Right\" ss:LineStyle=\"Continuous\" ss:Weight=\"1\" ss:Color=\"#E2E8F0\"/>\n";
+        echo "   </Borders>\n";
+        echo "  </Style>\n";
+        echo " </Styles>\n";
+        echo " <Worksheet ss:Name=\"" . $xmlEsc($safeSheetName) . "\">\n";
+        echo "  <Table ss:ExpandedColumnCount=\"{$colCount}\">\n";
+        foreach ($colWidths as $w) {
+            echo "   <Column ss:AutoFitWidth=\"0\" ss:Width=\"{$w}\"/>\n";
+        }
+        echo "   <Row ss:Height=\"28\"><Cell ss:MergeAcross=\"{$mergeAcross}\" ss:StyleID=\"HospitalBanner\"><Data ss:Type=\"String\">MARIVELES MENTAL WELLNESS AND GENERAL HOSPITAL</Data></Cell></Row>\n";
+        echo "   <Row ss:Height=\"22\"><Cell ss:MergeAcross=\"{$mergeAcross}\" ss:StyleID=\"ReportTitle\"><Data ss:Type=\"String\">" . $xmlEsc(strtoupper($catTitle) . ' REPORT') . "</Data></Cell></Row>\n";
+        echo "   <Row ss:Height=\"18\"><Cell ss:MergeAcross=\"{$mergeAcross}\" ss:StyleID=\"MetaLine\"><Data ss:Type=\"String\">" . $xmlEsc("Date Range: {$rangeLabel}   |   Department: {$deptLabel}   |   Records: {$totalRecords}   |   Generated: {$generatedAt}") . "</Data></Cell></Row>\n";
+        echo "   <Row ss:Height=\"8\"/>\n";
+
+        echo "   <Row ss:Height=\"26\">\n";
+        foreach ($columns as $c) {
+            echo "    <Cell ss:StyleID=\"TableHeader\"><Data ss:Type=\"String\">" . $xmlEsc($c['label'] ?? '') . "</Data></Cell>\n";
+        }
+        echo "   </Row>\n";
+
+        if (empty($rows)) {
+            echo "   <Row ss:Height=\"22\"><Cell ss:MergeAcross=\"{$mergeAcross}\" ss:StyleID=\"CellEven\"><Data ss:Type=\"String\">No records found for the selected criteria.</Data></Cell></Row>\n";
+        } else {
+            foreach ($rows as $idx => $row) {
+                $isOdd = ($idx % 2) === 1;
+                $maxLines = 1;
+                foreach ($columns as $ci => $c) {
+                    $valStr = (string)($row[$c['key']] ?? '');
+                    $approxCharsPerLine = max(12, (int)floor(($colWidths[$ci] - 12) / 5.8));
+                    $lines = 0;
+                    foreach (explode("\n", $valStr) as $seg) {
+                        $lines += max(1, (int)ceil(max(1, mb_strlen($seg)) / $approxCharsPerLine));
+                    }
+                    if ($lines > $maxLines) $maxLines = $lines;
+                }
+                $rowHeight = min(140, max(20, $maxLines * 15 + 6));
+                echo "   <Row ss:Height=\"{$rowHeight}\">\n";
+                foreach ($columns as $c) {
+                    $rawVal = $row[$c['key']] ?? '';
+                    $isPureInt = (is_int($rawVal) || (is_string($rawVal) && preg_match('/^\d{1,7}$/', $rawVal)))
+                        && !str_contains(strtolower((string)$c['key']), 'phone')
+                        && !str_contains(strtolower((string)$c['key']), 'contact')
+                        && !str_contains(strtolower((string)$c['key']), 'id')
+                        && !str_contains(strtolower((string)$c['key']), 'license');
+                    if ($isPureInt) {
+                        $styleId = $isOdd ? 'CellNumOdd' : 'CellNumEven';
+                        echo "    <Cell ss:StyleID=\"{$styleId}\"><Data ss:Type=\"Number\">" . (int)$rawVal . "</Data></Cell>\n";
+                    } else {
+                        $styleId = $isOdd ? 'CellOdd' : 'CellEven';
+                        echo "    <Cell ss:StyleID=\"{$styleId}\"><Data ss:Type=\"String\">" . $xmlEsc($rawVal) . "</Data></Cell>\n";
+                    }
+                }
+                echo "   </Row>\n";
+            }
+        }
+
+        echo "  </Table>\n";
+        echo "  <WorksheetOptions xmlns=\"urn:schemas-microsoft-com:office:excel\">\n";
+        echo "   <PageSetup>\n";
+        echo "    <Layout x:Orientation=\"Landscape\"/>\n";
+        echo "    <PageMargins x:Bottom=\"0.5\" x:Left=\"0.4\" x:Right=\"0.4\" x:Top=\"0.5\"/>\n";
+        echo "   </PageSetup>\n";
+        echo "   <FitToPage/>\n";
+        echo "   <Print>\n";
+        echo "    <FitWidth>1</FitWidth>\n";
+        echo "    <FitHeight>0</FitHeight>\n";
+        echo "   </Print>\n";
+        echo "   <FreezePanes/>\n";
+        echo "   <FrozenNoSplit/>\n";
+        echo "   <SplitHorizontal>5</SplitHorizontal>\n";
+        echo "   <TopRowBottomPane>5</TopRowBottomPane>\n";
+        echo "   <ActivePane>2</ActivePane>\n";
+        echo "  </WorksheetOptions>\n";
+        echo " </Worksheet>\n";
+        echo "</Workbook>\n";
         exit;
     }
 

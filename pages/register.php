@@ -1,6 +1,22 @@
 <?php
 session_start();
 require_once __DIR__ . '/../api/config/assets.php';
+$regUserMinLen = 5;
+$regUserMaxLen = 30;
+$regUserPattern = 'alphanumeric_underscore';
+try {
+    require_once __DIR__ . '/../api/config/db.php';
+    require_once __DIR__ . '/../api/config/settings_helper.php';
+    $rtSettings = getRuntimeSettings($pdo ?? null);
+    $regUserMinLen = max(3, (int)($rtSettings['username_min_length'] ?? 5));
+    $regUserMaxLen = max($regUserMinLen, (int)($rtSettings['username_max_length'] ?? 30));
+    $regUserPattern = (string)($rtSettings['username_pattern'] ?? 'alphanumeric_underscore');
+} catch (Throwable $ignoreSettings) {}
+$regUserAllowedLabel = match ($regUserPattern) {
+    'alphanumeric'            => 'letters and numbers only',
+    'alphanumeric_underscore' => 'letters, numbers, dots (.), and underscores (_) only',
+    default                   => 'letters, numbers, dots (.), underscores (_), and hyphens (-) only',
+};
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -312,6 +328,12 @@ require_once __DIR__ . '/../api/config/assets.php';
       display: grid;
       grid-template-columns: 1fr 1fr 112px;
       gap: 14px;
+    }
+
+    .grid-name {
+      display: grid;
+      grid-template-columns: 1fr 1fr 94px 96px;
+      gap: 12px;
     }
 
     .grid-2 {
@@ -1066,7 +1088,7 @@ require_once __DIR__ . '/../api/config/assets.php';
         border-radius: 14px;
       }
 
-      .grid-3, .grid-2, .grid-contact, .summary-grid {
+      .grid-3, .grid-name, .grid-2, .grid-contact, .summary-grid {
         grid-template-columns: 1fr;
       }
 
@@ -1198,7 +1220,7 @@ require_once __DIR__ . '/../api/config/assets.php';
             </div>
 
             <div class="form-stack">
-              <div class="grid-3">
+              <div class="grid-name">
                 <div class="field-group">
                   <label for="firstName">First Name <span class="req-star" aria-hidden="true">*</span></label>
                   <input type="text" id="firstName" class="input-ctrl" placeholder="e.g., Juan" autocomplete="given-name" required aria-describedby="errFirstName" />
@@ -1212,9 +1234,22 @@ require_once __DIR__ . '/../api/config/assets.php';
                 </div>
 
                 <div class="field-group">
-                  <label for="middleInitial">M.I. <span class="req-star" aria-hidden="true">*</span></label>
-                  <input type="text" id="middleInitial" class="input-ctrl" placeholder="e.g., B" maxlength="1" required aria-describedby="errMiddleInitial" oninput="this.value = this.value.replace(/[^a-zA-Z]/g, '').toUpperCase().slice(0, 1);" />
-                  <span id="errMiddleInitial" class="error-msg" role="alert">Required.</span>
+                  <label for="middleInitial">M.I. <span style="font-weight:400;color:var(--text-muted);font-size:0.74rem;">(Opt.)</span></label>
+                  <input type="text" id="middleInitial" class="input-ctrl" placeholder="B / DL" maxlength="2" aria-describedby="errMiddleInitial" oninput="this.value = this.value.replace(/[^a-zA-Z]/g, '').toUpperCase().slice(0, 2);" />
+                  <span id="errMiddleInitial" class="error-msg" role="alert">Up to 2 letters only.</span>
+                </div>
+
+                <div class="field-group">
+                  <label for="nameSuffix">Suffix <span style="font-weight:400;color:var(--text-muted);font-size:0.74rem;">(Opt.)</span></label>
+                  <select id="nameSuffix" class="input-ctrl" aria-label="Name suffix (optional)">
+                    <option value="">None</option>
+                    <option value="Jr.">Jr.</option>
+                    <option value="Sr.">Sr.</option>
+                    <option value="II">II</option>
+                    <option value="III">III</option>
+                    <option value="IV">IV</option>
+                    <option value="V">V</option>
+                  </select>
                 </div>
               </div>
 
@@ -1329,13 +1364,13 @@ require_once __DIR__ . '/../api/config/assets.php';
                   autocapitalize="none"
                   autocorrect="off"
                   spellcheck="false"
-                  minlength="3"
-                  maxlength="30"
+                  minlength="<?= (int)$regUserMinLen ?>"
+                  maxlength="<?= (int)$regUserMaxLen ?>"
                   required
                   aria-describedby="usernameHint errUsername"
                 />
-                <span id="usernameHint" class="field-hint">3–30 characters. Letters, numbers, dots (.), underscores (_), or hyphens (-) only.</span>
-                <span id="errUsername" class="error-msg" role="alert">Username must be 3–30 characters (letters, numbers, ., _, -).</span>
+                <span id="usernameHint" class="field-hint"><?= (int)$regUserMinLen ?>–<?= (int)$regUserMaxLen ?> characters. <?= htmlspecialchars(ucfirst($regUserAllowedLabel)) ?>.</span>
+                <span id="errUsername" class="error-msg" role="alert">Username must be <?= (int)$regUserMinLen ?>–<?= (int)$regUserMaxLen ?> characters (<?= htmlspecialchars($regUserAllowedLabel) ?>).</span>
               </div>
 
               <div class="grid-2">
@@ -1700,7 +1735,7 @@ require_once __DIR__ . '/../api/config/assets.php';
 
       if (!fn) fail('firstName', 'errFirstName');
       if (!ln) fail('lastName', 'errLastName');
-      if (!mi) fail('middleInitial', 'errMiddleInitial');
+      if (mi && !/^[A-Za-z]{1,2}$/.test(mi)) fail('middleInitial', 'errMiddleInitial');
       if (!gender) fail('gender', 'errGender');
       if (!bd || new Date(bd + 'T00:00:00') > new Date()) fail('birthdate', 'errBirthdate');
       if (contact.length < 9 || contact.length > 11) fail('contactNumber', 'errContact', 'contactWrap');
@@ -1733,8 +1768,14 @@ require_once __DIR__ . '/../api/config/assets.php';
       const username = document.getElementById('regUsername').value.trim();
       const password = document.getElementById('regPassword').value;
       const confirm = document.getElementById('regConfirmPassword').value;
+      const uMin = <?= (int)$regUserMinLen ?>;
+      const uMax = <?= (int)$regUserMaxLen ?>;
+      const uPattern = <?= json_encode($regUserPattern) ?>;
+      const uRegex = uPattern === 'alphanumeric'
+        ? /^[A-Za-z0-9]+$/
+        : (uPattern === 'alphanumeric_underscore' ? /^[A-Za-z0-9._]+$/ : /^[A-Za-z0-9._-]+$/);
 
-      if (!/^[a-zA-Z0-9._-]{3,30}$/.test(username)) {
+      if (username.length < uMin || username.length > uMax || !uRegex.test(username)) {
         fail('regUsername', 'errUsername');
       }
       if (password.length < 8) {
@@ -1753,12 +1794,14 @@ require_once __DIR__ . '/../api/config/assets.php';
 
     function populateReview() {
       const fn = document.getElementById('firstName').value.trim();
-      const mi = document.getElementById('middleInitial').value.replace(/[^a-zA-Z]/g, '').toUpperCase().slice(0, 1);
+      const mi = document.getElementById('middleInitial').value.replace(/[^a-zA-Z]/g, '').toUpperCase().slice(0, 2);
       const ln = document.getElementById('lastName').value.trim();
+      const suf = (document.getElementById('nameSuffix')?.value || '').trim();
       const rawEmail = document.getElementById('email').value.trim();
       const chosenUsername = document.getElementById('regUsername').value.trim();
 
-      document.getElementById('revFullName').textContent = mi ? `${fn} ${mi}. ${ln}` : `${fn} ${ln}`;
+      const fullDisplay = [fn, mi ? `${mi}.` : '', ln, suf].filter(Boolean).join(' ');
+      document.getElementById('revFullName').textContent = fullDisplay;
       document.getElementById('revGenderAge').textContent = `${document.getElementById('gender').value}, ${document.getElementById('age').value} yrs old`;
       document.getElementById('revBirthdate').textContent = document.getElementById('birthdate').value;
       document.getElementById('revContact').textContent = `+63 ${document.getElementById('contactNumber').value.trim().replace(/^0/, '')}`;
@@ -1894,12 +1937,14 @@ require_once __DIR__ . '/../api/config/assets.php';
       const isSubMinor = subAge < 18;
       const subGuardName = document.getElementById('guardianName').value.trim();
       const subGuardContact = document.getElementById('guardianContactNumber').value.trim();
-      const rawMi = document.getElementById('middleInitial').value.replace(/[^a-zA-Z]/g, '').toUpperCase().slice(0, 1);
+      const rawMi = document.getElementById('middleInitial').value.replace(/[^a-zA-Z]/g, '').toUpperCase().slice(0, 2);
+      const suffixVal = (document.getElementById('nameSuffix')?.value || '').trim();
 
       const payload = {
         first_name: document.getElementById('firstName').value.trim(),
         last_name: document.getElementById('lastName').value.trim(),
         middle_initial: rawMi ? `${rawMi}.` : '',
+        suffix: suffixVal,
         gender: document.getElementById('gender').value,
         birthdate: document.getElementById('birthdate').value,
         age: subAge,
@@ -1922,6 +1967,7 @@ require_once __DIR__ . '/../api/config/assets.php';
         const data = await res.json();
 
         if (res.ok && data.success) {
+          clearRegisterDraft();
           const userEmail = data.email || payload.email;
           document.getElementById('regModalEmailBadge').textContent = userEmail;
 
@@ -1963,6 +2009,86 @@ require_once __DIR__ . '/../api/config/assets.php';
       }
     }
 
+    const REG_DRAFT_KEY = 'sdn_patient_register_draft_v1';
+    const REG_DRAFT_FIELDS = [
+      'firstName', 'lastName', 'middleInitial', 'nameSuffix',
+      'gender', 'birthdate', 'guardianName', 'guardianContactNumber',
+      'contactNumber', 'email', 'address', 'regUsername'
+    ];
+
+    function saveRegisterDraft() {
+      try {
+        const fields = {};
+        REG_DRAFT_FIELDS.forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) fields[id] = el.value;
+        });
+        const chk = document.getElementById('chkTerms');
+        const draft = {
+          fields,
+          chkTerms: Boolean(chk && chk.checked),
+          step: typeof currentStep === 'number' ? currentStep : 1,
+          savedAt: Date.now()
+        };
+        localStorage.setItem(REG_DRAFT_KEY, JSON.stringify(draft));
+      } catch (_) {}
+    }
+
+    function clearRegisterDraft() {
+      try { localStorage.removeItem(REG_DRAFT_KEY); } catch (_) {}
+    }
+
+    function restoreRegisterDraft() {
+      try {
+        const raw = localStorage.getItem(REG_DRAFT_KEY);
+        if (!raw) return;
+        const draft = JSON.parse(raw);
+        if (!draft || typeof draft !== 'object') return;
+        if (draft.savedAt && (Date.now() - draft.savedAt) > 7 * 24 * 60 * 60 * 1000) {
+          clearRegisterDraft();
+          return;
+        }
+        const fields = draft.fields || {};
+        REG_DRAFT_FIELDS.forEach((id) => {
+          const el = document.getElementById(id);
+          if (el && typeof fields[id] === 'string' && fields[id] !== '') {
+            el.value = fields[id];
+          }
+        });
+        if (fields.birthdate) calculateAge();
+        const chk = document.getElementById('chkTerms');
+        if (chk && draft.chkTerms) chk.checked = true;
+        // Passwords are never persisted for security, so restore at most to Step 2
+        const targetStep = Number(draft.step) >= 2 ? 2 : 1;
+        if (targetStep === 2) {
+          const emailVal = document.getElementById('email')?.value.trim() || '';
+          const refEl = document.getElementById('accountRefEmail');
+          if (refEl) refEl.textContent = emailVal;
+          currentStep = 2;
+        }
+      } catch (_) {}
+    }
+
+    const origUpdateWizardUI = typeof updateWizardUI === 'function' ? updateWizardUI : null;
+    let regDraftReady = false;
+    if (origUpdateWizardUI) {
+      updateWizardUI = function () {
+        origUpdateWizardUI();
+        if (regDraftReady) saveRegisterDraft();
+      };
+    }
+
+    REG_DRAFT_FIELDS.forEach((id) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener('input', saveRegisterDraft);
+      el.addEventListener('change', saveRegisterDraft);
+    });
+    document.getElementById('chkTerms')?.addEventListener('change', saveRegisterDraft);
+    window.addEventListener('beforeunload', saveRegisterDraft);
+
+    restoreRegisterDraft();
+    regDraftReady = true;
     updateWizardUI();
   </script>
 </body>

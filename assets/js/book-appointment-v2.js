@@ -56,6 +56,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const inputFirstName = document.getElementById('inputFirstName');
   const inputLastName = document.getElementById('inputLastName');
   const inputMiddleInitial = document.getElementById('inputMiddleInitial');
+  const selectSuffix = document.getElementById('selectSuffix');
   const selectGender = document.getElementById('selectGender');
   const inputBirthdate = document.getElementById('inputBirthdate');
   const inputAge = document.getElementById('inputAge');
@@ -169,7 +170,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (show && shouldFocus) inputRelationshipOther?.focus();
   }
 
-  [selectGender, departmentSelect, selectRelationshipToPatient].forEach((sel) => {
+  [selectGender, selectSuffix, departmentSelect, selectRelationshipToPatient].forEach((sel) => {
     if (!sel) return;
     syncSelectPlaceholder(sel);
     sel.addEventListener('change', () => {
@@ -257,6 +258,7 @@ document.addEventListener('DOMContentLoaded', () => {
         inputFirstName.value = '';
         inputLastName.value = '';
         inputMiddleInitial.value = '';
+        if (selectSuffix) { selectSuffix.value = ''; syncSelectPlaceholder(selectSuffix); }
         selectGender.value = '';
         inputBirthdate.value = '';
         inputAge.value = '';
@@ -265,7 +267,8 @@ document.addEventListener('DOMContentLoaded', () => {
       } else {
         inputFirstName.value = profile.firstName || '';
         inputLastName.value = profile.lastName || '';
-        inputMiddleInitial.value = profile.middleInitial || '';
+        inputMiddleInitial.value = (profile.middleInitial || '').replace(/[^a-zA-Z]/g, '').toUpperCase().slice(0, 2);
+        if (selectSuffix) { selectSuffix.value = profile.suffix || ''; syncSelectPlaceholder(selectSuffix); }
         selectGender.value = profile.gender || '';
         inputBirthdate.value = profile.birthdate || '';
         computeAgeFromBirthdate();
@@ -756,8 +759,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function populateReviewStep() {
     const recipient = document.querySelector('input[name="booking_for"]:checked')?.value || 'Patient (Me)';
-    const mi = inputMiddleInitial.value.trim();
-    const fullName = `${inputFirstName.value.trim()} ${mi ? mi + ' ' : ''}${inputLastName.value.trim()}`.replace(/\s+/g, ' ');
+    const miRaw = inputMiddleInitial.value.replace(/[^a-zA-Z]/g, '').toUpperCase().slice(0, 2);
+    const miFmt = miRaw ? `${miRaw}.` : '';
+    const suf = (selectSuffix?.value || '').trim();
+    const fullName = [inputFirstName.value.trim(), miFmt, inputLastName.value.trim(), suf].filter(Boolean).join(' ');
     const companion = document.querySelector('input[name="with_companion"]:checked')?.value === 'no' ? 'No' : 'Yes';
     const rel = resolvedRelationship();
 
@@ -939,7 +944,8 @@ document.addEventListener('DOMContentLoaded', () => {
         inquiry_only: isInquiryMode() ? 1 : 0,
         first_name: inputFirstName.value.trim(),
         last_name: inputLastName.value.trim(),
-        middle_initial: inputMiddleInitial.value.trim(),
+        middle_initial: inputMiddleInitial.value.replace(/[^a-zA-Z]/g, '').toUpperCase().slice(0, 2),
+        suffix: (selectSuffix?.value || '').trim(),
         gender: selectGender.value,
         birthdate: inputBirthdate.value,
         age: inputAge.value,
@@ -971,6 +977,7 @@ document.addEventListener('DOMContentLoaded', () => {
           return;
         }
 
+        clearBookingDraft();
         const successTitle = document.getElementById('successTitle');
         if (successTitle) successTitle.textContent = 'Appointment Submitted';
         if (btnNextSpinner) btnNextSpinner.style.display = 'none';
@@ -1094,9 +1101,118 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  const BOOKING_DRAFT_KEY = `sdn_booking_draft_v1_${String(profile.patientId || profile.email || 'guest').toLowerCase()}`;
+  let privacyAcceptedFlag = Boolean(!privacyOverlay || privacyOverlay.classList.contains('hidden-overlay'));
+
+  function saveBookingDraft() {
+    try {
+      const recipient = document.querySelector('input[name="booking_for"]:checked')?.value || 'Patient (Me)';
+      const companionVal = document.querySelector('input[name="with_companion"]:checked')?.value || 'yes';
+      const modeVal = document.querySelector('input[name="consultation_mode"]:checked')?.value || 'Face-to-Face';
+      const slotVal = document.querySelector('input[name="preferred_time_slot"]:checked')?.value || '';
+      const draft = {
+        booking_for: recipient,
+        relationship: selectRelationshipToPatient?.value || '',
+        relationship_other: inputRelationshipOther?.value || '',
+        inquiry_only: Boolean(inquiryOnlyCheckbox?.checked),
+        first_name: inputFirstName?.value || '',
+        last_name: inputLastName?.value || '',
+        middle_initial: inputMiddleInitial?.value || '',
+        suffix: selectSuffix?.value || '',
+        gender: selectGender?.value || '',
+        birthdate: inputBirthdate?.value || '',
+        contact_number: inputContactNumber?.value || '',
+        email: inputEmail?.value || '',
+        address: inputAddress?.value || '',
+        with_companion: companionVal,
+        department: departmentSelect?.value || '',
+        chief_complaints: inputChiefComplaints?.value || '',
+        existing_medical_conditions: inputExistingConditions?.value || '',
+        current_medications: inputCurrentMedications?.value || '',
+        referral_source: inputReferralSource?.value || '',
+        consultation_mode: modeVal,
+        appointment_date: inputAppointmentDate?.value || '',
+        preferred_time_slot: slotVal,
+        currentStep,
+        privacyAccepted: privacyAcceptedFlag,
+        savedAt: Date.now()
+      };
+      localStorage.setItem(BOOKING_DRAFT_KEY, JSON.stringify(draft));
+    } catch (_) {}
+  }
+
+  function clearBookingDraft() {
+    try { localStorage.removeItem(BOOKING_DRAFT_KEY); } catch (_) {}
+  }
+
+  function restoreBookingDraft() {
+    try {
+      const raw = localStorage.getItem(BOOKING_DRAFT_KEY);
+      if (!raw) return;
+      const d = JSON.parse(raw);
+      if (!d || typeof d !== 'object') return;
+      if (d.savedAt && (Date.now() - d.savedAt) > 7 * 24 * 60 * 60 * 1000) {
+        clearBookingDraft();
+        return;
+      }
+
+      if (d.booking_for) {
+        bookingForRadios.forEach((r) => { r.checked = (r.value === d.booking_for); });
+      }
+      updateRecipientState();
+
+      const isOther = (document.querySelector('input[name="booking_for"]:checked')?.value || 'Patient (Me)') === 'Other Patient';
+      const canRestoreIdentity = !profile.isLoggedIn || !profile.hasCompleteIdentity || isOther;
+      if (canRestoreIdentity) {
+        if (inputFirstName && d.first_name) inputFirstName.value = d.first_name;
+        if (inputLastName && d.last_name) inputLastName.value = d.last_name;
+        if (inputMiddleInitial && d.middle_initial) inputMiddleInitial.value = d.middle_initial;
+        if (selectSuffix && d.suffix) { selectSuffix.value = d.suffix; syncSelectPlaceholder(selectSuffix); }
+        if (selectGender && d.gender) { selectGender.value = d.gender; syncSelectPlaceholder(selectGender); }
+        if (inputBirthdate && d.birthdate) { inputBirthdate.value = d.birthdate; computeAgeFromBirthdate(); }
+        if (inputEmail && d.email) inputEmail.value = d.email;
+      }
+      if (selectRelationshipToPatient && d.relationship) {
+        selectRelationshipToPatient.value = d.relationship;
+        syncSelectPlaceholder(selectRelationshipToPatient);
+        syncRelationshipOther(false);
+        if (inputRelationshipOther && d.relationship_other) inputRelationshipOther.value = d.relationship_other;
+      }
+      if (inputContactNumber && d.contact_number) inputContactNumber.value = d.contact_number;
+      if (inputAddress && d.address) inputAddress.value = d.address;
+      if (d.with_companion === 'no' && radioCompanionNo) radioCompanionNo.checked = true;
+      else if (d.with_companion === 'yes' && radioCompanionYes) radioCompanionYes.checked = true;
+      if (inquiryOnlyCheckbox && typeof d.inquiry_only === 'boolean') inquiryOnlyCheckbox.checked = d.inquiry_only;
+      if (departmentSelect && d.department) { departmentSelect.value = d.department; syncSelectPlaceholder(departmentSelect); }
+      if (inputChiefComplaints && d.chief_complaints) inputChiefComplaints.value = d.chief_complaints;
+      if (inputExistingConditions && d.existing_medical_conditions) inputExistingConditions.value = d.existing_medical_conditions;
+      if (inputCurrentMedications && d.current_medications) inputCurrentMedications.value = d.current_medications;
+      if (inputReferralSource && d.referral_source) inputReferralSource.value = d.referral_source;
+      if (d.consultation_mode) {
+        modeRadios.forEach((r) => { r.checked = (r.value === d.consultation_mode); });
+      }
+      if (inputAppointmentDate && d.appointment_date) inputAppointmentDate.value = d.appointment_date;
+      if (d.preferred_time_slot) {
+        timeSlotRadios.forEach((r) => { r.checked = (r.value === d.preferred_time_slot); });
+      }
+      if (d.privacyAccepted && privacyOverlay) {
+        privacyAcceptedFlag = true;
+        privacyOverlay.classList.add('hidden-overlay');
+        document.body.classList.remove('privacy-locked');
+      }
+      const restoredStep = Number(d.currentStep);
+      if (restoredStep >= 1 && restoredStep <= totalSteps) {
+        currentStep = (restoredStep === 3 && isInquiryMode()) ? 2 : restoredStep;
+      }
+      if (currentStep === 4) populateReviewStep();
+    } catch (_) {}
+  }
+
   if (btnProceedBooking) {
     btnProceedBooking.addEventListener('click', () => {
       if (!modalPrivacyConsentCheck?.checked) return;
+      privacyAcceptedFlag = true;
+      saveBookingDraft();
       if (privacyOverlay) privacyOverlay.classList.add('hidden-overlay');
       document.body.classList.remove('privacy-locked');
       if (identityInputsWrap && !identityInputsWrap.hidden && inputFirstName) {
@@ -1107,7 +1223,16 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  if (formWrapper) {
+    formWrapper.addEventListener('input', saveBookingDraft);
+    formWrapper.addEventListener('change', saveBookingDraft);
+  }
+  btnNext?.addEventListener('click', () => setTimeout(saveBookingDraft, 0));
+  btnBack?.addEventListener('click', () => setTimeout(saveBookingDraft, 0));
+  window.addEventListener('beforeunload', saveBookingDraft);
+
   updateRecipientState();
+  restoreBookingDraft();
   applyPatientTypeModeLock();
   updateSlotCards();
   updateStepUI();

@@ -542,8 +542,8 @@ document.addEventListener('DOMContentLoaded', () => {
       if (patRes && patRes.success && Array.isArray(patRes.data)) {
         allPatients = patRes.data;
         patientDetailsCache.clear();
-      } else if (!patRes) {
-        showToast('Unable to fetch patient records.', 3200, 'error');
+      } else {
+        showToast((patRes && patRes.message) || 'Unable to fetch patient records.', 3200, 'error');
       }
 
       if (docRes && docRes.success && Array.isArray(docRes.data)) {
@@ -5521,7 +5521,7 @@ document.addEventListener('DOMContentLoaded', () => {
           chief_complaints: complaint,
           appointment_date: todayStr,
           unscheduled_walkin: 1,
-          appointment_type: 'Walk-In',
+          appointment_type: 'walk-in',
           consultation_mode: 'Face-to-Face',
           inquiry_only: 0
         })
@@ -5760,10 +5760,29 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
 
+      let sourceBlob = file;
+      if (typeof window.openAvatarCropModal === 'function') {
+        try {
+          sourceBlob = await window.openAvatarCropModal(file, {
+            outputSize: 512,
+            maxBytes: 500 * 1024,
+            title: 'Crop Profile Photo'
+          });
+        } catch (_) {
+          showToast('Could not open this photo for cropping.', 2800, 'error');
+          staffAvatarInput.value = '';
+          return;
+        }
+        if (!sourceBlob) {
+          staffAvatarInput.value = '';
+          return;
+        }
+      }
+
       const prevUrl = currentStaffPhotoUrl;
       setStaffAvatarBusy(true);
       try {
-        const prepared = await compressStaffAvatar(file);
+        const prepared = await compressStaffAvatar(sourceBlob);
         const dataUrl = await new Promise((resolve, reject) => {
           const reader = new FileReader();
           reader.onload = () => resolve(String(reader.result || ''));
