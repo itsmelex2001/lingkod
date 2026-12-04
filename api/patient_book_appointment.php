@@ -437,38 +437,71 @@ if (str_contains($rawDept, 'general') || str_contains($rawDept, 'medical')) {
     $deptName = $department;
 }
 
-// Anti-Double Booking / Same-Day Time Slot Conflict Validation (when booking for Patient (Me))
-if (!$inquiryOnly && !$isOtherPatient && $appointmentDate !== '' && ($sessionPatientId !== '' || $email !== '')) {
-    $reqHour = (int)date('H', strtotime($scheduledTime));
-    $reqPeriod = ($reqHour < 12) ? 'Morning' : 'Afternoon';
+function resolveBookingPeriod(?string $preferredSlot, ?string $scheduledTime): string {
+    $slot = trim((string)$preferredSlot);
+    if ($slot !== '') {
+        return stripos($slot, 'afternoon') !== false ? 'Afternoon' : 'Morning';
+    }
+    $time = trim((string)$scheduledTime) ?: '08:00:00';
+    $hour = (int)date('H', strtotime($time));
+    return ($hour < 12) ? 'Morning' : 'Afternoon';
+}
 
-    [$idSql, $idParams] = buildIdentityCondition($sessionPatientId, $email);
-    $stmtConflict = $pdo->prepare("
-        SELECT id, scheduled_time, preferred_time_slot, status
-        FROM patients
-        WHERE ($idSql)
-          AND appointment_date = ?
-          AND LOWER(status) NOT IN ('cancelled', 'rejected', 'cancelled_by_patient', 'no-show', 'transferred')
-    ");
-    $stmtConflict->execute(array_merge($idParams, [$appointmentDate]));
-    $existingDayBookings = $stmtConflict->fetchAll(PDO::FETCH_ASSOC);
-
+function findSameDayBookingConflict(array $existingDayBookings, string $requestedDeptBucket, string $deptName, string $reqPeriod): ?string {
     foreach ($existingDayBookings as $eb) {
-        $ebSlot = (string)($eb['preferred_time_slot'] ?? '');
-        if ($ebSlot !== '') {
-            $ebPeriod = stripos($ebSlot, 'afternoon') !== false ? 'Afternoon' : 'Morning';
-        } else {
-            $ebTime = $eb['scheduled_time'] ?: '08:00:00';
-            $ebHour = (int)date('H', strtotime($ebTime));
-            $ebPeriod = ($ebHour < 12) ? 'Morning' : 'Afternoon';
+        $ebDeptBucket = normalizeBookingDeptBucket((string)($eb['department'] ?? ''));
+        if ($ebDeptBucket !== '' && $ebDeptBucket === $requestedDeptBucket) {
+            return "You already have a {$deptName} appointment on this date. Only one booking per department per day is allowed for yourself. You may choose another date, another department in a different time block, or book for another patient.";
         }
 
+        $ebPeriod = resolveBookingPeriod($eb['preferred_time_slot'] ?? null, $eb['scheduled_time'] ?? null);
         if ($ebPeriod === $reqPeriod) {
+            return "You already have an appointment scheduled for the {$reqPeriod} time block on this date. Please choose a different time block or date.";
+        }
+    }
+    return null;
+}
+
+// Anti-Double Booking / Same-Day Department & Time-Block Conflict Validation (only for Patient (Me); Other Patient bookings always proceed)
+if (!$inquiryOnly && !$isOtherPatient && $appointmentDate !== '') {
+    $conflictUserId = $_SESSION['user_id'] ?? $_SESSION['patient_user_id'] ?? ($existingAccount['user_id'] ?? null);
+    $conflictClauses = [];
+    $conflictParams  = [];
+    if (!empty($conflictUserId)) {
+        $conflictClauses[] = 'user_id = ?';
+        $conflictParams[]  = $conflictUserId;
+    }
+    if ($sessionPatientId !== '') {
+        $conflictClauses[] = 'patient_id = ?';
+        $conflictParams[]  = $sessionPatientId;
+    }
+    if ($email !== '') {
+        $conflictClauses[] = 'LOWER(TRIM(email)) = LOWER(TRIM(?))';
+        $conflictParams[]  = $email;
+    }
+
+    if (!empty($conflictClauses)) {
+        $reqPeriod = resolveBookingPeriod($preferredTimeSlot, $scheduledTime);
+        $idSql = implode(' OR ', $conflictClauses);
+        $stmtConflict = $pdo->prepare("
+            SELECT id, department, scheduled_time, preferred_time_slot, status
+            FROM patients
+            WHERE ($idSql)
+              AND appointment_date = ?
+              AND COALESCE(inquiry_only, 0) = 0
+              AND COALESCE(appointment_recipient, 'Patient (Me)') NOT IN ('Other Patient', 'Someone Else / Dependent')
+              AND LOWER(COALESCE(status, '')) NOT IN ('cancelled', 'rejected', 'declined', 'cancelled_by_patient', 'no-show', 'no_show', 'missed', 'transferred')
+        ");
+        $stmtConflict->execute(array_merge($conflictParams, [$appointmentDate]));
+        $existingDayBookings = $stmtConflict->fetchAll(PDO::FETCH_ASSOC);
+
+        $conflictMsg = findSameDayBookingConflict($existingDayBookings, $requestedDeptBucket, $deptName, $reqPeriod);
+        if ($conflictMsg !== null) {
             http_response_code(409);
             echo json_encode([
                 'success' => false,
                 'error'   => 'Conflict',
-                'message' => 'You already have an appointment scheduled for this time slot. Please choose another time slot or date.'
+                'message' => $conflictMsg
             ]);
             exit;
         }

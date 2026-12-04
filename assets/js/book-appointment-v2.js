@@ -977,9 +977,10 @@ document.addEventListener('DOMContentLoaded', () => {
           return;
         }
 
+        bookingSubmitted = true;
         clearBookingDraft();
         const successTitle = document.getElementById('successTitle');
-        if (successTitle) successTitle.textContent = 'Appointment Submitted';
+        if (successTitle) successTitle.textContent = isInquiryMode() ? 'Inquiry Submitted' : 'Appointment Submitted';
         if (btnNextSpinner) btnNextSpinner.style.display = 'none';
         if (btnNextLabel) btnNextLabel.textContent = 'Submitted';
         if (successModal) successModal.classList.remove('hidden-overlay');
@@ -1054,12 +1055,12 @@ document.addEventListener('DOMContentLoaded', () => {
     item.addEventListener('click', () => jumpToStep(step));
   });
 
-  const privacyOverlay = document.getElementById('privacyOverlay');
-  const modalPrivacyScrollBox = document.getElementById('modalPrivacyScrollBox');
-  const modalPrivacyConsentCheck = document.getElementById('modalPrivacyConsentCheck');
-  const modalPrivacyLabel = document.getElementById('modalPrivacyLabel');
-  const privacyHintText = document.getElementById('privacyHintText');
-  const privacyScrollPill = document.getElementById('privacyScrollPill');
+  const privacyOverlay = document.getElementById('baDpaGate');
+  const modalPrivacyScrollBox = document.getElementById('baDpaScrollBox');
+  const modalPrivacyConsentCheck = document.getElementById('baDpaAckCheck');
+  const modalPrivacyLabel = document.getElementById('baDpaCheckLabel');
+  const privacyHintText = document.getElementById('baDpaHintText');
+  const privacyScrollPill = document.getElementById('baDpaScrollPill');
   const btnProceedBooking = document.getElementById('btnProceedBooking');
 
   let privacyModalScrolled = false;
@@ -1071,12 +1072,12 @@ document.addEventListener('DOMContentLoaded', () => {
     if (modalPrivacyLabel) modalPrivacyLabel.classList.add('unlocked');
     if (privacyHintText) privacyHintText.classList.add('hidden');
     if (privacyScrollPill) {
-      privacyScrollPill.className = 'privacy-status-pill ready';
+      privacyScrollPill.className = 'ba-dpa-status-pill ready';
       privacyScrollPill.innerHTML = '<svg width="12" height="12" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414 0z" clip-rule="evenodd"/></svg> Ready to Consent';
     }
   }
 
-  const privacyReadProgress = document.getElementById('privacyReadProgress');
+  const privacyReadProgress = document.getElementById('baDpaReadProgress');
 
   function updatePrivacyScrollState() {
     if (!modalPrivacyScrollBox) return;
@@ -1090,6 +1091,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (modalPrivacyScrollBox) {
     modalPrivacyScrollBox.addEventListener('scroll', updatePrivacyScrollState);
+    window.addEventListener('resize', updatePrivacyScrollState);
     updatePrivacyScrollState();
   }
 
@@ -1103,8 +1105,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const BOOKING_DRAFT_KEY = `sdn_booking_draft_v1_${String(profile.patientId || profile.email || 'guest').toLowerCase()}`;
   let privacyAcceptedFlag = Boolean(!privacyOverlay || privacyOverlay.classList.contains('hidden-overlay'));
+  let bookingSubmitted = false;
 
   function saveBookingDraft() {
+    if (bookingSubmitted || isSubmitting) return;
     try {
       const recipient = document.querySelector('input[name="booking_for"]:checked')?.value || 'Patient (Me)';
       const companionVal = document.querySelector('input[name="with_companion"]:checked')?.value || 'yes';
@@ -1198,7 +1202,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (d.privacyAccepted && privacyOverlay) {
         privacyAcceptedFlag = true;
         privacyOverlay.classList.add('hidden-overlay');
-        document.body.classList.remove('privacy-locked');
+        document.body.classList.remove('ba-dpa-locked');
       }
       const restoredStep = Number(d.currentStep);
       if (restoredStep >= 1 && restoredStep <= totalSteps) {
@@ -1214,7 +1218,7 @@ document.addEventListener('DOMContentLoaded', () => {
       privacyAcceptedFlag = true;
       saveBookingDraft();
       if (privacyOverlay) privacyOverlay.classList.add('hidden-overlay');
-      document.body.classList.remove('privacy-locked');
+      document.body.classList.remove('ba-dpa-locked');
       if (identityInputsWrap && !identityInputsWrap.hidden && inputFirstName) {
         inputFirstName.focus();
       } else if (inputContactNumber) {
@@ -1233,7 +1237,21 @@ document.addEventListener('DOMContentLoaded', () => {
 
   updateRecipientState();
   restoreBookingDraft();
+  if (new URLSearchParams(window.location.search).get('inquiry') === '1' && inquiryOnlyCheckbox) {
+    inquiryOnlyCheckbox.checked = true;
+    if (currentStep === 3) currentStep = 2;
+  }
   applyPatientTypeModeLock();
   updateSlotCards();
   updateStepUI();
+
+  // Never trap the user on a blurred page if an external blocker still hides the notice dialog
+  if (privacyOverlay && !privacyOverlay.classList.contains('hidden-overlay')) {
+    requestAnimationFrame(() => {
+      const st = window.getComputedStyle(privacyOverlay);
+      if (st.display === 'none' || st.visibility === 'hidden' || privacyOverlay.offsetHeight === 0) {
+        document.body.classList.remove('ba-dpa-locked');
+      }
+    });
+  }
 });

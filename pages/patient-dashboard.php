@@ -2374,6 +2374,295 @@ $initials  = count($nameParts) >= 2
         outline: 2px solid #15803d;
         outline-offset: 2px;
       }
+      .inquiry-list {
+        display: flex;
+        flex-direction: column;
+      }
+      .inquiry-row {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 16px 20px;
+        border-bottom: 1px solid var(--border-light);
+        transition: background-color 0.14s ease;
+      }
+      .inquiry-row:last-child {
+        border-bottom: none;
+      }
+      .inquiry-row:hover {
+        background: #fafcff;
+      }
+      .inquiry-main {
+        display: flex;
+        align-items: flex-start;
+        gap: 14px;
+        min-width: 0;
+        flex: 1;
+      }
+      .inquiry-body {
+        min-width: 0;
+        flex: 1;
+      }
+      .inquiry-question {
+        margin-top: 6px;
+        font-size: 0.86rem;
+        line-height: 1.5;
+        color: #334155;
+        overflow-wrap: anywhere;
+      }
+      .inquiry-response {
+        margin-top: 10px;
+        padding: 10px 12px;
+        border-radius: 9px;
+        background: #f0fdf4;
+        border: 1px solid #dcfce7;
+      }
+      .inquiry-response-label {
+        font-size: 0.7rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: #15803d;
+      }
+      .inquiry-response-text {
+        margin-top: 3px;
+        font-size: 0.82rem;
+        line-height: 1.48;
+        color: #14532d;
+        overflow-wrap: anywhere;
+      }
+      .inquiry-response-meta {
+        margin-top: 4px;
+        font-size: 0.72rem;
+        color: #166534;
+        opacity: 0.85;
+      }
+      .inquiry-side {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 6px;
+        flex-shrink: 0;
+      }
+      .inquiry-sub-meta {
+        font-size: 0.74rem;
+        color: var(--text-muted);
+        white-space: nowrap;
+      }
+      .inquiry-row.is-clickable {
+        cursor: pointer;
+      }
+      .inquiry-row.is-unread {
+        background: #f8fdf9;
+      }
+      .inquiry-unread-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 2px 8px;
+        border-radius: 999px;
+        background: #dcfce7;
+        border: 1px solid #86efac;
+        color: #166534;
+        font-size: 0.7rem;
+        font-weight: 700;
+        white-space: nowrap;
+      }
+      .inquiry-unread-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: #16a34a;
+      }
+      .inquiry-dept-pill {
+        display: inline-flex;
+        align-items: center;
+        padding: 2px 8px;
+        border-radius: 6px;
+        background: #f1f5f9;
+        color: #334155;
+        font-size: 0.72rem;
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      .inquiry-disclaimer {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        padding: 11px 14px;
+        border-radius: 10px;
+        background: #fffbeb;
+        border: 1px solid #fde68a;
+        color: #92400e;
+        font-size: 0.81rem;
+        line-height: 1.45;
+        margin-bottom: 14px;
+      }
+      .inquiry-disclaimer svg {
+        flex-shrink: 0;
+        margin-top: 2px;
+      }
+      .inquiry-limit-banner {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 10px 14px;
+        border-radius: 10px;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        color: #475569;
+        font-size: 0.8rem;
+        margin-bottom: 12px;
+      }
+      .inquiry-limit-banner.is-full {
+        background: #fef2f2;
+        border-color: #fecaca;
+        color: #991b1b;
+      }
+      .inq-thread-dialog {
+        max-width: 680px;
+        width: calc(100% - 24px);
+        max-height: min(90vh, 760px);
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+      .inq-thread-meta {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-top: 4px;
+      }
+      .inq-thread-scroll {
+        flex: 1 1 auto;
+        overflow-y: auto;
+        padding: 16px 20px;
+        background: #f8fafc;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        min-height: 220px;
+        max-height: 46vh;
+      }
+      .inq-msg-row {
+        display: flex;
+        flex-direction: column;
+        max-width: 86%;
+      }
+      .inq-msg-row.is-patient {
+        align-self: flex-end;
+        align-items: flex-end;
+      }
+      .inq-msg-row.is-staff {
+        align-self: flex-start;
+        align-items: flex-start;
+      }
+      .inq-msg-row.is-system {
+        align-self: center;
+        align-items: center;
+        max-width: 100%;
+      }
+      .inq-msg-bubble {
+        padding: 10px 13px;
+        border-radius: 12px;
+        font-size: 0.85rem;
+        line-height: 1.5;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      .inq-msg-row.is-patient .inq-msg-bubble {
+        background: #15803d;
+        color: #ffffff;
+        border-bottom-right-radius: 4px;
+      }
+      .inq-msg-row.is-staff .inq-msg-bubble {
+        background: #ffffff;
+        color: #0f172a;
+        border: 1px solid #e2e8f0;
+        border-bottom-left-radius: 4px;
+      }
+      .inq-msg-row.is-system .inq-msg-bubble {
+        background: #e2e8f0;
+        color: #475569;
+        font-size: 0.74rem;
+        padding: 4px 11px;
+        border-radius: 999px;
+      }
+      .inq-msg-meta {
+        margin-top: 4px;
+        font-size: 0.7rem;
+        color: #64748b;
+      }
+      .inq-book-cta-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        padding: 11px 20px;
+        background: #f0fdf4;
+        border-top: 1px solid #dcfce7;
+        border-bottom: 1px solid #e2e8f0;
+        font-size: 0.81rem;
+        color: #14532d;
+      }
+      .inq-reply-box {
+        padding: 14px 20px 16px;
+        background: #ffffff;
+        border-top: 1px solid #e2e8f0;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .inq-reply-box textarea,
+      #createInquiryModal textarea {
+        width: 100%;
+        padding: 10px 12px;
+        border: 1px solid #cbd5e1;
+        border-radius: 9px;
+        font-family: inherit;
+        font-size: 0.86rem;
+        color: #0f172a;
+        resize: vertical;
+        min-height: 76px;
+        outline: none;
+      }
+      .inq-reply-box textarea:focus,
+      #createInquiryModal textarea:focus {
+        border-color: #15803d;
+        box-shadow: 0 0 0 3px rgba(21, 128, 61, 0.12);
+      }
+      .inq-reply-actions {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+      .inq-closed-bar {
+        padding: 13px 20px;
+        background: #f8fafc;
+        border-top: 1px solid #e2e8f0;
+        text-align: center;
+        font-size: 0.81rem;
+        color: #64748b;
+      }
+      @media (max-width: 720px) {
+        .inquiry-row {
+          flex-direction: column;
+          gap: 10px;
+          padding: 14px 16px;
+        }
+        .inquiry-side {
+          width: 100%;
+          flex-direction: row;
+          align-items: center;
+          justify-content: space-between;
+          padding-left: 58px;
+        }
+      }
       .btn-primary-action:hover {
         background: var(--brand-green-hover);
       }
@@ -3195,6 +3484,14 @@ $initials  = count($nameParts) >= 2
               </span>
               <span class="nav-pill-count" id="sideFollowUpCount" hidden>0</span>
             </a>
+
+            <a class="nav-link" data-tooltip="Inquiry" aria-label="Inquiry" title="Inquiry" onclick="switchView('inquiries', this)">
+              <span class="nav-link-left">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path><line x1="9" y1="9" x2="15" y2="9"></line><line x1="9" y1="13" x2="13" y2="13"></line></svg>
+                <span data-i18n="nav_inquiries">Inquiry</span>
+              </span>
+              <span class="nav-pill-count" id="sideInquiryCount" hidden>0</span>
+            </a>
           </nav>
         </div>
 
@@ -3602,6 +3899,51 @@ $initials  = count($nameParts) >= 2
             </div>
           </section>
 
+          <section id="view-inquiries" class="view-section">
+            <div class="view-header">
+              <div>
+                <h1 data-i18n="inquiries_title">My Inquiries</h1>
+                <p data-i18n="inquiries_sub">Send asynchronous clinic questions, view staff replies, and book recommended visits</p>
+              </div>
+              <div class="appt-book-slot">
+                <button type="button" id="btnOpenNewInquiry" class="btn-primary-action" onclick="openCreateInquiryModal()">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                  <span data-i18n="new_inquiry">New Inquiry</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="inquiry-limit-banner" id="inquiryQuotaBanner" style="display:none;"></div>
+
+            <div class="appt-workspace-card">
+              <div class="toolbar-row">
+                <div class="appt-panel-head">
+                  <div class="filter-pills-row" role="tablist" aria-label="Inquiry categories">
+                    <button type="button" role="tab" aria-selected="true" class="filter-pill active" id="btnInqAll" onclick="filterInquiryTab('all', this)">All (0)</button>
+                    <button type="button" role="tab" aria-selected="false" class="filter-pill" id="btnInqOpen" onclick="filterInquiryTab('open', this)">Open (0)</button>
+                    <button type="button" role="tab" aria-selected="false" class="filter-pill" id="btnInqAnswered" onclick="filterInquiryTab('answered', this)">Answered (0)</button>
+                    <button type="button" role="tab" aria-selected="false" class="filter-pill" id="btnInqClosed" onclick="filterInquiryTab('closed', this)">Closed (0)</button>
+                  </div>
+                  <span class="appt-count-meta" id="inquiryResultMeta">0 inquiries</span>
+                </div>
+
+                <div class="appt-filter-strip">
+                  <div class="appt-search-block">
+                    <label class="field-label" for="inquirySearchInput">Search</label>
+                    <div class="search-input-wrap">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                      <input type="search" id="inquirySearchInput" placeholder="Reference, department, or subject" autocomplete="off" data-no-retain="1" readonly onfocus="this.removeAttribute('readonly')" oninput="renderInquiriesView()" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="section-card">
+                <div class="inquiry-list" id="inquiriesPageList"></div>
+              </div>
+            </div>
+          </section>
+
           <!-- â•â•â•â•â• VIEW 3: SETTINGS â•â•â•â•â• -->
           <section id="view-settings" class="view-section">
             <div class="view-header">
@@ -3785,6 +4127,13 @@ $initials  = count($nameParts) >= 2
           </span>
           <span>Follow-up</span>
         </button>
+        <button type="button" class="mobile-nav-item" data-view="inquiries">
+          <span class="mobile-nav-icon-wrap" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path><line x1="9" y1="9" x2="15" y2="9"></line><line x1="9" y1="13" x2="13" y2="13"></line></svg>
+            <span class="mobile-nav-badge is-empty" id="mobileInquiryCount">0</span>
+          </span>
+          <span>Inquiry</span>
+        </button>
         <button type="button" class="mobile-nav-item" data-view="settings">
           <span class="mobile-nav-icon-wrap" aria-hidden="true">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
@@ -3870,6 +4219,84 @@ $initials  = count($nameParts) >= 2
       </div>
     </div>
 
+    <!-- ── Create Online Inquiry Modal ── -->
+    <div id="createInquiryModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="createInquiryTitle" onclick="if (event.target === this) closeCreateInquiryModal()">
+      <div class="modal-dialog" style="max-width:540px;">
+        <div class="modal-top">
+          <h3 id="createInquiryTitle">New Online Inquiry</h3>
+          <button type="button" class="btn-close-modal" aria-label="Close inquiry form" onclick="closeCreateInquiryModal()">&times;</button>
+        </div>
+        <div class="modal-body">
+          <div class="inquiry-disclaimer" role="note">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+            <span><strong>Not for medical emergencies.</strong> Standard response time is within 24&ndash;48 business hours.</span>
+          </div>
+
+          <div class="settings-field" style="margin-bottom:12px;">
+            <label for="inqDeptSelect">Target Department</label>
+            <select id="inqDeptSelect" class="settings-select">
+              <option value="General Medical">General Medical</option>
+              <option value="Psychiatry">Psychiatry</option>
+              <option value="Neurology">Neurology</option>
+              <option value="General Inquiry">General Inquiry</option>
+            </select>
+          </div>
+
+          <div class="settings-field" style="margin-bottom:12px;">
+            <label for="inqSubjectInput">Subject / Concern</label>
+            <input type="text" id="inqSubjectInput" class="settings-input" maxlength="160" placeholder="e.g., Lab requirements before Neurology consultation" />
+          </div>
+
+          <div class="settings-field" style="margin-bottom:12px;">
+            <label for="inqMessageInput">Message</label>
+            <textarea id="inqMessageInput" rows="4" maxlength="2000" placeholder="Describe your question or pre-screening concern clearly..."></textarea>
+          </div>
+
+          <p id="createInquiryError" style="display:none; color:#b91c1c; font-size:0.83rem; font-weight:600; margin-bottom:10px;"></p>
+
+          <div class="cancel-modal-actions">
+            <button type="button" class="cancel-keep-btn" onclick="closeCreateInquiryModal()">Cancel</button>
+            <button type="button" class="settings-save-btn" id="btnSubmitInquiry" style="margin-top:0;" onclick="submitNewInquiry()">Submit Inquiry</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Inquiry Thread Modal ── -->
+    <div id="inquiryThreadModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="inqThreadSubject" onclick="if (event.target === this) closeInquiryThreadModal()">
+      <div class="modal-dialog inq-thread-dialog">
+        <div class="modal-top" style="align-items:flex-start;">
+          <div style="min-width:0; flex:1;">
+            <h3 id="inqThreadSubject" style="font-size:1rem; color:#0f172a; overflow-wrap:anywhere;">Inquiry Thread</h3>
+            <div class="inq-thread-meta" id="inqThreadMeta"></div>
+          </div>
+          <button type="button" class="btn-close-modal" aria-label="Close inquiry thread" onclick="closeInquiryThreadModal()">&times;</button>
+        </div>
+
+        <div class="inq-thread-scroll" id="inqThreadMessages"></div>
+
+        <div class="inq-book-cta-bar" id="inqBookCtaBar" style="display:none;">
+          <span id="inqBookCtaLabel">Need an in-person consultation?</span>
+          <a id="inqBookCtaLink" href="/sdn/pages/patient-book-appointment.php" class="btn-outline-sm" style="border-color:#86efac; background:#ffffff; color:#15803d; text-decoration:none;">
+            Book Appointment &rarr;
+          </a>
+        </div>
+
+        <div class="inq-reply-box" id="inqReplyComposer">
+          <textarea id="inqReplyInput" rows="3" maxlength="2000" placeholder="Write a follow-up message to clinic staff..."></textarea>
+          <p id="inqReplyError" style="display:none; color:#b91c1c; font-size:0.82rem; font-weight:600;"></p>
+          <div class="inq-reply-actions">
+            <span style="font-size:0.74rem; color:#64748b;">Asynchronous ticket &middot; Replies within 24&ndash;48 business hours</span>
+            <button type="button" class="settings-save-btn" id="btnSendInqReply" style="margin-top:0; padding:0.5rem 1rem;" onclick="submitPatientInquiryReply()">Send Follow-Up</button>
+          </div>
+        </div>
+
+        <div class="inq-closed-bar" id="inqClosedNotice" style="display:none;">
+          This inquiry is closed and no longer accepts new replies.
+        </div>
+      </div>
+    </div>
+
     <!-- â”€â”€ Change Password Modal â”€â”€ -->
     <div id="passwordModal" class="modal-backdrop">
       <div class="modal-dialog" style="max-width:440px;">
@@ -3944,12 +4371,14 @@ $initials  = count($nameParts) >= 2
         cancelled: [],
         rescheduled: [],
         follow_ups: [],
+        inquiries: [],
         medications: [],
         notifications: []
       };
 
       let currentLang = localStorage.getItem('sdn_patient_lang') || 'en';
       let currentApptTab = 'upcoming';
+      let currentInquiryTab = 'all';
       let apptSort = { key: 'schedule', dir: 'asc' };
       const apptSortDefaults = {
         upcoming: { key: 'schedule', dir: 'asc' },
@@ -3966,6 +4395,7 @@ $initials  = count($nameParts) >= 2
           nav_dashboard: "Dashboard",
           nav_appointments: "Appointments",
           nav_followups: "Follow-up",
+          nav_inquiries: "Inquiry",
           nav_settings: "Settings",
           brand_sub: "Mariveles Mental Wellness and General Hospital",
           greeting_prefix: "Good morning",
@@ -3987,6 +4417,13 @@ $initials  = count($nameParts) >= 2
           tab_missed: "Missed",
           tab_cancelled: "Cancelled",
           tab_rescheduled: "Rescheduled",
+          inquiries_title: "My Inquiries",
+          inquiries_sub: "Send asynchronous clinic questions, view staff replies, and book recommended visits",
+          new_inquiry: "New Inquiry",
+          inq_tab_all: "All",
+          inq_tab_open: "Open",
+          inq_tab_answered: "Answered",
+          inq_tab_closed: "Closed",
           settings_title: "Account Settings",
           settings_sub: "Manage your patient profile, language preferences, and account security",
           settings_profile: "Patient Profile",
@@ -4011,6 +4448,7 @@ $initials  = count($nameParts) >= 2
           nav_dashboard: "Dashboard",
           nav_appointments: "Mga Appointment",
           nav_followups: "Follow-up",
+          nav_inquiries: "Mga Tanong",
           nav_settings: "Mga Setting",
           brand_sub: "Mariveles Mental Wellness and General Hospital",
           greeting_prefix: "Magandang araw",
@@ -4032,6 +4470,13 @@ $initials  = count($nameParts) >= 2
           tab_missed: "Hindi Nakarating",
           tab_cancelled: "Kinansela",
           tab_rescheduled: "Na-reschedule",
+          inquiries_title: "Aking mga Inquiry",
+          inquiries_sub: "Magpadala ng tanong, tingnan ang tugon ng klinika, at magpa-iskedyul",
+          new_inquiry: "Bagong Inquiry",
+          inq_tab_all: "Lahat",
+          inq_tab_open: "Bukas",
+          inq_tab_answered: "Nasagot Na",
+          inq_tab_closed: "Sarado",
           settings_title: "Mga Setting ng Account",
           settings_sub: "Pamahalaan ang iyong profile, wika, at seguridad ng account",
           settings_profile: "Profile ng Pasyente",
@@ -4091,7 +4536,7 @@ $initials  = count($nameParts) >= 2
 
         if (portalData.stats) {
           const lists = splitVisitLists();
-          const up = portalData.stats.upcoming_count ?? (portalData.upcoming || []).length;
+          const up = getRegularUpcomingAppointments().length;
           const btnUp = document.getElementById('btnApptUpcoming');
           const btnPast = document.getElementById('btnApptPast');
           const btnMissed = document.getElementById('btnApptMissed');
@@ -4100,6 +4545,19 @@ $initials  = count($nameParts) >= 2
           if (btnPast) btnPast.textContent = `${t.tab_past} (${lists.completed.length})`;
           if (btnMissed) btnMissed.textContent = `${t.tab_missed} (${lists.missed.length})`;
           if (btnCanc) btnCanc.textContent = `${t.tab_cancelled} (${lists.cancelled.length})`;
+
+          const inqAll = patientInquiries || [];
+          const inqOpen = inqAll.filter(i => i.status_key === 'open').length;
+          const inqAns = inqAll.filter(i => i.status_key === 'answered').length;
+          const inqClosed = inqAll.filter(i => i.status_key === 'closed').length;
+          const btnInqAll = document.getElementById('btnInqAll');
+          const btnInqOpen = document.getElementById('btnInqOpen');
+          const btnInqAns = document.getElementById('btnInqAnswered');
+          const btnInqClosed = document.getElementById('btnInqClosed');
+          if (btnInqAll) btnInqAll.textContent = `${t.inq_tab_all || 'All'} (${inqAll.length})`;
+          if (btnInqOpen) btnInqOpen.textContent = `${t.inq_tab_open || 'Open'} (${inqOpen})`;
+          if (btnInqAns) btnInqAns.textContent = `${t.inq_tab_answered || 'Answered'} (${inqAns})`;
+          if (btnInqClosed) btnInqClosed.textContent = `${t.inq_tab_closed || 'Closed'} (${inqClosed})`;
         }
       }
 
@@ -4126,6 +4584,7 @@ $initials  = count($nameParts) >= 2
             applyLanguage(currentLang);
             syncApptRemindersToggle();
           }
+          await loadPatientInquiries();
         } catch (e) {
           console.error("Portal loading error:", e);
         }
@@ -4180,7 +4639,7 @@ $initials  = count($nameParts) >= 2
         // Sidebar counts
         const sideAppt = document.getElementById('sideApptCount');
         if (sideAppt) {
-          const upcomingCount = (portalData.upcoming || []).length;
+          const upcomingCount = getRegularUpcomingAppointments().length;
           sideAppt.textContent = upcomingCount;
           sideAppt.hidden = upcomingCount === 0;
         }
@@ -4195,6 +4654,7 @@ $initials  = count($nameParts) >= 2
           mobFu.textContent = followUpSplit.active.length > 99 ? '99+' : String(followUpSplit.active.length);
           mobFu.classList.toggle('is-empty', followUpSplit.active.length <= 0);
         }
+        syncInquiryBadgesAndQuota();
 
         // KPI metrics
         const upcoming = getDashboardUpcomingList();
@@ -4235,6 +4695,17 @@ $initials  = count($nameParts) >= 2
         filterApptTab('completed', document.getElementById('btnApptPast'));
       }
 
+      function isFollowUpAppointment(item) {
+        const raw = String(item?.visit_type || '').toLowerCase();
+        return Boolean(item?.is_follow_up)
+          || raw.includes('follow')
+          || Boolean(item?.next_visit_date || item?.follow_up_notes);
+      }
+
+      function getRegularUpcomingAppointments() {
+        return (portalData.upcoming || []).filter(item => !isFollowUpAppointment(item));
+      }
+
       function partitionFollowUps() {
         const now = new Date();
         const todayYmd = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
@@ -4252,9 +4723,7 @@ $initials  = count($nameParts) >= 2
 
         // 1. Upcoming booked follow-up appointments
         upcomingVisits.forEach(item => {
-          const rawType = String(item.visit_type || '').toLowerCase();
-          const isBookedFollowUp = Boolean(item.is_follow_up) || rawType.includes('follow');
-          if (!isBookedFollowUp) return;
+          if (!isFollowUpAppointment(item)) return;
           seenActiveIds.add(Number(item.id));
           active.push(Object.assign({ _fuKind: 'appointment' }, item));
         });
@@ -4289,8 +4758,7 @@ $initials  = count($nameParts) >= 2
           if (seenActiveIds.has(idNum)) return;
           const alreadyListed = completed.some(c => Number(c.id) === idNum);
           if (alreadyListed) return;
-          const rawType = String(item.visit_type || '').toLowerCase();
-          if (Boolean(item.is_follow_up) || rawType.includes('follow')) {
+          if (isFollowUpAppointment(item)) {
             completed.push(item);
           }
         });
@@ -4345,6 +4813,7 @@ $initials  = count($nameParts) >= 2
           </div>
           <div class="appt-status-col" style="display:flex; align-items:center; gap:8px;">
             ${pillHtml}
+            ${isBookedAppt ? renderRowActionTrigger(item, (item.is_rescheduled || item.moved_by_staff) ? 'rescheduled' : '') : ''}
           </div>
         </div>`;
       }
@@ -4524,6 +4993,366 @@ $initials  = count($nameParts) >= 2
         return base.sort((a, b) => compareAppointments(a, b, { key: 'schedule', dir: 'asc' }));
       }
 
+      let patientInquiries = [];
+      let patientInqMaxOpen = 2;
+      let activePatientThreadId = null;
+
+      function syncInquiryBadgesAndQuota() {
+        const list = patientInquiries || [];
+        const openCount = list.filter(i => i.status_key === 'open').length;
+        const unreadCount = list.filter(i => i.patient_unread).length;
+        const badgeCount = unreadCount > 0 ? unreadCount : openCount;
+
+        const sideInq = document.getElementById('sideInquiryCount');
+        if (sideInq) {
+          sideInq.textContent = badgeCount;
+          sideInq.hidden = badgeCount === 0;
+        }
+        const mobInq = document.getElementById('mobileInquiryCount');
+        if (mobInq) {
+          mobInq.textContent = badgeCount > 99 ? '99+' : String(badgeCount);
+          mobInq.classList.toggle('is-empty', badgeCount <= 0);
+        }
+
+        const btnNew = document.getElementById('btnOpenNewInquiry');
+        const quotaBanner = document.getElementById('inquiryQuotaBanner');
+        const atLimit = openCount >= patientInqMaxOpen;
+        if (btnNew) {
+          btnNew.disabled = atLimit;
+          btnNew.title = atLimit ? 'Maximum of 2 active open inquiries reached' : 'Create a new online inquiry';
+        }
+        if (quotaBanner) {
+          if (openCount > 0) {
+            quotaBanner.style.display = 'flex';
+            quotaBanner.classList.toggle('is-full', atLimit);
+            quotaBanner.innerHTML = atLimit
+              ? `<span><strong>Active inquiry limit reached (${openCount}/${patientInqMaxOpen} Open).</strong> Wait for clinic staff to answer or close an existing inquiry before opening a new one.</span>`
+              : `<span>Active open inquiries: <strong>${openCount} of ${patientInqMaxOpen}</strong> &middot; Standard response time is 24&ndash;48 business hours.</span>`;
+          } else {
+            quotaBanner.style.display = 'none';
+          }
+        }
+      }
+
+      async function loadPatientInquiries() {
+        try {
+          const res = await fetch('/sdn/api/inquiries.php?scope=patient&_=' + Date.now(), { credentials: 'same-origin' });
+          if (!res.ok) return;
+          const data = await res.json();
+          if (data && data.success) {
+            patientInquiries = Array.isArray(data.inquiries) ? data.inquiries : [];
+            patientInqMaxOpen = Number(data.max_active_open || 2);
+            syncInquiryBadgesAndQuota();
+            applyLanguage(currentLang);
+            renderInquiriesView();
+          }
+        } catch (e) {
+          console.warn('Could not load patient inquiries:', e);
+        }
+      }
+
+      function openCreateInquiryModal() {
+        const openCount = (patientInquiries || []).filter(i => i.status_key === 'open').length;
+        if (openCount >= patientInqMaxOpen) {
+          showPortalToast('Active Limit Reached', 'You can have up to 2 open inquiries at a time.', 'error');
+          return;
+        }
+        const errEl = document.getElementById('createInquiryError');
+        if (errEl) { errEl.style.display = 'none'; errEl.textContent = ''; }
+        const subj = document.getElementById('inqSubjectInput');
+        const msg = document.getElementById('inqMessageInput');
+        if (subj) subj.value = '';
+        if (msg) msg.value = '';
+        document.getElementById('createInquiryModal')?.classList.add('active');
+        setTimeout(() => subj?.focus(), 40);
+      }
+
+      function closeCreateInquiryModal() {
+        document.getElementById('createInquiryModal')?.classList.remove('active');
+      }
+
+      async function submitNewInquiry() {
+        const dept = document.getElementById('inqDeptSelect')?.value || 'General Inquiry';
+        const subject = (document.getElementById('inqSubjectInput')?.value || '').trim();
+        const message = (document.getElementById('inqMessageInput')?.value || '').trim();
+        const errEl = document.getElementById('createInquiryError');
+        const btn = document.getElementById('btnSubmitInquiry');
+
+        if (errEl) { errEl.style.display = 'none'; errEl.textContent = ''; }
+        if (!subject) {
+          if (errEl) { errEl.textContent = 'Please enter a subject or concern.'; errEl.style.display = 'block'; }
+          return;
+        }
+        if (!message) {
+          if (errEl) { errEl.textContent = 'Please enter your message.'; errEl.style.display = 'block'; }
+          return;
+        }
+
+        if (btn) { btn.disabled = true; btn.textContent = 'Submitting...'; }
+        try {
+          const res = await fetch('/sdn/api/inquiries.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'create', department: dept, subject, message })
+          });
+          const data = await res.json();
+          if (!res.ok || !data.success) {
+            if (errEl) { errEl.textContent = data.message || 'Could not submit inquiry.'; errEl.style.display = 'block'; }
+            return;
+          }
+          closeCreateInquiryModal();
+          showPortalToast('Inquiry Submitted', data.message || 'Your inquiry has been submitted.', 'success');
+          await loadPatientInquiries();
+        } catch (e) {
+          if (errEl) { errEl.textContent = 'Network error. Please try again.'; errEl.style.display = 'block'; }
+        } finally {
+          if (btn) { btn.disabled = false; btn.textContent = 'Submit Inquiry'; }
+        }
+      }
+
+      function closeInquiryThreadModal() {
+        document.getElementById('inquiryThreadModal')?.classList.remove('active');
+        activePatientThreadId = null;
+      }
+
+      function paintPatientInquiryThread(inq, messages) {
+        const subjEl = document.getElementById('inqThreadSubject');
+        const metaEl = document.getElementById('inqThreadMeta');
+        const msgBox = document.getElementById('inqThreadMessages');
+        const ctaBar = document.getElementById('inqBookCtaBar');
+        const ctaLbl = document.getElementById('inqBookCtaLabel');
+        const ctaLink = document.getElementById('inqBookCtaLink');
+        const replyBox = document.getElementById('inqReplyComposer');
+        const closedBox = document.getElementById('inqClosedNotice');
+
+        if (subjEl) subjEl.textContent = inq.subject || 'Inquiry Thread';
+        if (metaEl) {
+          metaEl.innerHTML = `
+            <span class="appt-code-tag">${escapeHtml(inq.reference_no)}</span>
+            <span class="inquiry-dept-pill">${escapeHtml(inq.department)}</span>
+            <span class="status-pill ${getInquiryStatusClass(inq)}"><span class="status-dot" aria-hidden="true"></span><span>${escapeHtml(inq.status)}</span></span>
+          `;
+        }
+        if (msgBox) {
+          msgBox.innerHTML = (messages || []).map(m => {
+            const roleCls = m.sender_role === 'patient' ? 'is-patient' : (m.sender_role === 'staff' ? 'is-staff' : 'is-system');
+            const metaLine = m.sender_role === 'system'
+              ? ''
+              : `<div class="inq-msg-meta">${escapeHtml(m.sender_role === 'patient' ? 'You' : m.sender_name)} &middot; ${escapeHtml(m.date_label)}</div>`;
+            return `<div class="inq-msg-row ${roleCls}">
+              <div class="inq-msg-bubble">${escapeHtml(m.message)}</div>
+              ${metaLine}
+            </div>`;
+          }).join('');
+          msgBox.scrollTop = msgBox.scrollHeight;
+        }
+
+        const recDept = inq.recommended_department || (['General Medical', 'Psychiatry', 'Neurology'].includes(inq.department) ? inq.department : '');
+        if (ctaBar && ctaLink && <?= $bookingEnabled ? 'true' : 'false' ?>) {
+          ctaBar.style.display = 'flex';
+          const targetDept = recDept || 'General Medical';
+          if (ctaLbl) {
+            ctaLbl.innerHTML = recDept
+              ? `Recommended department: <strong>${escapeHtml(recDept)}</strong>`
+              : 'Ready to schedule an outpatient visit?';
+          }
+          ctaLink.href = `/sdn/pages/patient-book-appointment.php?dept=${encodeURIComponent(targetDept)}`;
+        } else if (ctaBar) {
+          ctaBar.style.display = 'none';
+        }
+
+        const isClosed = inq.status_key === 'closed';
+        if (replyBox) replyBox.style.display = isClosed ? 'none' : 'flex';
+        if (closedBox) closedBox.style.display = isClosed ? 'block' : 'none';
+      }
+
+      async function openInquiryThreadModal(id) {
+        activePatientThreadId = Number(id);
+        const modal = document.getElementById('inquiryThreadModal');
+        const msgBox = document.getElementById('inqThreadMessages');
+        const errEl = document.getElementById('inqReplyError');
+        const input = document.getElementById('inqReplyInput');
+        if (errEl) { errEl.style.display = 'none'; errEl.textContent = ''; }
+        if (input) input.value = '';
+        if (msgBox) msgBox.innerHTML = '<div style="text-align:center; padding:24px; color:#64748b; font-size:0.84rem;">Loading conversation...</div>';
+        modal?.classList.add('active');
+
+        try {
+          const res = await fetch(`/sdn/api/inquiries.php?scope=patient&id=${activePatientThreadId}&_=${Date.now()}`, { credentials: 'same-origin' });
+          const data = await res.json();
+          if (!res.ok || !data.success || !data.inquiry) {
+            if (msgBox) msgBox.innerHTML = '<div style="text-align:center; padding:24px; color:#b91c1c; font-size:0.84rem;">Could not load this inquiry thread.</div>';
+            return;
+          }
+          paintPatientInquiryThread(data.inquiry, data.messages || []);
+          // Update local unread state immediately
+          const idx = patientInquiries.findIndex(x => Number(x.id) === Number(data.inquiry.id));
+          if (idx >= 0) {
+            patientInquiries[idx] = data.inquiry;
+            syncInquiryBadgesAndQuota();
+            renderInquiriesView();
+          }
+        } catch (e) {
+          if (msgBox) msgBox.innerHTML = '<div style="text-align:center; padding:24px; color:#b91c1c; font-size:0.84rem;">Network error loading thread.</div>';
+        }
+      }
+
+      async function submitPatientInquiryReply() {
+        if (!activePatientThreadId) return;
+        const input = document.getElementById('inqReplyInput');
+        const errEl = document.getElementById('inqReplyError');
+        const btn = document.getElementById('btnSendInqReply');
+        const message = (input?.value || '').trim();
+        if (errEl) { errEl.style.display = 'none'; errEl.textContent = ''; }
+        if (!message) {
+          if (errEl) { errEl.textContent = 'Please type your follow-up message.'; errEl.style.display = 'block'; }
+          return;
+        }
+        if (btn) { btn.disabled = true; btn.textContent = 'Sending...'; }
+        try {
+          const res = await fetch('/sdn/api/inquiries.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'patient_reply', inquiry_id: activePatientThreadId, message })
+          });
+          const data = await res.json();
+          if (!res.ok || !data.success) {
+            if (errEl) { errEl.textContent = data.message || 'Could not send message.'; errEl.style.display = 'block'; }
+            return;
+          }
+          if (input) input.value = '';
+          paintPatientInquiryThread(data.inquiry, data.messages || []);
+          await loadPatientInquiries();
+          showPortalToast('Follow-Up Sent', 'Your reply has been added to this inquiry.', 'success');
+        } catch (e) {
+          if (errEl) { errEl.textContent = 'Network error. Please try again.'; errEl.style.display = 'block'; }
+        } finally {
+          if (btn) { btn.disabled = false; btn.textContent = 'Send Follow-Up'; }
+        }
+      }
+
+      function filterInquiryTab(tab, btn) {
+        currentInquiryTab = tab || 'all';
+        document.querySelectorAll('#view-inquiries .filter-pill').forEach(p => {
+          p.classList.remove('active');
+          p.setAttribute('aria-selected', 'false');
+        });
+        if (btn) {
+          btn.classList.add('active');
+          btn.setAttribute('aria-selected', 'true');
+        }
+        renderInquiriesView();
+      }
+
+      function clearInquirySearch() {
+        const inp = document.getElementById('inquirySearchInput');
+        if (inp) inp.value = '';
+        renderInquiriesView();
+      }
+
+      function getInquiryStatusClass(item) {
+        if (item?.status_key === 'answered') return 'status-completed';
+        if (item?.status_key === 'closed') return 'status-cancelled';
+        return 'status-waiting';
+      }
+
+      function renderInquiriesView() {
+        const list = document.getElementById('inquiriesPageList');
+        const metaEl = document.getElementById('inquiryResultMeta');
+        if (!list) return;
+
+        const q = (document.getElementById('inquirySearchInput')?.value || '').toLowerCase().trim();
+        let rows = (patientInquiries || []).slice();
+        if (currentInquiryTab === 'open') {
+          rows = rows.filter(i => i.status_key === 'open');
+        } else if (currentInquiryTab === 'answered') {
+          rows = rows.filter(i => i.status_key === 'answered');
+        } else if (currentInquiryTab === 'closed') {
+          rows = rows.filter(i => i.status_key === 'closed');
+        }
+        if (q) {
+          rows = rows.filter(i =>
+            String(i.department || '').toLowerCase().includes(q) ||
+            String(i.reference_no || '').toLowerCase().includes(q) ||
+            String(i.subject || '').toLowerCase().includes(q) ||
+            String(i.last_message_preview || '').toLowerCase().includes(q)
+          );
+        }
+
+        if (metaEl) {
+          metaEl.textContent = `${rows.length} ${rows.length === 1 ? 'inquiry' : 'inquiries'}`;
+        }
+
+        if (!rows.length) {
+          if (q) {
+            list.innerHTML = `<div class="empty-state-box">
+              <div class="empty-state-icon blue">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+              </div>
+              <div class="empty-state-title">No Matching Inquiries</div>
+              <p class="empty-state-desc">No inquiry records matched "${escapeHtml(q)}".</p>
+              <button type="button" class="btn-outline-sm" onclick="clearInquirySearch()">Clear Search</button>
+            </div>`;
+            return;
+          }
+
+          const emptyTitle = currentInquiryTab === 'open'
+            ? 'No Open Inquiries'
+            : (currentInquiryTab === 'answered'
+              ? 'No Answered Inquiries'
+              : (currentInquiryTab === 'closed' ? 'No Closed Inquiries' : 'No Inquiries Yet'));
+          const emptyDesc = currentInquiryTab === 'all'
+            ? 'Have a pre-screening question for a department? Submit an inquiry and receive a reply within 24–48 business hours.'
+            : 'No inquiries in this category yet.';
+          const ctaHtml = currentInquiryTab === 'all'
+            ? '<button type="button" class="btn-outline-sm" onclick="openCreateInquiryModal()">New Inquiry</button>'
+            : '';
+
+          list.innerHTML = `<div class="empty-state-box">
+            <div class="empty-state-icon">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path><line x1="9" y1="9" x2="15" y2="9"></line><line x1="9" y1="13" x2="13" y2="13"></line></svg>
+            </div>
+            <div class="empty-state-title">${emptyTitle}</div>
+            <p class="empty-state-desc" style="margin-bottom:${ctaHtml ? '0.9rem' : '0'};">${emptyDesc}</p>
+            ${ctaHtml}
+          </div>`;
+          return;
+        }
+
+        list.innerHTML = rows.map(item => {
+          const stClass = getInquiryStatusClass(item);
+          const unreadPill = item.patient_unread
+            ? '<span class="inquiry-unread-pill"><span class="inquiry-unread-dot" aria-hidden="true"></span>New Reply</span>'
+            : '';
+          return `<article class="inquiry-row is-clickable${item.patient_unread ? ' is-unread' : ''}" role="button" tabindex="0" onclick="openInquiryThreadModal(${Number(item.id)})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openInquiryThreadModal(${Number(item.id)});}">
+            <div class="inquiry-main">
+              <div class="date-badge">
+                <span class="date-month">${escapeHtml(item.month || '')}</span>
+                <span class="date-day">${escapeHtml(item.day || '')}</span>
+              </div>
+              <div class="inquiry-body">
+                <div class="appt-title-row">
+                  <span class="appt-title">${escapeHtml(item.subject || 'Clinic Inquiry')}</span>
+                  ${unreadPill}
+                </div>
+                <div class="appt-meta-row">
+                  <span class="appt-code-tag">${escapeHtml(item.reference_no || '')}</span>
+                  <span class="inquiry-dept-pill">${escapeHtml(item.department || 'General Inquiry')}</span>
+                </div>
+                ${item.last_message_preview ? `<p class="inquiry-question">${escapeHtml(item.last_message_preview)}</p>` : ''}
+              </div>
+            </div>
+            <div class="inquiry-side">
+              <div class="status-pill ${stClass}">
+                <span class="status-dot" aria-hidden="true"></span>
+                <span>${escapeHtml(item.status || 'Open')}</span>
+              </div>
+              <span class="inquiry-sub-meta">${escapeHtml(item.last_activity_date || item.submitted_date || '')} &middot; Open thread &rarr;</span>
+            </div>
+          </article>`;
+        }).join('');
+      }
+
       function renderAppointmentViews() {
         const upcoming = getDashboardUpcomingList();
         const dash = document.getElementById('dashUpcomingList');
@@ -4544,6 +5373,7 @@ $initials  = count($nameParts) >= 2
         }
         renderDashFollowUps();
         renderFollowUpsView();
+        renderInquiriesView();
         paintAppointmentList();
       }
 
@@ -4570,12 +5400,11 @@ $initials  = count($nameParts) >= 2
         return `<span class="appt-other-badge">${escapeHtml(label)}</span>`;
       }
 
-      function renderVisitTypeBadge(item) {
-        const raw = String(item?.visit_type || '').toLowerCase();
-        const isFollowUp = Boolean(item?.is_follow_up)
-          || raw.includes('follow')
-          || Boolean(item?.next_visit_date || item?.follow_up_notes);
-        if (!isFollowUp) return '';
+      function renderVisitTypeBadge(item, isCompletedContext = false) {
+        if (isCompletedContext || String(item?.status_raw || item?.status || '').toLowerCase() === 'completed') {
+          return '';
+        }
+        if (!isFollowUpAppointment(item)) return '';
         return `<span class="appt-visit-badge is-followup">Follow-up</span>`;
       }
 
@@ -4728,7 +5557,7 @@ $initials  = count($nameParts) >= 2
 
         const lists = splitVisitLists();
         const groups = {
-          upcoming: portalData.upcoming || [],
+          upcoming: getRegularUpcomingAppointments(),
           completed: lists.completed,
           past: lists.completed,
           missed: lists.missed,
@@ -4847,16 +5676,18 @@ $initials  = count($nameParts) >= 2
 
       function appointmentRow(item) {
         const isUpcomingTab = currentApptTab === 'upcoming';
+        const isCompletedTab = currentApptTab === 'completed' || currentApptTab === 'past';
+        const isCompletedStatus = String(item.status_raw || item.status || '').toLowerCase() === 'completed';
         const isResched = Boolean(item.is_rescheduled || item.moved_by_staff);
         const stClass = getStatusBadgeClass(item.status);
         const stLabel = item.status;
         const reschedNote = renderMovedNote(item, isUpcomingTab);
         const hasFollowUpInfo = Boolean(item.next_visit_date || item.next_visit_date_formatted || item.follow_up_notes);
-        const followUpMeta = (!isUpcomingTab && hasFollowUpInfo)
+        const followUpMeta = (!isUpcomingTab && !isCompletedTab && !isCompletedStatus && hasFollowUpInfo)
           ? `<span class="followup-meta-pill">Follow-Up: ${escapeHtml(item.next_visit_date_formatted || 'As advised')}${item.follow_up_mode ? ' · ' + escapeHtml(item.follow_up_mode) : ''}</span>${item.follow_up_notes ? `<span class="teleconsult-session-note">${escapeHtml(item.follow_up_notes)}</span>` : ''}`
           : '';
         const isCompletedWithFollowUp = !isUpcomingTab
-          && String(item.status_raw || item.status || '').toLowerCase() === 'completed'
+          && isCompletedStatus
           && hasFollowUpInfo;
         const directFollowUpBtn = isCompletedWithFollowUp
           ? `<button type="button" class="followup-slip-btn" title="View Follow-Up Slip" aria-label="View Follow-Up Slip" onclick="openPatientSlipById(${Number(item.id)}, 'followUp')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg></button>`
@@ -4873,7 +5704,7 @@ $initials  = count($nameParts) >= 2
             <div class="appt-desc">
               <div class="appt-title-row">
                 <span class="appt-title">${escapeHtml(item.title)}</span>
-                ${renderVisitTypeBadge(item)}
+                ${renderVisitTypeBadge(item, isCompletedTab || isCompletedStatus)}
                 ${renderRescheduledBadge(item, isUpcomingTab)}
               </div>
               <div class="appt-meta-row">
@@ -6055,7 +6886,7 @@ $initials  = count($nameParts) >= 2
         initNotificationServiceWorker();
         renderPatientQrCode(<?= json_encode($patientId) ?>, <?= json_encode($patientName) ?>);
         const initialView = new URLSearchParams(window.location.search).get('view');
-        if (initialView && ['dashboard', 'appointments', 'followups', 'settings'].includes(initialView)) {
+        if (initialView && ['dashboard', 'appointments', 'followups', 'inquiries', 'settings'].includes(initialView)) {
           switchView(initialView);
         }
         initPortal();
@@ -6088,6 +6919,8 @@ $initials  = count($nameParts) >= 2
           closeRescheduleModal();
           closeCancelModal();
           closePasswordModal();
+          closeCreateInquiryModal();
+          closeInquiryThreadModal();
           closePatientAvatarViewer();
           closeProfileDropdown();
           document.getElementById('notifDropdown')?.classList.remove('show');

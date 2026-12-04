@@ -1575,42 +1575,52 @@ body {
   }
 }
 
-/* ── Clean Clinical Data Privacy Modal Overlay ── */
-.privacy-modal-overlay {
+/* ── Clean Clinical Data Privacy Modal Overlay (neutral class names avoid browser cookie-banner blockers) ── */
+.ba-dpa-overlay {
   position: fixed;
   inset: 0;
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
   z-index: 9999;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 1.25rem;
+  overflow-y: auto;
   background: rgba(15, 23, 42, 0.5);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
   transition: opacity 0.2s ease, visibility 0.2s ease;
 }
 
-.privacy-modal-overlay.hidden-overlay {
+.ba-dpa-overlay.hidden-overlay {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
 }
 
-body.privacy-locked .ba-workspace,
-body.privacy-locked .book-navbar,
-body.privacy-locked .ba-booking-closed {
+body.ba-dpa-locked {
+  overflow: hidden;
+}
+
+body.ba-dpa-locked .ba-workspace,
+body.ba-dpa-locked .book-navbar,
+body.ba-dpa-locked .ba-booking-closed {
   filter: blur(2.5px);
   pointer-events: none;
   user-select: none;
 }
 
-.privacy-modal-card {
+.ba-dpa-card {
   background: #ffffff;
   border-radius: 16px;
   border: 1px solid rgba(15, 23, 42, 0.08);
   box-shadow: 0 24px 60px -12px rgba(15, 23, 42, 0.28);
   width: 100%;
   max-width: 640px;
+  max-height: calc(100dvh - 2.5rem);
+  margin: auto;
   padding: 0;
   display: flex;
   flex-direction: column;
@@ -1629,7 +1639,7 @@ body.privacy-locked .ba-booking-closed {
   }
 }
 
-.privacy-modal-header {
+.ba-dpa-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1639,14 +1649,14 @@ body.privacy-locked .ba-booking-closed {
   border-bottom: 1px solid #f1f5f9;
 }
 
-.privacy-header-left {
+.ba-dpa-header-left {
   display: flex;
   align-items: center;
   gap: 14px;
   min-width: 0;
 }
 
-.privacy-icon-badge {
+.ba-dpa-icon-badge {
   width: 40px;
   height: 40px;
   border-radius: 10px;
@@ -1659,7 +1669,7 @@ body.privacy-locked .ba-booking-closed {
   flex-shrink: 0;
 }
 
-.privacy-title {
+.ba-dpa-title {
   margin: 0;
   font-size: 1.08rem;
   font-weight: 700;
@@ -1668,14 +1678,14 @@ body.privacy-locked .ba-booking-closed {
   line-height: 1.25;
 }
 
-.privacy-subtitle {
+.ba-dpa-subtitle {
   margin: 3px 0 0;
   font-size: 0.77rem;
   color: #64748b;
   font-weight: 500;
 }
 
-.privacy-status-pill {
+.ba-dpa-status-pill {
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -1688,19 +1698,19 @@ body.privacy-locked .ba-booking-closed {
   transition: background-color 0.2s ease, color 0.2s ease;
 }
 
-.privacy-status-pill.pending {
+.ba-dpa-status-pill.pending {
   background: #fffbeb;
   color: #b45309;
   box-shadow: inset 0 0 0 1px #fde68a;
 }
 
-.privacy-status-pill.ready {
+.ba-dpa-status-pill.ready {
   background: #f0fdf4;
   color: #15803d;
   box-shadow: inset 0 0 0 1px #bbf7d0;
 }
 
-.privacy-progress-track {
+.ba-dpa-progress-track {
   width: 100%;
   height: 2.5px;
   background: #f1f5f9;
@@ -1708,17 +1718,20 @@ body.privacy-locked .ba-booking-closed {
   flex-shrink: 0;
 }
 
-.privacy-progress-fill {
+.ba-dpa-progress-fill {
   width: 0%;
   height: 100%;
   background: #15803d;
   transition: width 0.12s ease-out;
 }
 
-.privacy-scroll-content {
-  height: min(320px, 44vh);
+.ba-dpa-scroll-content {
+  flex: 1 1 auto;
+  min-height: 140px;
+  height: min(320px, 44dvh);
   max-height: 340px;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   background: #fafbfc;
   padding: 22px 26px;
   font-size: 0.84rem;
@@ -1726,30 +1739,30 @@ body.privacy-locked .ba-booking-closed {
   line-height: 1.65;
 }
 
-.privacy-scroll-content::-webkit-scrollbar {
+.ba-dpa-scroll-content::-webkit-scrollbar {
   width: 6px;
 }
 
-.privacy-scroll-content::-webkit-scrollbar-track {
+.ba-dpa-scroll-content::-webkit-scrollbar-track {
   background: transparent;
 }
 
-.privacy-scroll-content::-webkit-scrollbar-thumb {
+.ba-dpa-scroll-content::-webkit-scrollbar-thumb {
   background: #cbd5e1;
   border-radius: 999px;
 }
 
-.privacy-scroll-content::-webkit-scrollbar-thumb:hover {
+.ba-dpa-scroll-content::-webkit-scrollbar-thumb:hover {
   background: #94a3b8;
 }
 
-.privacy-doc-intro {
+.ba-dpa-doc-intro {
   padding-bottom: 16px;
   margin-bottom: 16px;
   border-bottom: 1px solid #e2e8f0;
 }
 
-.privacy-section-lead {
+.ba-dpa-section-lead {
   font-size: 0.92rem;
   font-weight: 700;
   color: #0f172a;
@@ -1757,31 +1770,31 @@ body.privacy-locked .ba-booking-closed {
   margin: 0;
 }
 
-.privacy-section-sublead {
+.ba-dpa-section-sublead {
   font-size: 0.76rem;
   font-weight: 600;
   color: #15803d;
   margin: 2px 0 10px;
 }
 
-.privacy-intro-copy {
+.ba-dpa-intro-copy {
   margin: 0;
   color: #475569;
 }
 
-.privacy-clauses {
+.ba-dpa-clauses {
   display: flex;
   flex-direction: column;
   gap: 14px;
 }
 
-.privacy-clause {
+.ba-dpa-clause {
   display: flex;
   align-items: flex-start;
   gap: 12px;
 }
 
-.privacy-clause-num {
+.ba-dpa-clause-num {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 0.7rem;
   font-weight: 700;
@@ -1795,23 +1808,23 @@ body.privacy-locked .ba-booking-closed {
   margin-top: 1px;
 }
 
-.privacy-clause-body {
+.ba-dpa-clause-body {
   flex: 1;
   min-width: 0;
 }
 
-.privacy-clause-body p:last-child {
+.ba-dpa-clause-body p:last-child {
   margin: 0;
 }
 
-.privacy-section-heading {
+.ba-dpa-section-heading {
   font-size: 0.85rem;
   font-weight: 600;
   color: #0f172a;
   margin: 0 0 3px;
 }
 
-.privacy-modal-footer {
+.ba-dpa-footer {
   padding: 18px 24px 20px;
   background: #ffffff;
   border-top: 1px solid #e2e8f0;
@@ -1820,13 +1833,13 @@ body.privacy-locked .ba-booking-closed {
   gap: 16px;
 }
 
-.privacy-consent-row {
+.ba-dpa-ack-row {
   margin: 0;
   padding: 0;
   border: none;
 }
 
-.privacy-checkbox-label {
+.ba-dpa-checkbox-label {
   display: flex;
   align-items: flex-start;
   gap: 12px;
@@ -1843,24 +1856,24 @@ body.privacy-locked .ba-booking-closed {
   user-select: none;
 }
 
-.privacy-checkbox-label.unlocked {
+.ba-dpa-checkbox-label.unlocked {
   cursor: pointer;
   opacity: 1;
   background: #ffffff;
   border-color: #cbd5e1;
 }
 
-.privacy-checkbox-label.unlocked:hover {
+.ba-dpa-checkbox-label.unlocked:hover {
   border-color: #94a3b8;
 }
 
-.privacy-checkbox-label.unlocked:has(input:checked) {
+.ba-dpa-checkbox-label.unlocked:has(input:checked) {
   background: #f0fdf4;
   border-color: #86efac;
   color: #0f172a;
 }
 
-.privacy-checkbox-label input[type="checkbox"] {
+.ba-dpa-checkbox-label input[type="checkbox"] {
   accent-color: #15803d;
   width: 17px;
   height: 17px;
@@ -1870,7 +1883,7 @@ body.privacy-locked .ba-booking-closed {
   cursor: inherit;
 }
 
-.privacy-hint-text {
+.ba-dpa-hint-text {
   font-size: 0.74rem;
   color: #b45309;
   margin: 8px 0 0 2px;
@@ -1879,11 +1892,11 @@ body.privacy-locked .ba-booking-closed {
   gap: 6px;
 }
 
-.privacy-hint-text.hidden {
+.ba-dpa-hint-text.hidden {
   display: none;
 }
 
-.privacy-modal-actions {
+.ba-dpa-actions {
   margin: 0;
   display: flex;
   align-items: center;
@@ -1891,7 +1904,7 @@ body.privacy-locked .ba-booking-closed {
   gap: 12px;
 }
 
-.btn-cancel-privacy {
+.btn-ba-dpa-cancel {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1907,13 +1920,13 @@ body.privacy-locked .ba-booking-closed {
   transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
-.btn-cancel-privacy:hover {
+.btn-ba-dpa-cancel:hover {
   background: #f8fafc;
   border-color: #cbd5e1;
   color: #0f172a;
 }
 
-.btn-proceed-privacy {
+.btn-ba-dpa-proceed {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1931,12 +1944,12 @@ body.privacy-locked .ba-booking-closed {
   transition: background-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.btn-proceed-privacy:hover:not(:disabled) {
+.btn-ba-dpa-proceed:hover:not(:disabled) {
   background: #166534;
   box-shadow: 0 4px 10px rgba(21, 128, 61, 0.22);
 }
 
-.btn-proceed-privacy:disabled {
+.btn-ba-dpa-proceed:disabled {
   background: #e2e8f0;
   color: #94a3b8;
   cursor: not-allowed;
@@ -1947,15 +1960,15 @@ body.privacy-locked .ba-booking-closed {
   .nav-back-ext {
     display: none;
   }
-  .privacy-modal-header {
+  .ba-dpa-header {
     padding: 16px 18px 14px;
     flex-wrap: wrap;
   }
-  .privacy-scroll-content {
+  .ba-dpa-scroll-content {
     padding: 16px 18px;
-    height: min(280px, 40vh);
+    height: min(280px, 40dvh);
   }
-  .privacy-modal-footer {
+  .ba-dpa-footer {
     padding: 14px 18px 16px;
   }
 }
@@ -1985,7 +1998,7 @@ body.privacy-locked .ba-booking-closed {
 .nav-contact-link:focus-visible,
 .ba-step-item:focus-visible,
 .ba-btn:focus-visible,
-.btn-proceed-privacy:focus-visible {
+.btn-ba-dpa-proceed:focus-visible {
   outline: 3px solid #166534;
   outline-offset: 2px;
 }

@@ -176,92 +176,93 @@ $profileBootstrap = [
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="<?= assetUrl('/sdn/assets/css/book-appointment-v2.css') ?>" />
   </head>
-  <body class="privacy-locked">
+  <body<?= $bookingEnabled ? ' class="ba-dpa-locked"' : '' ?>>
+    <?php if ($bookingEnabled): ?>
     <!-- Data Privacy Act (R.A. 10173) Modal Overlay -->
-    <div id="privacyOverlay" class="privacy-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="privacyModalTitle">
-      <div class="privacy-modal-card">
-        <div class="privacy-modal-header">
-          <div class="privacy-header-left">
-            <div class="privacy-icon-badge" aria-hidden="true">
+    <div id="baDpaGate" class="ba-dpa-overlay" role="dialog" aria-modal="true" aria-labelledby="baDpaTitle">
+      <div class="ba-dpa-card">
+        <div class="ba-dpa-header">
+          <div class="ba-dpa-header-left">
+            <div class="ba-dpa-icon-badge" aria-hidden="true">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
                 <polyline points="9 12 11 14 15 10"></polyline>
               </svg>
             </div>
             <div>
-              <h2 id="privacyModalTitle" class="privacy-title">Data Privacy Consent Notice</h2>
-              <p class="privacy-subtitle">Republic Act No. 10173 &middot; Data Privacy Act of 2012</p>
+              <h2 id="baDpaTitle" class="ba-dpa-title">Data Privacy Consent Notice</h2>
+              <p class="ba-dpa-subtitle">Republic Act No. 10173 &middot; Data Privacy Act of 2012</p>
             </div>
           </div>
-          <span id="privacyScrollPill" class="privacy-status-pill pending">
+          <span id="baDpaScrollPill" class="ba-dpa-status-pill pending">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M19 14l-7 7m0 0l-7-7m7 7V3"></path></svg>
             <span>Scroll to read</span>
           </span>
         </div>
 
-        <div class="privacy-progress-track" aria-hidden="true">
-          <div id="privacyReadProgress" class="privacy-progress-fill"></div>
+        <div class="ba-dpa-progress-track" aria-hidden="true">
+          <div id="baDpaReadProgress" class="ba-dpa-progress-fill"></div>
         </div>
 
-        <div id="modalPrivacyScrollBox" class="privacy-scroll-content custom-scrollbar">
-          <div class="privacy-doc-intro">
-            <div class="privacy-section-lead">Mariveles Mental Wellness and General Hospital (MMWGH)</div>
-            <div class="privacy-section-sublead">LINGKOD Patient Appointment &amp; Triage Service</div>
-            <p class="privacy-intro-copy">
+        <div id="baDpaScrollBox" class="ba-dpa-scroll-content custom-scrollbar">
+          <div class="ba-dpa-doc-intro">
+            <div class="ba-dpa-section-lead">Mariveles Mental Wellness and General Hospital (MMWGH)</div>
+            <div class="ba-dpa-section-sublead">LINGKOD Patient Appointment &amp; Triage Service</div>
+            <p class="ba-dpa-intro-copy">
               In strict compliance with Republic Act No. 10173 (<em>Data Privacy Act of 2012</em>) and its Implementing Rules and Regulations, MMWGH is committed to upholding your privacy rights, clinical confidentiality, and the security of your personal health data.
             </p>
           </div>
 
-          <div class="privacy-clauses">
-            <div class="privacy-clause">
-              <span class="privacy-clause-num" aria-hidden="true">01</span>
-              <div class="privacy-clause-body">
-                <p class="privacy-section-heading">Collection and Scope of Personal Information</p>
+          <div class="ba-dpa-clauses">
+            <div class="ba-dpa-clause">
+              <span class="ba-dpa-clause-num" aria-hidden="true">01</span>
+              <div class="ba-dpa-clause-body">
+                <p class="ba-dpa-section-heading">Collection and Scope of Personal Information</p>
                 <p>By proceeding with this consultation booking form, you authorize MMWGH to process personal details (full name, contact number, birthdate, age, home address, and companion information if applicable) and sensitive clinical data (chief complaints and triage routing).</p>
               </div>
             </div>
 
-            <div class="privacy-clause">
-              <span class="privacy-clause-num" aria-hidden="true">02</span>
-              <div class="privacy-clause-body">
-                <p class="privacy-section-heading">Medical Confidentiality &amp; Purpose of Processing</p>
+            <div class="ba-dpa-clause">
+              <span class="ba-dpa-clause-num" aria-hidden="true">02</span>
+              <div class="ba-dpa-clause-body">
+                <p class="ba-dpa-section-heading">Medical Confidentiality &amp; Purpose of Processing</p>
                 <p>Your information is used solely for clinical schedule confirmation, physician triage assignment, and SMS/Email appointment reminders. Medical diagnoses and complaints are never published in unencrypted communications or shared with unauthorized parties.</p>
               </div>
             </div>
 
-            <div class="privacy-clause">
-              <span class="privacy-clause-num" aria-hidden="true">03</span>
-              <div class="privacy-clause-body">
-                <p class="privacy-section-heading">Minor Consultation Guidelines</p>
+            <div class="ba-dpa-clause">
+              <span class="ba-dpa-clause-num" aria-hidden="true">03</span>
+              <div class="ba-dpa-clause-body">
+                <p class="ba-dpa-section-heading">Minor Consultation Guidelines</p>
                 <p>For patients under eighteen (18) years of age, a designated parent or legal guardian must be verified and must accompany the minor patient to the hospital Outpatient Triage desk during the clinic schedule.</p>
               </div>
             </div>
 
-            <div class="privacy-clause">
-              <span class="privacy-clause-num" aria-hidden="true">04</span>
-              <div class="privacy-clause-body">
-                <p class="privacy-section-heading">Data Subject Rights</p>
+            <div class="ba-dpa-clause">
+              <span class="ba-dpa-clause-num" aria-hidden="true">04</span>
+              <div class="ba-dpa-clause-body">
+                <p class="ba-dpa-section-heading">Data Subject Rights</p>
                 <p>Under R.A. 10173, you retain the right to be informed, review your clinical records, dispute inaccuracies, and request corrections in accordance with policies enforced by the MMWGH Data Protection Officer.</p>
               </div>
             </div>
           </div>
         </div>
 
-        <div class="privacy-modal-footer">
-          <div class="privacy-consent-row">
-            <label class="privacy-checkbox-label" id="modalPrivacyLabel">
-              <input type="checkbox" id="modalPrivacyConsentCheck" disabled />
+        <div class="ba-dpa-footer">
+          <div class="ba-dpa-ack-row">
+            <label class="ba-dpa-checkbox-label" id="baDpaCheckLabel">
+              <input type="checkbox" id="baDpaAckCheck" disabled />
               <span>I have read and agree to the <strong>Data Privacy Policy</strong> and consent to the processing of my information.</span>
             </label>
-            <p id="privacyHintText" class="privacy-hint-text">
+            <p id="baDpaHintText" class="ba-dpa-hint-text">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
               <span>Please scroll to the bottom of the notice to enable consent.</span>
             </p>
           </div>
 
-          <div class="privacy-modal-actions">
-            <a href="<?= $isLoggedIn ? '/sdn/pages/patient-dashboard.php' : '/sdn/index.php' ?>" class="btn-cancel-privacy"><?= $isLoggedIn ? 'Back to Portal' : 'Back to Home' ?></a>
-            <button type="button" id="btnProceedBooking" class="btn-proceed-privacy" disabled>
+          <div class="ba-dpa-actions">
+            <a href="<?= $isLoggedIn ? '/sdn/pages/patient-dashboard.php' : '/sdn/index.php' ?>" class="btn-ba-dpa-cancel"><?= $isLoggedIn ? 'Back to Portal' : 'Back to Home' ?></a>
+            <button type="button" id="btnProceedBooking" class="btn-ba-dpa-proceed" disabled>
               <span>Agree &amp; Proceed</span>
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
             </button>
@@ -269,6 +270,7 @@ $profileBootstrap = [
         </div>
       </div>
     </div>
+    <?php endif; ?>
 
     <!-- Top Green Gradient Navbar -->
     <header class="book-navbar">

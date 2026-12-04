@@ -157,7 +157,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (res && res.success && Array.isArray(res.data)) {
         apiMatches = res.data;
       }
-    } catch (_) {}
+    } catch (_) { }
 
     const byPerson = new Map();
     const addMatch = (rec) => {
@@ -532,13 +532,19 @@ document.addEventListener('DOMContentLoaded', () => {
     patientsSyncTimer = setTimeout(refreshPatientsOnly, 400);
   }
 
+  let staffOnlineInquiries = [];
+
   async function loadData() {
     try {
       const ts = Date.now();
-      const [patRes, docRes] = await Promise.all([
+      const [patRes, docRes, inqRes] = await Promise.all([
         fetch('/sdn/api/patients.php?_=' + ts).then(r => r.json()).catch(() => null),
-        fetch('/sdn/api/schedule.php?all=1&_=' + ts).then(r => r.json()).catch(() => null)
+        fetch('/sdn/api/schedule.php?all=1&_=' + ts).then(r => r.json()).catch(() => null),
+        fetch('/sdn/api/inquiries.php?scope=staff&_=' + ts).then(r => r.json()).catch(() => null)
       ]);
+      if (inqRes && inqRes.success && Array.isArray(inqRes.inquiries)) {
+        staffOnlineInquiries = inqRes.inquiries;
+      }
       if (patRes && patRes.success && Array.isArray(patRes.data)) {
         allPatients = patRes.data;
         patientDetailsCache.clear();
@@ -586,7 +592,15 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function isInquiryRecord(p) {
-    return Boolean(p && (p.inquiry_only == 1 || p.inquiry_only === true || p.inquiry_only === '1' || p.consultation_nature === 'General Inquiry'));
+    if (!p) return false;
+    return Boolean(
+      p.inquiry_only == 1
+      || p.inquiry_only === true
+      || p.inquiry_only === '1'
+      || String(p.consultation_nature || '').trim().toLowerCase() === 'general inquiry'
+      || String(p.appointment_type || '').trim().toLowerCase() === 'inquiry'
+      || String(p.reference_no || '').trim().toUpperCase().startsWith('INQ-')
+    );
   }
 
   function getManilaTodayStr() {
@@ -609,7 +623,8 @@ document.addEventListener('DOMContentLoaded', () => {
       return Boolean(p.unscheduled_walkin && p.created_at && String(p.created_at).startsWith(todayStr));
     }).length;
     const forApproval = allPatients.filter(p => inApprovalStatus(p.status)).length;
-    const inquiries = allPatients.filter(p => isInquiryRecord(p)).length;
+    const legacyInquiries = allPatients.filter(p => isInquiryRecord(p)).length;
+    const inquiries = staffOnlineInquiries.length + legacyInquiries;
     const confirmed = allPatients.filter(p => isConfirmedStatus(p.status)).length;
     const inClinic = allPatients.filter(p => isInClinicStatus(p.status)).length;
     const completed = allPatients.filter(p => (p.status || '').toLowerCase() === 'completed').length;
@@ -739,7 +754,7 @@ document.addEventListener('DOMContentLoaded', () => {
         : '';
 
       const actionBtn = isPending
-        ? `<button type="button" class="ov-action-link" onclick="openPatientDetailsModal('${pid}')">Review</button>`
+        ? `<button type="button" class="ov-action-link" onclick="openAppointmentReviewModal('${pid}')">Review</button>`
         : `<button type="button" class="ov-action-link" onclick="openPatientDetailsModal('${pid}')">Manage</button>`;
 
       return `
@@ -785,7 +800,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function getDoctorTodayLoad(docName) {
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = getManilaTodayStr();
     const cleanTarget = normalizeDoctorName(docName);
     if (!cleanTarget) return 0;
     return allPatients.filter(p => {
@@ -1125,11 +1140,11 @@ document.addEventListener('DOMContentLoaded', () => {
         <div class="staff-cal-booked-list">
           ${patients.map(p => `
             <button type="button" class="staff-cal-booked-item" onclick="openPatientDetailsModal('${escapeHtml(p.patient_id)}')">
-              <div style="min-width:0;">
-                <div style="font-size:0.82rem; font-weight:700; color:#0f172a; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(p.full_name || 'Patient')}</div>
-                <div style="font-size:0.73rem; color:#475569; margin-top:1px;">${escapeHtml(p.preferred_time_slot || (p.scheduled_time ? formatTime12(p.scheduled_time) : '8:00 AM'))} &middot; ${escapeHtml(p.assigned_doctor || 'Unassigned')}</div>
+              <div class="staff-cal-booked-info">
+                <div class="staff-cal-booked-name">${escapeHtml(p.full_name || 'Patient')}</div>
+                <div class="staff-cal-booked-meta">${escapeHtml(p.preferred_time_slot || (p.scheduled_time ? formatTime12(p.scheduled_time) : '8:00 AM'))} &middot; ${escapeHtml(p.assigned_doctor || 'Unassigned')}</div>
               </div>
-              <div style="flex-shrink:0;">${renderOverviewStatusPill(p.status || 'pending')}</div>
+              <div class="staff-cal-booked-status">${renderOverviewStatusPill(p.status || 'pending')}</div>
             </button>
           `).join('')}
         </div>
@@ -1168,20 +1183,20 @@ document.addEventListener('DOMContentLoaded', () => {
                       <div class="staff-cal-doc-spec">${escapeHtml(spec)}</div>
                     </div>
                   </div>
-                  <select class="select-filter doc-status-select ${d._isIn ? 'status-in' : 'status-out'}" onchange="updateDocStatus(${Number(d.id)}, this.value, this)" aria-label="Availability for ${escapeHtml(docName)}">
-                    <option value="in" ${d._isIn ? 'selected' : ''}>IN</option>
-                    <option value="out" ${!d._isIn ? 'selected' : ''}>OUT</option>
+                  <select class="staff-cal-status-pill ${d._isIn ? 'status-in' : 'status-out'}" onchange="updateDocStatus(${Number(d.id)}, this.value, this)" aria-label="Availability for ${escapeHtml(docName)}">
+                    <option value="in" ${d._isIn ? 'selected' : ''}>&#9679; On Duty</option>
+                    <option value="out" ${!d._isIn ? 'selected' : ''}>&#9679; Off Duty</option>
                   </select>
                 </div>
                 <div class="staff-cal-doc-foot">
                   <span class="staff-cal-doc-hours">
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>
                     ${escapeHtml(hours)}
                   </span>
-                  <span class="staff-cal-doc-load" title="Booked slots / daily capacity">
-                    <span><strong>${dayLoad}</strong> / ${d._totalSlots}</span>
+                  <div class="staff-cal-doc-load" title="Booked slots / daily capacity">
+                    <span class="staff-cal-load-text"><strong>${dayLoad}</strong> / ${d._totalSlots}</span>
                     <span class="staff-cal-mini-bar" aria-hidden="true"><span class="staff-cal-mini-fill" style="width:${pct}%"></span></span>
-                  </span>
+                  </div>
                 </div>
               </div>
             `;
@@ -1327,11 +1342,11 @@ document.addEventListener('DOMContentLoaded', () => {
       const outCount = dayDocs.length - inCount;
       let dutyHtml = '';
       if (inCount === 0) {
-        dutyHtml = `<span class="staff-cal-duty-line is-out"><span class="staff-cal-dot" style="background:#dc2626;" aria-hidden="true"></span>All out</span>`;
+        dutyHtml = `<span class="staff-cal-duty-line is-out">All out</span>`;
       } else if (outCount > 0) {
-        dutyHtml = `<span class="staff-cal-duty-line"><span class="staff-cal-dot is-partial" aria-hidden="true"></span>${inCount} in &middot; ${outCount} out</span>`;
+        dutyHtml = `<span class="staff-cal-duty-line is-partial">${inCount} on duty &middot; ${outCount} out</span>`;
       } else {
-        dutyHtml = `<span class="staff-cal-duty-line"><span class="staff-cal-dot is-open" aria-hidden="true"></span>${inCount} on duty</span>`;
+        dutyHtml = `<span class="staff-cal-duty-line">${inCount} on duty</span>`;
       }
 
       const bookedBadge = dayPatients.length > 0
@@ -1445,6 +1460,139 @@ document.addEventListener('DOMContentLoaded', () => {
     const tbody = document.getElementById('consultationsTableBody');
     if (!tbody) return;
 
+    // Dedicated Online Inquiries Queue when "Inquiries" tab is active (never deducts doctor daily slot quota)
+    if (consultStatus === 'inquiry') {
+      const q = (consultSearch || '').toLowerCase().trim();
+      const matchingTickets = staffOnlineInquiries.filter(item => {
+        if (consultDate) {
+          const itemDate = String(item.created_at || '').split(' ')[0];
+          if (itemDate !== consultDate) return false;
+        }
+        if (q) {
+          const hay = `${item.patient_name || ''} ${item.reference_no || ''} ${item.department || ''} ${item.subject || ''} ${item.last_message_preview || ''} ${item.patient_contact || ''}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const legacyRows = allPatients.filter(p => {
+        if (!isInquiryRecord(p)) return false;
+        if (consultDate && String(p.appointment_date || p.created_at || '').split(' ')[0] !== consultDate) return false;
+        if (q) {
+          const hay = `${p.full_name || ''} ${p.patient_id || ''} ${p.reference_no || ''} ${p.chief_complaints || ''}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      if (!matchingTickets.length && !legacyRows.length) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="6" class="table-empty-row">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+              <div>No online inquiries matching current filter criteria.</div>
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      const renderInqStatusPill = (stKey, stLabel) => {
+        if (stKey === 'answered') return `<span class="status-pill completed">${escapeHtml(stLabel || 'Answered')}</span>`;
+        if (stKey === 'closed') return `<span class="status-pill cancelled">${escapeHtml(stLabel || 'Closed')}</span>`;
+        return `<span class="status-pill pending">${escapeHtml(stLabel || 'Open')}</span>`;
+      };
+
+      const ticketHtml = matchingTickets.map(inq => {
+        const unreadDot = inq.staff_unread ? '<span class="aq-unread-dot" title="Unread patient message" aria-label="Unread"></span>' : '';
+        const initials = String(inq.patient_name || 'PT').trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase() || 'PT';
+        const deptLabel = inq.department || 'General Inquiry';
+        const preview = inq.last_message_preview || inq.subject || '';
+        return `
+          <tr>
+            <td>
+              <div class="aq-patient-row">
+                <div class="staff-mini-avatar" style="width:36px;height:36px;border-radius:50%;background:#f1f5f9;color:#334155;font-weight:700;font-size:0.78rem;display:flex;align-items:center;justify-content:center;flex-shrink:0;">${escapeHtml(initials)}</div>
+                <div class="aq-patient-info">
+                  <div class="aq-patient-head">
+                    ${unreadDot}
+                    <span class="aq-patient-name">${escapeHtml(inq.patient_name || 'Patient')}</span>
+                    <span class="aq-tag is-inquiry">Ticket</span>
+                  </div>
+                  <div class="aq-meta-line">
+                    <span class="aq-ref-code">${escapeHtml(inq.reference_no)}</span>
+                    ${inq.patient_contact ? `<span aria-hidden="true">&middot;</span><span>${escapeHtml(inq.patient_contact)}</span>` : ''}
+                  </div>
+                </div>
+              </div>
+            </td>
+            <td>
+              <div class="aq-schedule">
+                <div class="aq-schedule-date">${escapeHtml(inq.last_activity_date || inq.submitted_date)}</div>
+                <div class="aq-schedule-time">${escapeHtml(inq.last_activity_time || inq.submitted_time)}</div>
+                <div class="aq-schedule-prev">No slot quota used</div>
+              </div>
+            </td>
+            <td>
+              <div class="aq-dept-wrap">
+                <span class="aq-dept-name"><span class="aq-dept-dot" aria-hidden="true"></span>${escapeHtml(deptLabel)}</span>
+                <div class="aq-complaint" title="${escapeHtml(inq.subject + ' — ' + preview)}"><strong>${escapeHtml(inq.subject)}</strong>${preview ? ' — ' + escapeHtml(preview) : ''}</div>
+              </div>
+            </td>
+            <td><span class="aq-doc-name is-muted">${inq.recommended_department ? 'Rec: ' + escapeHtml(inq.recommended_department) : 'Triage Queue'}</span></td>
+            <td>${renderInqStatusPill(inq.status_key, inq.status)}</td>
+            <td>
+              <div class="row-actions">
+                <button type="button" class="btn-clean primary sm" onclick="openStaffInquiryThreadModal(${Number(inq.id)})">Open Thread</button>
+                <div class="row-menu">
+                  <button type="button" class="row-menu-btn" aria-label="More inquiry actions" onclick="toggleRowMenu(event, this)">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg>
+                  </button>
+                  <div class="row-menu-pop">
+                    <button type="button" class="row-menu-item" onclick="openStaffInquiryThreadModal(${Number(inq.id)})">Reply / Reroute</button>
+                    <button type="button" class="row-menu-item" onclick="quickUpdateStaffInquiryStatus(${Number(inq.id)}, 'answered')">Mark Answered</button>
+                    <button type="button" class="row-menu-item" onclick="quickUpdateStaffInquiryStatus(${Number(inq.id)}, 'closed')">Mark Closed</button>
+                  </div>
+                </div>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      const legacyHtml = legacyRows.map(p => {
+        const statusNorm = (p.status || 'pending').toLowerCase();
+        const isLockedDoc = statusNorm === 'completed' || statusNorm === 'transferred' || isCancelledStatus(statusNorm);
+        const primaryAction = !isLockedDoc
+          ? `<button type="button" class="btn-clean primary sm" onclick="openResolveInquiryModal('${escapeHtml(p.patient_id)}', '${escapeHtml(p.full_name)}')">Resolve</button>`
+          : '';
+        return `
+          <tr>
+            <td>
+              <div class="aq-patient-row">
+                ${renderPatientMiniAvatar(p, 36)}
+                <div class="aq-patient-info">
+                  <div class="aq-patient-head">
+                    <span class="aq-patient-name">${escapeHtml(p.full_name || 'Patient')}</span>
+                    <span class="aq-tag is-inquiry">Inquiry</span>
+                  </div>
+                  <div class="aq-meta-line"><span class="aq-ref-code">${escapeHtml(p.reference_no || p.patient_id)}</span></div>
+                </div>
+              </div>
+            </td>
+            <td><div class="aq-schedule"><div class="aq-schedule-date is-inquiry">Inquiry Only</div><div class="aq-schedule-time">No clinic slot</div></div></td>
+            <td><div class="aq-dept-wrap"><span class="aq-dept-name"><span class="aq-dept-dot" aria-hidden="true"></span>${escapeHtml(formatDeptLabel(p.department))}</span><div class="aq-complaint">${escapeHtml(p.chief_complaints || 'General clinic inquiry')}</div></div></td>
+            <td><span class="aq-doc-name is-muted">General Inquiry</span></td>
+            <td>${renderStatusPill(statusNorm)}</td>
+            <td><div class="row-actions">${primaryAction}<button type="button" class="btn-clean outline sm" onclick="openAppointmentReviewModal('${escapeHtml(p.patient_id)}')">Review</button></div></td>
+          </tr>
+        `;
+      }).join('');
+
+      tbody.innerHTML = ticketHtml + legacyHtml;
+      return;
+    }
+
     const filtered = allPatients.filter(p => {
       if (consultDate) {
         const pDate = String(p.appointment_date || p.created_at || '').split(' ')[0];
@@ -1549,15 +1697,19 @@ document.addEventListener('DOMContentLoaded', () => {
     tbody.innerHTML = filtered.map(p => {
       const isInquiry = isInquiryRecord(p);
       const isOnline = !p.unscheduled_walkin;
-      const isTeleconsult = String(p.consultation_mode || '').trim().toLowerCase() === 'teleconsultation';
+      const isTeleconsult = !isInquiry && String(p.consultation_mode || '').trim().toLowerCase() === 'teleconsultation';
       const teleBadge = isTeleconsult
-        ? ' <span class="patient-type-badge" style="background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;">Teleconsult</span>'
+        ? '<span class="aq-tag is-tele">Teleconsult</span>'
+        : '';
+      const rawPriority = String(p.priority_category || '').trim();
+      const priorityBadge = (rawPriority && rawPriority.toLowerCase() !== 'regular')
+        ? `<span class="aq-tag is-priority" title="Priority Lane: ${escapeHtml(rawPriority)}">${escapeHtml(rawPriority)}</span>`
         : '';
       const typeTag = isInquiry
-        ? '<span class="patient-type-badge" style="background:#fef3c7;color:#92400e;border:1px solid #fde68a;">Inquiry Only</span>'
+        ? '<span class="aq-tag is-inquiry">Inquiry</span>'
         : (isOnline
-          ? `<span class="patient-type-badge online">Online</span>${teleBadge}`
-          : `<span class="patient-type-badge walkin">Walk-in</span>${teleBadge}`);
+          ? `<span class="aq-tag is-online">Online</span>${teleBadge}${priorityBadge}`
+          : `<span class="aq-tag is-walkin">Walk-in</span>${priorityBadge}${teleBadge}`);
 
       const dateParts = formatDateBadge(p.appointment_date || p.created_at);
       const timeLabel = p.preferred_time_slot || formatTime12(p.scheduled_time) || '8:00 AM';
@@ -1588,50 +1740,60 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         menuItems += `<button type="button" class="row-menu-item" onclick="openTransferModal('${escapeHtml(p.patient_id)}')">Transfer Department</button>`;
       }
-      menuItems += `<button type="button" class="row-menu-item" onclick="openPatientDetailsModal('${escapeHtml(p.patient_id)}')">Details</button>`;
+      if (!isOnline && !isInquiry) {
+        menuItems += `<button type="button" class="row-menu-item" onclick="openWalkinSlipForRecord('${escapeHtml(p.patient_id)}')">Digital Queue Slip</button>`;
+      }
+      menuItems += isForApproval
+        ? `<button type="button" class="row-menu-item" onclick="openAppointmentReviewModal('${escapeHtml(p.patient_id)}')">Review Request</button>`
+        : `<button type="button" class="row-menu-item" onclick="openPatientDetailsModal('${escapeHtml(p.patient_id)}')">View Record</button>`;
 
       const deptLabel = formatDeptLabel(p.department);
-      const deptCellHtml = `<span class="table-dept-tag" style="margin-bottom:4px;">${escapeHtml(deptLabel)}</span>`;
 
       let docCellHtml = '';
       if (isInquiry) {
-        docCellHtml = '<span class="table-doc-static" style="color:#64748b;">General Inquiry</span>';
+        docCellHtml = '<span class="aq-doc-name is-muted">General Inquiry</span>';
       } else if (!isForApproval || isLockedDoc) {
-        const assignedName = p.assigned_doctor && p.assigned_doctor !== 'None'
+        const hasDoc = Boolean(p.assigned_doctor && p.assigned_doctor !== 'None');
+        const assignedName = hasDoc
           ? (p.assigned_doctor.startsWith('Dr.') ? p.assigned_doctor : 'Dr. ' + p.assigned_doctor)
           : 'Unassigned';
-        docCellHtml = `<span class="table-doc-static" title="${escapeHtml(assignedName)}">${escapeHtml(assignedName)}</span>`;
+        docCellHtml = `<span class="aq-doc-name${hasDoc ? '' : ' is-muted'}" title="${escapeHtml(assignedName)}">${escapeHtml(assignedName)}</span>`;
       } else {
         docCellHtml = renderDocPickerCell(p);
       }
 
       const prevBadge = p.previous_appointment_date
-        ? `<div class="date-stack-sub" title="Previous appointment">Previous ${escapeHtml(p.previous_appointment_date)}${p.previous_appointment_time ? ' · ' + escapeHtml(p.previous_appointment_time) : ''}</div>`
+        ? `<div class="aq-schedule-prev" title="Previous appointment">Prev: ${escapeHtml(p.previous_appointment_date)}</div>`
         : '';
 
       const scheduleCellHtml = isInquiry
-        ? `<div class="date-stack"><div class="date-stack-main" style="color:#92400e;">Inquiry Only</div><div class="date-stack-sub">No clinic slot</div></div>`
-        : `<div class="date-stack"><div class="date-stack-main">${escapeHtml(dateParts.monthDay)}</div><div class="date-stack-sub">${escapeHtml(dateParts.year)} · ${escapeHtml(timeLabel)}</div>${prevBadge}</div>`;
+        ? `<div class="aq-schedule"><div class="aq-schedule-date is-inquiry">Inquiry Only</div><div class="aq-schedule-time">No clinic slot</div></div>`
+        : `<div class="aq-schedule"><div class="aq-schedule-date">${escapeHtml(dateParts.full)}</div><div class="aq-schedule-time">${escapeHtml(timeLabel)}</div>${prevBadge}</div>`;
+
+      const complaintText = p.chief_complaints || (isInquiry ? 'General clinic inquiry' : 'General consultation');
 
       return `
         <tr>
           <td>
-            <div class="staff-patient-cell">
-              ${renderPatientMiniAvatar(p, 34)}
-              <div class="staff-patient-cell-text">
-                <div class="patient-cell-name">
-                  <span>${escapeHtml(p.full_name || 'Patient')}</span>
+            <div class="aq-patient-row">
+              ${renderPatientMiniAvatar(p, 36)}
+              <div class="aq-patient-info">
+                <div class="aq-patient-head">
+                  <span class="aq-patient-name">${escapeHtml(p.full_name || 'Patient')}</span>
                   ${typeTag}
                 </div>
-                <div class="patient-cell-meta">${escapeHtml(p.reference_no || p.patient_id)} · ${escapeHtml(p.contact_number || 'No phone')}</div>
+                <div class="aq-meta-line">
+                  <span class="aq-ref-code">${escapeHtml(p.reference_no || p.patient_id)}</span>
+                  ${p.contact_number ? `<span aria-hidden="true">&middot;</span><span>${escapeHtml(p.contact_number)}</span>` : ''}
+                </div>
               </div>
             </div>
           </td>
           <td>${scheduleCellHtml}</td>
           <td>
-            <div>${deptCellHtml}</div>
-            <div style="max-width:220px; font-size:0.82rem; color:#334155; line-height:1.35; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${escapeHtml(p.chief_complaints || 'General consultation')}">
-              ${escapeHtml(p.chief_complaints || 'General consultation')}
+            <div class="aq-dept-wrap">
+              <span class="aq-dept-name"><span class="aq-dept-dot" aria-hidden="true"></span>${escapeHtml(deptLabel)}</span>
+              <div class="aq-complaint" title="${escapeHtml(complaintText)}">${escapeHtml(complaintText)}</div>
             </div>
           </td>
           <td>${docCellHtml}</td>
@@ -3897,9 +4059,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const q = (searchEl ? searchEl.value : '').trim().toLowerCase();
     const filtered = q
       ? queue.filter(p =>
-          String(p.full_name || '').toLowerCase().includes(q)
-          || String(p.patient_id || '').toLowerCase().includes(q)
-          || formatDeptLabel(p.department).toLowerCase().includes(q))
+        String(p.full_name || '').toLowerCase().includes(q)
+        || String(p.patient_id || '').toLowerCase().includes(q)
+        || formatDeptLabel(p.department).toLowerCase().includes(q))
       : queue;
 
     if (!filtered.length) {
@@ -4243,6 +4405,7 @@ document.addEventListener('DOMContentLoaded', () => {
   window.printMedicalCertificate = async function (patientId, overrideData = {}) {
     const p = await fetchFreshPatientForPrint(patientId);
     if (!p) { showToast('Patient record not found for printing.'); return; }
+    if (isInquiryRecord(p)) { showToast('Medical certificate is not available for inquiry-only records.'); return; }
     const todayDate = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
     const examDate = formatPrintDate(p.medical_history_date || p.appointment_date, todayDate);
     const diagnosis = overrideData.diagnosis || p.medical_history_diagnosis || 'Clinical Evaluation';
@@ -4968,9 +5131,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const hasDiagnosis = Boolean((p.medical_history_diagnosis || '').trim());
     const hasPrescription = Boolean((p.medical_history_prescription || '').trim() || formatMedicationsReadable(p.active_medications));
-    if (preConsultFormBtn) preConsultFormBtn.style.display = isInquiry ? 'none' : '';
-    if (preMedCertBtn) preMedCertBtn.style.display = (isCompleted || hasDiagnosis) ? '' : 'none';
-    if (preRxBtn) preRxBtn.style.display = hasPrescription ? '' : 'none';
+    if (preConsultFormBtn) preConsultFormBtn.style.display = (isInquiry || inApprovalStatus(statusNorm)) ? 'none' : '';
+    if (preMedCertBtn) preMedCertBtn.style.display = (!isInquiry && (isCompleted || hasDiagnosis)) ? '' : 'none';
+    if (preRxBtn) preRxBtn.style.display = (!isInquiry && hasPrescription) ? '' : 'none';
 
     if (prePrimaryBtn) {
       prePrimaryBtn.style.display = 'none';
@@ -5063,6 +5226,77 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const hasClinical = Boolean(p.medical_history_diagnosis || p.medical_history_treatment || p.medical_history_prescription);
     const hasFollowUp = Boolean(p.next_visit_date || p.follow_up_notes);
+
+    const renderStructuredPrescriptionHtml = (rawRx) => {
+      const normalized = String(rawRx || '').replace(/\r\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+      if (!normalized) return '';
+
+      // Split into numbered items ("1. ...", "2. ...") or blank-line separated blocks
+      const numberedSplit = normalized.split(/\n(?=\s*\d+[\.\)]\s+)/).map(s => s.trim()).filter(Boolean);
+      const blocks = numberedSplit.length > 1
+        ? numberedSplit
+        : normalized.split(/\n\s*\n+/).map(s => s.trim()).filter(Boolean);
+
+      const parseMedBlock = (block) => {
+        const lines = block.split('\n').map(l => l.trim()).filter(Boolean);
+        let head = (lines[0] || '').replace(/^Rx:\s*/i, '').trim();
+        let restLines = lines.slice(1);
+        let dispense = '';
+        let sigLines = [];
+
+        // Extract inline "Dispense: ..." or "(Qty: ...)" or "#6 tabs" from head line
+        const dispInline = head.match(/(?:[-–—|•]\s*)?(Dispense\s*:\s*[^;\n]+|\(Qty:\s*[^)]+\)|#\s*\d+[^;\n]*)$/i);
+        if (dispInline) {
+          dispense = dispInline[1].replace(/^\(|\)$/g, '').trim();
+          head = head.slice(0, dispInline.index).replace(/[-–—|•,\s]+$/, '').trim();
+        }
+
+        // Check if Sig: is inline on the first line
+        const sigInline = head.match(/\b(Sig\s*:.*)$/i);
+        if (sigInline) {
+          sigLines.push(sigInline[1].trim());
+          head = head.slice(0, sigInline.index).replace(/[-–—|•,\s]+$/, '').trim();
+        }
+
+        for (const ln of restLines) {
+          if (!dispense && /^(?:Dispense\s*:|Qty\s*:|#\s*\d+)/i.test(ln)) {
+            dispense = ln.trim();
+          } else {
+            const mInlineDisp = ln.match(/(?:[-–—|•]\s*)?(Dispense\s*:\s*[^;\n]+)$/i);
+            if (!dispense && mInlineDisp) {
+              dispense = mInlineDisp[1].trim();
+              const before = ln.slice(0, mInlineDisp.index).replace(/[-–—|•,\s]+$/, '').trim();
+              if (before) sigLines.push(before);
+            } else {
+              sigLines.push(ln);
+            }
+          }
+        }
+
+        if (dispense && !/^Dispense\s*:/i.test(dispense)) {
+          dispense = `Dispense: ${dispense.replace(/^Qty\s*:\s*/i, '')}`;
+        }
+
+        return {
+          title: head || block,
+          dispense,
+          sig: sigLines.join(' ').replace(/\s+/g, ' ').trim()
+        };
+      };
+
+      const cards = blocks.map(parseMedBlock).map(item => `
+        <div class="pdr-rx-card">
+          <div class="pdr-rx-card-top">
+            <div class="pdr-rx-med-name">${escapeHtml(item.title)}</div>
+            ${item.dispense ? `<span class="pdr-rx-dispense-pill">${escapeHtml(item.dispense)}</span>` : ''}
+          </div>
+          ${item.sig ? `<div class="pdr-rx-sig">${escapeHtml(item.sig)}</div>` : ''}
+        </div>
+      `).join('');
+
+      return `<div class="pdr-rx-list">${cards}</div>`;
+    };
+
     syncStaffDetailsHistoryHeader(p);
 
     const historyEntries = getVisitHistoryEntries(p);
@@ -5243,13 +5477,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
         <!-- Primary Clinical Details: Chief Complaint down to Progress Notes -->
         <div class="pdr-main">
-          <div class="pdr-card">
+          <div class="pdr-complaint-callout">
             <div class="pdr-section-title">${isInquiry ? 'Inquiry Question / Concern' : 'Chief Complaint / Reason for Consultation'}</div>
-            <div class="pdr-complaint-box">${escapeHtml(p.chief_complaints || 'General consultation')}</div>
+            <div class="pdr-complaint-text">${escapeHtml(p.chief_complaints || 'General consultation')}</div>
           </div>
 
           ${vitalChips.length ? `
-          <div class="pdr-card">
+          <div class="pdr-section-block">
             <div class="pdr-section-title">Recorded Vital Signs</div>
             <div class="pdr-vitals-grid">
               ${vitalChips.map(v => `
@@ -5263,30 +5497,33 @@ document.addEventListener('DOMContentLoaded', () => {
 
           ${hasClinical ? `
           <div class="pdr-card is-clinical">
-            <div class="pdr-section-title">Clinical Assessment &amp; Prescription</div>
-            <div class="pdr-clinical-rows">
+            <div class="pdr-section-title">
+              <span class="pdr-title-with-dot"><span class="pdr-emerald-dot" aria-hidden="true"></span>Clinical Assessment &amp; Prescription (Rx)</span>
+            </div>
+            ${(p.medical_history_diagnosis || p.medical_history_treatment) ? `
+            <div class="pdr-dx-plan-grid${(p.medical_history_diagnosis && p.medical_history_treatment) ? '' : ' is-single'}">
               ${p.medical_history_diagnosis ? `
-              <div class="pdr-clinical-row">
-                <div class="pdr-clinical-row-label">Diagnosis</div>
-                <div class="pdr-clinical-row-val">${escapeHtml(p.medical_history_diagnosis)}</div>
+              <div class="pdr-dx-plan-cell">
+                <div class="pdr-micro-label">Diagnosis</div>
+                <div class="pdr-clinical-row-val is-dx">${escapeHtml(p.medical_history_diagnosis)}</div>
               </div>` : ''}
               ${p.medical_history_treatment ? `
-              <div class="pdr-clinical-row">
-                <div class="pdr-clinical-row-label">Treatment Plan</div>
+              <div class="pdr-dx-plan-cell">
+                <div class="pdr-micro-label">Treatment Plan</div>
                 <div class="pdr-clinical-row-val">${escapeHtml(p.medical_history_treatment)}</div>
               </div>` : ''}
-              ${p.medical_history_prescription ? `
-              <div class="pdr-clinical-row">
-                <div class="pdr-clinical-row-label">Prescription (Rx)</div>
-                <div class="pdr-clinical-row-val">${escapeHtml(p.medical_history_prescription)}</div>
-              </div>` : ''}
-            </div>
+            </div>` : ''}
+            ${p.medical_history_prescription ? `
+            <div class="pdr-rx-section">
+              <div class="pdr-micro-label">Prescribed Medications (Rx)</div>
+              ${renderStructuredPrescriptionHtml(p.medical_history_prescription)}
+            </div>` : ''}
           </div>` : ''}
 
           ${hasFollowUp ? `
           <div class="pdr-card is-followup">
             <div class="pdr-section-title">
-              <span>Scheduled Follow-Up</span>
+              <span class="pdr-title-with-dot"><span class="pdr-emerald-dot" aria-hidden="true"></span>Scheduled Follow-Up</span>
               ${p.follow_up_mode ? `<span class="pdr-ref-chip">${escapeHtml(p.follow_up_mode)}</span>` : ''}
             </div>
             <div class="pdr-prose">
@@ -5299,9 +5536,9 @@ document.addEventListener('DOMContentLoaded', () => {
             <span class="pdr-note-audit-label">${escapeHtml(noteHeading)}:</span>
             <span>${escapeHtml(cleanedNote)}</span>
           </div>` : `
-          <div class="pdr-card">
+          <div class="pdr-note-block">
             <div class="pdr-section-title">${escapeHtml(noteHeading)}</div>
-            <div class="pdr-prose">${escapeHtml(cleanedNote)}</div>
+            <div class="pdr-note-body">${escapeHtml(cleanedNote)}</div>
           </div>`) : ''}
 
           ${isHydrating ? `<div class="pdr-hydrating-hint">Checking prior visit history&hellip;</div>` : ''}
@@ -5392,12 +5629,533 @@ document.addEventListener('DOMContentLoaded', () => {
     detailsReturnFocus = null;
   };
 
-  // ── 12. Walk-in Modal ──
+  // ── 11B. Review Pending Request Modal (Dedicated Triage Dialog — No Print Forms) ──
+  const reviewModal = document.getElementById('appointmentReviewModal');
+  let reviewReturnFocus = null;
+  let reviewAbortCtrl = null;
+  let currentReviewPatientId = null;
+
+  if (reviewModal) {
+    reviewModal.addEventListener('click', (e) => {
+      if (e.target === reviewModal) closeAppointmentReviewModal();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && reviewModal.classList.contains('open')) {
+        closeAppointmentReviewModal();
+      }
+    });
+  }
+
+  function renderAppointmentReviewView(p, isHydrating) {
+    const bodyEl = document.getElementById('appointmentReviewContent');
+    const titleEl = document.getElementById('reviewModalTitle');
+    const statusEl = document.getElementById('reviewModalStatus');
+    const primaryBtn = document.getElementById('reviewPrimaryBtn');
+    const declineBtn = document.getElementById('reviewDeclineBtn');
+    const reschedBtn = document.getElementById('reviewReschedBtn');
+    const transferBtn = document.getElementById('reviewTransferBtn');
+    if (!bodyEl || !p) return;
+
+    const statusNorm = (p.status || 'pending').toLowerCase();
+    const isInquiry = isInquiryRecord(p);
+    const isPending = inApprovalStatus(statusNorm);
+    const isTele = !isInquiry && String(p.consultation_mode || '').trim().toLowerCase() === 'teleconsultation';
+    const dateParts = formatDateBadge(p.appointment_date || p.created_at);
+    const timeLabel = p.preferred_time_slot || formatTime12(p.scheduled_time) || '8:00 AM';
+    const deptDisplay = formatDeptLabel(p.department);
+    const consultModeDisplay = isInquiry
+      ? 'Inquiry Only'
+      : ((!p.consultation_mode || /^in-person$/i.test(p.consultation_mode)) ? 'Face-to-Face' : p.consultation_mode);
+    const hasDoc = !isInquiry && Boolean(p.assigned_doctor && p.assigned_doctor !== 'None');
+    const docDisplay = isInquiry
+      ? 'General Inquiry'
+      : (hasDoc ? (p.assigned_doctor.startsWith('Dr.') ? p.assigned_doctor : `Dr. ${p.assigned_doctor}`) : 'Not assigned yet');
+    const companionLabel = (p.with_companion == 1 || p.with_companion === true || p.with_companion === '1') ? 'Yes' : 'No';
+    const recipientLabel = p.appointment_recipient || 'Patient (Me)';
+
+    const nameParts = String(p.full_name || 'PT').trim().split(/\s+/).filter(Boolean);
+    const initials = (nameParts.slice(0, 2).map(w => w[0]).join('') || 'PT').toUpperCase();
+    const avatarHtml = p.profile_image
+      ? `<img src="${escapeHtml(p.profile_image)}" alt="" onerror="this.remove();"><span class="pdr-avatar-fallback">${escapeHtml(initials)}</span>`
+      : escapeHtml(initials);
+
+    const demoParts = [
+      p.gender || null,
+      p.age != null && p.age !== '' ? `${p.age} yrs` : null,
+      p.birthdate && p.birthdate !== '0000-00-00' ? p.birthdate : null,
+      recipientLabel + (p.relationship_to_patient ? ` (${p.relationship_to_patient})` : '')
+    ].filter(Boolean);
+
+    const existingCond = String(p.existing_medical_conditions || '').trim();
+    const currentMeds = formatMedicationsReadable(p.current_medications) || formatMedicationsReadable(p.active_medications) || '';
+    const hasConditions = Boolean(existingCond && !/^none$/i.test(existingCond));
+    const hasMeds = Boolean(currentMeds && !/^none$/i.test(currentMeds));
+    const priorCount = Array.isArray(p.previous_appointments) ? p.previous_appointments.length : 0;
+
+    if (titleEl) titleEl.textContent = isInquiry ? 'Review Patient Inquiry' : 'Review Appointment Request';
+    if (statusEl) statusEl.innerHTML = renderOverviewStatusPill(statusNorm);
+
+    if (primaryBtn) {
+      primaryBtn.onclick = null;
+      if (isInquiry) {
+        primaryBtn.textContent = 'Resolve Inquiry';
+        primaryBtn.style.display = '';
+        primaryBtn.onclick = () => { closeAppointmentReviewModal(); openResolveInquiryModal(p.patient_id, p.full_name || ''); };
+      } else if (isPending) {
+        primaryBtn.textContent = 'Approve Request';
+        primaryBtn.style.display = '';
+        primaryBtn.onclick = () => { closeAppointmentReviewModal(); handleApprove(p.patient_id); };
+      } else {
+        primaryBtn.style.display = 'none';
+      }
+    }
+    if (declineBtn) {
+      declineBtn.style.display = isPending ? '' : 'none';
+      declineBtn.onclick = isPending ? () => { closeAppointmentReviewModal(); handleReject(p.patient_id); } : null;
+    }
+    if (reschedBtn) {
+      reschedBtn.style.display = (!isInquiry && isPending) ? '' : 'none';
+      reschedBtn.onclick = (!isInquiry && isPending) ? () => { closeAppointmentReviewModal(); openScheduleAssistModal(p.patient_id); } : null;
+    }
+    if (transferBtn) {
+      transferBtn.style.display = isPending ? '' : 'none';
+      transferBtn.onclick = isPending ? () => { closeAppointmentReviewModal(); openTransferModal(p.patient_id); } : null;
+    }
+
+    bodyEl.innerHTML = `
+      <div class="rev-patient-strip">
+        <div class="rev-patient-left">
+          <div class="pdr-avatar rev-avatar${p.profile_image ? ' has-photo' : ''}" aria-hidden="true">${avatarHtml}</div>
+          <div class="rev-patient-meta">
+            <div class="rev-patient-name">${escapeHtml(p.full_name || 'Patient')}</div>
+            <div class="rev-patient-sub">${escapeHtml(demoParts.join(' · '))}</div>
+          </div>
+        </div>
+        <div class="rev-patient-right">
+          <span class="pdr-ref-chip">${escapeHtml(p.reference_no || p.patient_id)}</span>
+          <div class="rev-tags-row">
+            <span class="aq-tag ${isInquiry ? 'is-inquiry' : (isTele ? 'is-tele' : 'is-online')}">${escapeHtml(consultModeDisplay)}</span>
+            <span class="rev-dept-text">${escapeHtml(deptDisplay)}</span>
+          </div>
+        </div>
+      </div>
+
+      ${isInquiry ? `
+      <div class="rev-notice-bar">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+        <span>Inquiry only &mdash; no clinic slot reserved. Contact via ${p.contact_number ? `<a href="tel:${escapeHtml(p.contact_number)}">${escapeHtml(p.contact_number)}</a>` : 'phone'}${p.email ? ` or <a href="mailto:${escapeHtml(p.email)}">${escapeHtml(p.email)}</a>` : ''}.</span>
+      </div>` : ''}
+
+      <div class="rev-details-grid">
+        <div class="rev-section-col">
+          <div class="rev-section-label">${isInquiry ? 'Inquiry Details' : 'Requested Schedule'}</div>
+          <dl class="rev-dl">
+            ${isInquiry ? `
+            <div class="rev-dl-row">
+              <dt>Channel</dt>
+              <dd>${escapeHtml(p.mode_of_inquiry || 'Online Portal')}</dd>
+            </div>` : `
+            <div class="rev-dl-row">
+              <dt>Date</dt>
+              <dd><strong>${escapeHtml(dateParts.full)}</strong></dd>
+            </div>
+            <div class="rev-dl-row">
+              <dt>Time Slot</dt>
+              <dd>${escapeHtml(timeLabel)}</dd>
+            </div>
+            <div class="rev-dl-row">
+              <dt>Physician</dt>
+              <dd class="${hasDoc ? '' : 'is-muted'}">${escapeHtml(docDisplay)}</dd>
+            </div>
+            ${isTele ? '' : `
+            <div class="rev-dl-row">
+              <dt>Companion</dt>
+              <dd>${companionLabel}</dd>
+            </div>`}`}
+            ${priorCount > 0 ? `
+            <div class="rev-dl-row">
+              <dt>Prior Visits</dt>
+              <dd>${priorCount} on file</dd>
+            </div>` : ''}
+          </dl>
+        </div>
+
+        <div class="rev-section-col">
+          <div class="rev-section-label">Contact Information</div>
+          <dl class="rev-dl">
+            <div class="rev-dl-row">
+              <dt>Phone</dt>
+              <dd class="${p.contact_number ? '' : 'is-muted'}">${p.contact_number ? `<a href="tel:${escapeHtml(p.contact_number)}">${escapeHtml(p.contact_number)}</a>` : 'Not provided'}</dd>
+            </div>
+            <div class="rev-dl-row">
+              <dt>Email</dt>
+              <dd class="${p.email ? '' : 'is-muted'}">${p.email ? `<a href="mailto:${escapeHtml(p.email)}">${escapeHtml(p.email)}</a>` : 'Not provided'}</dd>
+            </div>
+            <div class="rev-dl-row">
+              <dt>Address</dt>
+              <dd class="${p.address ? '' : 'is-muted'}">${escapeHtml(p.address || 'Not specified')}</dd>
+            </div>
+          </dl>
+        </div>
+      </div>
+
+      <div class="rev-complaint-section">
+        <div class="rev-section-label">${isInquiry ? 'Inquiry Question' : 'Chief Complaint / Reason for Visit'}</div>
+        <div class="rev-complaint-box">${escapeHtml(p.chief_complaints || (isInquiry ? 'General clinic inquiry' : 'General consultation'))}</div>
+      </div>
+
+      ${(hasConditions || hasMeds) ? `
+      <div class="rev-medical-strip">
+        ${hasConditions ? `
+        <div class="rev-medical-item">
+          <span class="rev-section-label">Existing Conditions</span>
+          <span class="rev-medical-val">${escapeHtml(existingCond)}</span>
+        </div>` : ''}
+        ${hasMeds ? `
+        <div class="rev-medical-item">
+          <span class="rev-section-label">Current Medications</span>
+          <span class="rev-medical-val">${escapeHtml(currentMeds)}</span>
+        </div>` : ''}
+      </div>` : ''}
+
+      ${isHydrating ? '<div class="rev-hydrating">Syncing latest request details&hellip;</div>' : ''}
+    `;
+  }
+
+  window.openAppointmentReviewModal = async function (patientId) {
+    if (!reviewModal) { openPatientDetailsModal(patientId); return; }
+    reviewReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    currentReviewPatientId = patientId;
+
+    if (reviewAbortCtrl) {
+      try { reviewAbortCtrl.abort(); } catch (e) { }
+    }
+    reviewAbortCtrl = new AbortController();
+
+    const cachedEntry = patientDetailsCache.get(patientId);
+    const isCacheFresh = cachedEntry && (Date.now() - cachedEntry.ts) < 45000;
+    const localRecord = (allPatients || []).find(x => x.patient_id === patientId);
+    const instantRecord = cachedEntry ? cachedEntry.data : localRecord;
+
+    if (instantRecord) {
+      renderAppointmentReviewView(instantRecord, !isCacheFresh);
+      reviewModal.classList.add('open');
+      if (isCacheFresh) return;
+    } else {
+      const bodyEl = document.getElementById('appointmentReviewContent');
+      if (bodyEl) {
+        bodyEl.innerHTML = `
+          <div class="pdr-skeleton" aria-busy="true" aria-label="Loading request details">
+            <div class="pdr-skel-bar" style="height:56px;"></div>
+            <div class="pdr-skel-bar" style="height:110px;"></div>
+            <div class="pdr-skel-bar" style="height:72px;"></div>
+          </div>
+        `;
+      }
+      reviewModal.classList.add('open');
+    }
+
+    try {
+      const res = await fetch(`/sdn/api/patients.php?id=${encodeURIComponent(patientId)}&_=${Date.now()}`, {
+        signal: reviewAbortCtrl.signal
+      }).then(r => r.json());
+
+      if (currentReviewPatientId !== patientId || !reviewModal.classList.contains('open')) return;
+
+      if (res && res.success && res.data) {
+        patientDetailsCache.set(patientId, { data: res.data, ts: Date.now() });
+        renderAppointmentReviewView(res.data, false);
+      } else if (!instantRecord) {
+        const bodyEl = document.getElementById('appointmentReviewContent');
+        if (bodyEl) bodyEl.innerHTML = '<div style="text-align:center; padding:2rem; color:#dc2626;">Unable to load request details.</div>';
+      }
+    } catch (e) {
+      if (e && e.name === 'AbortError') return;
+      if (!instantRecord && currentReviewPatientId === patientId) {
+        const bodyEl = document.getElementById('appointmentReviewContent');
+        if (bodyEl) bodyEl.innerHTML = '<div style="text-align:center; padding:2rem; color:#dc2626;">Network error loading request.</div>';
+      }
+    }
+  };
+
+  window.closeAppointmentReviewModal = function () {
+    if (reviewAbortCtrl) {
+      try { reviewAbortCtrl.abort(); } catch (e) { }
+      reviewAbortCtrl = null;
+    }
+    if (reviewModal) reviewModal.classList.remove('open');
+    if (reviewReturnFocus && reviewReturnFocus.isConnected) {
+      reviewReturnFocus.focus();
+    }
+    reviewReturnFocus = null;
+  };
+
+  // ── 11C. Staff Online Inquiry Triage & Reply Drawer/Modal ──
+  const staffInqModal = document.getElementById('staffInquiryThreadModal');
+  let activeStaffInqId = null;
+  let activeStaffInqData = null;
+  let activeStaffInqSnapshot = null;
+
+  if (staffInqModal) {
+    staffInqModal.addEventListener('click', (e) => {
+      if (e.target === staffInqModal) closeStaffInquiryThreadModal();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && staffInqModal.classList.contains('open')) {
+        closeStaffInquiryThreadModal();
+      }
+    });
+  }
+
+  function paintStaffInquiryModal(inq, messages, snapshot) {
+    activeStaffInqData = inq;
+    activeStaffInqSnapshot = snapshot || null;
+
+    const subjEl = document.getElementById('stqModalSubject');
+    const metaEl = document.getElementById('stqModalMeta');
+    const briefEl = document.getElementById('stqPatientBrief');
+    const msgEl = document.getElementById('stqThreadMessages');
+    const transferSel = document.getElementById('stqTransferDept');
+    const recSel = document.getElementById('stqRecDeptSelect');
+
+    if (subjEl) subjEl.textContent = inq.subject || 'Patient Inquiry';
+    if (metaEl) {
+      const stCls = inq.status_key === 'answered' ? 'completed' : (inq.status_key === 'closed' ? 'cancelled' : 'pending');
+      metaEl.innerHTML = `
+        <span class="pdr-ref-chip">${escapeHtml(inq.reference_no)}</span>
+        <span class="aq-tag is-inquiry">${escapeHtml(inq.department)}</span>
+        <span class="status-pill ${stCls}">${escapeHtml(inq.status)}</span>
+      `;
+    }
+    if (briefEl) {
+      briefEl.innerHTML = `
+        <div>
+          <strong>${escapeHtml(inq.patient_name || 'Patient')}</strong>
+          ${inq.patient_id ? `<span style="color:#64748b;"> (${escapeHtml(inq.patient_id)})</span>` : ''}
+        </div>
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          ${inq.patient_contact ? `<a href="tel:${escapeHtml(inq.patient_contact)}">${escapeHtml(inq.patient_contact)}</a>` : ''}
+          ${inq.patient_email ? `<a href="mailto:${escapeHtml(inq.patient_email)}">${escapeHtml(inq.patient_email)}</a>` : ''}
+          <span style="color:#64748b;">Opened ${escapeHtml(inq.submitted_date)} · ${escapeHtml(inq.submitted_time)}</span>
+        </div>
+      `;
+    }
+    const clinicalDept = ['General Medical', 'Psychiatry', 'Neurology'].includes(inq.department)
+      ? inq.department
+      : (['General Medical', 'Psychiatry', 'Neurology'].includes(inq.recommended_department) ? inq.recommended_department : 'General Medical');
+    if (transferSel) transferSel.value = clinicalDept;
+    if (recSel) recSel.value = inq.recommended_department || clinicalDept;
+
+    if (msgEl) {
+      msgEl.innerHTML = (messages || []).map(m => {
+        const cls = m.sender_role === 'staff' ? 'is-staff' : (m.sender_role === 'system' ? 'is-system' : 'is-patient');
+        const metaLine = m.sender_role === 'system'
+          ? ''
+          : `<div class="stq-msg-meta">${escapeHtml(m.sender_name)} &middot; ${escapeHtml(m.date_label)}</div>`;
+        return `<div class="stq-msg ${cls}">
+          <div class="stq-msg-bubble">${escapeHtml(m.message)}</div>
+          ${metaLine}
+        </div>`;
+      }).join('');
+      msgEl.scrollTop = msgEl.scrollHeight;
+    }
+  }
+
+  window.openStaffInquiryThreadModal = async function (inquiryId) {
+    if (!staffInqModal) return;
+    activeStaffInqId = Number(inquiryId);
+    const msgEl = document.getElementById('stqThreadMessages');
+    const txt = document.getElementById('stqReplyText');
+    if (txt) txt.value = '';
+    if (msgEl) msgEl.innerHTML = '<div style="text-align:center; padding:24px; color:#64748b; font-size:0.84rem;">Loading inquiry thread...</div>';
+    staffInqModal.classList.add('open');
+
+    try {
+      const res = await fetch(`/sdn/api/inquiries.php?scope=staff&id=${activeStaffInqId}&_=${Date.now()}`).then(r => r.json());
+      if (!res || !res.success || !res.inquiry) {
+        if (msgEl) msgEl.innerHTML = `<div style="text-align:center; padding:24px; color:#dc2626;">${escapeHtml((res && res.message) || 'Could not load inquiry.')}</div>`;
+        return;
+      }
+      paintStaffInquiryModal(res.inquiry, res.messages || [], res.patient_snapshot || null);
+      const idx = staffOnlineInquiries.findIndex(x => Number(x.id) === Number(res.inquiry.id));
+      if (idx >= 0) {
+        staffOnlineInquiries[idx] = res.inquiry;
+        renderConsultations();
+      }
+    } catch (e) {
+      if (msgEl) msgEl.innerHTML = '<div style="text-align:center; padding:24px; color:#dc2626;">Network error loading inquiry.</div>';
+    }
+  };
+
+  window.closeStaffInquiryThreadModal = function () {
+    if (staffInqModal) staffInqModal.classList.remove('open');
+    activeStaffInqId = null;
+  };
+
+  window.submitStaffInquiryReply = async function (targetStatus = 'answered') {
+    if (!activeStaffInqId) return;
+    const txt = document.getElementById('stqReplyText');
+    const recDept = document.getElementById('stqRecDeptSelect')?.value || '';
+    const message = (txt?.value || '').trim();
+    if (!message) {
+      showToast('Please enter a response message before sending.', 3000, 'error');
+      txt?.focus();
+      return;
+    }
+    const sendBtn = document.getElementById('stqSendReplyBtn');
+    const closeBtn = document.getElementById('stqSendCloseBtn');
+    if (sendBtn) sendBtn.disabled = true;
+    if (closeBtn) closeBtn.disabled = true;
+
+    try {
+      const res = await fetch('/sdn/api/inquiries.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'staff_reply',
+          inquiry_id: activeStaffInqId,
+          message,
+          status: targetStatus,
+          recommended_department: recDept
+        })
+      }).then(r => r.json());
+      if (!res || !res.success) {
+        showToast((res && res.message) || 'Could not send reply.', 3200, 'error');
+        return;
+      }
+      if (txt) txt.value = '';
+      paintStaffInquiryModal(res.inquiry, res.messages || [], activeStaffInqSnapshot);
+      showToast(res.message || 'Reply sent to patient.');
+      await loadData();
+    } catch (e) {
+      showToast('Network error sending reply.', 3200, 'error');
+    } finally {
+      if (sendBtn) sendBtn.disabled = false;
+      if (closeBtn) closeBtn.disabled = false;
+    }
+  };
+
+  window.transferStaffInquiry = async function () {
+    if (!activeStaffInqId) return;
+    const dept = document.getElementById('stqTransferDept')?.value || '';
+    const btn = document.getElementById('stqTransferBtn');
+    if (!dept) return;
+    if (btn) btn.disabled = true;
+    try {
+      const res = await fetch('/sdn/api/inquiries.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'transfer', inquiry_id: activeStaffInqId, department: dept })
+      }).then(r => r.json());
+      if (!res || !res.success) {
+        showToast((res && res.message) || 'Could not reroute inquiry.', 3200, 'error');
+        return;
+      }
+      showToast(res.message || `Inquiry rerouted to ${dept}.`);
+      closeStaffInquiryThreadModal();
+      await loadData();
+    } catch (e) {
+      showToast('Network error rerouting inquiry.', 3200, 'error');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  };
+
+  window.updateStaffInquiryStatus = async function (nextStatus) {
+    if (!activeStaffInqId) return;
+    try {
+      const res = await fetch('/sdn/api/inquiries.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'update_status', inquiry_id: activeStaffInqId, status: nextStatus })
+      }).then(r => r.json());
+      if (!res || !res.success) {
+        showToast((res && res.message) || 'Could not update inquiry status.', 3200, 'error');
+        return;
+      }
+      paintStaffInquiryModal(res.inquiry, res.messages || [], activeStaffInqSnapshot);
+      showToast(res.message || 'Inquiry status updated.');
+      await loadData();
+    } catch (e) {
+      showToast('Network error updating status.', 3200, 'error');
+    }
+  };
+
+  window.quickUpdateStaffInquiryStatus = async function (inquiryId, nextStatus) {
+    try {
+      const res = await fetch('/sdn/api/inquiries.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'update_status', inquiry_id: Number(inquiryId), status: nextStatus })
+      }).then(r => r.json());
+      if (!res || !res.success) {
+        showToast((res && res.message) || 'Could not update status.', 3200, 'error');
+        return;
+      }
+      showToast(res.message || 'Inquiry status updated.');
+      await loadData();
+    } catch (e) {
+      showToast('Network error updating status.', 3200, 'error');
+    }
+  };
+
+  window.convertStaffInquiryToAppointment = function () {
+    const inq = activeStaffInqData;
+    const snap = activeStaffInqSnapshot || {};
+    if (!inq) return;
+
+    let firstName = (snap.first_name || '').trim();
+    let lastName = (snap.last_name || '').trim();
+    let middleInitial = (snap.middle_initial || '').trim();
+    if (!firstName && !lastName && inq.patient_name) {
+      const parts = String(inq.patient_name).trim().split(/\s+/);
+      if (parts.length === 1) firstName = parts[0];
+      else if (parts.length === 2) { firstName = parts[0]; lastName = parts[1]; }
+      else { firstName = parts[0]; middleInitial = parts[1].replace(/\./g, '').slice(0, 2); lastName = parts[parts.length - 1]; }
+    }
+
+    const complaintPrefill = [
+      inq.subject ? `[${inq.reference_no}] ${inq.subject}` : '',
+      inq.last_message_preview && inq.last_message_preview !== inq.subject ? inq.last_message_preview : ''
+    ].filter(Boolean).join(' — ');
+
+    closeStaffInquiryThreadModal();
+    openWalkinModal({
+      department: inq.recommended_department || inq.department || '',
+      first_name: firstName,
+      last_name: lastName,
+      middle_initial: middleInitial,
+      gender: snap.gender || '',
+      birthdate: snap.birthdate || '',
+      contact_number: snap.contact_number || inq.patient_contact || '',
+      address: snap.address || '',
+      chief_complaints: complaintPrefill
+    });
+    showToast(`Pre-filled appointment form from ${inq.reference_no}.`);
+  };
+
+  // ── 12. OPD Walk-in 3-Step Workflow & Digital Queue Slip ──
   const walkinModal = document.getElementById('walkinModal');
+  const walkinSlipModal = document.getElementById('walkinSlipModal');
   let walkinReturnFocus = null;
   let walkinSubmitting = false;
+  let walkinStep = 1;
+  let walkinPatientMode = 'existing'; // 'existing' | 'new'
+  let walkinSelectedPatient = null;
+  let walkinSearchTimer = null;
+  let walkinSearchCache = [];
+  let walkinTimeBlock = 'morning'; // 'morning' | 'afternoon'
+  let walkinPriority = 'Regular';
+  let walkinTargetStatus = 'confirmed'; // 'confirmed' | 'arrived'
+  let walkinQuotaState = null;
+  let walkinDuplicateState = null;
+  let walkinQuotaLoading = false;
+  let activeWalkinSlip = null;
 
-  const walkinErrorFields = ['walkinLastName', 'walkinFirstName', 'walkinGender', 'walkinContact', 'walkinComplaint'];
+  const walkinErrorFields = [
+    'walkinLastName', 'walkinFirstName', 'walkinBirthdate', 'walkinGender',
+    'walkinContact', 'walkinAddress', 'walkinDoctor', 'walkinComplaint'
+  ];
 
   function walkinDigits(raw) {
     let digits = String(raw || '').replace(/\D/g, '');
@@ -5422,27 +6180,23 @@ document.addEventListener('DOMContentLoaded', () => {
       input.setAttribute('aria-invalid', message ? 'true' : 'false');
     }
     if (phoneWrap) phoneWrap.classList.toggle('is-invalid', Boolean(message));
+  }
+
+  function setWalkinFormBanner(message) {
     const summary = document.getElementById('walkinFormError');
-    if (summary && !summary.hidden) {
-      const remaining = walkinErrorFields.filter((fieldId) => document.getElementById(fieldId)?.getAttribute('aria-invalid') === 'true').length;
-      if (!remaining) {
-        summary.textContent = '';
-        summary.hidden = true;
-      } else {
-        summary.textContent = remaining === 1
-          ? 'One field still needs attention before this patient can be admitted.'
-          : `${remaining} fields still need attention before this patient can be admitted.`;
-      }
+    if (!summary) return;
+    if (!message) {
+      summary.textContent = '';
+      summary.hidden = true;
+    } else {
+      summary.textContent = message;
+      summary.hidden = false;
     }
   }
 
   function clearWalkinErrors() {
     walkinErrorFields.forEach((id) => setWalkinFieldError(id, ''));
-    const summary = document.getElementById('walkinFormError');
-    if (summary) {
-      summary.textContent = '';
-      summary.hidden = true;
-    }
+    setWalkinFormBanner('');
   }
 
   function refreshWalkinNamePreview() {
@@ -5455,12 +6209,473 @@ document.addEventListener('DOMContentLoaded', () => {
       preview.textContent = '';
       return;
     }
-    const miPart = mi ? ` ${mi}.` : '';
-    const recorded = [first, miPart.trim(), last].filter(Boolean).join(' ').replace(/\s+/g, ' ');
+    const miPart = mi ? `${mi}.` : '';
+    const recorded = [first, miPart, last].filter(Boolean).join(' ').replace(/\s+/g, ' ');
     preview.textContent = recorded ? `Recorded as ${recorded}` : '';
   }
 
+  function getWalkinCurrentPatientSummary() {
+    if (walkinPatientMode === 'existing' && walkinSelectedPatient) {
+      return {
+        full_name: walkinSelectedPatient.full_name || 'Existing Patient',
+        birthdate: walkinSelectedPatient.birthdate || '',
+        gender: walkinSelectedPatient.gender || '',
+        username: walkinSelectedPatient.username || '',
+        hrn: walkinSelectedPatient.hrn || '',
+        user_id: walkinSelectedPatient.user_id || '',
+        patient_id: walkinSelectedPatient.patient_id || '',
+        tag: 'Existing Record'
+      };
+    }
+    const last = (document.getElementById('walkinLastName')?.value || '').replace(/\s+/g, ' ').trim();
+    const first = (document.getElementById('walkinFirstName')?.value || '').replace(/\s+/g, ' ').trim();
+    const mi = (document.getElementById('walkinMiddleInitial')?.value || '').replace(/[^A-Za-z]/g, '').slice(0, 2).toUpperCase();
+    const fullName = [first, mi ? `${mi}.` : '', last].filter(Boolean).join(' ').trim();
+    return {
+      full_name: fullName || 'New Walk-in Patient',
+      birthdate: document.getElementById('walkinBirthdate')?.value || '',
+      gender: document.getElementById('walkinGender')?.value || '',
+      username: '',
+      hrn: '',
+      user_id: '',
+      patient_id: '',
+      tag: 'New Patient'
+    };
+  }
+
+  function canonicalWalkinDept(raw) {
+    const s = String(raw || '').toLowerCase();
+    if (s.includes('psych')) return 'Psychiatry';
+    if (s.includes('neuro')) return 'Neurology';
+    return 'General Medical';
+  }
+
+  function renderWalkinStepUI() {
+    [1, 2, 3].forEach((n) => {
+      const pane = document.getElementById(`walkinStep${n}`);
+      if (pane) pane.hidden = (n !== walkinStep);
+      const ind = document.getElementById(`wkStepInd${n}`);
+      if (ind) {
+        ind.classList.toggle('is-active', n === walkinStep);
+        ind.classList.toggle('is-done', n < walkinStep);
+      }
+    });
+
+    const backBtn = document.getElementById('walkinBackBtn');
+    const nextBtn = document.getElementById('walkinSubmitBtn');
+    if (backBtn) backBtn.textContent = walkinStep === 1 ? 'Cancel' : 'Back';
+
+    if (nextBtn) {
+      if (walkinStep === 1) {
+        nextBtn.textContent = 'Continue to Slot & Quota';
+        nextBtn.disabled = false;
+      } else if (walkinStep === 2) {
+        nextBtn.textContent = 'Continue to Triage';
+        const blocked = walkinQuotaLoading || Boolean(walkinDuplicateState) || Boolean(walkinQuotaState && walkinQuotaState.is_full);
+        nextBtn.disabled = blocked;
+      } else {
+        nextBtn.textContent = walkinSubmitting ? 'Confirming…' : 'Confirm & Issue Queue Slip';
+        nextBtn.disabled = walkinSubmitting;
+      }
+    }
+  }
+
+  window.setWalkinPatientMode = function (mode) {
+    walkinPatientMode = (mode === 'new') ? 'new' : 'existing';
+    document.getElementById('wkModeExistingBtn')?.classList.toggle('is-active', walkinPatientMode === 'existing');
+    document.getElementById('wkModeNewBtn')?.classList.toggle('is-active', walkinPatientMode === 'new');
+    const exPane = document.getElementById('wkExistingPane');
+    const newPane = document.getElementById('wkNewPane');
+    if (exPane) exPane.hidden = (walkinPatientMode !== 'existing');
+    if (newPane) newPane.hidden = (walkinPatientMode !== 'new');
+    clearWalkinErrors();
+    if (walkinPatientMode === 'new') {
+      window.setTimeout(() => document.getElementById('walkinLastName')?.focus(), 20);
+    } else {
+      window.setTimeout(() => document.getElementById('wkSearchInput')?.focus(), 20);
+    }
+  };
+
+  function renderWalkinSelectedPatientCard() {
+    const card = document.getElementById('wkSelectedCard');
+    const list = document.getElementById('wkSearchResults');
+    if (!card) return;
+    if (!walkinSelectedPatient) {
+      card.hidden = true;
+      card.innerHTML = '';
+      if (list) list.hidden = false;
+      return;
+    }
+    const p = walkinSelectedPatient;
+    const meta = [
+      p.username ? `@${p.username}` : null,
+      p.hrn || p.patient_id,
+      p.birthdate ? `DOB: ${p.birthdate}` : null,
+      p.gender || null,
+      p.visit_count ? `${p.visit_count} prior visit${p.visit_count > 1 ? 's' : ''}` : 'Registered profile'
+    ].filter(Boolean).join(' · ');
+
+    card.innerHTML = `
+      <div>
+        <div class="wk-selected-title">${escapeHtml(p.full_name || 'Patient')}</div>
+        <div class="wk-selected-sub">${escapeHtml(meta)}</div>
+      </div>
+      <button type="button" class="btn-clean outline sm" onclick="clearSelectedWalkinPatient()">Change</button>
+    `;
+    card.hidden = false;
+    if (list) list.hidden = true;
+  }
+
+  window.clearSelectedWalkinPatient = function () {
+    walkinSelectedPatient = null;
+    renderWalkinSelectedPatientCard();
+    document.getElementById('wkSearchInput')?.focus();
+  };
+
+  window.selectWalkinExistingPatient = function (index) {
+    const p = walkinSearchCache[index];
+    if (!p) return;
+    walkinSelectedPatient = p;
+    setWalkinFormBanner('');
+    renderWalkinSelectedPatientCard();
+  };
+
+  async function runWalkinPatientSearch(query) {
+    const resultsEl = document.getElementById('wkSearchResults');
+    if (!resultsEl) return;
+    const q = String(query || '').trim();
+    if (q.length < 2) {
+      walkinSearchCache = [];
+      resultsEl.innerHTML = '<div class="wk-search-empty">Type at least 2 characters to search existing patient profiles.</div>';
+      return;
+    }
+    resultsEl.innerHTML = '<div class="wk-search-empty">Searching patient records...</div>';
+    try {
+      const res = await fetch(`/sdn/api/staff_walkin.php?action=search&q=${encodeURIComponent(q)}&_=${Date.now()}`).then(r => r.json());
+      const rows = (res && res.success && Array.isArray(res.patients)) ? res.patients : [];
+      walkinSearchCache = rows;
+      if (!rows.length) {
+        resultsEl.innerHTML = `
+          <div class="wk-search-empty">
+            <div>No existing patient matched "<strong>${escapeHtml(q)}</strong>".</div>
+            <button type="button" class="btn-clean outline sm" style="margin-top:8px;" onclick="setWalkinPatientMode('new')">+ Register as New Patient</button>
+          </div>
+        `;
+        return;
+      }
+      resultsEl.innerHTML = rows.map((p, idx) => {
+        const meta = [
+          p.username ? `@${p.username}` : null,
+          p.birthdate ? `DOB: ${p.birthdate}` : null,
+          p.gender || null,
+          p.contact_number || null,
+          p.visit_count ? `${p.visit_count} visit${p.visit_count > 1 ? 's' : ''}` : null
+        ].filter(Boolean).join(' · ');
+        return `
+          <div class="wk-search-row">
+            <div class="wk-search-info">
+              <div class="wk-search-name">${escapeHtml(p.full_name || 'Patient')}</div>
+              <div class="wk-search-meta">${escapeHtml(meta || p.patient_id)}</div>
+            </div>
+            <button type="button" class="btn-clean outline sm" onclick="selectWalkinExistingPatient(${idx})">Select</button>
+          </div>
+        `;
+      }).join('');
+    } catch (e) {
+      resultsEl.innerHTML = '<div class="wk-search-empty" style="color:#b91c1c;">Could not search records. Check connection.</div>';
+    }
+  }
+
+  function renderWalkinQuotaAndDuplicate() {
+    const qCard = document.getElementById('wkQuotaCard');
+    const qHead = document.getElementById('wkQuotaHeadline');
+    const qDetail = document.getElementById('wkQuotaDetail');
+    const amEl = document.getElementById('wkAmSlotsMeta');
+    const pmEl = document.getElementById('wkPmSlotsMeta');
+    const amBtn = document.getElementById('wkBlockMorning');
+    const pmBtn = document.getElementById('wkBlockAfternoon');
+    const dupEl = document.getElementById('wkDuplicateAlert');
+
+    if (amBtn) amBtn.classList.toggle('is-selected', walkinTimeBlock === 'morning');
+    if (pmBtn) pmBtn.classList.toggle('is-selected', walkinTimeBlock === 'afternoon');
+
+    if (walkinQuotaLoading) {
+      if (qHead) qHead.textContent = 'Checking slot allocation...';
+      if (qDetail) qDetail.textContent = '';
+      if (qCard) qCard.className = 'wk-quota-card';
+      if (dupEl) dupEl.hidden = true;
+      renderWalkinStepUI();
+      return;
+    }
+
+    if (walkinQuotaState) {
+      const q = walkinQuotaState;
+      if (amEl) amEl.textContent = q.am_remaining > 0 ? `${q.am_remaining} of ${q.am_cap} slots left` : `Full (${q.am_used}/${q.am_cap})`;
+      if (pmEl) pmEl.textContent = q.pm_remaining > 0 ? `${q.pm_remaining} of ${q.pm_cap} slots left` : `Full (${q.pm_used}/${q.pm_cap})`;
+      if (amBtn) amBtn.classList.toggle('is-full', q.am_remaining <= 0);
+      if (pmBtn) pmBtn.classList.toggle('is-full', q.pm_remaining <= 0);
+
+      if (qCard) {
+        qCard.className = 'wk-quota-card' + (q.is_full ? ' is-full' : (q.block_remaining <= 3 ? ' is-low' : ''));
+      }
+      if (qHead) {
+        qHead.textContent = q.is_full
+          ? `Walk-in / Daily Allocation Full (${q.block_used}/${q.block_cap} used)`
+          : `${q.block_remaining} of ${q.block_cap} slots remaining for selected block`;
+      }
+      if (qDetail) {
+        qDetail.textContent = `Daily total: ${q.daily_used}/${q.daily_cap} (${q.online_used} online, ${q.walkin_used} walk-in)`;
+      }
+    }
+
+    if (dupEl) {
+      if (walkinDuplicateState) {
+        const d = walkinDuplicateState;
+        const ref = d.reference_no || d.patient_id || '';
+        const slot = d.preferred_time_slot || formatTime12(d.scheduled_time) || 'Today';
+        const statusLbl = String(d.status || '').replace(/_/g, ' ');
+        dupEl.innerHTML = `
+          <div class="wk-dup-alert-head">
+            <span>Duplicate Same-Day Booking Blocked</span>
+            <span>${escapeHtml(ref)}</span>
+          </div>
+          <div>This patient already has an active <strong>${escapeHtml(d.department || '')}</strong> appointment today (${escapeHtml(slot)}, status: <strong>${escapeHtml(statusLbl)}</strong>). Locate the existing entry in the queue instead of creating a duplicate.</div>
+          <div>
+            <button type="button" class="btn-clean outline sm" onclick="locateDuplicateInQueue('${escapeHtml(ref)}')">Locate Existing Booking in Queue</button>
+          </div>
+        `;
+        dupEl.hidden = false;
+      } else {
+        dupEl.hidden = true;
+        dupEl.innerHTML = '';
+      }
+    }
+    renderWalkinStepUI();
+  }
+
+  window.locateDuplicateInQueue = function (refCode) {
+    closeWalkinModal();
+    if (typeof switchView === 'function') switchView('consultations');
+    const searchInput = document.getElementById('consultSearchInput');
+    if (searchInput) {
+      searchInput.value = refCode || '';
+      consultSearch = refCode || '';
+      consultStatus = 'all';
+      renderConsultations();
+    }
+    showToast(`Filtered queue to ${refCode}.`);
+  };
+
+  async function refreshWalkinQuotaCheck() {
+    const dept = document.getElementById('walkinDepartment')?.value || canonicalWalkinDept(window.STAFF_DEPT);
+    const summary = getWalkinCurrentPatientSummary();
+    walkinQuotaLoading = true;
+    renderWalkinQuotaAndDuplicate();
+
+    const params = new URLSearchParams({
+      action: 'quota',
+      department: dept,
+      time_block: walkinTimeBlock,
+      _: String(Date.now())
+    });
+    if (summary.user_id) params.set('user_id', String(summary.user_id));
+    if (summary.username) params.set('username', summary.username);
+    if (summary.hrn) params.set('hrn', summary.hrn);
+    if (summary.full_name) params.set('full_name', summary.full_name);
+    if (summary.birthdate) params.set('birthdate', summary.birthdate);
+
+    try {
+      const res = await fetch(`/sdn/api/staff_walkin.php?${params.toString()}`).then(r => r.json());
+      if (res && res.success) {
+        walkinQuotaState = res.quota || null;
+        walkinDuplicateState = res.duplicate || null;
+        const lockEl = document.getElementById('wkLockedDateText');
+        if (lockEl && res.today) {
+          lockEl.textContent = `Today · ${formatPrintDate(res.today, res.today)}`;
+        }
+      } else {
+        setWalkinFormBanner((res && res.message) || 'Could not check department slot quota.');
+      }
+    } catch (e) {
+      setWalkinFormBanner('Network error checking same-day slot availability.');
+    } finally {
+      walkinQuotaLoading = false;
+      renderWalkinQuotaAndDuplicate();
+    }
+  }
+
+  window.selectWalkinTimeBlock = function (blockKey) {
+    walkinTimeBlock = (blockKey === 'afternoon') ? 'afternoon' : 'morning';
+    refreshWalkinQuotaCheck();
+  };
+
+  window.selectWalkinPriority = function (prio) {
+    walkinPriority = prio || 'Regular';
+    document.querySelectorAll('#wkPriorityGroup .wk-pill-btn').forEach(btn => {
+      btn.classList.toggle('is-selected', btn.dataset.priority === walkinPriority);
+    });
+  };
+
+  window.selectWalkinStatus = function (st) {
+    walkinTargetStatus = (st === 'arrived') ? 'arrived' : 'confirmed';
+    document.querySelectorAll('#wkStatusGroup .wk-pill-btn').forEach(btn => {
+      btn.classList.toggle('is-selected', btn.dataset.status === walkinTargetStatus);
+    });
+  };
+
+  function populateWalkinDoctorsDropdown() {
+    const sel = document.getElementById('walkinDoctor');
+    if (!sel) return;
+    const dept = document.getElementById('walkinDepartment')?.value || canonicalWalkinDept(window.STAFF_DEPT);
+    const deptKey = normalizeSchedDept(dept);
+    const matched = (allDoctors || []).filter(d => normalizeSchedDept(d.department) === deptKey);
+    const pool = matched.length ? matched : (allDoctors || []);
+    const prev = sel.value;
+
+    const sorted = [...pool].sort((a, b) => {
+      const aIn = isDocAvailable(a.status) ? 0 : 1;
+      const bIn = isDocAvailable(b.status) ? 0 : 1;
+      return aIn - bIn || String(a.name || '').localeCompare(String(b.name || ''));
+    });
+
+    sel.innerHTML = '<option value="">Select attending physician</option>' + sorted.map(d => {
+      const cleanName = String(d.name || '').trim();
+      const displayName = cleanName.startsWith('Dr.') ? cleanName : `Dr. ${cleanName}`;
+      const avail = isDocAvailable(d.status) ? 'Available' : 'Out';
+      const load = getDoctorTodayLoad(cleanName);
+      return `<option value="${escapeHtml(displayName)}">${escapeHtml(displayName)} (${avail} · ${load} today)</option>`;
+    }).join('');
+
+    if (prev && Array.from(sel.options).some(o => o.value === prev)) {
+      sel.value = prev;
+    } else if (sorted.length) {
+      const firstAvail = sorted.find(d => isDocAvailable(d.status)) || sorted[0];
+      if (firstAvail) {
+        const cleanName = String(firstAvail.name || '').trim();
+        sel.value = cleanName.startsWith('Dr.') ? cleanName : `Dr. ${cleanName}`;
+      }
+    }
+  }
+
+  function validateWalkinStep1() {
+    clearWalkinErrors();
+    if (walkinPatientMode === 'existing') {
+      if (!walkinSelectedPatient) {
+        setWalkinFormBanner('Search and select an existing patient profile, or switch to "+ Register New Patient".');
+        document.getElementById('wkSearchInput')?.focus();
+        return false;
+      }
+      return true;
+    }
+    const lastName = (document.getElementById('walkinLastName')?.value || '').trim();
+    const firstName = (document.getElementById('walkinFirstName')?.value || '').trim();
+    const birthdate = (document.getElementById('walkinBirthdate')?.value || '').trim();
+    const gender = document.getElementById('walkinGender')?.value || '';
+    const phoneDigits = walkinDigits(document.getElementById('walkinContact')?.value || '');
+    const address = (document.getElementById('walkinAddress')?.value || '').trim();
+    const todayStr = getManilaTodayStr();
+
+    const problems = [];
+    if (!lastName) { setWalkinFieldError('walkinLastName', 'Enter surname.'); problems.push('walkinLastName'); }
+    if (!firstName) { setWalkinFieldError('walkinFirstName', 'Enter first name.'); problems.push('walkinFirstName'); }
+    if (!birthdate || birthdate > todayStr) { setWalkinFieldError('walkinBirthdate', 'Enter a valid birth date.'); problems.push('walkinBirthdate'); }
+    if (!gender) { setWalkinFieldError('walkinGender', 'Select sex.'); problems.push('walkinGender'); }
+    if (phoneDigits.length !== 10) { setWalkinFieldError('walkinContact', 'Enter all 10 digits after +63.'); problems.push('walkinContact'); }
+    if (!address) { setWalkinFieldError('walkinAddress', 'Enter home address.'); problems.push('walkinAddress'); }
+
+    if (problems.length) {
+      setWalkinFormBanner('Complete all required demographics before continuing.');
+      document.getElementById(problems[0])?.focus();
+      return false;
+    }
+    return true;
+  }
+
+  function enterWalkinStep2() {
+    const summary = getWalkinCurrentPatientSummary();
+    const strip = document.getElementById('wkStep2PatientSummary');
+    if (strip) {
+      strip.innerHTML = `
+        <span><strong>${escapeHtml(summary.full_name)}</strong>${summary.birthdate ? ` · DOB ${escapeHtml(summary.birthdate)}` : ''}${summary.gender ? ` · ${escapeHtml(summary.gender)}` : ''}</span>
+        <span class="aq-tag is-walkin">${escapeHtml(summary.tag)}</span>
+      `;
+    }
+    const lockEl = document.getElementById('wkLockedDateText');
+    const todayStr = getManilaTodayStr();
+    if (lockEl) lockEl.textContent = `Today · ${formatPrintDate(todayStr, todayStr)}`;
+    walkinStep = 2;
+    renderWalkinStepUI();
+    refreshWalkinQuotaCheck();
+  }
+
+  function enterWalkinStep3() {
+    const summary = getWalkinCurrentPatientSummary();
+    const dept = document.getElementById('walkinDepartment')?.value || 'General Medical';
+    const blockLbl = walkinTimeBlock === 'afternoon' ? 'Afternoon (1:00 PM - 5:00 PM)' : 'Morning (8:00 AM - 12:00 PM)';
+    const strip = document.getElementById('wkStep3Summary');
+    if (strip) {
+      strip.innerHTML = `
+        <span><strong>${escapeHtml(summary.full_name)}</strong> · ${escapeHtml(dept)} · Today (${escapeHtml(blockLbl)})</span>
+        <span class="aq-tag is-walkin">Walk-in</span>
+      `;
+    }
+    populateWalkinDoctorsDropdown();
+    walkinStep = 3;
+    renderWalkinStepUI();
+    window.setTimeout(() => document.getElementById('walkinComplaint')?.focus(), 20);
+  }
+
+  window.handleWalkinBackAction = function () {
+    if (walkinSubmitting) return;
+    clearWalkinErrors();
+    if (walkinStep === 1) {
+      closeWalkinModal();
+      return;
+    }
+    walkinStep -= 1;
+    renderWalkinStepUI();
+  };
+
+  window.handleWalkinPrimaryAction = function () {
+    if (walkinSubmitting) return;
+    if (walkinStep === 1) {
+      if (!validateWalkinStep1()) return;
+      enterWalkinStep2();
+      return;
+    }
+    if (walkinStep === 2) {
+      if (walkinQuotaLoading) return;
+      if (walkinDuplicateState) {
+        setWalkinFormBanner('Cannot proceed: patient already has an active appointment in this department today.');
+        return;
+      }
+      if (walkinQuotaState && walkinQuotaState.is_full) {
+        setWalkinFormBanner('Cannot proceed: selected department time block is already full for today.');
+        return;
+      }
+      clearWalkinErrors();
+      enterWalkinStep3();
+      return;
+    }
+    submitWalkinPatient();
+  };
+
   function bindWalkinInputs() {
+    const searchInput = document.getElementById('wkSearchInput');
+    if (searchInput) {
+      searchInput.addEventListener('input', () => {
+        clearTimeout(walkinSearchTimer);
+        walkinSearchTimer = setTimeout(() => runWalkinPatientSearch(searchInput.value), 220);
+      });
+    }
+
+    const deptSel = document.getElementById('walkinDepartment');
+    if (deptSel) {
+      deptSel.addEventListener('change', () => {
+        if (walkinStep === 2) refreshWalkinQuotaCheck();
+      });
+    }
+
     const last = document.getElementById('walkinLastName');
     const first = document.getElementById('walkinFirstName');
     const mi = document.getElementById('walkinMiddleInitial');
@@ -5482,18 +6697,10 @@ document.addEventListener('DOMContentLoaded', () => {
       phone.addEventListener('input', () => {
         const digits = walkinDigits(phone.value);
         phone.value = formatWalkinPhone(digits);
-        if (phone.getAttribute('aria-invalid') === 'true' && (digits.length === 0 || digits.length === 10)) {
-          setWalkinFieldError('walkinContact', '');
-        }
-      });
-      phone.addEventListener('blur', () => {
-        const digits = walkinDigits(phone.value);
-        if (digits.length > 0 && digits.length < 10) {
-          setWalkinFieldError('walkinContact', 'Enter all 10 digits after +63, for example 917 123 4567.');
-        }
+        if (phone.getAttribute('aria-invalid') === 'true' && digits.length === 10) setWalkinFieldError('walkinContact', '');
       });
     }
-    ['walkinGender', 'walkinComplaint'].forEach((id) => {
+    ['walkinBirthdate', 'walkinGender', 'walkinAddress', 'walkinDoctor', 'walkinComplaint'].forEach((id) => {
       const el = document.getElementById(id);
       if (!el) return;
       el.addEventListener('input', () => {
@@ -5506,126 +6713,309 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   bindWalkinInputs();
 
-  window.openWalkinModal = function () {
+  window.openWalkinModal = function (prefill) {
+    if (!walkinModal) return;
     walkinReturnFocus = document.activeElement;
     document.getElementById('walkinForm')?.reset();
     clearWalkinErrors();
-    refreshWalkinNamePreview();
+
+    walkinStep = 1;
+    walkinSelectedPatient = null;
+    walkinSearchCache = [];
+    walkinQuotaState = null;
+    walkinDuplicateState = null;
+    walkinQuotaLoading = false;
+
+    const nowHr = new Date().getHours();
+    walkinTimeBlock = nowHr >= 12 ? 'afternoon' : 'morning';
+    selectWalkinPriority('Regular');
+    selectWalkinStatus('confirmed');
+
+    const deptSel = document.getElementById('walkinDepartment');
+    if (deptSel) deptSel.value = canonicalWalkinDept((prefill && prefill.department) || window.STAFF_DEPT);
+
+    const searchInput = document.getElementById('wkSearchInput');
+    if (searchInput) searchInput.value = '';
+    const resultsEl = document.getElementById('wkSearchResults');
+    if (resultsEl) resultsEl.innerHTML = '<div class="wk-search-empty">Type at least 2 characters to search existing patient profiles.</div>';
+    renderWalkinSelectedPatientCard();
+
+    if (prefill && typeof prefill === 'object') {
+      const setVal = (id, val) => {
+        const el = document.getElementById(id);
+        if (el && val != null && String(val).trim() !== '') el.value = String(val).trim();
+      };
+      setVal('walkinLastName', prefill.last_name);
+      setVal('walkinFirstName', prefill.first_name);
+      setVal('walkinMiddleInitial', prefill.middle_initial);
+      setVal('walkinGender', prefill.gender);
+      setVal('walkinBirthdate', prefill.birthdate);
+      if (prefill.contact_number) {
+        const digits = walkinDigits(prefill.contact_number);
+        setVal('walkinContact', formatWalkinPhone(digits));
+      }
+      setVal('walkinAddress', prefill.address);
+      setVal('walkinComplaint', prefill.chief_complaints);
+      refreshWalkinNamePreview();
+
+      const fullQuery = [prefill.first_name, prefill.last_name].filter(Boolean).join(' ').trim();
+      if (fullQuery.length >= 2) {
+        setWalkinPatientMode('existing');
+        if (searchInput) searchInput.value = fullQuery;
+        runWalkinPatientSearch(fullQuery);
+      } else {
+        setWalkinPatientMode('new');
+      }
+    } else {
+      refreshWalkinNamePreview();
+      setWalkinPatientMode('existing');
+    }
+
+    renderWalkinStepUI();
     walkinModal.classList.add('open');
-    window.setTimeout(() => document.getElementById('walkinLastName')?.focus(), 20);
   };
 
   window.closeWalkinModal = function () {
     if (walkinSubmitting) return;
-    walkinModal.classList.remove('open');
+    walkinModal?.classList.remove('open');
     if (walkinReturnFocus && typeof walkinReturnFocus.focus === 'function') {
       walkinReturnFocus.focus();
     }
   };
 
+  window.openWalkinSlipModal = function (slip) {
+    if (!walkinSlipModal || !slip) return;
+    activeWalkinSlip = slip;
+    const body = document.getElementById('wkSlipContent');
+    if (body) {
+      const prio = slip.priority_category || 'Regular';
+      const isPrio = prio.toLowerCase() !== 'regular';
+      const statusLabel = (slip.status === 'arrived' || slip.status === 'in_clinic') ? 'In Clinic' : 'Confirmed';
+      const dateDisp = formatPrintDate(slip.appointment_date, slip.appointment_date || getManilaTodayStr());
+
+      body.innerHTML = `
+        <div class="wk-slip-card">
+          <div class="wk-slip-banner">
+            <div>
+              <div class="wk-slip-qlabel">OPD Queue Tag</div>
+              <div class="wk-slip-qnum">${escapeHtml(slip.queue_number || slip.reference_no || 'WALK-IN')}</div>
+            </div>
+            <div class="wk-slip-ref">${escapeHtml(slip.reference_no || slip.patient_id)}</div>
+          </div>
+          <div class="wk-slip-badges">
+            <span class="aq-tag is-walkin">Walk-in</span>
+            ${isPrio ? `<span class="aq-tag is-priority">Priority: ${escapeHtml(prio)}</span>` : '<span class="aq-tag is-online">Regular Lane</span>'}
+            <span class="aq-tag is-online">${escapeHtml(statusLabel)}</span>
+          </div>
+          <div class="wk-slip-grid">
+            <div class="wk-slip-field is-full">
+              <span class="wk-slip-k">Patient Name</span>
+              <span class="wk-slip-v">${escapeHtml(slip.patient_name || 'Patient')}</span>
+            </div>
+            <div class="wk-slip-field">
+              <span class="wk-slip-k">Department</span>
+              <span class="wk-slip-v">${escapeHtml(slip.department || 'General Medical')}</span>
+            </div>
+            <div class="wk-slip-field">
+              <span class="wk-slip-k">Visit Date</span>
+              <span class="wk-slip-v">${escapeHtml(dateDisp)}</span>
+            </div>
+            <div class="wk-slip-field">
+              <span class="wk-slip-k">Time Block</span>
+              <span class="wk-slip-v">${escapeHtml(slip.time_block_label || 'Morning (8:00 AM - 12:00 PM)')}</span>
+            </div>
+            <div class="wk-slip-field">
+              <span class="wk-slip-k">Assigned Physician</span>
+              <span class="wk-slip-v">${escapeHtml(slip.assigned_doctor || 'Assigned at Clinic')}</span>
+            </div>
+            <div class="wk-slip-field">
+              <span class="wk-slip-k">Patient / HRN ID</span>
+              <span class="wk-slip-v">${escapeHtml(slip.hrn || slip.patient_id || '—')}</span>
+            </div>
+            <div class="wk-slip-field">
+              <span class="wk-slip-k">Encoded At</span>
+              <span class="wk-slip-v">${escapeHtml(slip.admitted_at || 'Today')}</span>
+            </div>
+          </div>
+          ${slip.generated_username ? `
+            <div class="wk-slip-account-box">
+              <strong>Online Portal Account Created:</strong> System username <code>${escapeHtml(slip.generated_username)}</code> has been assigned so the patient can book online appointments in the future.
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+    walkinSlipModal.classList.add('open');
+  };
+
+  window.closeWalkinSlipModal = function () {
+    walkinSlipModal?.classList.remove('open');
+  };
+
+  window.openWalkinSlipForRecord = function (patientId) {
+    const p = allPatients.find(x => x.patient_id === patientId);
+    if (!p) return;
+    const dept = formatDeptLabel(p.department);
+    const slot = p.preferred_time_slot || formatTime12(p.scheduled_time) || 'Morning (8:00 AM - 12:00 PM)';
+    const deptPref = dept === 'Psychiatry' ? 'PSY' : (dept === 'Neurology' ? 'NEU' : 'GM');
+    const blkPref = slot.toLowerCase().includes('afternoon') ? 'PM' : 'AM';
+    openWalkinSlipModal({
+      patient_id: p.patient_id,
+      reference_no: p.reference_no || p.patient_id,
+      queue_number: `${deptPref}-${blkPref}-${String(p.id || '001').padStart(3, '0')}`,
+      hrn: p.hrn || p.patient_id,
+      patient_name: p.full_name,
+      department: dept,
+      appointment_date: p.appointment_date || getManilaTodayStr(),
+      time_block_label: slot,
+      assigned_doctor: p.assigned_doctor || 'Unassigned',
+      priority_category: p.priority_category || 'Regular',
+      status: (p.status || 'confirmed').toLowerCase(),
+      admitted_at: p.created_at || 'Today'
+    });
+  };
+
+  window.printWalkinQueueSlip = function () {
+    if (!activeWalkinSlip) return;
+    const s = activeWalkinSlip;
+    const dateDisp = formatPrintDate(s.appointment_date, s.appointment_date || getManilaTodayStr());
+    const prio = s.priority_category || 'Regular';
+    const statusLabel = (s.status === 'arrived' || s.status === 'in_clinic') ? 'In Clinic' : 'Confirmed';
+    const html = `<!doctype html>
+<html><head><meta charset="utf-8"><title>Queue Slip - ${escapeHtml(s.reference_no || s.patient_id)}</title>
+<style>
+  body { font-family: 'Segoe UI', system-ui, sans-serif; color: #0f172a; margin: 24px; background: #fff; }
+  .letterhead { display:flex; align-items:center; justify-content:space-between; gap:14px; border-bottom:2px solid #15803d; padding-bottom:12px; margin-bottom:18px; }
+  .lh-logo img { width:58px; height:58px; object-fit:contain; }
+  .lh-center { text-align:center; flex:1; }
+  .lh-republic, .lh-region, .lh-addr { font-size:11px; color:#475569; }
+  .lh-center h2 { margin:3px 0; font-size:15px; color:#14532d; text-transform:uppercase; }
+  .lh-dept { margin-top:4px; font-size:12px; font-weight:700; color:#15803d; letter-spacing:0.04em; text-transform:uppercase; }
+  .slip-wrap { max-width:520px; margin:0 auto; border:1.5px solid #cbd5e1; border-radius:12px; overflow:hidden; }
+  .slip-top { background:#f0fdf4; border-bottom:1px dashed #86efac; padding:16px 20px; display:flex; justify-content:space-between; align-items:center; }
+  .q-lbl { font-size:10px; text-transform:uppercase; letter-spacing:0.08em; color:#166534; font-weight:700; }
+  .q-num { font-size:26px; font-weight:800; color:#14532d; }
+  .ref-box { font-family:monospace; font-size:14px; font-weight:700; padding:6px 12px; border:1px solid #86efac; border-radius:6px; background:#fff; color:#166534; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:12px 18px; padding:18px 20px; }
+  .full { grid-column:1 / -1; }
+  .k { font-size:10px; text-transform:uppercase; letter-spacing:0.05em; color:#64748b; font-weight:700; display:block; }
+  .v { font-size:13px; font-weight:600; color:#0f172a; margin-top:2px; display:block; }
+  .acct { margin:0 20px 16px; padding:10px 12px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; font-size:12px; }
+  .foot { padding:10px 20px 14px; border-top:1px solid #e2e8f0; font-size:11px; color:#64748b; display:flex; justify-content:space-between; }
+</style></head><body>
+  ${buildOfficialLetterheadHtml('OUTPATIENT DEPARTMENT · WALK-IN QUEUE CLAIM SLIP')}
+  <div class="slip-wrap">
+    <div class="slip-top">
+      <div><div class="q-lbl">Queue Number</div><div class="q-num">${escapeHtml(s.queue_number || 'WALK-IN')}</div></div>
+      <div class="ref-box">${escapeHtml(s.reference_no || s.patient_id)}</div>
+    </div>
+    <div class="grid">
+      <div class="full"><span class="k">Patient Name</span><span class="v">${escapeHtml(s.patient_name || '')}</span></div>
+      <div><span class="k">Department</span><span class="v">${escapeHtml(s.department || '')}</span></div>
+      <div><span class="k">Priority / Source</span><span class="v">Walk-in &middot; ${escapeHtml(prio)}</span></div>
+      <div><span class="k">Visit Date</span><span class="v">${escapeHtml(dateDisp)}</span></div>
+      <div><span class="k">Time Block</span><span class="v">${escapeHtml(s.time_block_label || '')}</span></div>
+      <div><span class="k">Attending Physician</span><span class="v">${escapeHtml(s.assigned_doctor || '')}</span></div>
+      <div><span class="k">Queue Status</span><span class="v">${escapeHtml(statusLabel)}</span></div>
+    </div>
+    ${s.generated_username ? `<div class="acct"><strong>Online Booking Username:</strong> ${escapeHtml(s.generated_username)}</div>` : ''}
+    <div class="foot"><span>Please present this slip at the OPD clinic nurse station.</span><span>Issued: ${escapeHtml(s.admitted_at || dateDisp)}</span></div>
+  </div>
+</body></html>`;
+    openPrintWindow(html);
+  };
+
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && walkinModal && walkinModal.classList.contains('open')) {
-      closeWalkinModal();
+    if (e.key === 'Escape') {
+      if (walkinSlipModal && walkinSlipModal.classList.contains('open')) {
+        closeWalkinSlipModal();
+      } else if (walkinModal && walkinModal.classList.contains('open')) {
+        closeWalkinModal();
+      }
     }
   });
 
   window.submitWalkinPatient = async function () {
     if (walkinSubmitting) return;
-    const lastName = (document.getElementById('walkinLastName').value || '').replace(/\s+/g, ' ').trim();
-    const firstName = (document.getElementById('walkinFirstName').value || '').replace(/\s+/g, ' ').trim();
-    const middleInitial = (document.getElementById('walkinMiddleInitial').value || '').replace(/[^A-Za-z]/g, '').slice(0, 2).toUpperCase();
-    const gender = document.getElementById('walkinGender').value;
-    const birthdate = document.getElementById('walkinBirthdate').value;
-    const phoneDigits = walkinDigits(document.getElementById('walkinContact').value);
-    const address = document.getElementById('walkinAddress').value.trim();
-    const complaint = document.getElementById('walkinComplaint').value.trim();
-
     clearWalkinErrors();
+
+    const assignedDoctor = (document.getElementById('walkinDoctor')?.value || '').trim();
+    const complaint = (document.getElementById('walkinComplaint')?.value || '').trim();
     const problems = [];
-    if (!lastName) {
-      setWalkinFieldError('walkinLastName', 'Enter the patient surname.');
-      problems.push('walkinLastName');
-    }
-    if (!firstName) {
-      setWalkinFieldError('walkinFirstName', 'Enter the patient first name.');
-      problems.push('walkinFirstName');
-    }
-    if (!gender) {
-      setWalkinFieldError('walkinGender', 'Select a gender.');
-      problems.push('walkinGender');
-    }
-    if (phoneDigits.length > 0 && phoneDigits.length < 10) {
-      setWalkinFieldError('walkinContact', 'Enter all 10 digits after +63, for example 917 123 4567.');
-      problems.push('walkinContact');
+    if (!assignedDoctor) {
+      setWalkinFieldError('walkinDoctor', 'Select an attending physician.');
+      problems.push('walkinDoctor');
     }
     if (!complaint) {
-      setWalkinFieldError('walkinComplaint', 'Describe the reason for this visit.');
+      setWalkinFieldError('walkinComplaint', 'Enter the chief complaint.');
       problems.push('walkinComplaint');
     }
     if (problems.length) {
-      const summary = document.getElementById('walkinFormError');
-      if (summary) {
-        summary.textContent = problems.length === 1
-          ? 'One field needs attention before this patient can be admitted.'
-          : `${problems.length} fields need attention before this patient can be admitted.`;
-        summary.hidden = false;
-      }
+      setWalkinFormBanner('Assign an attending physician and enter the chief complaint to confirm.');
       document.getElementById(problems[0])?.focus();
       return;
     }
 
-    const todayStr = new Date().toISOString().split('T')[0];
-    const submitBtn = document.getElementById('walkinSubmitBtn');
-    walkinSubmitting = true;
-    if (submitBtn) {
-      submitBtn.disabled = true;
-      submitBtn.textContent = 'Admitting…';
+    const dept = document.getElementById('walkinDepartment')?.value || canonicalWalkinDept(window.STAFF_DEPT);
+    const payload = {
+      action: 'admit',
+      mode: walkinPatientMode,
+      department: dept,
+      time_block: walkinTimeBlock,
+      priority_category: walkinPriority,
+      assigned_doctor: assignedDoctor,
+      status: walkinTargetStatus,
+      chief_complaints: complaint
+    };
+
+    if (walkinPatientMode === 'existing' && walkinSelectedPatient) {
+      payload.existing_patient_id = walkinSelectedPatient.patient_id;
+    } else {
+      const phoneDigits = walkinDigits(document.getElementById('walkinContact')?.value || '');
+      payload.first_name = (document.getElementById('walkinFirstName')?.value || '').replace(/\s+/g, ' ').trim();
+      payload.last_name = (document.getElementById('walkinLastName')?.value || '').replace(/\s+/g, ' ').trim();
+      payload.middle_initial = (document.getElementById('walkinMiddleInitial')?.value || '').replace(/[^A-Za-z]/g, '').slice(0, 2).toUpperCase();
+      payload.gender = document.getElementById('walkinGender')?.value || '';
+      payload.birthdate = document.getElementById('walkinBirthdate')?.value || '';
+      payload.contact_number = phoneDigits ? `+63${phoneDigits}` : '';
+      payload.address = (document.getElementById('walkinAddress')?.value || '').trim();
     }
 
+    walkinSubmitting = true;
+    renderWalkinStepUI();
+
     try {
-      const res = await fetch('/sdn/api/registration.php', {
+      const res = await fetch('/sdn/api/staff_walkin.php', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          department: window.STAFF_DEPT || 'General Medical',
-          first_name: firstName,
-          last_name: lastName,
-          middle_initial: middleInitial,
-          gender,
-          birthdate,
-          contact_number: phoneDigits ? `+63${phoneDigits}` : '',
-          address,
-          chief_complaints: complaint,
-          appointment_date: todayStr,
-          unscheduled_walkin: 1,
-          appointment_type: 'walk-in',
-          consultation_mode: 'Face-to-Face',
-          inquiry_only: 0
-        })
+        body: JSON.stringify(payload)
       }).then(r => r.json());
 
-      if (res.success) {
-        showToast('Walk-in patient admitted.');
+      if (res && res.success) {
+        showToast(res.message || 'Walk-in appointment confirmed.');
         walkinSubmitting = false;
         closeWalkinModal();
+        if (res.slip) openWalkinSlipModal(res.slip);
         loadData();
       } else {
-        const summary = document.getElementById('walkinFormError');
-        if (summary) {
-          summary.textContent = res.message || 'This patient could not be registered. Check the fields and try again.';
-          summary.hidden = false;
-          summary.focus?.();
+        if (res && res.code === 'DUPLICATE_BOOKING' && res.duplicate) {
+          walkinDuplicateState = res.duplicate;
+          walkinStep = 2;
+          renderWalkinQuotaAndDuplicate();
+        } else if (res && res.code === 'QUOTA_FULL' && res.quota) {
+          walkinQuotaState = res.quota;
+          walkinStep = 2;
+          renderWalkinQuotaAndDuplicate();
         }
-        showToast(res.message || 'Error registering walk-in.');
+        setWalkinFormBanner((res && res.message) || 'Could not confirm walk-in appointment.');
+        showToast((res && res.message) || 'Walk-in admission blocked.', 3400, 'error');
       }
     } catch (e) {
-      showToast('Network error. Check the connection and try again.');
+      setWalkinFormBanner('Network error. Check your connection and try again.');
+      showToast('Network error confirming walk-in.', 3200, 'error');
     } finally {
       walkinSubmitting = false;
-      if (submitBtn) {
-        submitBtn.disabled = false;
-        submitBtn.textContent = 'Register & Admit';
-      }
+      renderWalkinStepUI();
     }
   };
 

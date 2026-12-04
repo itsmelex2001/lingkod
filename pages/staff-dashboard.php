@@ -748,24 +748,20 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                         </div>
                     </div>
 
-                    <div class="modern-table-shell" style="margin-bottom:14px;">
-                        <div class="modern-table-toolbar" style="padding:12px 16px;">
-                            <div class="modern-table-controls" style="width:100%;">
-                                <div class="modern-search-box">
-                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-                                    <input type="search" id="schedSearchInput" placeholder="Search doctor or specialization..." autocomplete="off" data-no-retain="1" data-lpignore="true" spellcheck="false" readonly onfocus="this.removeAttribute('readonly')">
-                                </div>
-                                <select id="schedSpecFilter" class="modern-select" aria-label="Filter by specialization">
-                                    <option value="all">All Specializations</option>
-                                </select>
-                                <select id="schedStatusFilter" class="modern-select" aria-label="Filter by status">
-                                    <option value="all">All Statuses</option>
-                                    <option value="in">Available (IN)</option>
-                                    <option value="out">Unavailable (OUT)</option>
-                                </select>
-                                <button type="button" class="modern-reset-btn" onclick="resetScheduleFilters()">Reset</button>
-                            </div>
+                    <div class="sched-filter-bar" role="search" aria-label="Filter physician schedules">
+                        <div class="sched-search-wrap">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                            <input type="search" id="schedSearchInput" class="sched-filter-input" placeholder="Search doctor or specialization..." autocomplete="off" data-no-retain="1" data-lpignore="true" spellcheck="false" readonly onfocus="this.removeAttribute('readonly')">
                         </div>
+                        <select id="schedSpecFilter" class="sched-filter-select" aria-label="Filter by specialization">
+                            <option value="all">All Specializations</option>
+                        </select>
+                        <select id="schedStatusFilter" class="sched-filter-select" aria-label="Filter by status">
+                            <option value="all">All Statuses</option>
+                            <option value="in">Available (IN)</option>
+                            <option value="out">Unavailable (OUT)</option>
+                        </select>
+                        <button type="button" class="sched-reset-btn" onclick="resetScheduleFilters()">Reset</button>
                     </div>
 
                     <div id="doctorSchedulesContainer" class="dept-schedules-stack">
@@ -1003,85 +999,320 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
         </div>
     </div>
 
-    <!-- ── MODAL 3: Quick Add Walk-In ── -->
+    <!-- ── MODAL 1B: Review Pending Appointment / Inquiry Request ── -->
+    <div id="appointmentReviewModal" class="clean-modal-backdrop" role="presentation">
+        <div class="clean-modal-box rev-modal-box" role="dialog" aria-modal="true" aria-labelledby="reviewModalTitle">
+            <div class="clean-modal-header rev-modal-header">
+                <div class="rev-header-left">
+                    <h3 id="reviewModalTitle">Review Appointment Request</h3>
+                    <span id="reviewModalStatus"></span>
+                </div>
+                <button type="button" class="clean-modal-close rev-close-btn" aria-label="Close review dialog" onclick="closeAppointmentReviewModal()">&times;</button>
+            </div>
+            <div class="clean-modal-body rev-modal-body" id="appointmentReviewContent"></div>
+            <div class="clean-modal-footer rev-modal-footer">
+                <div class="rev-footer-secondary">
+                    <button type="button" id="reviewDeclineBtn" class="btn-clean outline sm rev-btn-danger" style="display:none;">Decline</button>
+                    <button type="button" id="reviewReschedBtn" class="btn-clean outline sm" style="display:none;">Reschedule</button>
+                    <button type="button" id="reviewTransferBtn" class="btn-clean outline sm" style="display:none;">Transfer</button>
+                </div>
+                <div class="rev-footer-primary">
+                    <button type="button" class="btn-clean outline" onclick="closeAppointmentReviewModal()">Close</button>
+                    <button type="button" id="reviewPrimaryBtn" class="btn-clean primary" style="display:none;">Approve</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── MODAL 1C: Staff Online Inquiry Triage & Reply Modal ── -->
+    <div id="staffInquiryThreadModal" class="clean-modal-backdrop" role="presentation">
+        <div class="clean-modal-box stq-modal-box" role="dialog" aria-modal="true" aria-labelledby="stqModalSubject">
+            <div class="clean-modal-header stq-modal-header">
+                <div class="stq-header-left">
+                    <h3 id="stqModalSubject">Patient Inquiry</h3>
+                    <div class="stq-header-meta" id="stqModalMeta"></div>
+                </div>
+                <button type="button" class="clean-modal-close rev-close-btn" aria-label="Close inquiry thread" onclick="closeStaffInquiryThreadModal()">&times;</button>
+            </div>
+
+            <div class="stq-triage-bar">
+                <div class="stq-patient-brief" id="stqPatientBrief"></div>
+                <div class="stq-triage-controls">
+                    <div class="stq-control-group">
+                        <label for="stqTransferDept" class="stq-ctrl-lbl">Department</label>
+                        <div class="stq-inline-control">
+                            <select id="stqTransferDept" class="form-control-clean stq-select">
+                                <option value="General Medical">General Medical</option>
+                                <option value="Psychiatry">Psychiatry</option>
+                                <option value="Neurology">Neurology</option>
+                            </select>
+                            <button type="button" id="stqTransferBtn" class="btn-clean outline sm" onclick="transferStaffInquiry()">Reroute</button>
+                        </div>
+                    </div>
+                    <div class="stq-control-group">
+                        <span class="stq-ctrl-lbl">Status &amp; Triage</span>
+                        <div class="stq-inline-control">
+                            <button type="button" id="stqMarkAnsweredBtn" class="btn-clean outline sm" onclick="updateStaffInquiryStatus('answered')">Mark Answered</button>
+                            <button type="button" id="stqMarkClosedBtn" class="btn-clean outline sm" onclick="updateStaffInquiryStatus('closed')">Close</button>
+                            <button type="button" id="stqConvertApptBtn" class="btn-clean outline sm stq-convert-btn" onclick="convertStaffInquiryToAppointment()">Convert to Appointment</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="stq-thread-scroll" id="stqThreadMessages"></div>
+
+            <div class="stq-reply-footer">
+                <div class="stq-reply-top">
+                    <label for="stqReplyText" class="stq-ctrl-lbl">Structured Staff Response</label>
+                    <div class="stq-rec-dept">
+                        <label for="stqRecDeptSelect">Recommend dept for booking:</label>
+                        <select id="stqRecDeptSelect" class="form-control-clean stq-select-sm">
+                            <option value="General Medical">General Medical</option>
+                            <option value="Psychiatry">Psychiatry</option>
+                            <option value="Neurology">Neurology</option>
+                        </select>
+                    </div>
+                </div>
+                <textarea id="stqReplyText" class="form-control-clean stq-reply-textarea" rows="3" maxlength="2500" placeholder="Provide pre-screening guidance, preparation instructions, or next steps for the patient..."></textarea>
+                <div class="stq-reply-actions">
+                    <button type="button" class="btn-clean outline" onclick="closeStaffInquiryThreadModal()">Cancel</button>
+                    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                        <button type="button" id="stqSendCloseBtn" class="btn-clean outline" onclick="submitStaffInquiryReply('closed')">Reply &amp; Close</button>
+                        <button type="button" id="stqSendReplyBtn" class="btn-clean primary" onclick="submitStaffInquiryReply('answered')">Send Reply</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── MODAL 3: OPD Walk-In Admission (3-Step Workflow) ── -->
     <div id="walkinModal" class="clean-modal-backdrop" role="presentation">
         <div class="clean-modal-box walkin-modal-box" role="dialog" aria-modal="true" aria-labelledby="walkinModalTitle">
             <div class="clean-modal-header">
                 <div>
-                    <h3 id="walkinModalTitle">Walk-in Patient</h3>
-                    <p class="walkin-modal-sub">Admit a face-to-face arrival to <?= htmlspecialchars($deptLabel) ?></p>
+                    <h3 id="walkinModalTitle">OPD Walk-in Appointment</h3>
+                    <p class="walkin-modal-sub">Patient lookup, same-day quota verification, and direct confirmation</p>
                 </div>
                 <button type="button" class="clean-modal-close" onclick="closeWalkinModal()" aria-label="Close walk-in form">&times;</button>
             </div>
-            <div class="clean-modal-body">
-                <form id="walkinForm" novalidate onsubmit="event.preventDefault(); submitWalkinPatient();">
-                    <p class="walkin-required-note">Fields marked with <span aria-hidden="true">*</span><span class="walkin-sr">an asterisk</span> are required.</p>
+
+            <div class="wk-stepper" role="tablist" aria-label="Walk-in admission steps">
+                <div class="wk-step-item is-active" id="wkStepInd1" data-step="1">
+                    <span class="wk-step-num">1</span>
+                    <span class="wk-step-lbl">Patient Lookup</span>
+                </div>
+                <span class="wk-step-sep" aria-hidden="true"></span>
+                <div class="wk-step-item" id="wkStepInd2" data-step="2">
+                    <span class="wk-step-num">2</span>
+                    <span class="wk-step-lbl">Slot &amp; Quota</span>
+                </div>
+                <span class="wk-step-sep" aria-hidden="true"></span>
+                <div class="wk-step-item" id="wkStepInd3" data-step="3">
+                    <span class="wk-step-num">3</span>
+                    <span class="wk-step-lbl">Triage &amp; Confirm</span>
+                </div>
+            </div>
+
+            <div class="clean-modal-body wk-modal-body">
+                <form id="walkinForm" novalidate onsubmit="event.preventDefault(); handleWalkinPrimaryAction();">
                     <div id="walkinFormError" class="walkin-form-error" role="alert" tabindex="-1" hidden></div>
 
-                    <fieldset class="walkin-fieldset">
-                        <legend class="walkin-legend">Patient name</legend>
-                        <div class="walkin-name-grid">
+                    <!-- STEP 1: Patient Lookup & Account Resolution -->
+                    <section id="walkinStep1" class="wk-step-pane">
+                        <div class="wk-mode-tabs" role="tablist" aria-label="Patient record mode">
+                            <button type="button" class="wk-mode-tab is-active" id="wkModeExistingBtn" onclick="setWalkinPatientMode('existing')">Search Existing Patient</button>
+                            <button type="button" class="wk-mode-tab" id="wkModeNewBtn" onclick="setWalkinPatientMode('new')">+ Register New Patient</button>
+                        </div>
+
+                        <div id="wkExistingPane" class="wk-pane-block">
                             <div class="form-group-clean">
-                                <label for="walkinLastName">Surname <span class="walkin-req" aria-hidden="true">*</span></label>
-                                <input type="text" id="walkinLastName" class="form-control-clean" name="last_name" autocomplete="family-name" placeholder="Dela Cruz" required aria-required="true" aria-describedby="walkinLastNameError">
-                                <p class="walkin-error" id="walkinLastNameError"></p>
+                                <label for="wkSearchInput">Find Existing Record</label>
+                                <div class="wk-search-box">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                                    <input type="search" id="wkSearchInput" class="form-control-clean" autocomplete="off" placeholder="Search by full name, username, or birth date (YYYY-MM-DD)...">
+                                </div>
+                                <p class="walkin-hint">Search first to link this walk-in visit to the patient's medical record and avoid duplicates.</p>
+                            </div>
+
+                            <div id="wkSelectedCard" class="wk-selected-card" hidden></div>
+                            <div id="wkSearchResults" class="wk-search-results">
+                                <div class="wk-search-empty">Type at least 2 characters to search existing patient profiles.</div>
+                            </div>
+                        </div>
+
+                        <div id="wkNewPane" class="wk-pane-block" hidden>
+                            <div class="wk-info-note">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+                                <span>Quick registration automatically creates a system username so this patient can book online in the future.</span>
+                            </div>
+
+                            <fieldset class="walkin-fieldset">
+                                <legend class="walkin-legend">Patient Demographics</legend>
+                                <div class="walkin-name-grid">
+                                    <div class="form-group-clean">
+                                        <label for="walkinLastName">Surname <span class="walkin-req" aria-hidden="true">*</span></label>
+                                        <input type="text" id="walkinLastName" class="form-control-clean" name="last_name" autocomplete="family-name" placeholder="Dela Cruz" aria-describedby="walkinLastNameError">
+                                        <p class="walkin-error" id="walkinLastNameError"></p>
+                                    </div>
+                                    <div class="form-group-clean">
+                                        <label for="walkinFirstName">First name <span class="walkin-req" aria-hidden="true">*</span></label>
+                                        <input type="text" id="walkinFirstName" class="form-control-clean" name="first_name" autocomplete="given-name" placeholder="Juan" aria-describedby="walkinFirstNameError">
+                                        <p class="walkin-error" id="walkinFirstNameError"></p>
+                                    </div>
+                                    <div class="form-group-clean walkin-mi">
+                                        <label for="walkinMiddleInitial">M.I. <span class="walkin-optional">opt</span></label>
+                                        <input type="text" id="walkinMiddleInitial" class="form-control-clean" name="middle_initial" placeholder="A" maxlength="2" autocapitalize="characters">
+                                    </div>
+                                </div>
+                                <p class="walkin-name-preview" id="walkinNamePreview" aria-live="polite"></p>
+                            </fieldset>
+
+                            <div class="settings-grid-2col">
+                                <div class="form-group-clean">
+                                    <label for="walkinBirthdate">Birth date <span class="walkin-req" aria-hidden="true">*</span></label>
+                                    <input type="date" id="walkinBirthdate" class="form-control-clean" autocomplete="bday" max="<?= date('Y-m-d') ?>" aria-describedby="walkinBirthdateError">
+                                    <p class="walkin-error" id="walkinBirthdateError"></p>
+                                </div>
+                                <div class="form-group-clean">
+                                    <label for="walkinGender">Sex <span class="walkin-req" aria-hidden="true">*</span></label>
+                                    <select id="walkinGender" class="form-control-clean" aria-describedby="walkinGenderError">
+                                        <option value="">Select sex</option>
+                                        <option value="Male">Male</option>
+                                        <option value="Female">Female</option>
+                                        <option value="Other">Other</option>
+                                    </select>
+                                    <p class="walkin-error" id="walkinGenderError"></p>
+                                </div>
+                            </div>
+
+                            <div class="form-group-clean">
+                                <label for="walkinContact">Contact number <span class="walkin-req" aria-hidden="true">*</span></label>
+                                <div class="walkin-phone" id="walkinPhoneWrap">
+                                    <span class="walkin-phone-prefix" aria-hidden="true">+63</span>
+                                    <input type="tel" id="walkinContact" class="form-control-clean" name="contact_number" inputmode="numeric" autocomplete="tel-national" placeholder="917 123 4567" aria-describedby="walkinContactError">
+                                </div>
+                                <p class="walkin-error" id="walkinContactError"></p>
+                            </div>
+
+                            <div class="form-group-clean">
+                                <label for="walkinAddress">Home address <span class="walkin-req" aria-hidden="true">*</span></label>
+                                <input type="text" id="walkinAddress" class="form-control-clean" name="address" autocomplete="street-address" placeholder="House no., street, barangay, municipality" aria-describedby="walkinAddressError">
+                                <p class="walkin-error" id="walkinAddressError"></p>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- STEP 2: Same-Day Slot, Quota & Conflict Validation -->
+                    <section id="walkinStep2" class="wk-step-pane" hidden>
+                        <div class="wk-patient-strip" id="wkStep2PatientSummary"></div>
+
+                        <div class="settings-grid-2col">
+                            <div class="form-group-clean">
+                                <label>Visit Date (Locked to Today)</label>
+                                <div class="wk-locked-date" id="wkLockedDateText">Today</div>
                             </div>
                             <div class="form-group-clean">
-                                <label for="walkinFirstName">First name <span class="walkin-req" aria-hidden="true">*</span></label>
-                                <input type="text" id="walkinFirstName" class="form-control-clean" name="first_name" autocomplete="given-name" placeholder="Juan" required aria-required="true" aria-describedby="walkinFirstNameError">
-                                <p class="walkin-error" id="walkinFirstNameError"></p>
-                            </div>
-                            <div class="form-group-clean walkin-mi">
-                                <label for="walkinMiddleInitial">M.I. <span class="walkin-optional">optional</span></label>
-                                <input type="text" id="walkinMiddleInitial" class="form-control-clean" name="middle_initial" autocomplete="additional-name" placeholder="A" maxlength="2" aria-describedby="walkinMiddleHint" autocapitalize="characters">
-                                <p class="walkin-hint" id="walkinMiddleHint">1–2 letters</p>
+                                <label for="walkinDepartment">Target Department <span class="walkin-req" aria-hidden="true">*</span></label>
+                                <select id="walkinDepartment" class="form-control-clean">
+                                    <option value="General Medical">General Medical</option>
+                                    <option value="Psychiatry">Psychiatry</option>
+                                    <option value="Neurology">Neurology</option>
+                                </select>
                             </div>
                         </div>
-                        <p class="walkin-name-preview" id="walkinNamePreview" aria-live="polite"></p>
-                    </fieldset>
 
-                    <div class="settings-grid-2col">
                         <div class="form-group-clean">
-                            <label for="walkinGender">Gender <span class="walkin-req" aria-hidden="true">*</span></label>
-                            <select id="walkinGender" class="form-control-clean" required aria-required="true" aria-describedby="walkinGenderError">
-                                <option value="">Select gender</option>
-                                <option value="Male">Male</option>
-                                <option value="Female">Female</option>
-                                <option value="Other">Other</option>
-                            </select>
-                            <p class="walkin-error" id="walkinGenderError"></p>
+                            <label>Time Block <span class="walkin-req" aria-hidden="true">*</span></label>
+                            <div class="wk-block-grid" role="radiogroup" aria-label="Time block">
+                                <button type="button" class="wk-block-card is-selected" id="wkBlockMorning" data-block="morning" onclick="selectWalkinTimeBlock('morning')">
+                                    <span class="wk-block-title">Morning Block</span>
+                                    <span class="wk-block-hours">8:00 AM – 12:00 PM</span>
+                                    <span class="wk-block-slots" id="wkAmSlotsMeta">Checking slots...</span>
+                                </button>
+                                <button type="button" class="wk-block-card" id="wkBlockAfternoon" data-block="afternoon" onclick="selectWalkinTimeBlock('afternoon')">
+                                    <span class="wk-block-title">Afternoon Block</span>
+                                    <span class="wk-block-hours">1:00 PM – 5:00 PM</span>
+                                    <span class="wk-block-slots" id="wkPmSlotsMeta">Checking slots...</span>
+                                </button>
+                            </div>
                         </div>
+
+                        <div id="wkQuotaCard" class="wk-quota-card">
+                            <div class="wk-quota-main">
+                                <span class="wk-quota-label">Department Same-Day Availability</span>
+                                <strong id="wkQuotaHeadline">Checking slot allocation...</strong>
+                            </div>
+                            <div class="wk-quota-meta" id="wkQuotaDetail"></div>
+                        </div>
+
+                        <div id="wkDuplicateAlert" class="wk-dup-alert" role="alert" hidden></div>
+                    </section>
+
+                    <!-- STEP 3: Direct Triage Encoding & Immediate Confirmation -->
+                    <section id="walkinStep3" class="wk-step-pane" hidden>
+                        <div class="wk-patient-strip" id="wkStep3Summary"></div>
+
                         <div class="form-group-clean">
-                            <label for="walkinBirthdate">Birthdate <span class="walkin-optional">optional</span></label>
-                            <input type="date" id="walkinBirthdate" class="form-control-clean" autocomplete="bday" max="<?= date('Y-m-d') ?>">
+                            <label>Priority Category <span class="walkin-req" aria-hidden="true">*</span></label>
+                            <div class="wk-pill-group" id="wkPriorityGroup" role="radiogroup" aria-label="Priority category">
+                                <button type="button" class="wk-pill-btn is-selected" data-priority="Regular" onclick="selectWalkinPriority('Regular')">Regular</button>
+                                <button type="button" class="wk-pill-btn" data-priority="Senior Citizen" onclick="selectWalkinPriority('Senior Citizen')">Senior Citizen</button>
+                                <button type="button" class="wk-pill-btn" data-priority="PWD" onclick="selectWalkinPriority('PWD')">PWD</button>
+                                <button type="button" class="wk-pill-btn" data-priority="Pregnant" onclick="selectWalkinPriority('Pregnant')">Pregnant</button>
+                            </div>
                         </div>
-                    </div>
 
-                    <div class="form-group-clean">
-                        <label for="walkinContact">Contact number <span class="walkin-optional">optional</span></label>
-                        <div class="walkin-phone" id="walkinPhoneWrap">
-                            <span class="walkin-phone-prefix" aria-hidden="true">+63</span>
-                            <input type="tel" id="walkinContact" class="form-control-clean" name="contact_number" inputmode="numeric" autocomplete="tel-national" placeholder="917 123 4567" aria-describedby="walkinContactHint walkinContactError">
+                        <div class="settings-grid-2col">
+                            <div class="form-group-clean">
+                                <label for="walkinDoctor">Attending Physician <span class="walkin-req" aria-hidden="true">*</span></label>
+                                <select id="walkinDoctor" class="form-control-clean" aria-describedby="walkinDoctorError">
+                                    <option value="">Select attending physician</option>
+                                </select>
+                                <p class="walkin-error" id="walkinDoctorError"></p>
+                            </div>
+                            <div class="form-group-clean">
+                                <label>Direct Queue Status</label>
+                                <div class="wk-pill-group wk-status-pills" id="wkStatusGroup" role="radiogroup" aria-label="Initial queue status">
+                                    <button type="button" class="wk-pill-btn is-selected" data-status="confirmed" onclick="selectWalkinStatus('confirmed')">Confirmed</button>
+                                    <button type="button" class="wk-pill-btn" data-status="arrived" onclick="selectWalkinStatus('arrived')">In Clinic</button>
+                                </div>
+                                <p class="walkin-hint">Bypasses "For Approval" immediately.</p>
+                            </div>
                         </div>
-                        <p class="walkin-hint" id="walkinContactHint">10 digits after +63. Enter 0917… as 917 123 4567.</p>
-                        <p class="walkin-error" id="walkinContactError"></p>
-                    </div>
 
-                    <div class="form-group-clean">
-                        <label for="walkinAddress">Home address <span class="walkin-optional">optional</span></label>
-                        <input type="text" id="walkinAddress" class="form-control-clean" name="address" autocomplete="street-address" placeholder="House no., street, barangay, city">
-                    </div>
-
-                    <div class="form-group-clean">
-                        <label for="walkinComplaint">Chief complaint <span class="walkin-req" aria-hidden="true">*</span></label>
-                        <textarea id="walkinComplaint" class="form-control-clean" rows="3" required aria-required="true" placeholder="Symptoms or reason for the visit" aria-describedby="walkinComplaintError"></textarea>
-                        <p class="walkin-error" id="walkinComplaintError"></p>
-                    </div>
+                        <div class="form-group-clean">
+                            <label for="walkinComplaint">Chief Complaint / Triage Notes <span class="walkin-req" aria-hidden="true">*</span></label>
+                            <textarea id="walkinComplaint" class="form-control-clean" rows="3" placeholder="Primary symptoms, vitals note, or reason for OPD visit" aria-describedby="walkinComplaintError"></textarea>
+                            <p class="walkin-error" id="walkinComplaintError"></p>
+                        </div>
+                    </section>
                 </form>
             </div>
+            <div class="clean-modal-footer wk-modal-footer">
+                <button type="button" class="btn-clean outline" id="walkinBackBtn" onclick="handleWalkinBackAction()">Cancel</button>
+                <button type="button" class="btn-clean primary" id="walkinSubmitBtn" onclick="handleWalkinPrimaryAction()">Continue</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── MODAL 3B: Printable Digital Queue / Claim Slip ── -->
+    <div id="walkinSlipModal" class="clean-modal-backdrop" role="presentation">
+        <div class="clean-modal-box wk-slip-modal-box" role="dialog" aria-modal="true" aria-labelledby="wkSlipTitle">
+            <div class="clean-modal-header">
+                <div>
+                    <h3 id="wkSlipTitle">Digital Queue Slip</h3>
+                    <p class="walkin-modal-sub">Hand over or print this claim slip for the walk-in patient</p>
+                </div>
+                <button type="button" class="clean-modal-close" onclick="closeWalkinSlipModal()" aria-label="Close queue slip">&times;</button>
+            </div>
+            <div class="clean-modal-body" id="wkSlipContent"></div>
             <div class="clean-modal-footer">
-                <button type="button" class="btn-clean outline" onclick="closeWalkinModal()">Cancel</button>
-                <button type="button" class="btn-clean primary" id="walkinSubmitBtn" onclick="submitWalkinPatient()">Register &amp; Admit</button>
+                <button type="button" class="btn-clean outline" onclick="printWalkinQueueSlip()">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
+                    Print Queue Slip
+                </button>
+                <button type="button" class="btn-clean primary" onclick="closeWalkinSlipModal()">Done</button>
             </div>
         </div>
     </div>

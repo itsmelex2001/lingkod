@@ -545,6 +545,7 @@ if ($method === 'GET') {
         return [
             'ref'       => $pHas('reference_no') ? 'p.reference_no,' : 'NULL AS reference_no,',
             'img'       => (!empty($pCols) && in_array('profile_image', $pCols, true)) ? 'p.profile_image,' : 'NULL AS profile_image,',
+            'prio'      => (!empty($pCols) && in_array('priority_category', $pCols, true)) ? 'p.priority_category,' : 'NULL AS priority_category,',
             'fu_mode'   => (!empty($pCols) && in_array('follow_up_mode', $pCols, true)) ? 'p.follow_up_mode,' : 'NULL AS follow_up_mode,',
             'vitals'    => $pHas('vitals_json') ? 'p.vitals_json,' : 'NULL AS vitals_json,',
             'fu_notes'  => $pHas('follow_up_notes') ? 'p.follow_up_notes,' : 'NULL AS follow_up_notes,',
@@ -576,7 +577,7 @@ if ($method === 'GET') {
                         p.recommendation_remarks, p.receiver, p.hrn, p.scheduled_time, p.preferred_time_slot,
                         p.medical_history_diagnosis, p.medical_history_treatment, p.medical_history_prescription, p.active_medications,
                         p.medical_history_recorded_by, p.medical_history_date,
-                        p.next_visit_date, {$opt['vitals']} {$opt['fu_notes']} {$opt['fu_mode']}
+                        p.next_visit_date, {$opt['vitals']} {$opt['fu_notes']} {$opt['fu_mode']} {$opt['prio']}
                         p.rescheduled_by_staff, p.rescheduled_from_date, p.rescheduled_at,
                         p.teleconsult_platform, p.teleconsult_link, p.teleconsult_notes,
                         p.reminder_status, p.reminder_sent_at, p.created_at,
@@ -749,7 +750,7 @@ if ($method === 'GET') {
                     p.recommendation_remarks, p.receiver, p.hrn, p.scheduled_time, p.preferred_time_slot, p.referral_source,
                     p.medical_history_diagnosis, p.medical_history_treatment, p.medical_history_prescription, p.active_medications,
                     p.medical_history_recorded_by, p.medical_history_date,
-                    p.next_visit_date, {$opt['vitals']} {$opt['fu_notes']} {$opt['fu_mode']}
+                    p.next_visit_date, {$opt['vitals']} {$opt['fu_notes']} {$opt['fu_mode']} {$opt['prio']}
                     p.rescheduled_by_staff, p.rescheduled_from_date, p.rescheduled_at,
                     p.teleconsult_platform, p.teleconsult_link, p.teleconsult_notes,
                     p.reminder_status, p.reminder_sent_at, p.created_at,

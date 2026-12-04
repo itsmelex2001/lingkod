@@ -566,11 +566,17 @@ try {
     }
 
     $hasFollowUpModeCol = false;
+    $hasInquiryOnlyCol  = false;
+    $hasModeOfInqCol    = false;
     try {
         $pColsCheck = dbTableColumns($pdo, 'patients');
         $hasFollowUpModeCol = in_array('follow_up_mode', $pColsCheck, true);
+        $hasInquiryOnlyCol  = in_array('inquiry_only', $pColsCheck, true);
+        $hasModeOfInqCol    = in_array('mode_of_inquiry', $pColsCheck, true);
     } catch (Throwable $ignoreFu) {}
-    $fuModeColSql = $hasFollowUpModeCol ? 'follow_up_mode,' : 'NULL AS follow_up_mode,';
+    $fuModeColSql  = $hasFollowUpModeCol ? 'follow_up_mode,' : 'NULL AS follow_up_mode,';
+    $inqOnlyColSql = $hasInquiryOnlyCol ? 'inquiry_only,' : '0 AS inquiry_only,';
+    $modeInqColSql = $hasModeOfInqCol ? 'mode_of_inquiry,' : 'NULL AS mode_of_inquiry,';
 
     $apptSql = !empty($apptClauses) ? implode(' OR ', $apptClauses) : "1=0";
     $stmtAppts = $pdo->prepare("
@@ -596,6 +602,8 @@ try {
             teleconsult_link,
             teleconsult_notes,
             appointment_type,
+            {$inqOnlyColSql}
+            {$modeInqColSql}
             chief_complaints,
             consultation_nature,
             existing_medical_conditions,
@@ -628,9 +636,54 @@ try {
     $stmtAppts->execute($apptParams);
     $chronologicalAppts = $stmtAppts->fetchAll(PDO::FETCH_ASSOC);
 
-    // Attach previous appointment info to each booking in chronological sequence
+    // Split inquiry-only records from consultation appointments
+    $consultationRows = [];
+    $inquiryRows      = [];
+    foreach ($chronologicalAppts as $row) {
+        $isInqRow = !empty($row['inquiry_only'])
+            || strcasecmp(trim((string)($row['consultation_nature'] ?? '')), 'General Inquiry') === 0
+            || strcasecmp(trim((string)($row['appointment_type'] ?? '')), 'inquiry') === 0
+            || str_starts_with(strtoupper(trim((string)($row['reference_no'] ?? ''))), 'INQ-');
+        if ($isInqRow) {
+            $inquiryRows[] = $row;
+        } else {
+            $consultationRows[] = $row;
+        }
+    }
+
+    // Batch-fetch latest resolution notes for inquiries from progress_notes
+    $inquiryResolutionMap = [];
+    if (!empty($inquiryRows)) {
+        $inqPids = array_values(array_unique(array_filter(array_map(static fn($r) => trim((string)($r['patient_id'] ?? '')), $inquiryRows))));
+        if (!empty($inqPids)) {
+            try {
+                $inPh = implode(',', array_fill(0, count($inqPids), '?'));
+                $stmtNotes = $pdo->prepare("
+                    SELECT patient_id, note, noted_by, created_at
+                    FROM progress_notes
+                    WHERE patient_id IN ($inPh)
+                    ORDER BY id DESC
+                ");
+                $stmtNotes->execute($inqPids);
+                foreach ($stmtNotes->fetchAll(PDO::FETCH_ASSOC) as $nr) {
+                    $pidKey = trim((string)($nr['patient_id'] ?? ''));
+                    if ($pidKey === '' || isset($inquiryResolutionMap[$pidKey])) continue;
+                    $noteStr = trim((string)($nr['note'] ?? ''));
+                    if (stripos($noteStr, 'Inquiry Resolved:') === 0) {
+                        $inquiryResolutionMap[$pidKey] = [
+                            'note'       => trim(substr($noteStr, strlen('Inquiry Resolved:'))),
+                            'noted_by'   => trim((string)($nr['noted_by'] ?? '')),
+                            'created_at' => $nr['created_at'] ?? null,
+                        ];
+                    }
+                }
+            } catch (Throwable $ignoreInqNotes) {}
+        }
+    }
+
+    // Attach previous appointment info to each consultation in chronological sequence
     $prevApptMeta = null;
-    foreach ($chronologicalAppts as &$cRow) {
+    foreach ($consultationRows as &$cRow) {
         $cRow['_prev_date'] = $prevApptMeta ? $prevApptMeta['date'] : null;
         $cRow['_prev_time'] = $prevApptMeta ? $prevApptMeta['time'] : null;
         $cRow['_prev_dept'] = $prevApptMeta ? $prevApptMeta['dept'] : null;
@@ -648,7 +701,7 @@ try {
     unset($cRow);
 
     // Sort appointments: upcoming first by date ASC, then past by date DESC
-    $appointments = $chronologicalAppts;
+    $appointments = $consultationRows;
     usort($appointments, function($a, $b) {
         $today = date('Y-m-d');
         $da = $a['appointment_date'] ?: $today;
@@ -667,8 +720,89 @@ try {
     $cancelled     = [];
     $rescheduled   = [];
     $followUps     = [];
+    $inquiries     = [];
     $medications   = [];
     $notifications = [];
+
+    foreach ($inquiryRows as $inq) {
+        $inqStatusRaw = strtolower(trim((string)($inq['status'] ?? 'pending')));
+        $inqDept      = formatDeptName($inq['department'] ?? '');
+        $inqRef       = !empty($inq['reference_no']) ? $inq['reference_no'] : ($inq['patient_id'] ?: ('INQ-' . $inq['id']));
+        $inqSubmittedRaw = !empty($inq['created_at']) ? substr((string)$inq['created_at'], 0, 10) : ($inq['appointment_date'] ?: $today);
+        $inqTs        = strtotime($inq['created_at'] ?: $inqSubmittedRaw) ?: time();
+        $inqRecipient = trim((string)($inq['appointment_recipient'] ?? 'Patient (Me)'));
+        $inqFullName  = trim((string)($inq['full_name'] ?? ''));
+        $ownerName    = trim((string)($profile['full_name'] ?? ''));
+        $inqOther     = in_array(strtolower($inqRecipient), ['other patient', 'someone else / dependent'], true)
+            || ($inqFullName !== '' && $ownerName !== '' && strcasecmp($inqFullName, $ownerName) !== 0);
+
+        if (in_array($inqStatusRaw, ['completed', 'attended', 'resolved'], true)) {
+            $inqStatusKey   = 'resolved';
+            $inqStatusLabel = 'Resolved';
+        } elseif (in_array($inqStatusRaw, ['cancelled', 'cancelled_by_patient', 'rejected', 'declined'], true)) {
+            $inqStatusKey   = 'closed';
+            $inqStatusLabel = 'Closed';
+        } elseif (in_array($inqStatusRaw, ['approved', 'confirmed', 'arrived', 'ongoing', 'in_consultation'], true)) {
+            $inqStatusKey   = 'open';
+            $inqStatusLabel = 'In Review';
+        } else {
+            $inqStatusKey   = 'open';
+            $inqStatusLabel = 'Pending';
+        }
+
+        $pidLookup = trim((string)($inq['patient_id'] ?? ''));
+        $resMeta   = $pidLookup !== '' ? ($inquiryResolutionMap[$pidLookup] ?? null) : null;
+        $resNote   = $resMeta['note'] ?? (trim((string)($inq['medical_history_diagnosis'] ?? '')) ?: trim((string)($inq['medical_history_treatment'] ?? '')));
+        $resBy     = $resMeta['noted_by'] ?? trim((string)($inq['medical_history_recorded_by'] ?? ''));
+        $resDateRaw = $resMeta['created_at'] ?? ($inq['medical_history_date'] ?? null);
+
+        $inquiries[] = [
+            'id'                      => (int)$inq['id'],
+            'patient_id'              => $pidLookup,
+            'reference_no'            => $inqRef,
+            'patient_name'            => $inqFullName !== '' ? $inqFullName : $ownerName,
+            'is_other_patient'        => $inqOther,
+            'relationship_to_patient' => !empty($inq['relationship_to_patient']) ? trim((string)$inq['relationship_to_patient']) : null,
+            'department'              => $inqDept,
+            'question'                => trim((string)($inq['chief_complaints'] ?? '')) ?: 'General clinic inquiry',
+            'channel'                 => trim((string)($inq['mode_of_inquiry'] ?? '')) ?: 'Online Portal',
+            'submitted_date'          => date('M j, Y', $inqTs),
+            'submitted_time'          => date('g:i A', $inqTs),
+            'submitted_iso'           => date('Y-m-d', $inqTs),
+            'month'                   => strtoupper(date('M', $inqTs)),
+            'day'                     => date('j', $inqTs),
+            'status'                  => $inqStatusLabel,
+            'status_key'              => $inqStatusKey,
+            'status_raw'              => $inqStatusRaw,
+            'resolution_note'         => $resNote !== '' ? $resNote : null,
+            'resolved_by'             => $resBy !== '' ? $resBy : null,
+            'resolved_date'           => !empty($resDateRaw) ? date('M j, Y', strtotime((string)$resDateRaw)) : null,
+        ];
+
+        if ($inqStatusKey === 'resolved') {
+            $notifications[] = [
+                'id'    => 'notif-inq-done-' . $inq['id'],
+                'title' => $inqDept . ' Inquiry Resolved',
+                'text'  => "Your inquiry ({$inqRef}) has been answered by clinic staff.",
+                'time'  => !empty($resDateRaw) ? date('M j, Y', strtotime((string)$resDateRaw)) : date('M j, Y', $inqTs),
+                'view'  => 'inquiries',
+                'warn'  => false
+            ];
+        } elseif ($inqStatusKey === 'open') {
+            $notifications[] = [
+                'id'    => 'notif-inq-open-' . $inq['id'],
+                'title' => $inqDept . ' Inquiry Received',
+                'text'  => "Your inquiry ({$inqRef}) is queued for clinic staff review.",
+                'time'  => date('M j, Y', $inqTs),
+                'view'  => 'inquiries',
+                'warn'  => false
+            ];
+        }
+    }
+
+    usort($inquiries, function($a, $b) {
+        return strcmp($b['submitted_iso'] ?? '', $a['submitted_iso'] ?? '') ?: ($b['id'] <=> $a['id']);
+    });
 
     foreach ($appointments as $appt) {
         $statusLower = strtolower(trim($appt['status'] ?? 'pending'));
@@ -823,6 +957,7 @@ try {
         }
 
         // Build notifications strictly from appointment & appointment-progress events
+        $activeNotifView = $isFollowUp ? 'followups' : 'appointments';
         if (($isForceRescheduled || $isMovedByStaff) && !$isExplicitCancelled && !$isPast) {
             $fromNote = $reschedFromFormatted ? " from {$reschedFromFormatted}" : '';
             $notifications[] = [
@@ -830,7 +965,7 @@ try {
                 'title' => $deptLabel . ' Visit Rescheduled',
                 'text'  => "Hospital staff moved the visit{$forWhoSuffix}{$fromNote} to " . date('M j, Y', strtotime($apptDate)) . " at {$timeLabel} ({$item['patient_code']}).",
                 'time'  => 'Rescheduled',
-                'view'  => 'appointments',
+                'view'  => $activeNotifView,
                 'warn'  => true
             ];
         } elseif ($displayStatus === 'In Consultation') {
@@ -839,7 +974,7 @@ try {
                 'title' => $deptLabel . ' Consultation In Progress',
                 'text'  => "Your visit{$forWhoSuffix} with {$doctor} ({$item['patient_code']}) is currently in consultation.",
                 'time'  => 'In Progress',
-                'view'  => 'appointments',
+                'view'  => $activeNotifView,
                 'warn'  => false
             ];
         } elseif ($displayStatus === 'Checked In') {
@@ -848,7 +983,7 @@ try {
                 'title' => $deptLabel . ' Visit Checked In',
                 'text'  => "Checked in{$forWhoSuffix} for your " . date('M j, Y', strtotime($apptDate)) . " visit ({$item['patient_code']}). Please wait to be called.",
                 'time'  => 'Checked In',
-                'view'  => 'appointments',
+                'view'  => $activeNotifView,
                 'warn'  => false
             ];
         } elseif ($displayStatus === 'Confirmed') {
@@ -857,7 +992,7 @@ try {
                 'title' => $deptLabel . ' Visit Confirmed',
                 'text'  => "{$doctor}{$forWhoSuffix} on " . date('M j, Y', strtotime($apptDate)) . " at {$timeLabel} ({$item['patient_code']}).",
                 'time'  => 'Active Schedule',
-                'view'  => 'appointments',
+                'view'  => $activeNotifView,
                 'warn'  => false
             ];
         } elseif ($displayStatus === 'For approval') {
@@ -866,7 +1001,7 @@ try {
                 'title' => 'Appointment Awaiting Approval',
                 'text'  => "{$deptLabel} visit{$forWhoSuffix} on " . date('M j, Y', strtotime($apptDate)) . " at {$timeLabel} ({$item['patient_code']}) is pending staff verification.",
                 'time'  => 'Pending Review',
-                'view'  => 'appointments',
+                'view'  => $activeNotifView,
                 'warn'  => true
             ];
         } elseif ($isExplicitCompleted) {
@@ -1045,6 +1180,8 @@ try {
         }
     }
 
+    $openInquiriesCount = count(array_filter($inquiries, static fn($i) => ($i['status_key'] ?? '') === 'open'));
+
     echo json_encode([
         'success'       => true,
         'profile'       => [
@@ -1058,15 +1195,17 @@ try {
             'address'        => $profile['address'] ?? '',
             'profile_image'  => $profile['profile_image'] ?? null,
             'is_otp_enabled' => !empty($profile['is_otp_enabled']),
-            'total_visits'   => count($chronologicalAppts)
+            'total_visits'   => count($consultationRows)
         ],
         'stats'         => [
-            'upcoming_count'    => count($upcoming),
-            'past_count'        => count($past),
-            'cancelled_count'   => count($cancelled),
-            'rescheduled_count' => count($rescheduled),
-            'active_meds'       => count($medications),
-            'total_visits'      => count($chronologicalAppts)
+            'upcoming_count'       => count($upcoming),
+            'past_count'           => count($past),
+            'cancelled_count'      => count($cancelled),
+            'rescheduled_count'    => count($rescheduled),
+            'inquiries_count'      => count($inquiries),
+            'open_inquiries_count' => $openInquiriesCount,
+            'active_meds'          => count($medications),
+            'total_visits'         => count($consultationRows)
         ],
         'departments'   => $departments,
         'upcoming'      => $upcoming,
@@ -1074,6 +1213,7 @@ try {
         'cancelled'     => $cancelled,
         'rescheduled'   => $rescheduled,
         'follow_ups'    => $followUps,
+        'inquiries'     => $inquiries,
         'medications'   => $medications,
         'notifications' => array_slice($notifications, 0, 8)
     ]);
