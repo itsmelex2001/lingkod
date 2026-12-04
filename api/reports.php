@@ -1312,24 +1312,9 @@ if ($exportCsv) {
     $scopeDeptLabel  = ($deptFilter === '' || strtolower($deptFilter) === 'all') ? 'All Departments' : normalizeDepartmentName($deptFilter);
     $scopeQfLabel    = $qfFilter === 'needs_action' ? 'Needs Action Only' : ($qfFilter === 'ready' ? 'Ready / In Clinic Only' : 'All Operational Records');
 
-    header('Content-Type: text/csv; charset=utf-8');
-    header('Content-Disposition: attachment; filename="MMWGH_Report_' . preg_replace('/[^a-z0-9_]/i', '', $range) . '_' . date('Ymd_His') . '.csv"');
-    $out = fopen('php://output', 'w');
-    // UTF-8 BOM for clean Excel rendering
-    fwrite($out, "\xEF\xBB\xBF");
+    require_once __DIR__ . '/config/spreadsheet_export.php';
 
-    fputcsv($out, ['MARIVELES MENTAL WELLNESS AND GENERAL HOSPITAL'], ',', '"', '\\');
-    fputcsv($out, ['OPD UPCOMING PATIENT OPERATIONS & ANALYTICS REPORT'], ',', '"', '\\');
-    fputcsv($out, ['Period Scope', $scopeRangeLabel, 'Department Scope', $scopeDeptLabel, 'Readiness Filter', $scopeQfLabel, 'Generated', date('M d, Y h:i A')], ',', '"', '\\');
-    fputcsv($out, ['Upcoming Total', $upcomingTotalCount, 'Needs Action', $needsActionCount, 'Ready / In Clinic', $confirmedReadyCount, 'Completed', $completedCount, 'No-Show / Cancelled', $noshowCount], ',', '"', '\\');
-    fputcsv($out, [], ',', '"', '\\');
-
-    fputcsv($out, [
-        'Patient / Ref ID', 'Patient Full Name', 'Contact Number', 'Department',
-        'Scheduled Date', 'Time Block', 'Visit Mode', 'Status',
-        'Readiness State', 'Attending Physician', 'Clinical Notes / Diagnosis'
-    ], ',', '"', '\\');
-
+    $formattedRows = [];
     foreach ($exportRows as $row) {
         $normDept = $row['normalized_department'] ?? normalizeDepartmentName($row['department']);
         $isInquiry = !empty($row['inquiry_only'])
@@ -1340,7 +1325,7 @@ if ($exportCsv) {
         $dObj = DateTime::createFromFormat('Y-m-d', $recDateRaw);
         $recDateFmt = $dObj ? $dObj->format('M d, Y') : $recDateRaw;
         $tb = $row['time_block'] ?? resolveTimeBlock($row['preferred_time_slot'] ?? null, $row['scheduled_time'] ?? null);
-        $tbFmt = $tb === 'Afternoon' ? 'Afternoon (1:00 PM - 5:00 PM)' : 'Morning (8:00 AM - 12:00 PM)';
+        $tbFmt = $isInquiry ? 'Inquiry Only' : ($tb === 'Afternoon' ? 'Afternoon (1:00 PM - 5:00 PM)' : 'Morning (8:00 AM - 12:00 PM)');
         $modeLabel = $isInquiry ? 'Inquiry' : ($isWalkin ? 'Walk-in' : 'Online Booking');
         $docLabel = $isInquiry ? 'General Inquiry' : ((!empty($row['assigned_doctor']) && strcasecmp((string)$row['assigned_doctor'], 'None') !== 0) ? $row['assigned_doctor'] : 'Unassigned Physician');
         $readinessText = $row['readiness_label'] ?? ucwords(str_replace(['_', '-'], ' ', (string)($row['status'] ?? 'Pending')));
@@ -1349,10 +1334,10 @@ if ($exportCsv) {
             $notesText .= ' | ' . trim((string)$row['medical_history_treatment']);
         }
 
-        fputcsv($out, [
-            $row['patient_id'],
-            $row['full_name'],
-            $row['contact_number'] ?? '',
+        $formattedRows[] = [
+            $row['patient_id'] ?: '—',
+            $row['full_name'] ?: 'Patient',
+            ($row['contact_number'] ?? '') !== '' ? $row['contact_number'] : '—',
             $normDept,
             $recDateFmt,
             $tbFmt,
@@ -1360,11 +1345,33 @@ if ($exportCsv) {
             ucwords(str_replace(['_', '-'], ' ', (string)($row['status'] ?? ''))),
             $readinessText,
             $docLabel,
-            $notesText
-        ], ',', '"', '\\');
+            $notesText !== '' ? $notesText : '—',
+        ];
     }
-    fclose($out);
-    exit;
+
+    $filename = 'MMWGH_Report_' . preg_replace('/[^a-z0-9_]/i', '', $range) . '_' . date('Ymd_His') . '.xls';
+    sendSpreadsheetDownload($filename, [
+        'sheet_name' => 'OPD Report',
+        'title'      => 'OPD UPCOMING PATIENT OPERATIONS & ANALYTICS REPORT',
+        'meta_lines' => [
+            "Period Scope: {$scopeRangeLabel}   |   Department: {$scopeDeptLabel}   |   Filter: {$scopeQfLabel}   |   Generated: " . date('M d, Y h:i A'),
+            "Upcoming Total: {$upcomingTotalCount}   |   Needs Action: {$needsActionCount}   |   Ready / In Clinic: {$confirmedReadyCount}   |   Completed: {$completedCount}   |   No-Show / Cancelled: {$noshowCount}",
+        ],
+        'columns' => [
+            ['label' => 'Patient / Ref ID',           'align' => 'Center', 'min_width' => 108, 'max_width' => 145],
+            ['label' => 'Patient Full Name',          'align' => 'Left',   'min_width' => 150, 'max_width' => 230],
+            ['label' => 'Contact Number',             'align' => 'Center', 'min_width' => 122, 'max_width' => 155],
+            ['label' => 'Department',                 'align' => 'Left',   'min_width' => 122, 'max_width' => 175],
+            ['label' => 'Scheduled Date',             'align' => 'Center', 'min_width' => 108, 'max_width' => 140],
+            ['label' => 'Time Block',                 'align' => 'Center', 'min_width' => 155, 'max_width' => 210],
+            ['label' => 'Visit Mode',                 'align' => 'Center', 'min_width' => 105, 'max_width' => 135],
+            ['label' => 'Status',                     'align' => 'Center', 'min_width' => 105, 'max_width' => 140],
+            ['label' => 'Readiness State',            'align' => 'Center', 'min_width' => 118, 'max_width' => 165],
+            ['label' => 'Attending Physician',        'align' => 'Left',   'min_width' => 150, 'max_width' => 225],
+            ['label' => 'Clinical Notes / Diagnosis', 'align' => 'Left',   'min_width' => 185, 'max_width' => 300],
+        ],
+        'rows' => $formattedRows,
+    ]);
 }
 
 // Build Consultation Report Summary: Unique Doctors & Prescribed Medications Tally

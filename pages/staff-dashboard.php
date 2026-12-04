@@ -146,6 +146,16 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                             <span>Appointment Queue</span>
                             <span class="nav-badge" id="navQueueBadge" style="display:none;">0</span>
                         </button>
+                        <button type="button" class="sidebar-nav-item" data-view="walkins" data-tooltip="Walk-in Patients" aria-label="Walk-in Patients">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><line x1="19" y1="8" x2="19" y2="14"></line><line x1="22" y1="11" x2="16" y2="11"></line></svg>
+                            <span>Walk-in Patients</span>
+                            <span class="nav-badge" id="navWalkinsBadge" style="display:none;">0</span>
+                        </button>
+                        <button type="button" class="sidebar-nav-item" data-view="inquiries" data-tooltip="Inquiries" aria-label="Inquiries">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+                            <span>Inquiries</span>
+                            <span class="nav-badge" id="navInquiriesBadge" style="display:none;">0</span>
+                        </button>
                         <button type="button" class="sidebar-nav-item" data-view="clinical-consult" data-tooltip="Consultation" aria-label="Consultation">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.8 2.3A.3.3 0 1 0 5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6V4a2 2 0 0 0-2-2h-1a.2.2 0 1 0 .3.3"></path><path d="M8 15v1a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6v-4"></path><circle cx="20" cy="10" r="2"></circle></svg>
                             <span>Consultation</span>
@@ -433,9 +443,6 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                                     <button type="button" class="filter-pill-btn consult-pill-filter" data-status="for_approval">
                                         For Approval <span id="pillCountPending" aria-live="polite" aria-atomic="true">0</span>
                                     </button>
-                                    <button type="button" class="filter-pill-btn consult-pill-filter" data-status="inquiry">
-                                        Inquiries <span id="pillCountInquiry" aria-live="polite" aria-atomic="true">0</span>
-                                    </button>
                                     <button type="button" class="filter-pill-btn consult-pill-filter" data-status="approved">
                                         Confirmed <span id="pillCountApproved" aria-live="polite" aria-atomic="true">0</span>
                                     </button>
@@ -487,6 +494,131 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                                 </thead>
                                 <tbody id="consultationsTableBody">
                                     <tr><td colspan="6" class="table-empty-row">Loading consultations...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ═════════ VIEW 2A-1: WALK-IN PATIENTS ═════════ -->
+                <section id="view-walkins" class="view-panel">
+                    <div class="view-header">
+                        <div>
+                            <h1>Walk-in Patients</h1>
+                            <p>Manage same-day OPD walk-in admissions, priority lanes, and digital queue slips.</p>
+                        </div>
+                        <div class="view-header-actions">
+                            <button type="button" class="btn-clean outline" onclick="loadData()">Refresh</button>
+                            <button type="button" class="btn-clean primary" onclick="openWalkinModal()">+ Register Walk-in</button>
+                        </div>
+                    </div>
+
+                    <div class="content-card">
+                        <div class="card-toolbar">
+                            <div class="toolbar-left">
+                                <div class="filter-pills-group" role="group" aria-label="Filter walk-in patients by status">
+                                    <button type="button" class="filter-pill-btn walkin-pill-filter active" data-walkin-status="all">
+                                        All <span id="walkinCountAll" aria-live="polite" aria-atomic="true">0</span>
+                                    </button>
+                                    <button type="button" class="filter-pill-btn walkin-pill-filter" data-walkin-status="confirmed">
+                                        Confirmed <span id="walkinCountConfirmed" aria-live="polite" aria-atomic="true">0</span>
+                                    </button>
+                                    <button type="button" class="filter-pill-btn walkin-pill-filter" data-walkin-status="in_clinic">
+                                        In Clinic <span id="walkinCountInClinic" aria-live="polite" aria-atomic="true">0</span>
+                                    </button>
+                                    <button type="button" class="filter-pill-btn walkin-pill-filter" data-walkin-status="completed">
+                                        Completed <span id="walkinCountCompleted" aria-live="polite" aria-atomic="true">0</span>
+                                    </button>
+                                    <button type="button" class="filter-pill-btn walkin-pill-filter" data-walkin-status="cancelled">
+                                        Cancelled <span id="walkinCountCancelled" aria-live="polite" aria-atomic="true">0</span>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="toolbar-right">
+                                <div class="search-input-box">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                                    <input type="search" id="walkinsSearchInput" placeholder="Search walk-in patient or ref ID..." aria-label="Search walk-in patient or ref ID" autocomplete="off" data-no-retain="1" data-lpignore="true" spellcheck="false" readonly onfocus="this.removeAttribute('readonly')">
+                                </div>
+                                <button type="button" class="btn-clean outline btn-icon-only" id="btnRefreshWalkins" title="Refresh walk-ins" aria-label="Refresh walk-ins" onclick="loadData()">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="table-wrap">
+                            <table class="clean-table consult-table walkins-table">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Patient</th>
+                                        <th scope="col">Visit Schedule</th>
+                                        <th scope="col">Department &amp; Complaint</th>
+                                        <th scope="col">Attending Physician</th>
+                                        <th scope="col">Status</th>
+                                        <th scope="col">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="walkinsTableBody">
+                                    <tr><td colspan="6" class="table-empty-row">Loading walk-in patients...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ═════════ VIEW 2A-2: PATIENT INQUIRIES ═════════ -->
+                <section id="view-inquiries" class="view-panel">
+                    <div class="view-header">
+                        <div>
+                            <h1>Inquiries</h1>
+                            <p>Review online inquiry tickets and pre-screening questions without using clinic slot quotas.</p>
+                        </div>
+                        <div class="view-header-actions">
+                            <button type="button" class="btn-clean outline" onclick="loadData()">Refresh</button>
+                        </div>
+                    </div>
+
+                    <div class="content-card">
+                        <div class="card-toolbar">
+                            <div class="toolbar-left">
+                                <div class="filter-pills-group" role="group" aria-label="Filter inquiries by status">
+                                    <button type="button" class="filter-pill-btn inquiry-pill-filter active" data-inquiry-status="all">
+                                        All <span id="inqCountAll" aria-live="polite" aria-atomic="true">0</span>
+                                    </button>
+                                    <button type="button" class="filter-pill-btn inquiry-pill-filter" data-inquiry-status="open">
+                                        Open / Pending <span id="inqCountOpen" aria-live="polite" aria-atomic="true">0</span>
+                                    </button>
+                                    <button type="button" class="filter-pill-btn inquiry-pill-filter" data-inquiry-status="answered">
+                                        Answered <span id="inqCountAnswered" aria-live="polite" aria-atomic="true">0</span>
+                                    </button>
+                                    <button type="button" class="filter-pill-btn inquiry-pill-filter" data-inquiry-status="closed">
+                                        Resolved / Closed <span id="inqCountClosed" aria-live="polite" aria-atomic="true">0</span>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="toolbar-right">
+                                <div class="search-input-box">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                                    <input type="search" id="inquiriesSearchInput" placeholder="Search patient, subject, or INQ ID..." aria-label="Search patient, subject, or INQ ID" autocomplete="off" data-no-retain="1" data-lpignore="true" spellcheck="false" readonly onfocus="this.removeAttribute('readonly')">
+                                </div>
+                                <button type="button" class="btn-clean outline btn-icon-only" id="btnRefreshInquiries" title="Refresh inquiries" aria-label="Refresh inquiries" onclick="loadData()">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="table-wrap">
+                            <table class="clean-table consult-table inquiries-table">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Patient</th>
+                                        <th scope="col">Submitted</th>
+                                        <th scope="col">Department &amp; Concern</th>
+                                        <th scope="col">Status</th>
+                                        <th scope="col">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="inquiriesTableBody">
+                                    <tr><td colspan="5" class="table-empty-row">Loading inquiries...</td></tr>
                                 </tbody>
                             </table>
                         </div>
@@ -699,6 +831,14 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                                 </div>
                             </div>
                             <div class="toolbar-right records-toolbar-actions">
+                                <div class="records-date-range" role="group" aria-label="Filter patient records by consult date">
+                                    <label for="recordsDateFrom" class="records-date-lbl">From</label>
+                                    <input type="date" id="recordsDateFrom" class="records-date-input" aria-label="Filter records from date">
+                                    <span class="records-date-sep" aria-hidden="true">&ndash;</span>
+                                    <label for="recordsDateTo" class="records-date-lbl">To</label>
+                                    <input type="date" id="recordsDateTo" class="records-date-input" aria-label="Filter records to date">
+                                    <button type="button" id="recordsDateClearBtn" class="records-date-clear" onclick="clearRecordsDateFilter()" hidden title="Clear date filter">Clear</button>
+                                </div>
                                 <select id="recordsSortSelect" class="select-filter" aria-label="Sort records">
                                     <option value="date_desc">Sort: Newest First</option>
                                     <option value="date_asc">Sort: Oldest First</option>
@@ -910,7 +1050,7 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
 
     <!-- ── MODAL: Calendar Day Doctor Schedule ── -->
     <div id="staffCalDayModal" class="clean-modal-backdrop">
-        <div class="clean-modal-box" style="max-width:860px; width:94%;">
+        <div class="clean-modal-box staff-cal-day-modal-box">
             <div class="clean-modal-header">
                 <div>
                     <h3 id="staffCalModalTitle">Doctor Schedule</h3>
@@ -918,7 +1058,7 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                 </div>
                 <button type="button" class="clean-modal-close" onclick="closeStaffCalDayModal()">&times;</button>
             </div>
-            <div class="clean-modal-body" id="staffCalModalBody" style="max-height:70vh; overflow-y:auto;"></div>
+            <div class="clean-modal-body staff-cal-day-modal-body" id="staffCalModalBody"></div>
         </div>
     </div>
 
@@ -1575,6 +1715,7 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
     </script>
     <script defer src="<?= assetUrl('/sdn/public/js/avatar-cropper.js') ?>"></script>
     <script defer src="<?= assetUrl('/sdn/public/js/patient-slip.js') ?>"></script>
+    <script defer src="<?= assetUrl('/sdn/public/js/spreadsheet-export.js') ?>"></script>
     <script defer src="<?= assetUrl('/sdn/public/js/staff-dashboard-clean.js') ?>"></script>
     <script defer src="<?= assetUrl('/sdn/public/js/search-no-retain.js') ?>"></script>
 </body>

@@ -58,14 +58,31 @@ if ($method === 'GET' && $action === 'export') {
     ");
     $rows = $stmt->fetchAll();
 
-    header('Content-Type: text/csv; charset=utf-8');
-    header('Content-Disposition: attachment; filename="system_logs_' . date('Ymd_His') . '.csv"');
+    require_once __DIR__ . '/config/spreadsheet_export.php';
+    $tableRows = [];
+    foreach ($rows as $row) {
+        $tableRows[] = [
+            strtoupper((string)($row['level'] ?? 'INFO')),
+            (string)($row['timestamp'] ?? ''),
+            (string)($row['action'] ?? ''),
+            (string)($row[$uCol] ?? ''),
+            (string)($row['details'] ?? ''),
+        ];
+    }
 
-    $out = fopen('php://output', 'w');
-    fputcsv($out, ['Level', 'Timestamp', 'Action', 'User', 'Details']);
-    foreach ($rows as $row) fputcsv($out, $row);
-    fclose($out);
-    exit;
+    sendSpreadsheetDownload('system_logs_' . date('Ymd_His') . '.xls', [
+        'sheet_name' => 'System Logs',
+        'title'      => 'SYSTEM AUDIT & ACTIVITY LOGS',
+        'meta_lines' => ['Total Entries: ' . count($tableRows) . '   |   Generated: ' . date('M d, Y h:i A')],
+        'columns'    => [
+            ['label' => 'Level',     'align' => 'Center', 'min_width' => 78,  'max_width' => 105],
+            ['label' => 'Timestamp', 'align' => 'Center', 'min_width' => 138, 'max_width' => 170],
+            ['label' => 'Action',    'align' => 'Left',   'min_width' => 145, 'max_width' => 220],
+            ['label' => 'User',      'align' => 'Left',   'min_width' => 125, 'max_width' => 190],
+            ['label' => 'Details',   'align' => 'Left',   'min_width' => 220, 'max_width' => 340],
+        ],
+        'rows' => $tableRows,
+    ]);
 }
 
 // ── DELETE or POST {action:'clear'}: clear all logs (admin only) ─────────────

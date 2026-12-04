@@ -234,19 +234,71 @@ function animateStatTo(id, target) {
   requestAnimationFrame(step);
 }
 
-// ── CSV export ───────────────────────────────────────────────────────────────
+// ── Formatted Spreadsheet Export (Bold Headers & Proper Column Alignment) ────
 
-function exportTableToCSV(table, filename = 'export.csv') {
-  const rows = Array.from(table.querySelectorAll('tr'));
-  const csv  = rows.map(row =>
-    Array.from(row.querySelectorAll('th, td'))
-      .map(cell => `"${cell.innerText.trim().replace(/"/g, '""')}"`)
-      .join(',')
-  ).join('\n');
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+function exportTableToCSV(table, filename = 'export.xls') {
+  const allRows = Array.from(table.querySelectorAll('tr'));
+  if (!allRows.length) return;
+
+  const headerCells = Array.from(allRows[0].querySelectorAll('th, td'));
+  const headers = headerCells.map(c => c.innerText.trim());
+  const dataRows = allRows.slice(1).map(row =>
+    Array.from(row.querySelectorAll('th, td')).map(c => c.innerText.trim())
+  );
+
+  const inferAlign = (label) => {
+    const l = String(label || '').toLowerCase();
+    if (/(id|date|time|status|gender|sex|level|code|ref|contact|phone)/.test(l)) return 'Center';
+    if (/(total|count|qty|amount|slots)/.test(l)) return 'Right';
+    return 'Left';
+  };
+
+  const columns = headers.map(label => ({ label, align: inferAlign(label) }));
+  const generatedAt = new Date().toLocaleString('en-US', {
+    month: 'short', day: '2-digit', year: 'numeric', hour: 'numeric', minute: '2-digit'
+  });
+
+  if (window.MMWGHSpreadsheetExport) {
+    window.MMWGHSpreadsheetExport.download(filename, {
+      sheetName: 'Export',
+      title: 'EXPORTED TABLE RECORDS',
+      metaLines: [`Total Records: ${dataRows.length}   |   Generated: ${generatedAt}`],
+      columns,
+      rows: dataRows
+    });
+    return;
+  }
+
+  const esc = v => String(v == null ? '' : v)
+    .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '')
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const colWidths = columns.map((col, ci) => {
+    let maxLen = col.label.length;
+    dataRows.forEach(r => { const s = String(r[ci] || ''); if (s.length > maxLen) maxLen = s.length; });
+    return Math.min(240, Math.max(88, Math.round(maxLen * 6.8 + 26)));
+  });
+  const xml = [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<?mso-application progid="Excel.Sheet"?>',
+    '<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">',
+    ' <Styles>',
+    '  <Style ss:ID="Hdr"><Alignment ss:Horizontal="Center" ss:Vertical="Center" ss:WrapText="1"/><Font ss:FontName="Calibri" ss:Size="10" ss:Bold="1" ss:Color="#FFFFFF"/><Interior ss:Color="#166534" ss:Pattern="Solid"/></Style>',
+    '  <Style ss:ID="Left"><Alignment ss:Horizontal="Left" ss:Vertical="Center" ss:WrapText="1"/><Font ss:FontName="Calibri" ss:Size="10" ss:Color="#0F172A"/><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#E2E8F0"/></Borders></Style>',
+    '  <Style ss:ID="Center"><Alignment ss:Horizontal="Center" ss:Vertical="Center" ss:WrapText="1"/><Font ss:FontName="Calibri" ss:Size="10" ss:Color="#0F172A"/><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#E2E8F0"/></Borders></Style>',
+    '  <Style ss:ID="Right"><Alignment ss:Horizontal="Right" ss:Vertical="Center" ss:WrapText="1"/><Font ss:FontName="Calibri" ss:Size="10" ss:Color="#0F172A"/><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#E2E8F0"/></Borders></Style>',
+    ' </Styles>',
+    ' <Worksheet ss:Name="Export"><Table>',
+    ...colWidths.map(w => `  <Column ss:AutoFitWidth="0" ss:Width="${w}"/>`),
+    '  <Row ss:Height="26">' + columns.map(c => `<Cell ss:StyleID="Hdr"><Data ss:Type="String">${esc(c.label)}</Data></Cell>`).join('') + '</Row>',
+    ...dataRows.map(r => '  <Row ss:Height="22">' + columns.map((c, ci) => `<Cell ss:StyleID="${c.align}"><Data ss:Type="String">${esc(r[ci] || '')}</Data></Cell>`).join('') + '</Row>'),
+    ' </Table></Worksheet></Workbook>'
+  ].join('\n');
+
+  const outName = String(filename || 'export.xls').replace(/\.csv$/i, '') .replace(/\.xls$/i, '') + '.xls';
+  const blob = new Blob([xml], { type: 'application/vnd.ms-excel;charset=utf-8;' });
   const url  = URL.createObjectURL(blob);
   const a    = document.createElement('a');
-  a.href = url; a.download = filename; a.click();
+  a.href = url; a.download = outName; a.click();
   URL.revokeObjectURL(url);
 }
 
