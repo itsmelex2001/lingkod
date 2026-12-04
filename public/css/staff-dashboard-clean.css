@@ -813,22 +813,23 @@ body {
 }
 
 /* ── Expanded Calendar Day Modal ── */
-.staff-cal-day-modal-box {
-  max-width: 920px;
-  width: 94%;
+#staffCalDayModal .staff-cal-day-modal-box {
+  width: min(940px, 94vw);
+  max-width: 940px;
   max-height: min(90dvh, 840px);
   border-radius: 14px;
   border: 1px solid #e2e8f0;
   box-shadow: 0 20px 40px -12px rgba(15, 23, 42, 0.14);
 }
 
-.staff-cal-day-modal-body {
+#staffCalDayModal .staff-cal-day-modal-body {
   padding: 18px 22px 22px;
   display: flex;
   flex-direction: column;
   gap: 18px;
   max-height: 76vh;
   overflow-y: auto;
+  overflow-x: hidden;
   background: #f8fafc;
   scrollbar-width: thin;
   scrollbar-color: #cbd5e1 transparent;
@@ -871,76 +872,78 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-.staff-cal-modal-scroll {
+#staffCalDayModal .staff-cal-modal-scroll {
   max-height: 280px;
   overflow-y: auto;
-  overflow-x: auto;
+  overflow-x: hidden;
   scrollbar-width: thin;
   scrollbar-color: #cbd5e1 transparent;
 }
 
-.staff-cal-modal-booked-scroll {
+#staffCalDayModal .staff-cal-modal-booked-scroll {
   max-height: 220px;
   overflow-y: auto;
-  overflow-x: auto;
+  overflow-x: hidden;
   scrollbar-width: thin;
   scrollbar-color: #cbd5e1 transparent;
 }
 
-.clean-table.staff-cal-modal-table {
+#staffCalDayModal .clean-table.staff-cal-modal-table {
   width: 100%;
+  min-width: 0;
   table-layout: fixed;
-  min-width: 740px;
 }
 
-.clean-table.staff-cal-modal-table thead th {
+#staffCalDayModal .clean-table.staff-cal-modal-table thead th {
   position: sticky;
   top: 0;
   z-index: 2;
   background: #f8fafc;
-  padding: 10px 14px;
+  padding: 10px 12px;
   font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.04em;
   color: #64748b;
   border-bottom: 1px solid #e2e8f0;
+  white-space: nowrap;
 }
 
-.clean-table.staff-cal-modal-table td {
-  padding: 11px 14px;
+#staffCalDayModal .clean-table.staff-cal-modal-table td {
+  padding: 11px 12px;
   font-size: 13px;
   vertical-align: middle;
+  overflow-wrap: break-word;
 }
 
-.clean-table.staff-cal-modal-table.is-docs th:nth-child(1),
-.clean-table.staff-cal-modal-table.is-docs td:nth-child(1) { width: 22%; }
-.clean-table.staff-cal-modal-table.is-docs th:nth-child(2),
-.clean-table.staff-cal-modal-table.is-docs td:nth-child(2) { width: 22%; }
-.clean-table.staff-cal-modal-table.is-docs th:nth-child(3),
-.clean-table.staff-cal-modal-table.is-docs td:nth-child(3) { width: 18%; white-space: nowrap; }
-.clean-table.staff-cal-modal-table.is-docs th:nth-child(4),
-.clean-table.staff-cal-modal-table.is-docs td:nth-child(4) { width: 13%; white-space: nowrap; }
-.clean-table.staff-cal-modal-table.is-docs th:nth-child(5),
-.clean-table.staff-cal-modal-table.is-docs td:nth-child(5) { width: 11%; white-space: nowrap; }
-.clean-table.staff-cal-modal-table.is-docs th:nth-child(6),
-.clean-table.staff-cal-modal-table.is-docs td:nth-child(6) {
-  width: 14%;
+#staffCalDayModal .clean-table.staff-cal-modal-table.is-docs th:nth-child(1),
+#staffCalDayModal .clean-table.staff-cal-modal-table.is-docs td:nth-child(1) { width: 22%; }
+#staffCalDayModal .clean-table.staff-cal-modal-table.is-docs th:nth-child(2),
+#staffCalDayModal .clean-table.staff-cal-modal-table.is-docs td:nth-child(2) { width: 22%; }
+#staffCalDayModal .clean-table.staff-cal-modal-table.is-docs th:nth-child(3),
+#staffCalDayModal .clean-table.staff-cal-modal-table.is-docs td:nth-child(3) { width: 20%; white-space: nowrap; }
+#staffCalDayModal .clean-table.staff-cal-modal-table.is-docs th:nth-child(4),
+#staffCalDayModal .clean-table.staff-cal-modal-table.is-docs td:nth-child(4) { width: 13%; white-space: nowrap; }
+#staffCalDayModal .clean-table.staff-cal-modal-table.is-docs th:nth-child(5),
+#staffCalDayModal .clean-table.staff-cal-modal-table.is-docs td:nth-child(5) { width: 10%; white-space: nowrap; }
+#staffCalDayModal .clean-table.staff-cal-modal-table.is-docs th:nth-child(6),
+#staffCalDayModal .clean-table.staff-cal-modal-table.is-docs td:nth-child(6) {
+  width: 13%;
   text-align: right;
   white-space: nowrap;
 }
 
-.clean-table.staff-cal-modal-table.is-booked {
-  min-width: 620px;
+#staffCalDayModal .clean-table.staff-cal-modal-table.is-booked {
+  min-width: 0;
 }
 
-.clean-table.staff-cal-modal-table.is-booked th:nth-child(1),
-.clean-table.staff-cal-modal-table.is-booked td:nth-child(1) { width: 28%; }
-.clean-table.staff-cal-modal-table.is-booked th:nth-child(2),
-.clean-table.staff-cal-modal-table.is-booked td:nth-child(2) { width: 26%; }
-.clean-table.staff-cal-modal-table.is-booked th:nth-child(3),
-.clean-table.staff-cal-modal-table.is-booked td:nth-child(3) { width: 28%; }
-.clean-table.staff-cal-modal-table.is-booked th:nth-child(4),
-.clean-table.staff-cal-modal-table.is-booked td:nth-child(4) {
+#staffCalDayModal .clean-table.staff-cal-modal-table.is-booked th:nth-child(1),
+#staffCalDayModal .clean-table.staff-cal-modal-table.is-booked td:nth-child(1) { width: 28%; }
+#staffCalDayModal .clean-table.staff-cal-modal-table.is-booked th:nth-child(2),
+#staffCalDayModal .clean-table.staff-cal-modal-table.is-booked td:nth-child(2) { width: 26%; }
+#staffCalDayModal .clean-table.staff-cal-modal-table.is-booked th:nth-child(3),
+#staffCalDayModal .clean-table.staff-cal-modal-table.is-booked td:nth-child(3) { width: 28%; }
+#staffCalDayModal .clean-table.staff-cal-modal-table.is-booked th:nth-child(4),
+#staffCalDayModal .clean-table.staff-cal-modal-table.is-booked td:nth-child(4) {
   width: 18%;
   text-align: right;
   white-space: nowrap;
@@ -5242,12 +5245,18 @@ body {
 .stq-thread-scroll {
   flex: 1 1 auto;
   overflow-y: auto;
-  padding: 1.1rem 1.4rem;
-  background: #ffffff;
+  padding: 1.15rem 1.4rem;
+  background-color: #f8fafc;
+  background-image:
+    linear-gradient(180deg, rgba(248, 250, 252, 0.91) 0%, rgba(240, 253, 244, 0.88) 100%),
+    url('/sdn/public/assets/mmwgh_logo.png');
+  background-repeat: no-repeat;
+  background-position: center center;
+  background-size: cover, 168px auto;
   display: flex;
   flex-direction: column;
   gap: 0.85rem;
-  min-height: 190px;
+  min-height: 220px;
   max-height: 38dvh;
   scrollbar-width: thin;
   scrollbar-color: #cbd5e1 transparent;

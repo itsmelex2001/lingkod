@@ -2539,12 +2539,18 @@ $initials  = count($nameParts) >= 2
       .inq-thread-scroll {
         flex: 1 1 auto;
         overflow-y: auto;
-        padding: 16px 20px;
-        background: #f8fafc;
+        padding: 18px 20px;
+        background-color: #f8fafc;
+        background-image:
+          linear-gradient(180deg, rgba(248, 250, 252, 0.91) 0%, rgba(240, 253, 244, 0.88) 100%),
+          url('/sdn/public/assets/mmwgh_logo.png');
+        background-repeat: no-repeat;
+        background-position: center center;
+        background-size: cover, 168px auto;
         display: flex;
         flex-direction: column;
         gap: 12px;
-        min-height: 220px;
+        min-height: 240px;
         max-height: 46vh;
       }
       .inq-msg-row {

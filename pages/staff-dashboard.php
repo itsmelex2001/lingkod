@@ -1218,7 +1218,7 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                 <div class="stq-reply-actions">
                     <button type="button" class="btn-clean outline" onclick="closeStaffInquiryThreadModal()">Cancel</button>
                     <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                        <button type="button" id="stqSendCloseBtn" class="btn-clean outline" onclick="submitStaffInquiryReply('closed')">Reply &amp; Close</button>
+                        <button type="button" id="stqSendCloseBtn" class="btn-clean outline" onclick="submitStaffInquiryReply('closed')">Close</button>
                         <button type="button" id="stqSendReplyBtn" class="btn-clean primary" onclick="submitStaffInquiryReply('answered')">Send Reply</button>
                     </div>
                 </div>

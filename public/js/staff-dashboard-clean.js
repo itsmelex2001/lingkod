@@ -6225,6 +6225,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const recDept = document.getElementById('stqRecDeptSelect')?.value || '';
     const message = (txt?.value || '').trim();
     if (!message) {
+      if (targetStatus === 'closed') {
+        await window.updateStaffInquiryStatus('closed');
+        return;
+      }
       showToast('Please enter a response message before sending.', 3000, 'error');
       txt?.focus();
       return;
