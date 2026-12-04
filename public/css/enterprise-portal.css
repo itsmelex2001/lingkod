@@ -3403,12 +3403,111 @@ body.portal-layout.admin-portal-v2 .admin-profile-dropdown {
   border-radius: 999px;
   padding: 2px 8px;
   line-height: 1.3;
+  transition: color 0.16s ease, background-color 0.16s ease, border-color 0.16s ease;
 }
 
 .pw-rule.is-met {
   color: #166534;
   background: #f3f7f4;
   border-color: #bbf7d0;
+}
+
+.pw-strength-wrap {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pw-strength-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 22px;
+}
+
+.pw-strength-caption {
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: #64748b;
+}
+
+.pw-strength-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #64748b;
+  line-height: 1.3;
+  transition: color 0.18s ease, background-color 0.18s ease, border-color 0.18s ease;
+}
+
+.pw-strength-check {
+  display: none;
+  flex-shrink: 0;
+}
+
+.pw-strength-bars {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+  height: 5px;
+}
+
+.pw-strength-seg {
+  border-radius: 999px;
+  background: #e2e8f0;
+  transition: background-color 0.2s ease;
+}
+
+.pw-strength-wrap[data-level="1"] .pw-strength-label {
+  color: #b91c1c;
+}
+
+.pw-strength-wrap[data-level="1"] .pw-strength-seg:nth-child(-n+1) {
+  background: #dc2626;
+}
+
+.pw-strength-wrap[data-level="2"] .pw-strength-label {
+  color: #b45309;
+}
+
+.pw-strength-wrap[data-level="2"] .pw-strength-seg:nth-child(-n+2) {
+  background: #d97706;
+}
+
+.pw-strength-wrap[data-level="3"] .pw-strength-label {
+  color: #0369a1;
+}
+
+.pw-strength-wrap[data-level="3"] .pw-strength-seg:nth-child(-n+3) {
+  background: #0284c7;
+}
+
+.pw-strength-wrap[data-level="4"] .pw-strength-label {
+  color: #166534;
+  background: #dcfce7;
+  border: 1px solid #bbf7d0;
+  border-radius: 999px;
+  padding: 1px 8px;
+}
+
+.pw-strength-wrap[data-level="4"] .pw-strength-check {
+  display: inline-block;
+}
+
+.pw-strength-wrap[data-level="4"] .pw-strength-seg {
+  background: #15803d;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pw-rule,
+  .pw-strength-label,
+  .pw-strength-seg {
+    transition: none;
+  }
 }
 
 body.portal-layout.admin-portal-v2 .admin-profile-logout-btn {

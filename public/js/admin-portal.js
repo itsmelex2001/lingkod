@@ -1674,12 +1674,43 @@ function updateDoctorCategoryCounts() {
     setCount('docCountPsychiatry', list.filter(d => (d.department || '').toLowerCase().includes('psychiatry')).length);
 }
 
+function normalizeTimeInputVal(raw, fallback) {
+    const s = String(raw || '').trim();
+    const m = s.match(/^(\d{1,2}):(\d{2})/);
+    if (!m) return fallback;
+    return `${String(parseInt(m[1], 10)).padStart(2, '0')}:${m[2]}`;
+}
+
+function formatDocTime12(raw, fallback) {
+    const t24 = normalizeTimeInputVal(raw, fallback);
+    const [hStr, mStr] = t24.split(':');
+    let h = parseInt(hStr, 10);
+    const ampm = h >= 12 ? 'PM' : 'AM';
+    h = h % 12 || 12;
+    return `${h}:${mStr} ${ampm}`;
+}
+
+function formatDoctorScheduleHtml(d) {
+    const rawDate = d.schedule_date ? String(d.schedule_date).slice(0, 10) : '';
+    const todayIso = new Date().toLocaleDateString('en-CA');
+    let dateLabel = 'Mon–Sat (Recurring)';
+    if (rawDate && /^\d{4}-\d{2}-\d{2}$/.test(rawDate) && rawDate >= todayIso) {
+        const dt = new Date(rawDate + 'T00:00:00');
+        if (!isNaN(dt.getTime())) {
+            dateLabel = dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+        }
+    }
+    const startLabel = formatDocTime12(d.schedule_start, '08:00');
+    const endLabel = formatDocTime12(d.schedule_end, '17:00');
+    return `<div class="doc-name-col"><span style="font-size:0.82rem;font-weight:600;color:#0f172a;">${escapeHtml(dateLabel)}</span><div class="doc-sub-meta">${escapeHtml(startLabel)} – ${escapeHtml(endLabel)}</div></div>`;
+}
+
 function renderDoctorsTable(list) {
     const tbody = document.getElementById('doctors-tbody');
     if (!tbody) return;
 
     if (!list || list.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="6" class="modern-table-empty">No doctors found matching filters.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="7" class="modern-table-empty">No doctors found matching filters.</td></tr>';
         syncTableScrollbars();
         return;
     }
@@ -1730,6 +1761,7 @@ function renderDoctorsTable(list) {
             </td>
             <td class="cell-secondary">${safeSpec}</td>
             <td><span class="table-dept-tag">${safeDept}</span></td>
+            <td class="cell-tabular">${formatDoctorScheduleHtml(d)}</td>
             <td class="cell-tabular">
                 <div class="doc-load-wrap">
                     <div class="doc-load-nums"><span class="capacity-val">${booked}</span><span class="capacity-total"> / ${total}</span></div>
@@ -1862,7 +1894,7 @@ async function loadDoctors() {
 }
 
 function clearDoctorModalErrors() {
-    ['docName', 'docTitle', 'docLicense', 'docDept', 'docSpec', 'docSlots', 'docStatus'].forEach(id => {
+    ['docName', 'docTitle', 'docLicense', 'docDept', 'docSpec', 'docSlots', 'docStatus', 'docScheduleDate', 'docScheduleStart', 'docScheduleEnd'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.classList.remove('input-error');
     });
@@ -1879,6 +1911,9 @@ function openAddDoctorModal() {
     document.getElementById('docSpec').value = '';
     document.getElementById('docSlots').value = '20';
     document.getElementById('docStatus').value = 'in';
+    if (document.getElementById('docScheduleDate')) document.getElementById('docScheduleDate').value = '';
+    if (document.getElementById('docScheduleStart')) document.getElementById('docScheduleStart').value = '08:00';
+    if (document.getElementById('docScheduleEnd')) document.getElementById('docScheduleEnd').value = '17:00';
     setAvatarModalState('doctor', null, 'DR');
     const delBtn = document.getElementById('btnDeleteDoctorModal');
     if (delBtn) delBtn.style.display = 'none';
@@ -1900,6 +1935,17 @@ function openEditDoctorModal(id) {
     document.getElementById('docSpec').value = doc.specialization || '';
     document.getElementById('docSlots').value = Math.min(100, Math.max(1, parseInt(doc.total_slots, 10) || 20));
     document.getElementById('docStatus').value = normalizeDocStatus(doc.status);
+    const todayIso = new Date().toLocaleDateString('en-CA');
+    const rawSchedDate = doc.schedule_date ? String(doc.schedule_date).slice(0, 10) : '';
+    if (document.getElementById('docScheduleDate')) {
+        document.getElementById('docScheduleDate').value = (rawSchedDate && rawSchedDate >= todayIso) ? rawSchedDate : '';
+    }
+    if (document.getElementById('docScheduleStart')) {
+        document.getElementById('docScheduleStart').value = normalizeTimeInputVal(doc.schedule_start, '08:00');
+    }
+    if (document.getElementById('docScheduleEnd')) {
+        document.getElementById('docScheduleEnd').value = normalizeTimeInputVal(doc.schedule_end, '17:00');
+    }
     setAvatarModalState('doctor', doc.profile_image || null, doc.name);
     const delBtn = document.getElementById('btnDeleteDoctorModal');
     if (delBtn) delBtn.style.display = 'inline-block';
@@ -1927,6 +1973,9 @@ async function submitDoctorForm() {
     const deptEl = document.getElementById('docDept');
     const slotsEl = document.getElementById('docSlots');
     const statusEl = document.getElementById('docStatus');
+    const schedDateEl = document.getElementById('docScheduleDate');
+    const schedStartEl = document.getElementById('docScheduleStart');
+    const schedEndEl = document.getElementById('docScheduleEnd');
 
     const name = (nameEl?.value || '').trim();
     const title = (document.getElementById('docTitle')?.value || '').trim();
@@ -1935,6 +1984,9 @@ async function submitDoctorForm() {
     const department = (deptEl?.value || '').trim();
     const slotsRaw = (slotsEl?.value || '').trim();
     const status = (statusEl?.value || 'in').trim();
+    const schedule_date = (schedDateEl?.value || '').trim();
+    const schedule_start = (schedStartEl?.value || '08:00').trim();
+    const schedule_end = (schedEndEl?.value || '17:00').trim();
 
     clearDoctorModalErrors();
 
@@ -1955,9 +2007,22 @@ async function submitDoctorForm() {
         if (slotsEl) slotsEl.classList.add('input-error');
         hasEmptyError = true;
     }
+    if (!schedule_start) {
+        if (schedStartEl) schedStartEl.classList.add('input-error');
+        hasEmptyError = true;
+    }
+    if (!schedule_end) {
+        if (schedEndEl) schedEndEl.classList.add('input-error');
+        hasEmptyError = true;
+    }
 
     if (hasEmptyError) {
         return;
+    }
+
+    if (schedule_end <= schedule_start) {
+        if (schedEndEl) schedEndEl.classList.add('input-error');
+        return showToast('Clinic end time must be later than start time.', 'error');
     }
 
     let total_slots = parseInt(slotsRaw, 10);
@@ -1976,7 +2041,10 @@ async function submitDoctorForm() {
         specialization,
         department,
         total_slots,
-        status
+        status,
+        schedule_date,
+        schedule_start,
+        schedule_end
     } : {
         action: 'create',
         name,
@@ -1985,7 +2053,10 @@ async function submitDoctorForm() {
         specialization,
         department,
         total_slots,
-        status
+        status,
+        schedule_date,
+        schedule_start,
+        schedule_end
     };
 
     if (avatarUploadState.doctor.imageData) {
@@ -4686,14 +4757,7 @@ window.printCategoryReport = printCategoryReport;
         document.querySelectorAll('.row-menu-btn[aria-expanded="true"]').forEach(el => el.setAttribute('aria-expanded', 'false'));
     });
 
-    function isStrongPassword(pw) {
-        return pw.length >= 8 && /[A-Z]/.test(pw) && /[a-z]/.test(pw) && /[0-9]/.test(pw) && /[^A-Za-z0-9]/.test(pw);
-    }
-
-    window.updateAdminPassPolicy = function (val) {
-        const list = document.getElementById('adminPwPolicyList');
-        if (!list) return;
-        const pw = String(val || '');
+    function evaluatePasswordStrength(pw) {
         const checks = {
             len: pw.length >= 8,
             upper: /[A-Z]/.test(pw),
@@ -4701,9 +4765,36 @@ window.printCategoryReport = printCategoryReport;
             num: /[0-9]/.test(pw),
             sym: /[^A-Za-z0-9]/.test(pw)
         };
-        list.querySelectorAll('.pw-rule').forEach(el => {
-            el.classList.toggle('is-met', Boolean(checks[el.dataset.rule]));
-        });
+        const met = Object.values(checks).filter(Boolean).length;
+        let level = 0;
+        if (pw.length > 0) {
+            if (met === 5) level = 4;
+            else if (!checks.len) level = pw.length >= 6 && met >= 3 ? 2 : 1;
+            else if (met === 4) level = 3;
+            else if (met === 3) level = 2;
+            else level = 1;
+        }
+        const labels = ['', 'Weak', 'Fair', 'Good', 'Strong password'];
+        return { checks, level, label: labels[level], isStrong: level === 4 };
+    }
+
+    function isStrongPassword(pw) {
+        return evaluatePasswordStrength(String(pw || '')).isStrong;
+    }
+
+    window.updateAdminPassPolicy = function (val) {
+        const pw = String(val || '');
+        const { checks, level, label } = evaluatePasswordStrength(pw);
+        const list = document.getElementById('adminPwPolicyList');
+        if (list) {
+            list.querySelectorAll('.pw-rule').forEach(el => {
+                el.classList.toggle('is-met', Boolean(checks[el.dataset.rule]));
+            });
+        }
+        const wrap = document.getElementById('adminPwStrength');
+        const textEl = document.getElementById('adminPwStrengthText');
+        if (wrap) wrap.dataset.level = String(level);
+        if (textEl) textEl.textContent = label;
     };
 
     window.openAdminChangePasswordModal = function () {

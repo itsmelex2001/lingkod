@@ -271,14 +271,23 @@ class UserManagementController extends Controller
             });
         }
 
+        $hasProfileImg = Schema::hasColumn('patients', 'profile_image');
         $seen = [];
         $rows = [];
         foreach ($query->orderByDesc('is_verified')->orderBy('id')->limit(500)->get() as $p) {
             $key = strtolower(trim((string) $p->username));
-            if ($key === '' || isset($seen[$key])) {
+            if ($key === '') {
                 continue;
             }
-            $seen[$key] = true;
+            $img = ($hasProfileImg && !empty($p->profile_image)) ? (string) $p->profile_image : null;
+            if (isset($seen[$key])) {
+                $idx = $seen[$key];
+                if (empty($rows[$idx]['profile_image']) && $img !== null) {
+                    $rows[$idx]['profile_image'] = $img;
+                }
+                continue;
+            }
+            $seen[$key] = count($rows);
             $rows[] = [
                 'id'                   => (int) $p->id,
                 'patient_id'           => (string) ($p->patient_id ?? ('PT-' . $p->id)),
@@ -288,6 +297,7 @@ class UserManagementController extends Controller
                 'is_verified'          => (bool) ((int) ($p->is_verified ?? 0) === 1),
                 'account_status'       => $hasAccountStatus ? strtolower((string) ($p->account_status ?: 'active')) : 'active',
                 'must_change_password' => $hasMustChange ? (bool) ((int) ($p->must_change_password ?? 0) === 1) : false,
+                'profile_image'        => $img,
                 'created_at'           => $p->created_at ?? null,
             ];
         }

@@ -1343,21 +1343,67 @@ $initials  = count($nameParts) >= 2
         min-height: 44px;
         padding: 0 14px;
       }
+      #avatarViewModal.modal-backdrop {
+        background: rgba(15, 23, 42, 0.72);
+        backdrop-filter: blur(8px);
+      }
+      @keyframes avatarViewIn {
+        from { opacity: 0; transform: translateY(8px) scale(0.97); }
+        to { opacity: 1; transform: translateY(0) scale(1); }
+      }
       .avatar-view-dialog {
-        max-width: 440px;
+        max-width: 480px;
+        border-radius: 20px;
+        border: 1px solid rgba(15, 23, 42, 0.08);
+        box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.38);
+        animation: avatarViewIn 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+      .avatar-view-head {
+        padding: 1rem 1.25rem;
+        border-bottom: 1px solid var(--border-light);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        background: #ffffff;
+      }
+      .avatar-view-meta {
+        min-width: 0;
+      }
+      .avatar-view-meta h3 {
+        font-size: 1rem;
+        font-weight: 700;
+        color: var(--text-primary);
+        line-height: 1.3;
+        overflow-wrap: anywhere;
+      }
+      .avatar-view-sub {
+        font-size: 0.78rem;
+        color: var(--text-secondary);
+        margin-top: 2px;
+        font-variant-numeric: tabular-nums;
       }
       .avatar-view-body {
         display: flex;
+        align-items: center;
         justify-content: center;
-        background: #f8fafc;
+        padding: 20px;
+        background: radial-gradient(circle at 50% 35%, #1e293b 0%, #0f172a 100%);
+        min-height: 240px;
+        max-height: 66dvh;
+        overflow: hidden;
       }
       .avatar-view-body img {
-        width: min(100%, 360px);
+        width: auto;
+        max-width: 100%;
         height: auto;
-        max-height: min(70vh, 480px);
+        max-height: min(58dvh, 440px);
         object-fit: contain;
         border-radius: 12px;
-        background: #ffffff;
+        display: block;
+        background: transparent;
+        box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+        border: 1px solid rgba(255, 255, 255, 0.14);
       }
       .avatar-view-close {
         min-width: 44px;
@@ -1366,6 +1412,133 @@ $initials  = count($nameParts) >= 2
         align-items: center;
         justify-content: center;
         border-radius: 10px;
+        color: #475569;
+        transition: background-color 0.15s ease, color 0.15s ease;
+        flex-shrink: 0;
+      }
+      .avatar-view-close:hover {
+        background: #f1f5f9;
+        color: #0f172a;
+      }
+      .avatar-view-foot {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+        padding: 12px 18px;
+        background: #ffffff;
+        border-top: 1px solid var(--border-light);
+      }
+      .avatar-view-foot-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .avatar-view-foot .btn-outline-sm {
+        min-height: 40px;
+        padding: 0 14px;
+      }
+      .avatar-view-foot .btn-avatar-danger {
+        color: #b91c1c;
+        border-color: #fecaca;
+        background: #fff;
+      }
+      .avatar-view-foot .btn-avatar-danger:hover {
+        background: #fef2f2;
+        border-color: #f87171;
+        color: #991b1b;
+      }
+      .pw-strength-wrap {
+        margin-top: 8px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .pw-strength-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        min-height: 22px;
+      }
+      .pw-strength-caption {
+        font-size: 0.72rem;
+        font-weight: 500;
+        color: #64748b;
+      }
+      .pw-strength-label {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        font-size: 0.72rem;
+        font-weight: 600;
+        color: #64748b;
+        line-height: 1.3;
+        transition: color 0.18s ease, background-color 0.18s ease, border-color 0.18s ease;
+      }
+      .pw-strength-check {
+        display: none;
+        flex-shrink: 0;
+      }
+      .pw-strength-bars {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 5px;
+        height: 5px;
+      }
+      .pw-strength-seg {
+        border-radius: 999px;
+        background: #e2e8f0;
+        transition: background-color 0.2s ease;
+      }
+      .pw-strength-wrap[data-level="1"] .pw-strength-label { color: #b91c1c; }
+      .pw-strength-wrap[data-level="1"] .pw-strength-seg:nth-child(-n+1) { background: #dc2626; }
+      .pw-strength-wrap[data-level="2"] .pw-strength-label { color: #b45309; }
+      .pw-strength-wrap[data-level="2"] .pw-strength-seg:nth-child(-n+2) { background: #d97706; }
+      .pw-strength-wrap[data-level="3"] .pw-strength-label { color: #0369a1; }
+      .pw-strength-wrap[data-level="3"] .pw-strength-seg:nth-child(-n+3) { background: #0284c7; }
+      .pw-strength-wrap[data-level="4"] .pw-strength-label {
+        color: #166534;
+        background: #dcfce7;
+        border: 1px solid #bbf7d0;
+        border-radius: 999px;
+        padding: 1px 8px;
+      }
+      .pw-strength-wrap[data-level="4"] .pw-strength-check { display: inline-block; }
+      .pw-strength-wrap[data-level="4"] .pw-strength-seg { background: #15803d; }
+      .pw-policy-list {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 5px;
+        margin-top: 6px;
+      }
+      .pw-rule {
+        font-size: 0.7rem;
+        font-weight: 500;
+        color: #64748b;
+        background: #f1f5f9;
+        border: 1px solid #e2e8f0;
+        border-radius: 999px;
+        padding: 2px 8px;
+        line-height: 1.3;
+        transition: color 0.16s ease, background-color 0.16s ease, border-color 0.16s ease;
+      }
+      .pw-rule.is-met {
+        color: #166534;
+        background: #f3f7f4;
+        border-color: #bbf7d0;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .avatar-view-dialog,
+        .avatar-view-close,
+        .pw-rule,
+        .pw-strength-label,
+        .pw-strength-seg {
+          animation: none;
+          transition: none;
+        }
       }
 
       /* ── Appointments Workspace (Clean, Minimal Clinical Table Layout) ── */
@@ -3058,7 +3231,6 @@ $initials  = count($nameParts) >= 2
             <a href="#view-dashboard" class="mobile-topbar-brand" onclick="switchView('dashboard'); return false;">
               <img src="/sdn/public/assets/v3_lingkod_logo_green.png" alt="LINGKOD" class="mobile-topbar-logo" />
             </a>
-            <span class="topbar-id-chip" id="topPatientIdChip">Patient ID: <?= htmlspecialchars($patientId ?: 'Verified') ?></span>
           </div>
 
           <div class="topbar-right">
@@ -3612,12 +3784,27 @@ $initials  = count($nameParts) >= 2
 
     <div id="avatarViewModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="avatarViewTitle" onclick="if (event.target === this) closePatientAvatarViewer()">
       <div class="modal-dialog avatar-view-dialog">
-        <div class="modal-top">
-          <h3 id="avatarViewTitle">Profile photo</h3>
-          <button type="button" class="btn-close-modal avatar-view-close" onclick="closePatientAvatarViewer()" aria-label="Close profile photo">&times;</button>
+        <div class="avatar-view-head">
+          <div class="avatar-view-meta">
+            <h3 id="avatarViewTitle"><?= htmlspecialchars($patientName) ?></h3>
+            <p id="avatarViewSub" class="avatar-view-sub">Profile photo<?= $patientId ? ' &middot; ' . htmlspecialchars($patientId) : '' ?></p>
+          </div>
+          <button type="button" class="btn-close-modal avatar-view-close" onclick="closePatientAvatarViewer()" aria-label="Close profile photo">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+          </button>
         </div>
-        <div class="modal-body avatar-view-body">
+        <div class="avatar-view-body">
           <img id="avatarViewImage" alt="Profile photo of <?= htmlspecialchars($patientName) ?>" />
+        </div>
+        <div class="avatar-view-foot">
+          <div class="avatar-view-foot-actions">
+            <button type="button" class="btn-outline-sm" onclick="closePatientAvatarViewer(); document.getElementById('patientSettingsAvatarInput')?.click();">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+              Change photo
+            </button>
+            <button type="button" class="btn-outline-sm btn-avatar-danger" onclick="removePatientAvatar()">Remove</button>
+          </div>
+          <button type="button" class="btn-outline-sm" onclick="closePatientAvatarViewer()">Close</button>
         </div>
       </div>
     </div>
@@ -3642,10 +3829,32 @@ $initials  = count($nameParts) >= 2
           <div class="settings-field" style="margin-bottom:12px;">
             <label for="pwNew">New Password</label>
             <div class="pw-input-wrap">
-              <input type="password" id="pwNew" class="settings-input" placeholder="Min. 8 chars (A-z, 0-9, symbol)" />
+              <input type="password" id="pwNew" class="settings-input" placeholder="Min. 8 chars (A-z, 0-9, symbol)" oninput="updatePatientPassPolicy(this.value)" />
               <button type="button" class="pw-eye-btn" onclick="togglePwField('pwNew')">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
               </button>
+            </div>
+            <div class="pw-strength-wrap" id="patientPwStrength" data-level="0">
+              <div class="pw-strength-head">
+                <span class="pw-strength-caption">Password strength</span>
+                <span class="pw-strength-label" id="patientPwStrengthLabel" aria-live="polite">
+                  <svg class="pw-strength-check" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+                  <span id="patientPwStrengthText"></span>
+                </span>
+              </div>
+              <div class="pw-strength-bars" aria-hidden="true">
+                <span class="pw-strength-seg"></span>
+                <span class="pw-strength-seg"></span>
+                <span class="pw-strength-seg"></span>
+                <span class="pw-strength-seg"></span>
+              </div>
+            </div>
+            <div class="pw-policy-list" id="patientPwPolicyList">
+              <span class="pw-rule" data-rule="len">8+ chars</span>
+              <span class="pw-rule" data-rule="upper">Uppercase</span>
+              <span class="pw-rule" data-rule="lower">Lowercase</span>
+              <span class="pw-rule" data-rule="num">Number</span>
+              <span class="pw-rule" data-rule="sym">Symbol</span>
             </div>
           </div>
           <div class="settings-field" style="margin-bottom:14px;">
@@ -3894,8 +4103,6 @@ $initials  = count($nameParts) >= 2
           if (emailInput && prof.email) emailInput.value = prof.email;
           const codeInput = document.getElementById('setPatientCode');
           if (codeInput) codeInput.value = prof.patient_id || '';
-          const topChip = document.getElementById('topPatientIdChip');
-          if (topChip) topChip.textContent = `Patient ID: ${prof.patient_id || 'Verified'}`;
           const topName = document.getElementById('topAvatarName');
           if (topName) topName.textContent = prof.full_name.trim().split(/\s+/)[0] || prof.full_name;
           const ddName = document.getElementById('ddFullName');
@@ -4895,7 +5102,16 @@ $initials  = count($nameParts) >= 2
         const modal = document.getElementById('avatarViewModal');
         const img = document.getElementById('avatarViewImage');
         if (!modal || !img) return;
+        const prof = portalData.profile || {};
+        const titleEl = document.getElementById('avatarViewTitle');
+        const subEl = document.getElementById('avatarViewSub');
+        if (titleEl && prof.full_name) titleEl.textContent = prof.full_name;
+        if (subEl) {
+          const pid = prof.patient_id || <?= json_encode($patientId) ?>;
+          subEl.textContent = pid ? `Profile photo \u00B7 ${pid}` : 'Profile photo';
+        }
         img.src = currentPatientAvatarUrl;
+        img.alt = `Profile photo of ${prof.full_name || <?= json_encode($patientName) ?>}`;
         avatarViewReturnFocus = document.activeElement;
         modal.classList.add('active');
         modal.querySelector('.avatar-view-close')?.focus();
@@ -5317,10 +5533,47 @@ $initials  = count($nameParts) >= 2
         }
       }
 
+      function evaluatePatientPasswordStrength(pw) {
+        const checks = {
+          len: pw.length >= 8,
+          upper: /[A-Z]/.test(pw),
+          lower: /[a-z]/.test(pw),
+          num: /[0-9]/.test(pw),
+          sym: /[^A-Za-z0-9]/.test(pw)
+        };
+        const met = Object.values(checks).filter(Boolean).length;
+        let level = 0;
+        if (pw.length > 0) {
+          if (met === 5) level = 4;
+          else if (!checks.len) level = pw.length >= 6 && met >= 3 ? 2 : 1;
+          else if (met === 4) level = 3;
+          else if (met === 3) level = 2;
+          else level = 1;
+        }
+        const labels = ['', 'Weak', 'Fair', 'Good', 'Strong password'];
+        return { checks, level, label: labels[level], isStrong: level === 4 };
+      }
+
+      function updatePatientPassPolicy(val) {
+        const pw = String(val || '');
+        const { checks, level, label } = evaluatePatientPasswordStrength(pw);
+        const list = document.getElementById('patientPwPolicyList');
+        if (list) {
+          list.querySelectorAll('.pw-rule').forEach(el => {
+            el.classList.toggle('is-met', Boolean(checks[el.dataset.rule]));
+          });
+        }
+        const wrap = document.getElementById('patientPwStrength');
+        const textEl = document.getElementById('patientPwStrengthText');
+        if (wrap) wrap.dataset.level = String(level);
+        if (textEl) textEl.textContent = label;
+      }
+
       function openPasswordModal() {
         document.getElementById('pwCurrent').value = '';
         document.getElementById('pwNew').value = '';
         document.getElementById('pwConfirm').value = '';
+        updatePatientPassPolicy('');
         const msg = document.getElementById('pwMsg');
         msg.style.display = 'none';
         document.getElementById('passwordModal').classList.add('active');

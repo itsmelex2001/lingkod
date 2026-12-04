@@ -456,13 +456,14 @@ $csrfToken = $_SESSION['csrf_token'];
                                 <th>Doctor</th>
                                 <th>Specialization</th>
                                 <th>Department</th>
+                                <th>Schedule</th>
                                 <th>Today's Load</th>
                                 <th>Status</th>
                                 <th class="col-actions">Actions</th>
                             </tr>
                         </thead>
                         <tbody id="doctors-tbody">
-                            <tr><td colspan="6" class="modern-table-empty">Loading doctors...</td></tr>
+                            <tr><td colspan="7" class="modern-table-empty">Loading doctors...</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -971,7 +972,22 @@ $csrfToken = $_SESSION['csrf_token'];
                                 <svg id="eyeIcon-adminNewPass" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
                             </button>
                         </div>
-                        <div class="pw-policy-list" id="adminPwPolicyList" aria-live="polite">
+                        <div class="pw-strength-wrap" id="adminPwStrength" data-level="0">
+                            <div class="pw-strength-head">
+                                <span class="pw-strength-caption">Password strength</span>
+                                <span class="pw-strength-label" id="adminPwStrengthLabel" aria-live="polite">
+                                    <svg class="pw-strength-check" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+                                    <span id="adminPwStrengthText"></span>
+                                </span>
+                            </div>
+                            <div class="pw-strength-bars" aria-hidden="true">
+                                <span class="pw-strength-seg"></span>
+                                <span class="pw-strength-seg"></span>
+                                <span class="pw-strength-seg"></span>
+                                <span class="pw-strength-seg"></span>
+                            </div>
+                        </div>
+                        <div class="pw-policy-list" id="adminPwPolicyList">
                             <span class="pw-rule" data-rule="len">8+ chars</span>
                             <span class="pw-rule" data-rule="upper">Uppercase</span>
                             <span class="pw-rule" data-rule="lower">Lowercase</span>
@@ -1079,6 +1095,18 @@ $csrfToken = $_SESSION['csrf_token'];
                     <div class="form-group">
                         <label for="docSlots">Daily Slot Limit (Max 100) <span class="required">*</span></label>
                         <input type="number" id="docSlots" class="form-control" value="20" min="1" max="100" oninput="this.classList.remove('input-error')">
+                    </div>
+                    <div class="form-group staff-col-span-2">
+                        <label for="docScheduleDate">Schedule Date <span class="staff-opt-hint">(leave blank for Mon–Sat recurring)</span></label>
+                        <input type="date" id="docScheduleDate" class="form-control" oninput="this.classList.remove('input-error')">
+                    </div>
+                    <div class="form-group">
+                        <label for="docScheduleStart">Clinic Start Time <span class="required">*</span></label>
+                        <input type="time" id="docScheduleStart" class="form-control" value="08:00" oninput="this.classList.remove('input-error')">
+                    </div>
+                    <div class="form-group">
+                        <label for="docScheduleEnd">Clinic End Time <span class="required">*</span></label>
+                        <input type="time" id="docScheduleEnd" class="form-control" value="17:00" oninput="this.classList.remove('input-error')">
                     </div>
                 </div>
             </div>

@@ -257,6 +257,8 @@ if ($method === 'GET' && $route === '/admin/users/patients') {
 
     $pCols = dbTableColumns($pdo, 'patients');
     $hasRecipient = in_array('appointment_recipient', $pCols, true);
+    $hasProfileImage = in_array('profile_image', $pCols, true);
+    $hasUserId = in_array('user_id', $pCols, true);
 
     $where  = ["username IS NOT NULL", "username <> ''", "password IS NOT NULL", "password <> ''"];
     $params = [];
@@ -271,10 +273,11 @@ if ($method === 'GET' && $route === '/admin/users/patients') {
         $params[] = $like;
     }
 
+    $extraCols = ($hasProfileImage ? ', profile_image' : '') . ($hasUserId ? ', user_id' : '');
     $sql = "SELECT id, patient_id, full_name, username, email, is_verified,
                    COALESCE(account_status, 'active') AS account_status,
                    COALESCE(must_change_password, 0) AS must_change_password,
-                   created_at
+                   created_at{$extraCols}
             FROM patients
             WHERE " . implode(' AND ', $where) . "
             ORDER BY is_verified DESC, id ASC
@@ -282,12 +285,20 @@ if ($method === 'GET' && $route === '/admin/users/patients') {
     $st = $pdo->prepare($sql);
     $st->execute($params);
 
-    $seen = [];
+    $byUsername = [];
     $rows = [];
     foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $p) {
         $key = strtolower(trim((string)$p['username']));
-        if ($key === '' || isset($seen[$key])) continue;
-        $seen[$key] = true;
+        if ($key === '') continue;
+        $img = !empty($p['profile_image']) ? (string)$p['profile_image'] : null;
+        if (isset($byUsername[$key])) {
+            $idx = $byUsername[$key];
+            if (empty($rows[$idx]['profile_image']) && $img !== null) {
+                $rows[$idx]['profile_image'] = $img;
+            }
+            continue;
+        }
+        $byUsername[$key] = count($rows);
         $rows[] = [
             'id'                   => (int)$p['id'],
             'patient_id'           => (string)($p['patient_id'] ?: ('PT-' . $p['id'])),
@@ -297,8 +308,40 @@ if ($method === 'GET' && $route === '/admin/users/patients') {
             'is_verified'          => ((int)($p['is_verified'] ?? 0) === 1),
             'account_status'       => strtolower((string)($p['account_status'] ?: 'active')),
             'must_change_password' => ((int)($p['must_change_password'] ?? 0) === 1),
+            'profile_image'        => $img,
+            '_user_id'             => !empty($p['user_id']) ? (int)$p['user_id'] : 0,
             'created_at'           => $p['created_at'] ?? null,
         ];
+    }
+
+    // Backfill profile_image from any linked appointment row or users table if missing on primary account row
+    if ($hasProfileImage && !empty($rows)) {
+        try {
+            $uCols = dbTableColumns($pdo, 'users');
+            $hasUserImg = in_array('profile_image', $uCols, true);
+            foreach ($rows as &$r) {
+                if (empty($r['profile_image']) && $r['email'] !== '') {
+                    $imgSt = $pdo->prepare("SELECT profile_image FROM patients WHERE LOWER(COALESCE(email, '')) = LOWER(?) AND profile_image IS NOT NULL AND profile_image <> '' ORDER BY id DESC LIMIT 1");
+                    $imgSt->execute([$r['email']]);
+                    $found = trim((string)($imgSt->fetchColumn() ?: ''));
+                    if ($found !== '') $r['profile_image'] = $found;
+                }
+                if (empty($r['profile_image']) && $hasUserImg && !empty($r['_user_id'])) {
+                    $uImgSt = $pdo->prepare("SELECT profile_image FROM users WHERE id = ? AND profile_image IS NOT NULL AND profile_image <> '' LIMIT 1");
+                    $uImgSt->execute([$r['_user_id']]);
+                    $found = trim((string)($uImgSt->fetchColumn() ?: ''));
+                    if ($found !== '') $r['profile_image'] = $found;
+                }
+                unset($r['_user_id']);
+            }
+            unset($r);
+        } catch (Throwable $ignoreImg) {
+            foreach ($rows as &$r) { unset($r['_user_id']); }
+            unset($r);
+        }
+    } else {
+        foreach ($rows as &$r) { unset($r['_user_id']); }
+        unset($r);
     }
 
     respondOk(['data' => $rows]);

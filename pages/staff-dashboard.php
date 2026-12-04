@@ -944,7 +944,31 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                     <h3 id="patientDetailsModalTitle">Patient Consultation Record</h3>
                     <span id="staffDetailsStatusBadge"></span>
                 </div>
-                <button type="button" class="clean-modal-close pdr-close-btn" aria-label="Close patient consultation record" onclick="closePatientDetailsModal()">&times;</button>
+                <div class="pdr-header-actions">
+                    <div class="pdr-history-dropdown" id="staffDetailsHistoryWrap">
+                        <button type="button" class="btn-clean outline sm pdr-history-trigger" id="staffDetailsHistoryBtn" aria-haspopup="menu" aria-expanded="false" onclick="toggleStaffDetailsHistoryMenu(event)">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><polyline points="12 7 12 12 15 14"></polyline></svg>
+                            <span id="staffDetailsHistoryBtnLabel">History</span>
+                            <span class="pdr-history-count" id="staffDetailsHistoryCount">0</span>
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </button>
+                        <div class="pdr-history-menu" id="staffDetailsHistoryMenu" role="menu" aria-label="Consultation history by mode">
+                            <button type="button" class="pdr-history-menu-item" role="menuitem" onclick="openPatientDetailsHistory('face-to-face')">
+                                <span>Face-to-Face</span>
+                                <span class="pdr-menu-count" id="staffDetailsHistF2fCount">0</span>
+                            </button>
+                            <button type="button" class="pdr-history-menu-item" role="menuitem" onclick="openPatientDetailsHistory('teleconsultation')">
+                                <span>Teleconsultation</span>
+                                <span class="pdr-menu-count" id="staffDetailsHistTeleCount">0</span>
+                            </button>
+                            <button type="button" class="pdr-history-menu-item" role="menuitem" onclick="openPatientDetailsHistory('all')">
+                                <span>All History</span>
+                                <span class="pdr-menu-count" id="staffDetailsHistAllCount">0</span>
+                            </button>
+                        </div>
+                    </div>
+                    <button type="button" class="clean-modal-close pdr-close-btn" aria-label="Close patient consultation record" onclick="closePatientDetailsModal()">&times;</button>
+                </div>
             </div>
             <div class="clean-modal-body pdr-modal-body" id="patientDetailsContent"></div>
             <div class="clean-modal-footer pdr-modal-footer">
@@ -1245,7 +1269,22 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
                             </button>
                         </div>
-                        <div class="pw-policy-list" id="staffPwPolicyList" aria-live="polite">
+                        <div class="pw-strength-wrap" id="staffPwStrength" data-level="0">
+                            <div class="pw-strength-head">
+                                <span class="pw-strength-caption">Password strength</span>
+                                <span class="pw-strength-label" id="staffPwStrengthLabel" aria-live="polite">
+                                    <svg class="pw-strength-check" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+                                    <span id="staffPwStrengthText"></span>
+                                </span>
+                            </div>
+                            <div class="pw-strength-bars" aria-hidden="true">
+                                <span class="pw-strength-seg"></span>
+                                <span class="pw-strength-seg"></span>
+                                <span class="pw-strength-seg"></span>
+                                <span class="pw-strength-seg"></span>
+                            </div>
+                        </div>
+                        <div class="pw-policy-list" id="staffPwPolicyList">
                             <span class="pw-rule" data-rule="len">8+ chars</span>
                             <span class="pw-rule" data-rule="upper">Uppercase</span>
                             <span class="pw-rule" data-rule="lower">Lowercase</span>

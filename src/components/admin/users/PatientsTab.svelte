@@ -106,9 +106,24 @@
             <tr class="transition-colors hover:bg-[#f0fdf4]/45">
               <td class="whitespace-nowrap px-5 py-3.5">
                 <div class="flex items-center gap-3">
-                  <span class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#bbf7d0] bg-[#f0fdf4] text-xs font-semibold text-[#166534]">
-                    {initialsOf(patient.full_name)}
-                  </span>
+                  {#if patient.profile_image}
+                    <img
+                      src={patient.profile_image}
+                      alt=""
+                      class="h-9 w-9 shrink-0 rounded-full border border-[#bbf7d0] object-cover"
+                      on:error={(e) => {
+                        e.currentTarget.style.display = 'none';
+                        if (e.currentTarget.nextElementSibling) e.currentTarget.nextElementSibling.style.display = 'inline-flex';
+                      }}
+                    />
+                    <span style="display:none;" class="h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#bbf7d0] bg-[#f0fdf4] text-xs font-semibold text-[#166534]">
+                      {initialsOf(patient.full_name)}
+                    </span>
+                  {:else}
+                    <span class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#bbf7d0] bg-[#f0fdf4] text-xs font-semibold text-[#166534]">
+                      {initialsOf(patient.full_name)}
+                    </span>
+                  {/if}
                   <div>
                     <div class="font-semibold text-gray-900">{patient.full_name}</div>
                     <div class="font-mono text-[11px] text-gray-400">{patient.patient_id}</div>

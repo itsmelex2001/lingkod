@@ -77,9 +77,19 @@ if ($method === 'GET') {
 
         // Fetch only columns needed for history linking instead of SELECT *
         try {
+            $pTableCols = dbTableColumns($pdo, 'patients');
+            $hasProfileImgCol = in_array('profile_image', $pTableCols, true);
+            $hasRefNoColHist = in_array('reference_no', $pTableCols, true);
+            $hasConsultModeCol = in_array('consultation_mode', $pTableCols, true);
+            $hasPrefSlotCol = in_array('preferred_time_slot', $pTableCols, true);
+            $extraHistCols = ($hasProfileImgCol ? ', profile_image' : '')
+                . ($hasRefNoColHist ? ', reference_no' : '')
+                . ($hasConsultModeCol ? ', consultation_mode' : '')
+                . ($hasPrefSlotCol ? ', preferred_time_slot' : '');
+
             $histCols = $includeFullHistory
-                ? "id, patient_id, full_name, first_name, last_name, birthdate, email, hrn, status, department, appointment_date, scheduled_time, created_at, assigned_doctor, medical_history_diagnosis, medical_history_treatment, medical_history_prescription, active_medications"
-                : "id, patient_id, full_name, first_name, last_name, birthdate, email, hrn, status, department, appointment_date, scheduled_time, created_at";
+                ? "id, user_id, patient_id, full_name, first_name, last_name, birthdate, email, hrn, status, department, appointment_date, scheduled_time, created_at, assigned_doctor, chief_complaints, medical_history_diagnosis, medical_history_treatment, medical_history_prescription, active_medications{$extraHistCols}"
+                : "id, user_id, patient_id, full_name, first_name, last_name, birthdate, email, hrn, status, department, appointment_date, scheduled_time, created_at{$extraHistCols}";
 
             if (count($rows) === 1) {
                 $target = $rows[0];
@@ -204,13 +214,65 @@ if ($method === 'GET') {
                 : $rowPid;
 
             $priorList = [];
+            $allVisitsList = [];
             $completedVisitsCount = 0;
+            $resolvedProfileImage = !empty($row['profile_image']) ? (string)$row['profile_image'] : '';
+            $matchedUserId = !empty($row['user_id']) ? (int)$row['user_id'] : 0;
+
             foreach ($matchedMap as $cid => $crec) {
+                if (!empty($crec['profile_image'])) {
+                    $resolvedProfileImage = (string)$crec['profile_image'];
+                }
+                if (!$matchedUserId && !empty($crec['user_id'])) {
+                    $matchedUserId = (int)$crec['user_id'];
+                }
                 $crecStatus = strtolower(trim($crec['status'] ?? ''));
                 if ($crecStatus === 'completed') {
                     $completedVisitsCount++;
                 }
-                if ($cid < $rowId && $crec['patient_id'] !== $rowPid && $crecStatus === 'completed') {
+
+                $isBookedEncounter = $crecStatus !== 'registered' && (
+                    !empty($crec['appointment_date']) || !empty($crec['department']) || !empty($crec['chief_complaints'])
+                );
+                if ($includeFullHistory && $isBookedEncounter) {
+                    $timeFormatted = !empty($crec['preferred_time_slot'])
+                        ? (string)$crec['preferred_time_slot']
+                        : (!empty($crec['scheduled_time'])
+                            ? date('g:i A', strtotime((string)$crec['scheduled_time']))
+                            : '8:00 AM');
+                    $dateFormatted = !empty($crec['appointment_date'])
+                        ? date('M j, Y', strtotime((string)$crec['appointment_date']))
+                        : (!empty($crec['created_at']) ? date('M j, Y', strtotime((string)$crec['created_at'])) : '');
+                    $priorDept = (string)($crec['department'] ?? '');
+                    if (stripos($priorDept, 'opu') !== false && stripos($priorDept, 'psych') !== false) {
+                        $priorDept = 'Psychiatry';
+                    }
+                    $rawMode = strtolower(trim((string)($crec['consultation_mode'] ?? '')));
+                    $modeLabel = str_contains($rawMode, 'tele') ? 'Teleconsultation' : 'Face-to-Face';
+                    $entry = [
+                        'id'                => (int)($crec['id'] ?? 0),
+                        'patient_id'        => $crec['patient_id'] ?? null,
+                        'reference_no'      => $crec['reference_no'] ?? null,
+                        'department'        => $priorDept,
+                        'appointment_date'  => $crec['appointment_date'] ?? null,
+                        'date_formatted'    => $dateFormatted,
+                        'scheduled_time'    => $crec['scheduled_time'] ?? null,
+                        'time_formatted'    => $timeFormatted,
+                        'status'            => $crec['status'] ?? null,
+                        'consultation_mode' => $modeLabel,
+                        'assigned_doctor'   => $crec['assigned_doctor'] ?? null,
+                        'chief_complaints'  => $crec['chief_complaints'] ?? null,
+                        'diagnosis'         => $crec['medical_history_diagnosis'] ?? null,
+                        'treatment'         => $crec['medical_history_treatment'] ?? null,
+                        'prescription'      => $crec['medical_history_prescription'] ?? null,
+                        'medications'       => $crec['active_medications'] ?? null,
+                        'is_current'        => ($crec['patient_id'] === $rowPid)
+                    ];
+                    $allVisitsList[] = $entry;
+                    if ($cid < $rowId && $crec['patient_id'] !== $rowPid && $crecStatus === 'completed') {
+                        $priorList[] = $entry;
+                    }
+                } elseif (!$includeFullHistory && $cid < $rowId && $crec['patient_id'] !== $rowPid && $crecStatus === 'completed') {
                     $timeFormatted = !empty($crec['scheduled_time'])
                         ? date('g:i A', strtotime((string)$crec['scheduled_time']))
                         : '8:00 AM';
@@ -221,26 +283,46 @@ if ($method === 'GET') {
                     if (stripos($priorDept, 'opu') !== false && stripos($priorDept, 'psych') !== false) {
                         $priorDept = 'Psychiatry';
                     }
+                    $rawMode = strtolower(trim((string)($crec['consultation_mode'] ?? '')));
                     $priorList[] = [
-                        'id'               => (int)($crec['id'] ?? 0),
-                        'patient_id'       => $crec['patient_id'] ?? null,
-                        'department'       => $priorDept,
-                        'appointment_date' => $crec['appointment_date'] ?? null,
-                        'date_formatted'   => $dateFormatted,
-                        'scheduled_time'   => $crec['scheduled_time'] ?? null,
-                        'time_formatted'   => $timeFormatted,
-                        'status'           => $crec['status'] ?? null,
-                        'assigned_doctor'  => $crec['assigned_doctor'] ?? null,
-                        'diagnosis'        => $crec['medical_history_diagnosis'] ?? null,
-                        'treatment'        => $crec['medical_history_treatment'] ?? null,
-                        'prescription'     => $crec['medical_history_prescription'] ?? null,
-                        'medications'      => $crec['active_medications'] ?? null
+                        'id'                => (int)($crec['id'] ?? 0),
+                        'patient_id'        => $crec['patient_id'] ?? null,
+                        'reference_no'      => $crec['reference_no'] ?? null,
+                        'department'        => $priorDept,
+                        'appointment_date'  => $crec['appointment_date'] ?? null,
+                        'date_formatted'    => $dateFormatted,
+                        'scheduled_time'    => $crec['scheduled_time'] ?? null,
+                        'time_formatted'    => $timeFormatted,
+                        'status'            => $crec['status'] ?? null,
+                        'consultation_mode' => str_contains($rawMode, 'tele') ? 'Teleconsultation' : 'Face-to-Face',
+                        'assigned_doctor'   => $crec['assigned_doctor'] ?? null,
                     ];
                 }
             }
 
+            if ($resolvedProfileImage === '' && $matchedUserId > 0) {
+                try {
+                    static $userAvatarCache = [];
+                    if (!array_key_exists($matchedUserId, $userAvatarCache)) {
+                        $uCols = dbTableColumns($pdo, 'users');
+                        if (in_array('profile_image', $uCols, true)) {
+                            $uImgSt = $pdo->prepare("SELECT profile_image FROM users WHERE id = ? LIMIT 1");
+                            $uImgSt->execute([$matchedUserId]);
+                            $userAvatarCache[$matchedUserId] = trim((string)($uImgSt->fetchColumn() ?: ''));
+                        } else {
+                            $userAvatarCache[$matchedUserId] = '';
+                        }
+                    }
+                    $resolvedProfileImage = $userAvatarCache[$matchedUserId];
+                } catch (Throwable $ignoreAvatar) {}
+            }
+            if ($resolvedProfileImage !== '') {
+                $row['profile_image'] = $resolvedProfileImage;
+            }
+
             // Reverse so most recent previous appointment is first
             $priorList = array_reverse($priorList);
+            $allVisitsList = array_reverse($allVisitsList);
             $latestPrev = $priorList[0] ?? null;
 
             if (isset($row['department']) && stripos((string)$row['department'], 'opu') !== false && stripos((string)$row['department'], 'psych') !== false) {
@@ -257,6 +339,7 @@ if ($method === 'GET') {
             $row['previous_status']           = $latestPrev ? $latestPrev['status'] : null;
             if ($includeFullHistory) {
                 $row['previous_appointments'] = $priorList;
+                $row['visit_history']         = $allVisitsList;
             }
         }
         unset($row);
@@ -286,8 +369,16 @@ if ($method === 'GET') {
         }
 
         // Deduplicate by person-scoped identity (keep latest record, preserve non-empty profile_image)
+        $staffDeptBucketQ = $resolveStaffDeptBucket($pdo);
         $byKey = [];
         foreach ($rawRows as $r) {
+            if ($authRole === 'staff') {
+                $rDeptBucket = $normalizeDeptBucket($r['department'] ?? '');
+                $rIsUnbooked = strtolower(trim((string)($r['status'] ?? ''))) === 'registered' && $rDeptBucket === '';
+                if (!$rIsUnbooked && $staffDeptBucketQ !== '' && $rDeptBucket !== '' && $rDeptBucket !== $staffDeptBucketQ) {
+                    continue;
+                }
+            }
             $r = $stripSensitiveFields($r);
             $nameKey = strtolower(preg_replace('/\s+/', ' ', trim((string)($r['full_name'] ?? ''))));
             $birthKey = trim((string)($r['birthdate'] ?? ''));
@@ -300,8 +391,18 @@ if ($method === 'GET') {
 
             if (!isset($byKey[$key])) {
                 $byKey[$key] = $r;
-            } elseif (empty($byKey[$key]['profile_image']) && !empty($r['profile_image'])) {
-                $byKey[$key]['profile_image'] = $r['profile_image'];
+            } else {
+                if (empty($byKey[$key]['profile_image']) && !empty($r['profile_image'])) {
+                    $byKey[$key]['profile_image'] = $r['profile_image'];
+                }
+                // Prefer a booked appointment row over an unbooked 'registered' stub when opening details
+                if (strtolower((string)($byKey[$key]['status'] ?? '')) === 'registered' && strtolower((string)($r['status'] ?? '')) !== 'registered') {
+                    $keepImg = $byKey[$key]['profile_image'] ?? null;
+                    $byKey[$key] = $r;
+                    if (empty($byKey[$key]['profile_image']) && !empty($keepImg)) {
+                        $byKey[$key]['profile_image'] = $keepImg;
+                    }
+                }
             }
         }
 
@@ -367,6 +468,12 @@ if ($method === 'GET') {
             if ($authRole === 'staff' && !empty($patient['previous_appointments']) && is_array($patient['previous_appointments'])) {
                 $patient['previous_appointments'] = array_values(array_filter(
                     $patient['previous_appointments'],
+                    static fn(array $prev): bool => $normalizeDeptBucket($prev['department'] ?? '') === $staffDeptBucket
+                ));
+            }
+            if ($authRole === 'staff' && !empty($patient['visit_history']) && is_array($patient['visit_history'])) {
+                $patient['visit_history'] = array_values(array_filter(
+                    $patient['visit_history'],
                     static fn(array $prev): bool => $normalizeDeptBucket($prev['department'] ?? '') === $staffDeptBucket
                 ));
             }
@@ -444,9 +551,10 @@ if ($method === 'GET') {
         } catch (Throwable $ignoreRef) {}
         $refSelect = $hasRefNoCol ? 'p.reference_no,' : 'NULL AS reference_no,';
         $fuModeSelect = $hasFollowUpModeCol ? 'p.follow_up_mode,' : 'NULL AS follow_up_mode,';
+        $imgSelect = (isset($cols) && in_array('profile_image', $cols, true)) ? 'p.profile_image,' : 'NULL AS profile_image,';
 
         $stmt = $pdo->prepare(
-            "SELECT p.id, p.user_id, p.patient_id, $refSelect p.department, p.full_name, p.first_name, p.last_name, p.middle_initial,
+            "SELECT p.id, p.user_id, p.patient_id, $refSelect $imgSelect p.department, p.full_name, p.first_name, p.last_name, p.middle_initial,
                     p.gender, p.birthdate, p.age, p.contact_number, p.email,
                     p.address, p.with_companion, p.relationship_to_patient, p.appointment_recipient,
                     p.chief_complaints, p.consultation_nature, p.illness_description,
@@ -474,7 +582,7 @@ if ($method === 'GET') {
             $totalEncounters = count($rows);
             $grouped = [];
             $keyAliases = [];
-            $backfillFields = ['hrn', 'gender', 'age', 'birthdate', 'contact_number', 'email', 'address'];
+            $backfillFields = ['hrn', 'gender', 'age', 'birthdate', 'contact_number', 'email', 'address', 'profile_image'];
 
             foreach ($rows as $row) {
                 $nameNorm  = strtolower(preg_replace('/\s+/', ' ', trim((string)($row['full_name'] ?? ''))));
@@ -644,9 +752,10 @@ if ($method === 'GET') {
     } catch (Throwable $ignoreRef) {}
     $refSelect = $hasRefNoCol ? 'p.reference_no,' : 'NULL AS reference_no,';
     $fuModeSelect = $hasFollowUpModeCol ? 'p.follow_up_mode,' : 'NULL AS follow_up_mode,';
+    $imgSelect = (isset($cols) && in_array('profile_image', $cols, true)) ? 'p.profile_image,' : 'NULL AS profile_image,';
 
     $stmt = $pdo->prepare(
-        "SELECT p.id, p.user_id, p.patient_id, $refSelect p.department, p.full_name, p.first_name, p.last_name, p.middle_initial,
+        "SELECT p.id, p.user_id, p.patient_id, $refSelect $imgSelect p.department, p.full_name, p.first_name, p.last_name, p.middle_initial,
                 p.gender, p.birthdate, p.age, p.contact_number, p.email,
                 p.address, p.with_companion, p.relationship_to_patient, p.appointment_recipient,
                 p.chief_complaints, p.consultation_nature, p.illness_description,
@@ -990,6 +1099,7 @@ if (!in_array($action, $unrestrictedStaffActions, true)) {
         respondOk(['message' => 'Confirmation notice processed.', 'email_sent' => $emailSent, 'sms_sent' => $smsSent]);
     }
 
+    // ── 2. Arrived / Check-in (Facility Arrival) ─────────────────────────
     // ── 2. Arrived / Check-in (Facility Arrival → Direct to Consultation) ─
     if ($action === 'arrived' || $action === 'check_in') {
         $currSt = strtolower(trim($patient['status'] ?? ''));
@@ -997,9 +1107,13 @@ if (!in_array($action, $unrestrictedStaffActions, true)) {
             respondErr('Check-in is available after the appointment is confirmed.');
         }
         $upd = $pdo->prepare(
+            "UPDATE patients SET status = 'arrived', updated_at = NOW() WHERE patient_id = ?"
             "UPDATE patients SET status = 'ongoing', updated_at = NOW() WHERE patient_id = ?"
         );
         $upd->execute([$patientId]);
+        addLog($pdo, 'info', 'Patient Arrived', $actor,
+               "Patient $patientId ($name) checked in at facility/triage desk.");
+        respondOk(['message' => "$name is checked in and marked as Arrived."]);
         addLog($pdo, 'info', 'Consultation Ongoing', $actor,
                "Patient $patientId ($name) checked in and moved directly to consultation.");
         respondOk(['message' => "$name is checked in and ready for consultation."]);
@@ -1247,6 +1361,8 @@ if (!in_array($action, $unrestrictedStaffActions, true)) {
     if ($action === 'completed') {
         $isInquiry = !empty($patient['inquiry_only']) || ($patient['consultation_nature'] ?? '') === 'General Inquiry';
         $completeStatus = strtolower(trim($patient['status'] ?? ''));
+        if (!$isInquiry && $completeStatus !== 'ongoing') {
+            respondErr('Complete the visit only while the consultation is in progress.');
         if (!$isInquiry && !in_array($completeStatus, ['arrived', 'ongoing'], true)) {
             respondErr('Complete the visit only for checked-in or in-consultation patients.');
         }

@@ -1316,7 +1316,7 @@ require_once __DIR__ . '/../api/config/assets.php';
 
         function getSlotsForDate(dateObj) {
           const dow = dateObj.getDay();
-          if (dow === 0 || dateObj <= today) return [];
+          if (dow === 0 || dateObj < today) return [];
 
           const ymd = toYMD(dateObj);
           const todayYMD = toYMD(today);
@@ -1325,7 +1325,11 @@ require_once __DIR__ . '/../api/config/assets.php';
           apiSchedules.forEach(item => {
             if (!isDocAvailable(item.status)) return;
             const sDate = item.schedule_date ? String(item.schedule_date).slice(0, 10) : '';
-            if (sDate && sDate > todayYMD && sDate !== ymd) return;
+            if (ymd === todayYMD) {
+              if (sDate !== todayYMD) return;
+            } else if (sDate && sDate >= todayYMD && sDate !== ymd) {
+              return;
+            }
 
             const deptName = normalizeDeptName(item.department);
             const spec = String(item.specialization || '').trim() || `${deptName} Consultation`;

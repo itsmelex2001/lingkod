@@ -100,10 +100,33 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  window.runOverviewPatientLookup = function () {
+  function buildLookupPersonKey(p) {
+    const name = String(p.full_name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    const birth = String(p.birthdate || '').trim();
+    const email = String(p.email || '').trim().toLowerCase();
+    if (name && birth && birth !== '0000-00-00') return `nb:${name}|${birth}`;
+    if (name && email) return `ne:${name}|${email}`;
+    return `pid:${String(p.canonical_patient_id || p.patient_id || p.id || '')}`;
+  }
+
+  function renderPatientMiniAvatar(p, size = 34) {
+    const name = String(p.full_name || 'Patient').trim();
+    const parts = name.split(/\s+/).filter(Boolean);
+    const initials = parts.length >= 2
+      ? (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
+      : (name.slice(0, 2) || 'PT').toUpperCase();
+    const fs = Math.max(10, Math.round(size * 0.34));
+    if (p.profile_image) {
+      return `<span class="staff-patient-avatar" style="width:${size}px;height:${size}px;font-size:${fs}px;"><img src="${escapeHtml(p.profile_image)}" alt="" onerror="this.remove();"><span class="staff-patient-avatar-init">${escapeHtml(initials)}</span></span>`;
+    }
+    return `<span class="staff-patient-avatar" style="width:${size}px;height:${size}px;font-size:${fs}px;"><span class="staff-patient-avatar-init">${escapeHtml(initials)}</span></span>`;
+  }
+
+  window.runOverviewPatientLookup = async function () {
     const inp = document.getElementById('overviewQuickLookup');
     const box = document.getElementById('overviewLookupResults');
-    const q = (inp ? inp.value : '').trim().toLowerCase();
+    const rawQ = (inp ? inp.value : '').trim();
+    const q = rawQ.toLowerCase();
     if (!q) {
       closeOverviewLookupResults();
       showToast('Enter a patient name or ID to search.', 2200, 'info');
@@ -111,52 +134,86 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     const pool = (allPatients || []).filter(p => String(p.status || '').toLowerCase() !== 'registered');
-    const exactIdMatch = pool.find(p =>
+    const exactIdMatches = pool.filter(p =>
       String(p.patient_id || '').toLowerCase() === q ||
       String(p.reference_no || '').toLowerCase() === q
     );
-    if (exactIdMatch) {
+    if (exactIdMatches.length === 1) {
       closeOverviewLookupResults();
-      openPatientDetailsModal(exactIdMatch.patient_id);
+      openPatientDetailsModal(exactIdMatches[0].patient_id);
       return;
     }
 
-    const matches = pool.filter(p =>
+    const localMatches = pool.filter(p =>
       String(p.patient_id || '').toLowerCase().includes(q) ||
       String(p.reference_no || '').toLowerCase().includes(q) ||
       String(p.hrn || '').toLowerCase().includes(q) ||
       String(p.full_name || '').toLowerCase().includes(q)
     );
 
-    if (!matches.length) {
+    let apiMatches = [];
+    try {
+      const res = await fetch(`/sdn/api/patients.php?q=${encodeURIComponent(rawQ)}`).then(r => r.json());
+      if (res && res.success && Array.isArray(res.data)) {
+        apiMatches = res.data;
+      }
+    } catch (_) {}
+
+    const byPerson = new Map();
+    const addMatch = (rec) => {
+      if (!rec || !rec.patient_id) return;
+      const key = buildLookupPersonKey(rec);
+      const existing = byPerson.get(key);
+      if (!existing) {
+        byPerson.set(key, rec);
+      } else {
+        if (!existing.profile_image && rec.profile_image) existing.profile_image = rec.profile_image;
+        if (String(existing.status || '').toLowerCase() === 'registered' && String(rec.status || '').toLowerCase() !== 'registered') {
+          const keepImg = existing.profile_image || rec.profile_image || null;
+          byPerson.set(key, Object.assign({}, rec, { profile_image: keepImg }));
+        }
+      }
+    };
+    localMatches.forEach(addMatch);
+    apiMatches.forEach(addMatch);
+
+    const uniquePatients = Array.from(byPerson.values());
+
+    if (!uniquePatients.length) {
       closeOverviewLookupResults();
       showToast('No matching patient found in this department.', 2600, 'warning');
       return;
     }
 
-    if (matches.length === 1 || !box) {
+    if (uniquePatients.length === 1 || !box) {
       closeOverviewLookupResults();
-      openPatientDetailsModal(matches[0].patient_id);
+      openPatientDetailsModal(uniquePatients[0].patient_id);
       return;
     }
 
     box.innerHTML = `
-        <div style="padding:8px 12px; font-size:0.72rem; font-weight:700; color:#64748b; text-transform:uppercase; border-bottom:1px solid #f1f5f9;">
-          ${matches.length} Matching Records — Select one
+        <div style="padding:8px 12px; font-size:0.72rem; font-weight:700; color:#475569; background:#f8fafc; text-transform:uppercase; letter-spacing:0.03em; border-bottom:1px solid #e2e8f0;">
+          ${uniquePatients.length} Patients Found &mdash; Select a patient first
         </div>
-        ${matches.slice(0, 10).map(p => {
+        ${uniquePatients.slice(0, 12).map(p => {
       const dt = formatDateBadge(p.appointment_date || p.created_at);
       const slot = p.preferred_time_slot || formatTime12(p.scheduled_time) || '8:00 AM';
       const ref = p.reference_no || p.patient_id || '';
       const modeTag = String(p.consultation_mode || '').trim().toLowerCase() === 'teleconsultation' ? ' · Teleconsult' : '';
+      const subLine = p.birthdate && p.birthdate !== '0000-00-00'
+        ? `DOB ${p.birthdate} · ${dt.monthDay}${modeTag}`
+        : `${dt.monthDay} · ${slot}${modeTag}`;
       return `
             <button type="button" role="option"
                     onclick="document.getElementById('overviewLookupResults').style.display='none'; openPatientDetailsModal('${escapeHtml(p.patient_id)}')"
-                    style="width:100%; text-align:left; background:#ffffff; border:0; border-bottom:1px solid #f1f5f9; padding:9px 12px; cursor:pointer; display:flex; align-items:center; justify-content:space-between; gap:10px;"
+                    style="width:100%; text-align:left; background:#ffffff; border:0; border-bottom:1px solid #f1f5f9; padding:10px 12px; cursor:pointer; display:flex; align-items:center; justify-content:space-between; gap:10px;"
                     onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='#ffffff'">
-              <div style="min-width:0;">
-                <div style="font-size:0.84rem; font-weight:700; color:#0f172a;">${escapeHtml(p.full_name || 'Patient')} <span style="font-weight:600; color:#15803d; font-size:0.76rem;">(${escapeHtml(ref)})</span></div>
-                <div style="font-size:0.74rem; color:#64748b; margin-top:2px;">${escapeHtml(dt.monthDay)} &middot; ${escapeHtml(slot)}${escapeHtml(modeTag)}</div>
+              <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+                ${renderPatientMiniAvatar(p, 34)}
+                <div style="min-width:0;">
+                  <div style="font-size:0.84rem; font-weight:700; color:#0f172a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(p.full_name || 'Patient')} <span style="font-weight:600; color:#15803d; font-size:0.75rem;">(${escapeHtml(ref)})</span></div>
+                  <div style="font-size:0.73rem; color:#64748b; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(subLine)}</div>
+                </div>
               </div>
               <div style="flex-shrink:0;">${renderOverviewStatusPill(p.status || 'pending')}</div>
             </button>
@@ -688,8 +745,13 @@ document.addEventListener('DOMContentLoaded', () => {
       return `
         <tr>
           <td class="cell-primary">
-            <div>${escapeHtml(p.full_name || 'Patient')}${inquiryBadge}</div>
-            <div class="ov-row-meta">${escapeHtml(p.reference_no || p.patient_id || '')}</div>
+            <div class="staff-patient-cell">
+              ${renderPatientMiniAvatar(p, 34)}
+              <div class="staff-patient-cell-text">
+                <div>${escapeHtml(p.full_name || 'Patient')}${inquiryBadge}</div>
+                <div class="ov-row-meta">${escapeHtml(p.reference_no || p.patient_id || '')}</div>
+              </div>
+            </div>
           </td>
           <td>${escapeHtml(timeText)}</td>
           <td>${renderOverviewStatusPill(s)}</td>
@@ -849,7 +911,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const activeDocs = filteredDocs.filter(d => {
       const sDate = d.schedule_date ? String(d.schedule_date).slice(0, 10) : '';
-      return !(sDate && sDate > todayYmd && sDate !== ymd);
+      return !(sDate && sDate >= todayYmd && sDate !== ymd);
     });
 
     return groupDoctorsBySpecialization(activeDocs).map(({ spec, docs }) => {
@@ -1554,11 +1616,16 @@ document.addEventListener('DOMContentLoaded', () => {
       return `
         <tr>
           <td>
-            <div class="patient-cell-name">
-              <span>${escapeHtml(p.full_name || 'Patient')}</span>
-              ${typeTag}
+            <div class="staff-patient-cell">
+              ${renderPatientMiniAvatar(p, 34)}
+              <div class="staff-patient-cell-text">
+                <div class="patient-cell-name">
+                  <span>${escapeHtml(p.full_name || 'Patient')}</span>
+                  ${typeTag}
+                </div>
+                <div class="patient-cell-meta">${escapeHtml(p.reference_no || p.patient_id)} · ${escapeHtml(p.contact_number || 'No phone')}</div>
+              </div>
             </div>
-            <div class="patient-cell-meta">${escapeHtml(p.reference_no || p.patient_id)} · ${escapeHtml(p.contact_number || 'No phone')}</div>
           </td>
           <td>${scheduleCellHtml}</td>
           <td>
@@ -1731,8 +1798,13 @@ document.addEventListener('DOMContentLoaded', () => {
       return `
         <tr>
           <td>
-            <div class="patient-cell-name"><span>${escapeHtml(p.full_name || 'Patient')}</span>${otherBadge}</div>
-            <div class="patient-cell-meta">${escapeHtml(displayPid)} · ${escapeHtml(p.gender || '-')}${escapeHtml(visitMeta)}</div>
+            <div class="staff-patient-cell">
+              ${renderPatientMiniAvatar(p, 34)}
+              <div class="staff-patient-cell-text">
+                <div class="patient-cell-name"><span>${escapeHtml(p.full_name || 'Patient')}</span>${otherBadge}</div>
+                <div class="patient-cell-meta">${escapeHtml(displayPid)} · ${escapeHtml(p.gender || '-')}${escapeHtml(visitMeta)}</div>
+              </div>
+            </div>
           </td>
           <td>
             <div class="date-stack">
@@ -4695,7 +4767,95 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  let currentDetailsRecord = null;
+  let currentDetailsViewMode = 'record'; // 'record' | 'face-to-face' | 'teleconsultation' | 'all'
+
+  function getVisitHistoryEntries(p) {
+    if (!p) return [];
+    const list = Array.isArray(p.visit_history) && p.visit_history.length
+      ? p.visit_history
+      : (Array.isArray(p.previous_appointments) ? p.previous_appointments : []);
+    return list.map(item => {
+      const rawMode = String(item.consultation_mode || '').toLowerCase();
+      return Object.assign({}, item, {
+        _modeKey: rawMode.includes('tele') ? 'teleconsultation' : 'face-to-face',
+        _modeLabel: rawMode.includes('tele') ? 'Teleconsultation' : 'Face-to-Face'
+      });
+    });
+  }
+
+  function closeStaffDetailsHistoryMenu() {
+    const menu = document.getElementById('staffDetailsHistoryMenu');
+    const btn = document.getElementById('staffDetailsHistoryBtn');
+    if (menu) menu.classList.remove('open');
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+  }
+
+  window.toggleStaffDetailsHistoryMenu = function (event) {
+    if (event) event.stopPropagation();
+    const menu = document.getElementById('staffDetailsHistoryMenu');
+    const btn = document.getElementById('staffDetailsHistoryBtn');
+    if (!menu || !btn) return;
+    const isOpen = menu.classList.toggle('open');
+    btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+  };
+
+  window.openPatientDetailsHistory = function (mode) {
+    closeStaffDetailsHistoryMenu();
+    currentDetailsViewMode = mode || 'all';
+    if (currentDetailsRecord) {
+      renderPatientDetailsView(currentDetailsRecord, false);
+    }
+  };
+
+  window.showPatientDetailsRecordView = function () {
+    closeStaffDetailsHistoryMenu();
+    currentDetailsViewMode = 'record';
+    if (currentDetailsRecord) {
+      renderPatientDetailsView(currentDetailsRecord, false);
+    }
+  };
+
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('#staffDetailsHistoryWrap')) {
+      closeStaffDetailsHistoryMenu();
+    }
+  });
+
+  function syncStaffDetailsHistoryHeader(p) {
+    const entries = getVisitHistoryEntries(p);
+    const f2fCount = entries.filter(e => e._modeKey === 'face-to-face').length;
+    const teleCount = entries.filter(e => e._modeKey === 'teleconsultation').length;
+
+    const totalEl = document.getElementById('staffDetailsHistoryCount');
+    const f2fEl = document.getElementById('staffDetailsHistF2fCount');
+    const teleEl = document.getElementById('staffDetailsHistTeleCount');
+    const allEl = document.getElementById('staffDetailsHistAllCount');
+    const btn = document.getElementById('staffDetailsHistoryBtn');
+    const labelEl = document.getElementById('staffDetailsHistoryBtnLabel');
+    if (totalEl) totalEl.textContent = String(entries.length);
+    if (f2fEl) f2fEl.textContent = String(f2fCount);
+    if (teleEl) teleEl.textContent = String(teleCount);
+    if (allEl) allEl.textContent = String(entries.length);
+    if (btn) btn.classList.toggle('is-active', currentDetailsViewMode !== 'record');
+    if (labelEl) {
+      labelEl.textContent = currentDetailsViewMode === 'face-to-face'
+        ? 'History · Face-to-Face'
+        : currentDetailsViewMode === 'teleconsultation'
+          ? 'History · Teleconsult'
+          : currentDetailsViewMode === 'all'
+            ? 'History · All'
+            : 'History';
+    }
+    const menuItems = document.querySelectorAll('#staffDetailsHistoryMenu .pdr-history-menu-item');
+    menuItems.forEach((el, idx) => {
+      const modeKey = idx === 0 ? 'face-to-face' : idx === 1 ? 'teleconsultation' : 'all';
+      el.classList.toggle('is-selected', currentDetailsViewMode === modeKey);
+    });
+  }
+
   function renderPatientDetailsView(p, isHydrating) {
+    currentDetailsRecord = p;
     const prePrimaryBtn = document.getElementById('staffDetailsPrimaryBtn');
     const preSlipBtn = document.getElementById('staffDetailsSlipBtn');
     const preMedCertBtn = document.getElementById('staffDetailsMedCertBtn');
@@ -4826,9 +4986,19 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const hasClinical = Boolean(p.medical_history_diagnosis || p.medical_history_treatment || p.medical_history_prescription);
     const hasFollowUp = Boolean(p.next_visit_date || p.follow_up_notes);
+    syncStaffDetailsHistoryHeader(p);
 
-    bodyEl.innerHTML = `
-      <!-- Sticky Patient Identity Strip -->
+    const historyEntries = getVisitHistoryEntries(p);
+    const f2fEntries = historyEntries.filter(e => e._modeKey === 'face-to-face');
+    const teleEntries = historyEntries.filter(e => e._modeKey === 'teleconsultation');
+    const activeHistoryList = currentDetailsViewMode === 'face-to-face'
+      ? f2fEntries
+      : currentDetailsViewMode === 'teleconsultation'
+        ? teleEntries
+        : historyEntries;
+
+    const heroHtml = `
+      <!-- Sticky Patient Identity Header -->
       <div class="pdr-hero">
         <div class="pdr-hero-main">
           <div class="pdr-avatar${p.profile_image ? ' has-photo' : ''}" aria-hidden="true">${avatarHtml}</div>
@@ -4838,10 +5008,61 @@ document.addEventListener('DOMContentLoaded', () => {
           </div>
         </div>
         <div class="pdr-hero-badges">
-          <span class="pdr-ref-chip">${escapeHtml(p.reference_no || p.patient_id)}</span>
+          <div class="pdr-hero-chip-row">
+            <span class="pdr-mode-chip${isTele ? ' is-tele' : ''}">${escapeHtml(consultModeDisplay)}</span>
+            <span class="pdr-ref-chip">${escapeHtml(p.reference_no || p.patient_id)}</span>
+          </div>
           <span class="pdr-dept-chip">${escapeHtml(deptDisplay)}</span>
         </div>
       </div>
+    `;
+
+    if (currentDetailsViewMode !== 'record') {
+      const historyCardsHtml = activeHistoryList.length
+        ? activeHistoryList.map(item => `
+            <div class="pdr-history-card${item.is_current ? ' is-current' : ''}">
+              <div class="pdr-history-main">
+                <div class="pdr-history-title">
+                  ${escapeHtml(item.date_formatted || item.appointment_date || 'Scheduled Visit')}
+                  &middot; <span class="pdr-history-time">${escapeHtml(item.time_formatted || '8:00 AM')}</span>
+                  ${item.is_current ? '<span class="pdr-ref-chip" style="margin-left:6px;font-size:0.68rem;">Current</span>' : ''}
+                </div>
+                <div class="pdr-history-meta">
+                  ${escapeHtml(item.department || deptDisplay)} &middot; ${escapeHtml(item.assigned_doctor || 'Attending Physician')} &middot; ${escapeHtml(item.reference_no || item.patient_id || '')}
+                </div>
+                ${item.chief_complaints ? `<div class="pdr-history-dx"><span>Complaint:</span> ${escapeHtml(item.chief_complaints)}</div>` : ''}
+                ${item.diagnosis ? `<div class="pdr-history-dx"><span>Diagnosis:</span> ${escapeHtml(item.diagnosis)}</div>` : ''}
+                ${item.treatment ? `<div class="pdr-history-dx"><span>Plan:</span> ${escapeHtml(item.treatment)}</div>` : ''}
+              </div>
+              <div class="pdr-history-card-side">
+                <span class="pdr-mode-chip${item._modeKey === 'teleconsultation' ? ' is-tele' : ''}">${escapeHtml(item._modeLabel)}</span>
+                ${renderOverviewStatusPill(item.status || 'completed')}
+                ${(!item.is_current && item.patient_id) ? `<button type="button" class="btn-clean outline sm" onclick="openPatientDetailsModal('${escapeHtml(item.patient_id)}')">View Record</button>` : ''}
+              </div>
+            </div>
+          `).join('')
+        : `<div class="pdr-history-empty">No ${currentDetailsViewMode === 'face-to-face' ? 'face-to-face' : currentDetailsViewMode === 'teleconsultation' ? 'teleconsultation' : ''} consultation history recorded for this patient yet.</div>`;
+
+      bodyEl.innerHTML = `
+        ${heroHtml}
+        <div class="pdr-history-panel">
+          <div class="pdr-history-bar">
+            <button type="button" class="btn-clean outline sm" onclick="showPatientDetailsRecordView()">&larr; Back to Record Details</button>
+            <div class="pdr-history-tabs" role="tablist" aria-label="Filter consultation history by mode">
+              <button type="button" role="tab" aria-selected="${currentDetailsViewMode === 'all'}" class="pdr-history-tab${currentDetailsViewMode === 'all' ? ' active' : ''}" onclick="openPatientDetailsHistory('all')">All (${historyEntries.length})</button>
+              <button type="button" role="tab" aria-selected="${currentDetailsViewMode === 'face-to-face'}" class="pdr-history-tab${currentDetailsViewMode === 'face-to-face' ? ' active' : ''}" onclick="openPatientDetailsHistory('face-to-face')">Face-to-Face (${f2fEntries.length})</button>
+              <button type="button" role="tab" aria-selected="${currentDetailsViewMode === 'teleconsultation'}" class="pdr-history-tab${currentDetailsViewMode === 'teleconsultation' ? ' active' : ''}" onclick="openPatientDetailsHistory('teleconsultation')">Teleconsultation (${teleEntries.length})</button>
+            </div>
+          </div>
+          ${isHydrating ? '<div class="pdr-hydrating-hint">Loading visit history&hellip;</div>' : ''}
+          <div class="pdr-history-cards">${historyCardsHtml}</div>
+        </div>
+      `;
+      return;
+    }
+
+    bodyEl.innerHTML = `
+      ${heroHtml}
 
       ${isInquiry ? `
       <div class="pdr-inquiry-banner">
@@ -4859,21 +5080,21 @@ document.addEventListener('DOMContentLoaded', () => {
         <aside class="pdr-aside">
           <div class="pdr-aside-block">
             <div class="pdr-section-title">Visit Details</div>
-            <div class="pdr-kv-list">
-              <div class="pdr-kv">
+            <div class="pdr-visit-grid">
+              <div class="pdr-visit-cell is-wide">
                 <span class="pdr-kv-label">Schedule</span>
                 ${scheduleHtml}
               </div>
-              <div class="pdr-kv">
+              <div class="pdr-visit-cell is-wide">
                 <span class="pdr-kv-label">Physician</span>
                 <span class="pdr-kv-val${isDocUnassigned ? ' is-muted' : ''}">${escapeHtml(docDisplay)}</span>
               </div>
-              <div class="pdr-kv">
+              <div class="pdr-visit-cell">
                 <span class="pdr-kv-label">Mode</span>
                 <span class="pdr-kv-val">${escapeHtml(consultModeDisplay)}</span>
               </div>
               ${isTele ? '' : `
-              <div class="pdr-kv">
+              <div class="pdr-visit-cell">
                 <span class="pdr-kv-label">Companion</span>
                 <span class="pdr-kv-val">${companionLabel}</span>
               </div>`}
@@ -4886,18 +5107,18 @@ document.addEventListener('DOMContentLoaded', () => {
               <span>Teleconsultation</span>
               ${isLocked ? '' : `<button type="button" class="pdr-inline-link" onclick="closePatientDetailsModal(); openScheduleAssistModal('${escapeHtml(p.patient_id)}')">${(telePlatform || safeTeleLink) ? 'Edit' : 'Set link'}</button>`}
             </div>
-            <div class="pdr-kv-list">
-              <div class="pdr-kv">
+            <div class="pdr-stack-list">
+              <div class="pdr-stack-item">
                 <span class="pdr-kv-label">Channel</span>
                 <span class="pdr-kv-val">${escapeHtml(telePlatform || 'Not set')}</span>
               </div>
               ${safeTeleLink ? `
-              <div class="pdr-kv">
+              <div class="pdr-stack-item">
                 <span class="pdr-kv-label">Link</span>
                 <span class="pdr-kv-val"><a href="${escapeHtml(safeTeleLink)}" target="_blank" rel="noopener noreferrer">${escapeHtml(safeTeleLink)}</a></span>
               </div>` : ''}
               ${teleNotes ? `
-              <div class="pdr-kv">
+              <div class="pdr-stack-item">
                 <span class="pdr-kv-label">Notes</span>
                 <span class="pdr-kv-val">${escapeHtml(teleNotes)}</span>
               </div>` : ''}
@@ -4906,21 +5127,21 @@ document.addEventListener('DOMContentLoaded', () => {
 
           <div class="pdr-aside-block">
             <div class="pdr-section-title">Contact &amp; Address</div>
-            <div class="pdr-kv-list">
-              <div class="pdr-kv">
+            <div class="pdr-stack-list">
+              <div class="pdr-stack-item">
                 <span class="pdr-kv-label">Phone</span>
                 <span class="pdr-kv-val${p.contact_number ? '' : ' is-muted'}">${p.contact_number ? `<a href="tel:${escapeHtml(p.contact_number)}">${escapeHtml(p.contact_number)}</a>` : 'Not provided'}</span>
               </div>
-              <div class="pdr-kv">
+              <div class="pdr-stack-item">
                 <span class="pdr-kv-label">Email</span>
                 <span class="pdr-kv-val${p.email ? '' : ' is-muted'}">${p.email ? `<a href="mailto:${escapeHtml(p.email)}">${escapeHtml(p.email)}</a>` : 'Not provided'}</span>
               </div>
-              <div class="pdr-kv">
+              <div class="pdr-stack-item">
                 <span class="pdr-kv-label">Address</span>
                 <span class="pdr-kv-val${p.address ? '' : ' is-muted'}">${escapeHtml(p.address || 'Not specified')}</span>
               </div>
               ${referralSrc && referralSrc.toLowerCase() !== 'none' ? `
-              <div class="pdr-kv">
+              <div class="pdr-stack-item">
                 <span class="pdr-kv-label">Referral</span>
                 <span class="pdr-kv-val">${escapeHtml(referralSrc)}</span>
               </div>` : ''}
@@ -5010,24 +5231,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <div class="pdr-prose">${escapeHtml(cleanedNote)}</div>
           </div>`) : ''}
 
-          ${completedHistory.length > 0 ? `
-          <div class="pdr-card">
-            <div class="pdr-section-title">
-              <span>Previous Completed Visits (${completedHistory.length})</span>
-            </div>
-            <div class="pdr-history-list">
-              ${completedHistory.map(prev => `
-                <div class="pdr-history-item">
-                  <div class="pdr-history-main">
-                    <div class="pdr-history-title">${escapeHtml(prev.date_formatted || prev.appointment_date)} &middot; <span class="pdr-history-time">${escapeHtml(prev.time_formatted || '8:00 AM')}</span></div>
-                    <div class="pdr-history-meta">${escapeHtml(prev.department || 'Clinic')} &middot; ${escapeHtml(prev.assigned_doctor || 'Attending Physician')} (${escapeHtml(prev.patient_id)})</div>
-                    ${prev.diagnosis ? `<div class="pdr-history-dx"><span>Dx:</span> ${escapeHtml(prev.diagnosis)}</div>` : ''}
-                  </div>
-                  <span class="status-pill completed pdr-history-badge">Completed</span>
-                </div>
-              `).join('')}
-            </div>
-          </div>` : (isHydrating ? `<div class="pdr-hydrating-hint">Checking prior visit history&hellip;</div>` : '')}
+          ${isHydrating ? `<div class="pdr-hydrating-hint">Checking prior visit history&hellip;</div>` : ''}
         </div>
       </div>
     `;
@@ -5037,6 +5241,8 @@ document.addEventListener('DOMContentLoaded', () => {
     detailsReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     currentDetailsPatientId = patientId;
     window.currentDetailsPatientId = patientId;
+    currentDetailsViewMode = 'record';
+    closeStaffDetailsHistoryMenu();
 
     if (detailsAbortCtrl) {
       try { detailsAbortCtrl.abort(); } catch (e) { }
@@ -5628,14 +5834,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  function isStrongStaffPassword(pw) {
-    return pw.length >= 8 && /[A-Z]/.test(pw) && /[a-z]/.test(pw) && /[0-9]/.test(pw) && /[^A-Za-z0-9]/.test(pw);
-  }
-
-  window.updateStaffPassPolicy = function (val) {
-    const list = document.getElementById('staffPwPolicyList');
-    if (!list) return;
-    const pw = String(val || '');
+  function evaluateStaffPasswordStrength(pw) {
     const checks = {
       len: pw.length >= 8,
       upper: /[A-Z]/.test(pw),
@@ -5643,9 +5842,36 @@ document.addEventListener('DOMContentLoaded', () => {
       num: /[0-9]/.test(pw),
       sym: /[^A-Za-z0-9]/.test(pw)
     };
-    list.querySelectorAll('.pw-rule').forEach(el => {
-      el.classList.toggle('is-met', Boolean(checks[el.dataset.rule]));
-    });
+    const met = Object.values(checks).filter(Boolean).length;
+    let level = 0;
+    if (pw.length > 0) {
+      if (met === 5) level = 4;
+      else if (!checks.len) level = pw.length >= 6 && met >= 3 ? 2 : 1;
+      else if (met === 4) level = 3;
+      else if (met === 3) level = 2;
+      else level = 1;
+    }
+    const labels = ['', 'Weak', 'Fair', 'Good', 'Strong password'];
+    return { checks, level, label: labels[level], isStrong: level === 4 };
+  }
+
+  function isStrongStaffPassword(pw) {
+    return evaluateStaffPasswordStrength(String(pw || '')).isStrong;
+  }
+
+  window.updateStaffPassPolicy = function (val) {
+    const pw = String(val || '');
+    const { checks, level, label } = evaluateStaffPasswordStrength(pw);
+    const list = document.getElementById('staffPwPolicyList');
+    if (list) {
+      list.querySelectorAll('.pw-rule').forEach(el => {
+        el.classList.toggle('is-met', Boolean(checks[el.dataset.rule]));
+      });
+    }
+    const wrap = document.getElementById('staffPwStrength');
+    const textEl = document.getElementById('staffPwStrengthText');
+    if (wrap) wrap.dataset.level = String(level);
+    if (textEl) textEl.textContent = label;
   };
 
   window.toggleStaffPwVisibility = function (inputId) {
@@ -5801,6 +6027,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <div><div style="color:#64748b;font-size:11px;text-transform:uppercase;letter-spacing:0.04em;">Email Address</div><div style="color:#0f172a;font-weight:500;margin-top:2px;">${escapeHtml(p.email || '—')}</div></div>
         <div style="grid-column:1 / -1;"><div style="color:#64748b;font-size:11px;text-transform:uppercase;letter-spacing:0.04em;">Home Address</div><div style="color:#0f172a;font-weight:500;margin-top:2px;">${escapeHtml(p.address || '—')}</div></div>
       </div>
+      ${p.patient_id ? `<div style="margin-top:16px;padding-top:12px;border-top:1px solid #e2e8f0;display:flex;justify-content:flex-end;"><button type="button" class="btn-clean primary sm" onclick="openPatientDetailsModal('${escapeHtml(String(p.patient_id))}')">Open Patient Record</button></div>` : ''}
     `;
     staffQrResultEl.style.display = 'block';
 
@@ -5864,11 +6091,25 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     setQrStatus(`Looking up ${pid}...`, false);
     try {
+      const qRes = await fetch(`/sdn/api/patients.php?q=${encodeURIComponent(pid)}`).then(r => r.json());
+      const qMatches = (qRes && qRes.success && Array.isArray(qRes.data)) ? qRes.data : [];
+      if (qMatches.length > 1) {
+        lastQrSearchMatches = qMatches;
+        renderPatientSearchList(qMatches);
+        setQrStatus(`Found ${qMatches.length} matching patients. Select one first.`, false);
+        return;
+      }
+
       const res = await fetch(`/sdn/api/patients.php?id=${encodeURIComponent(pid)}`).then(r => r.json());
       if (res && res.success && res.data) {
         lastQrSearchMatches = [res.data];
         renderScannedPatientCard(res.data, false);
         setQrStatus(`Verified: ${res.data.full_name || pid}`, false);
+        showToast('Patient record loaded.');
+      } else if (qMatches.length === 1) {
+        lastQrSearchMatches = qMatches;
+        renderScannedPatientCard(qMatches[0], false);
+        setQrStatus(`Verified: ${qMatches[0].full_name || pid}`, false);
         showToast('Patient record loaded.');
       } else {
         if (staffQrResultEl) staffQrResultEl.style.display = 'none';

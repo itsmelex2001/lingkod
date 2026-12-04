@@ -246,11 +246,38 @@ if ($method === 'POST' && $isAdmin) {
             respondErr('Invalid department. Must be psychiatry, neurology, or general.');
         }
 
+        $normalizeTime = static function ($raw, string $fallback): string {
+            $t = trim((string)($raw ?? ''));
+            if ($t === '') return $fallback;
+            if (preg_match('/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/', $t, $m)) {
+                $h = (int)$m[1];
+                $min = (int)$m[2];
+                $sec = isset($m[3]) ? (int)$m[3] : 0;
+                if ($h >= 0 && $h <= 23 && $min >= 0 && $min <= 59 && $sec >= 0 && $sec <= 59) {
+                    return sprintf('%02d:%02d:%02d', $h, $min, $sec);
+                }
+            }
+            respondErr('Invalid schedule time format. Use HH:MM.');
+        };
+        $scheduleStart = $normalizeTime($b['schedule_start'] ?? '', '08:00:00');
+        $scheduleEnd   = $normalizeTime($b['schedule_end'] ?? '', '17:00:00');
+        if ($scheduleEnd <= $scheduleStart) {
+            respondErr('Schedule end time must be later than start time.');
+        }
+        $scheduleDateRaw = trim((string)($b['schedule_date'] ?? ''));
+        $scheduleDate = null;
+        if ($scheduleDateRaw !== '') {
+            if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $scheduleDateRaw)) {
+                respondErr('Invalid schedule date format. Use YYYY-MM-DD.');
+            }
+            $scheduleDate = $scheduleDateRaw;
+        }
+
         $newDoctorId = dbInsertGetId(
             $pdo,
-            "INSERT INTO doctors (name, title, license_number, specialization, department, total_slots, status, schedule_date)
-             VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_DATE)",
-            [$name, $title !== '' ? $title : null, $licenseNumber !== '' ? $licenseNumber : null, $specialization, $department, $totalSlots, $status]
+            "INSERT INTO doctors (name, title, license_number, specialization, department, total_slots, status, schedule_date, schedule_start, schedule_end)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            [$name, $title !== '' ? $title : null, $licenseNumber !== '' ? $licenseNumber : null, $specialization, $department, $totalSlots, $status, $scheduleDate, $scheduleStart, $scheduleEnd]
         );
 
         $profileImageUrl = null;
@@ -272,13 +299,29 @@ if ($method === 'POST' && $isAdmin) {
         $id = $b['id'] ?? '';
         if ($id === '') respondErr('id is required.');
 
-        $check = $pdo->prepare("SELECT name, profile_image FROM doctors WHERE id = ?");
+        $check = $pdo->prepare("SELECT name, profile_image, schedule_start, schedule_end FROM doctors WHERE id = ?");
         $check->execute([$id]);
         $existingDoc = $check->fetch();
         if (!$existingDoc) respondErr('Doctor not found.', 404);
 
         $updates = [];
         $params  = [];
+
+        $parseTimeField = static function (string $raw): string {
+            $t = trim($raw);
+            if (preg_match('/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/', $t, $m)) {
+                $h = (int)$m[1];
+                $min = (int)$m[2];
+                $sec = isset($m[3]) ? (int)$m[3] : 0;
+                if ($h >= 0 && $h <= 23 && $min >= 0 && $min <= 59 && $sec >= 0 && $sec <= 59) {
+                    return sprintf('%02d:%02d:%02d', $h, $min, $sec);
+                }
+            }
+            respondErr('Invalid schedule time format. Use HH:MM.');
+        };
+
+        $effectiveStart = (string)($existingDoc['schedule_start'] ?? '08:00:00');
+        $effectiveEnd   = (string)($existingDoc['schedule_end'] ?? '17:00:00');
 
         foreach (['name', 'title', 'license_number', 'specialization', 'department', 'total_slots', 'status'] as $field) {
             if (isset($b[$field])) {
@@ -318,6 +361,32 @@ if ($method === 'POST' && $isAdmin) {
                 $updates[] = "$field = ?";
                 $params[] = $val;
             }
+        }
+
+        if (array_key_exists('schedule_date', $b)) {
+            $sdRaw = trim((string)($b['schedule_date'] ?? ''));
+            if ($sdRaw === '') {
+                $updates[] = "schedule_date = NULL";
+            } else {
+                if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $sdRaw)) {
+                    respondErr('Invalid schedule date format. Use YYYY-MM-DD.');
+                }
+                $updates[] = "schedule_date = ?";
+                $params[] = $sdRaw;
+            }
+        }
+        if (isset($b['schedule_start']) && trim((string)$b['schedule_start']) !== '') {
+            $effectiveStart = $parseTimeField((string)$b['schedule_start']);
+            $updates[] = "schedule_start = ?";
+            $params[] = $effectiveStart;
+        }
+        if (isset($b['schedule_end']) && trim((string)$b['schedule_end']) !== '') {
+            $effectiveEnd = $parseTimeField((string)$b['schedule_end']);
+            $updates[] = "schedule_end = ?";
+            $params[] = $effectiveEnd;
+        }
+        if ((isset($b['schedule_start']) || isset($b['schedule_end'])) && $effectiveEnd <= $effectiveStart) {
+            respondErr('Schedule end time must be later than start time.');
         }
 
         $removeImage = !empty($b['remove_image']);
