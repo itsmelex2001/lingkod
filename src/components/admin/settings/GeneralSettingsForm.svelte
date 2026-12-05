@@ -62,15 +62,15 @@
 <div class="space-y-6">
   <section class="rounded-xl border border-gray-200 bg-white p-6 shadow-xs">
     <div class="mb-5 border-b border-gray-100 pb-4">
-      <h2 class="text-base font-bold text-gray-900">Hospital Contact Details</h2>
-      <p class="mt-0.5 text-sm text-gray-500">
+      <h2 class="text-[15px] font-semibold tracking-normal text-slate-900">Hospital Contact Details</h2>
+      <p class="mt-0.5 text-xs font-normal text-slate-500">
         Displayed across the landing page, patient slips, and emergency callouts.
       </p>
     </div>
 
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
       <div class="sm:col-span-2">
-        <label for="cfg-hosp-name" class="block text-sm font-semibold text-gray-700">
+        <label for="cfg-hosp-name" class="mb-1.5 block text-xs font-medium text-slate-700">
           Hospital Name
         </label>
         <input
@@ -85,7 +85,7 @@
       </div>
 
       <div>
-        <label for="cfg-phone" class="block text-sm font-semibold text-gray-700">
+        <label for="cfg-phone" class="mb-1.5 block text-xs font-medium text-slate-700">
           Main Landline
         </label>
         <input
@@ -101,7 +101,7 @@
       </div>
 
       <div>
-        <label for="cfg-hotline" class="block text-sm font-semibold text-gray-700">
+        <label for="cfg-hotline" class="mb-1.5 block text-xs font-medium text-slate-700">
           Emergency Hotline
         </label>
         <input
@@ -117,7 +117,7 @@
       </div>
 
       <div class="sm:col-span-2">
-        <label for="cfg-email" class="block text-sm font-semibold text-gray-700">
+        <label for="cfg-email" class="mb-1.5 block text-xs font-medium text-slate-700">
           Public Contact Email
         </label>
         <input
@@ -133,7 +133,7 @@
       </div>
 
       <div class="sm:col-span-2">
-        <label for="cfg-address" class="block text-sm font-semibold text-gray-700">
+        <label for="cfg-address" class="mb-1.5 block text-xs font-medium text-slate-700">
           Physical Address
         </label>
         <textarea
@@ -151,8 +151,8 @@
 
   <section class="rounded-xl border border-gray-200 bg-white p-6 shadow-xs">
     <div class="mb-5 border-b border-gray-100 pb-4">
-      <h2 class="text-base font-bold text-gray-900">Outpatient Clinic Hours</h2>
-      <p class="mt-0.5 text-sm text-gray-500">
+      <h2 class="text-[15px] font-semibold tracking-normal text-slate-900">Outpatient Clinic Hours</h2>
+      <p class="mt-0.5 text-xs font-normal text-slate-500">
         Define standard weekly operating hours for OPD consultations. Closed days block online bookings.
       </p>
     </div>
@@ -202,15 +202,15 @@
 
   <section class="rounded-xl border border-gray-200 bg-white p-6 shadow-xs">
     <div class="mb-5 border-b border-gray-100 pb-4">
-      <h2 class="text-base font-bold text-gray-900">Hospital Holidays &amp; Closed Dates</h2>
-      <p class="mt-0.5 text-sm text-gray-500">
+      <h2 class="text-[15px] font-semibold tracking-normal text-slate-900">Hospital Holidays &amp; Closed Dates</h2>
+      <p class="mt-0.5 text-xs font-normal text-slate-500">
         Block online OPD booking on public holidays or scheduled hospital closures.
       </p>
     </div>
 
     <div class="flex flex-col gap-2.5 sm:flex-row sm:items-end">
       <div class="sm:w-44">
-        <label for="cfg-holiday-date" class="block text-xs font-semibold text-gray-700">Date</label>
+        <label for="cfg-holiday-date" class="mb-1.5 block text-xs font-medium text-slate-700">Date</label>
         <input
           id="cfg-holiday-date"
           type="date"
@@ -219,7 +219,7 @@
         />
       </div>
       <div class="flex-1">
-        <label for="cfg-holiday-label" class="block text-xs font-semibold text-gray-700">Holiday / Closure Name</label>
+        <label for="cfg-holiday-label" class="mb-1.5 block text-xs font-medium text-slate-700">Holiday / Closure Name</label>
         <input
           id="cfg-holiday-label"
           type="text"

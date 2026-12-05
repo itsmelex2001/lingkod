@@ -493,6 +493,16 @@ check(
         && str_contains($staffJsSrc, 'function formatStaffNotifTitle(')
         && str_contains($staffJsSrc, 'window.handleStaffNotificationClick =')
 );
+check(
+    'Patient Portal exposes 1-click View QR, clickable KPIs, Completed Summary/Rx print, and Digital Patient ID modal',
+    str_contains($patientDashSrc, 'function renderDirectQrBtn(')
+        && str_contains($patientDashSrc, '<span>View QR</span>')
+        && str_contains($patientDashSrc, 'onclick="openCompletedAppointments()"')
+        && str_contains($patientDashSrc, 'id="patientVisitSummaryModal"')
+        && str_contains($patientDashSrc, 'function printPatientVisitDocument(')
+        && str_contains($patientDashSrc, 'id="patientDigitalIdModal"')
+        && str_contains($patientDashSrc, 'function openDigitalIdModal(')
+);
 
 if (!empty($failed)) {
     fwrite(STDERR, "TESTS FAILED (" . count($failed) . " of " . ($passed + count($failed)) . "):\n");

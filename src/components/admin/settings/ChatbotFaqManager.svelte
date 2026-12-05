@@ -122,8 +122,8 @@
   <section class="rounded-xl border border-gray-200 bg-white p-6 shadow-xs">
     <div class="mb-5 flex flex-col gap-3 border-b border-gray-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
       <div>
-        <h2 class="text-base font-bold text-gray-900">FAQ Management (Dr. Leo &amp; Nurse Mika)</h2>
-        <p class="mt-0.5 text-sm text-gray-500">
+        <h2 class="text-[15px] font-semibold tracking-normal text-slate-900">FAQ Management (Dr. Leo &amp; Nurse Mika)</h2>
+        <p class="mt-0.5 text-xs font-normal text-slate-500">
           Manage bilingual patient portal FAQ responses in English and Tagalog.
         </p>
       </div>
@@ -270,7 +270,7 @@
 
       <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div>
-          <label for="faq-slug" class="block text-xs font-semibold text-gray-700">Slug (Optional)</label>
+          <label for="faq-slug" class="mb-1.5 block text-xs font-medium text-slate-700">Slug (Optional)</label>
           <input
             id="faq-slug"
             type="text"
@@ -280,7 +280,7 @@
           />
         </div>
         <div>
-          <label for="faq-locale" class="block text-xs font-semibold text-gray-700">Language</label>
+          <label for="faq-locale" class="mb-1.5 block text-xs font-medium text-slate-700">Language</label>
           <select
             id="faq-locale"
             bind:value={editing.locale}
@@ -291,7 +291,7 @@
           </select>
         </div>
         <div>
-          <label for="faq-persona" class="block text-xs font-semibold text-gray-700">Assistant</label>
+          <label for="faq-persona" class="mb-1.5 block text-xs font-medium text-slate-700">Assistant</label>
           <select
             id="faq-persona"
             bind:value={editing.persona}
@@ -304,7 +304,7 @@
         </div>
 
         <div class="sm:col-span-3">
-          <label for="faq-question" class="block text-xs font-semibold text-gray-700">Question</label>
+          <label for="faq-question" class="mb-1.5 block text-xs font-medium text-slate-700">Question</label>
           <input
             id="faq-question"
             type="text"
@@ -315,7 +315,7 @@
         </div>
 
         <div class="sm:col-span-3">
-          <label for="faq-answer" class="block text-xs font-semibold text-gray-700">
+          <label for="faq-answer" class="mb-1.5 block text-xs font-medium text-slate-700">
             Answer (supports &lt;strong&gt; and &lt;br&gt;)
           </label>
           <textarea
@@ -327,7 +327,7 @@
         </div>
 
         <div class="sm:col-span-2">
-          <label for="faq-keywords" class="block text-xs font-semibold text-gray-700">
+          <label for="faq-keywords" class="mb-1.5 block text-xs font-medium text-slate-700">
             Keywords (comma-separated)
           </label>
           <input
@@ -347,7 +347,7 @@
         </div>
 
         <div class="sm:col-span-3">
-          <label for="faq-followups" class="block text-xs font-semibold text-gray-700">
+          <label for="faq-followups" class="mb-1.5 block text-xs font-medium text-slate-700">
             Follow-up Chips (up to 3, one per line)
           </label>
           <textarea

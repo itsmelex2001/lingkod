@@ -334,10 +334,10 @@
 <div class="space-y-5 text-gray-900">
   <Toast />
 
-  <header class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+  <header class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
     <div>
-      <h1 class="text-2xl font-bold tracking-tight text-[#0f2e1c]">User Management</h1>
-      <p class="mt-0.5 text-sm text-gray-500">
+      <h1 class="text-xl font-bold leading-snug tracking-tight text-slate-900 sm:text-[22px]">User Management</h1>
+      <p class="mt-0.5 text-[13px] font-normal leading-normal text-slate-500">
         Manage hospital staff roles and assist walk-in patients with account recovery.
       </p>
     </div>

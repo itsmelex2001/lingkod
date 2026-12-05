@@ -70,10 +70,10 @@
 
 .portal-layout .brand-title {
     margin-top: 2px;
-    font-family: 'Outfit', 'Poppins', sans-serif;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     font-size: 1.05rem;
-    font-weight: 800;
-    letter-spacing: 0.04em;
+    font-weight: 700;
+    letter-spacing: 0.02em;
     color: #ffffff;
     white-space: normal;
 }
@@ -270,24 +270,36 @@
     gap: 16px;
 }
 
+.portal-layout .header-flex,
+.portal-layout .page-header-unified {
+    margin-bottom: 20px;
+}
+
 .portal-layout .header-flex h1,
 .portal-layout .page-header-unified h1 {
-    font-family: 'Outfit', 'Poppins', 'Inter', sans-serif !important;
-    font-size: 1.85rem !important;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+    font-size: 20px !important;
     font-weight: 700 !important;
-    color: #064e3b !important;
+    color: #0f172a !important;
     letter-spacing: -0.025em !important;
-    line-height: 1.2 !important;
+    line-height: 1.3 !important;
     margin: 0 !important;
+}
+
+@media (min-width: 640px) {
+    .portal-layout .header-flex h1,
+    .portal-layout .page-header-unified h1 {
+        font-size: 22px !important;
+    }
 }
 
 .portal-layout .header-flex p,
 .portal-layout .page-header-unified p {
-    font-family: 'Inter', sans-serif !important;
-    color: #475569 !important;
-    font-size: 0.92rem !important;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+    color: #64748b !important;
+    font-size: 13px !important;
     font-weight: 400 !important;
-    margin: 4px 0 0 0 !important;
+    margin: 2px 0 0 0 !important;
     line-height: 1.5 !important;
 }
 

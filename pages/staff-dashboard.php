@@ -98,7 +98,7 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://unpkg.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="<?= assetUrl('/sdn/public/css/staff-dashboard-clean.css') ?>">
     <link rel="stylesheet" href="<?= assetUrl('/sdn/public/css/enterprise-portal.css') ?>">
     <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>

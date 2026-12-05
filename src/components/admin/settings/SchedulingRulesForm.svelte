@@ -21,8 +21,8 @@
   <section class="rounded-xl border border-gray-200 bg-white p-6">
     <div class="flex items-center justify-between gap-4">
       <div>
-        <h2 class="text-base font-bold text-gray-900">New bookings</h2>
-        <p class="mt-0.5 text-sm text-gray-500">
+        <h2 class="text-[15px] font-semibold tracking-normal text-slate-900">New bookings</h2>
+        <p class="mt-0.5 text-xs font-normal text-slate-500">
           Off hides the patient booking form and rejects new appointments. Existing appointments stay available.
         </p>
       </div>
@@ -43,14 +43,14 @@
 
   <section class="rounded-xl border border-gray-200 bg-white p-6 shadow-xs">
     <div class="mb-5 border-b border-gray-100 pb-4">
-      <h2 class="text-base font-bold text-gray-900">QR Appointment Slip Expiry</h2>
-      <p class="mt-0.5 text-sm text-gray-500">
+      <h2 class="text-[15px] font-semibold tracking-normal text-slate-900">QR Appointment Slip Expiry</h2>
+      <p class="mt-0.5 text-xs font-normal text-slate-500">
         Default validity window before an unused appointment QR code expires.
       </p>
     </div>
 
     <div class="max-w-xs">
-      <label for="cfg-qr-expiry" class="block text-sm font-semibold text-gray-700">
+      <label for="cfg-qr-expiry" class="mb-1.5 block text-xs font-medium text-slate-700">
         Default QR Expiry (Hours)
       </label>
       <input
@@ -70,8 +70,8 @@
 
   <section class="rounded-xl border border-gray-200 bg-white p-6 shadow-xs">
     <div class="mb-5 border-b border-gray-100 pb-4">
-      <h2 class="text-base font-bold text-gray-900">Department Capacity Limits</h2>
-      <p class="mt-0.5 text-sm text-gray-500">
+      <h2 class="text-[15px] font-semibold tracking-normal text-slate-900">Department Capacity Limits</h2>
+      <p class="mt-0.5 text-xs font-normal text-slate-500">
         Configure daily booking caps, cut-off times, and per-department QR expiry overrides.
       </p>
     </div>
@@ -79,7 +79,7 @@
     <div class="overflow-x-auto">
       <table class="w-full min-w-[640px] border-collapse text-left text-sm">
         <thead>
-          <tr class="border-b border-gray-200 text-xs font-semibold uppercase tracking-wide text-gray-500">
+          <tr class="border-b border-gray-200 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
             <th class="pb-3 pr-4">Department</th>
             <th class="pb-3 px-2">Daily Cap</th>
             <th class="pb-3 px-2">Cut-off</th>

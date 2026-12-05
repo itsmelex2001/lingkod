@@ -115,8 +115,8 @@
 <div class="space-y-6">
   <section class="rounded-xl border border-gray-200 bg-white p-6">
     <div class="mb-4">
-      <h2 class="text-base font-semibold text-gray-900">About Us Carousel Images</h2>
-      <p class="mt-1 text-sm text-gray-500">
+      <h2 class="text-[15px] font-semibold tracking-normal text-slate-900">About Us Carousel Images</h2>
+      <p class="mt-0.5 text-xs font-normal text-slate-500">
         Add photos for the homepage About Us scrolling gallery. Newly added images appear first in the marquee.
       </p>
     </div>

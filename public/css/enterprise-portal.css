@@ -12001,6 +12001,169 @@ body.portal-layout.admin-portal-v2 input[type="search"]:focus-visible,
   }
 }
 
+/* ============================================================================
+   UNIFIED PORTAL TYPOGRAPHY SYSTEM (Admin Portal + Staff Portal)
+   Single sans stack, JetBrains Mono for IDs/timestamps, uniform heading & table scale
+   ============================================================================ */
+:root {
+  --portal-font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --portal-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+body.portal-layout.admin-portal-v2,
+body.portal-layout.admin-portal-v2 h1,
+body.portal-layout.admin-portal-v2 h2,
+body.portal-layout.admin-portal-v2 h3,
+body.portal-layout.admin-portal-v2 h4,
+body.portal-layout.admin-portal-v2 input,
+body.portal-layout.admin-portal-v2 select,
+body.portal-layout.admin-portal-v2 textarea,
+body.portal-layout.admin-portal-v2 button,
+.staff-app-container,
+.staff-app-container h1,
+.staff-app-container h2,
+.staff-app-container h3,
+.staff-app-container h4,
+.staff-app-container input,
+.staff-app-container select,
+.staff-app-container textarea,
+.staff-app-container button,
+.clean-modal-backdrop,
+.clean-modal-backdrop h1,
+.clean-modal-backdrop h2,
+.clean-modal-backdrop h3,
+.clean-modal-backdrop input,
+.clean-modal-backdrop select,
+.clean-modal-backdrop textarea,
+.clean-modal-backdrop button {
+  font-family: var(--portal-font-sans) !important;
+}
+
+/* Monospace strictly for reference IDs & timestamps */
+body.portal-layout.admin-portal-v2 .agov-ref-code,
+body.portal-layout.admin-portal-v2 .font-mono,
+body.portal-layout.admin-portal-v2 .col-audit-time,
+body.portal-layout.admin-portal-v2 .audit-time,
+body.portal-layout.admin-portal-v2 .pmi-id-badge,
+body.portal-layout.admin-portal-v2 code,
+.staff-app-container .font-mono,
+.staff-app-container .inq-meta-ref,
+.staff-app-container .ref-code,
+.staff-app-container .pid-badge,
+.staff-app-container code {
+  font-family: var(--portal-font-mono) !important;
+}
+
+/* 2. Identical Page Header Block Across Every Admin & Staff Section */
+body.portal-layout.admin-portal-v2 .admin-ov-header,
+body.portal-layout.admin-portal-v2 .view-section > .header-flex,
+body.portal-layout.admin-portal-v2 .repgen-head,
+body.portal-layout.admin-portal-v2 .agov-header,
+.staff-app-container .view-header {
+  margin-bottom: 20px !important;
+}
+
+body.portal-layout.admin-portal-v2 .admin-ov-header h1,
+body.portal-layout.admin-portal-v2 .view-section > .header-flex h1,
+body.portal-layout.admin-portal-v2 .repgen-head h1,
+body.portal-layout.admin-portal-v2 .agov-header h1,
+body.portal-layout.admin-portal-v2 #admin-users-app header h1,
+body.portal-layout.admin-portal-v2 #admin-settings-app .settings-header h1,
+.staff-app-container .view-header h1 {
+  font-size: 20px !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.025em !important;
+  line-height: 1.3 !important;
+  color: #0f172a !important;
+  margin: 0 !important;
+}
+
+@media (min-width: 640px) {
+  body.portal-layout.admin-portal-v2 .admin-ov-header h1,
+  body.portal-layout.admin-portal-v2 .view-section > .header-flex h1,
+  body.portal-layout.admin-portal-v2 .repgen-head h1,
+  body.portal-layout.admin-portal-v2 .agov-header h1,
+  body.portal-layout.admin-portal-v2 #admin-users-app header h1,
+  body.portal-layout.admin-portal-v2 #admin-settings-app .settings-header h1,
+  .staff-app-container .view-header h1 {
+    font-size: 22px !important;
+  }
+}
+
+body.portal-layout.admin-portal-v2 .admin-ov-header p,
+body.portal-layout.admin-portal-v2 .view-section > .header-flex p,
+body.portal-layout.admin-portal-v2 .repgen-head p,
+body.portal-layout.admin-portal-v2 .agov-header p,
+body.portal-layout.admin-portal-v2 #admin-users-app header p,
+body.portal-layout.admin-portal-v2 #admin-settings-app .settings-header p,
+.staff-app-container .view-header p {
+  font-size: 13px !important;
+  font-weight: 400 !important;
+  line-height: 1.5 !important;
+  color: #64748b !important;
+  margin: 2px 0 0 0 !important;
+}
+
+/* 3. Standardized Section, Card & Sub-Panel Headings */
+body.portal-layout.admin-portal-v2 .adm-exec-card-head h2,
+body.portal-layout.admin-portal-v2 .repgen-table-head h2,
+body.portal-layout.admin-portal-v2 .agov-modal-head h2,
+body.portal-layout.admin-portal-v2 .staff-modal-head h2,
+.staff-app-container .ov-card-header h2,
+.staff-app-container .cc-section-title,
+.staff-app-container .settings-card-header h2,
+.staff-app-container .settings-card-header h3,
+.clean-modal-backdrop .clean-modal-header h2,
+.clean-modal-backdrop .clean-modal-header h3 {
+  font-size: 15px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0 !important;
+  line-height: 1.35 !important;
+  color: #0f172a !important;
+}
+
+body.portal-layout.admin-portal-v2 .adm-exec-card-head p,
+body.portal-layout.admin-portal-v2 .repgen-table-head p,
+body.portal-layout.admin-portal-v2 .agov-modal-head p,
+body.portal-layout.admin-portal-v2 .staff-modal-head p,
+.staff-app-container .ov-card-header p,
+.staff-app-container .settings-card-header p {
+  font-size: 12px !important;
+  font-weight: 400 !important;
+  line-height: 1.45 !important;
+  color: #64748b !important;
+  margin-top: 2px !important;
+}
+
+/* 4. Standardized Table Headers, Form Labels & Cell Text */
+body.portal-layout.admin-portal-v2 table thead th,
+.staff-app-container table thead th {
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.05em !important;
+  color: #64748b !important;
+}
+
+body.portal-layout.admin-portal-v2 table tbody td,
+.staff-app-container table tbody td {
+  font-size: 13px !important;
+  line-height: 1.45;
+}
+
+body.portal-layout.admin-portal-v2 .form-group > label,
+body.portal-layout.admin-portal-v2 .agov-field > label,
+body.portal-layout.admin-portal-v2 .repgen-field > label,
+.staff-app-container .cc-field > label,
+.staff-app-container .clean-form-group > label,
+.clean-modal-backdrop .clean-form-group > label,
+.clean-modal-backdrop .sa-field > label {
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  color: #334155 !important;
+  margin-bottom: 6px !important;
+}
+
 
 
 

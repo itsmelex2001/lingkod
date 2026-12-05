@@ -251,8 +251,8 @@
   <header class="settings-header shrink-0 border-b border-gray-200 bg-white px-6 py-5">
     <div class="mx-auto flex max-w-6xl flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
       <div>
-        <h1 class="text-xl font-bold tracking-tight text-[#0f2e1c]">System Settings</h1>
-        <p class="text-sm text-gray-500">
+        <h1 class="text-xl font-bold leading-snug tracking-tight text-slate-900 sm:text-[22px]">System Settings</h1>
+        <p class="mt-0.5 text-[13px] font-normal leading-normal text-slate-500">
           Manage hospital operating hours, holidays, department scheduling limits, and FAQ content.
         </p>
       </div>

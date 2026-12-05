@@ -326,10 +326,292 @@ $initials  = count($nameParts) >= 2
         gap: 6px;
       }
       .sidebar-help-sub {
-        font-size: 0.8rem;
+        font-size: 0.75rem;
         color: rgba(255, 255, 255, 0.88);
+        margin-top: 6px;
+        line-height: 1.4;
+      }
+      .sidebar-help-hours {
+        white-space: nowrap;
+        font-size: 0.74rem;
+        font-weight: 600;
+        color: rgba(255, 255, 255, 0.95);
+        letter-spacing: -0.01em;
+      }
+      .sidebar-help-note {
         margin-top: 4px;
-        line-height: 1.45;
+        font-size: 0.73rem;
+        color: rgba(255, 255, 255, 0.78);
+        line-height: 1.4;
+        text-wrap: balance;
+      }
+
+      .sidebar-help-card.is-clickable {
+        cursor: pointer;
+        transition: background-color 0.15s ease, border-color 0.15s ease;
+      }
+      .sidebar-help-card.is-clickable:hover {
+        background: rgba(0, 0, 0, 0.26);
+        border-color: rgba(255, 255, 255, 0.28);
+      }
+      .sidebar-help-cta {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        margin-top: 6px;
+        font-size: 0.72rem;
+        font-weight: 600;
+        color: #bbf7d0;
+      }
+      .metric-card.is-clickable {
+        cursor: pointer;
+        transition: border-color 0.15s ease, background-color 0.15s ease;
+      }
+      .metric-card.is-clickable:hover {
+        border-color: #6ee7b7;
+      }
+      .metric-card.is-clickable:focus-visible {
+        outline: 2px solid #15803d;
+        outline-offset: 2px;
+      }
+      .btn-row-qr,
+      .btn-row-summary {
+        height: 32px;
+        padding: 0 10px;
+        font-size: 12px;
+        font-weight: 500;
+        font-family: inherit;
+        color: #334155;
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+      }
+      .btn-row-qr:hover,
+      .btn-row-summary:hover {
+        background: #ecfdf5;
+        color: #047857;
+        border-color: #a7f3d0;
+      }
+      .pux-summary-meta {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+        padding: 12px;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        margin-bottom: 14px;
+        font-size: 12.5px;
+      }
+      .pux-meta-lbl {
+        display: block;
+        font-size: 11px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: #64748b;
+        margin-bottom: 2px;
+      }
+      .pux-meta-val {
+        font-weight: 600;
+        color: #0f172a;
+      }
+      .pux-clinical-block {
+        padding: 12px 0;
+        border-top: 1px solid #e2e8f0;
+      }
+      .pux-clinical-block:first-of-type {
+        border-top: 0;
+        padding-top: 0;
+      }
+      .pux-clinical-label {
+        font-size: 11px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: #64748b;
+        margin-bottom: 4px;
+      }
+      .pux-clinical-text {
+        font-size: 13px;
+        color: #1e293b;
+        line-height: 1.5;
+        white-space: pre-line;
+      }
+      .pux-rx-list {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        margin-top: 6px;
+      }
+      .pux-rx-item {
+        padding: 8px 10px;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        font-size: 12.5px;
+      }
+      .pux-rx-name {
+        font-weight: 600;
+        color: #0f172a;
+      }
+      .pux-rx-dose {
+        color: #475569;
+        margin-top: 2px;
+        font-size: 12px;
+      }
+      .pux-modal-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 8px;
+        padding-top: 14px;
+        margin-top: 10px;
+        border-top: 1px solid #e2e8f0;
+      }
+      .pux-btn-primary {
+        height: 36px;
+        padding: 0 14px;
+        border-radius: 8px;
+        border: 1px solid #15803d;
+        background: #15803d;
+        color: #ffffff;
+        font-size: 12.5px;
+        font-weight: 600;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        cursor: pointer;
+      }
+      .pux-btn-primary:hover {
+        background: #166534;
+        border-color: #166534;
+      }
+      .pux-btn-secondary {
+        height: 36px;
+        padding: 0 14px;
+        border-radius: 8px;
+        border: 1px solid #e2e8f0;
+        background: #ffffff;
+        color: #334155;
+        font-size: 12.5px;
+        font-weight: 600;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        cursor: pointer;
+      }
+      .pux-btn-secondary:hover {
+        background: #f8fafc;
+        border-color: #cbd5e1;
+        color: #0f172a;
+      }
+      .pux-id-card {
+        max-width: 390px !important;
+        padding: 0 !important;
+        overflow: hidden;
+        border: 1px solid #e2e8f0;
+        border-radius: 14px !important;
+        background: #ffffff;
+      }
+      .pux-id-stripe {
+        height: 5px;
+        background: #15803d;
+      }
+      .pux-id-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 14px 18px;
+        border-bottom: 1px solid #e2e8f0;
+      }
+      .pux-id-head-title {
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.03em;
+        text-transform: uppercase;
+        color: #15803d;
+      }
+      .pux-id-body {
+        padding: 18px;
+        text-align: center;
+      }
+      .pux-id-person {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        text-align: left;
+        padding: 12px;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+      }
+      .pux-id-avatar {
+        width: 48px;
+        height: 48px;
+        border-radius: 50%;
+        background: #ecfdf5;
+        border: 1px solid #bbf7d0;
+        color: #15803d;
+        font-weight: 700;
+        font-size: 16px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+        flex-shrink: 0;
+      }
+      .pux-id-name {
+        font-size: 15px;
+        font-weight: 700;
+        color: #0f172a;
+        line-height: 1.25;
+      }
+      .pux-id-demog {
+        font-size: 12px;
+        color: #64748b;
+        margin-top: 2px;
+      }
+      .pux-id-mono {
+        margin-top: 14px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 18px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        color: #15803d;
+      }
+      .pux-id-qr-wrap {
+        margin: 14px auto 10px;
+        width: 176px;
+        height: 176px;
+        padding: 8px;
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .pux-id-hint {
+        font-size: 12px;
+        color: #64748b;
+        margin: 0;
+      }
+      .pux-id-foot {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 8px;
+        padding: 12px 18px;
+        background: #f8fafc;
+        border-top: 1px solid #e2e8f0;
       }
 
       /* â”€â”€ Main Content Area â”€â”€ */
@@ -3502,12 +3784,16 @@ $initials  = count($nameParts) >= 2
         </div>
 
         <div class="sidebar-footer">
-          <div class="sidebar-help-card">
+          <div class="sidebar-help-card is-clickable" role="button" tabindex="0" onclick="openDigitalIdModal()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openDigitalIdModal();}" title="View My Digital Patient ID">
             <div class="sidebar-help-title">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.58 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>
               <span>Patient Assistance Desk</span>
             </div>
-            <div class="sidebar-help-sub">Mon &ndash; Sat &bull; 8:00 AM to 5:00 PM<br>Please bring your Patient ID on your clinic visit.</div>
+            <div class="sidebar-help-sub">
+              <div class="sidebar-help-hours">Mon&ndash;Sat &bull; 8:00 AM &ndash; 5:00 PM</div>
+              <div class="sidebar-help-note">Please bring your Patient ID on your clinic visit.</div>
+              <span class="sidebar-help-cta">View My Patient ID &rarr;</span>
+            </div>
           </div>
 
           <a class="nav-link" id="nav-settings" data-tooltip="Settings" aria-label="Settings" title="Settings" onclick="switchView('settings', this)">
@@ -3585,6 +3871,10 @@ $initials  = count($nameParts) >= 2
                   <div class="profile-dd-name" id="ddFullName"><?= htmlspecialchars($patientName) ?></div>
                   <div class="profile-dd-sub" id="ddPatientId"><?= htmlspecialchars($patientId ?: $patientEmail) ?></div>
                 </div>
+                <button type="button" class="profile-dd-item" onclick="closeProfileDropdown(); openDigitalIdModal();">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"></rect><circle cx="9" cy="10" r="2"></circle><path d="M15 8h2"></path><path d="M15 12h2"></path><path d="M7 16h10"></path></svg>
+                  <span>My Patient ID</span>
+                </button>
                 <button type="button" class="profile-dd-item" onclick="closeProfileDropdown(); switchView('settings');">
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
                   <span>Account Settings</span>
@@ -3703,7 +3993,7 @@ $initials  = count($nameParts) >= 2
 
             <!-- Summary cards -->
             <div class="metrics-row">
-              <div class="metric-card">
+              <div class="metric-card is-clickable" role="button" tabindex="0" onclick="openUpcomingAppointments()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openUpcomingAppointments();}">
                 <div>
                   <div class="metric-lbl" data-i18n="next_appt">Next Appointment</div>
                   <div class="metric-value" id="nextApptDate">None</div>
@@ -3717,7 +4007,7 @@ $initials  = count($nameParts) >= 2
                 </div>
               </div>
 
-              <div class="metric-card">
+              <div class="metric-card is-clickable" role="button" tabindex="0" onclick="openUpcomingAppointments()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openUpcomingAppointments();}">
                 <div>
                   <div class="metric-lbl">Scheduled Visits</div>
                   <div class="metric-value" id="upcomingVisitsVal">0</div>
@@ -3730,7 +4020,7 @@ $initials  = count($nameParts) >= 2
                 </div>
               </div>
 
-              <div class="metric-card">
+              <div class="metric-card is-clickable" role="button" tabindex="0" onclick="openCompletedAppointments()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openCompletedAppointments();}">
                 <div>
                   <div class="metric-lbl">Completed Visits</div>
                   <div class="metric-value" id="pastVisitsVal">0</div>
@@ -4303,6 +4593,47 @@ $initials  = count($nameParts) >= 2
       </div>
     </div>
 
+    <!-- Completed Visit Clinical Summary / Rx Modal -->
+    <div id="patientVisitSummaryModal" class="modal-backdrop" onclick="if(event.target===this) closeVisitSummaryModal();">
+      <div class="modal-dialog" style="max-width:540px;">
+        <div class="modal-top">
+          <h3 id="visitSummaryModalTitle">Consultation Summary &amp; Rx</h3>
+          <button type="button" class="btn-close-modal" onclick="closeVisitSummaryModal()" aria-label="Close summary">&times;</button>
+        </div>
+        <div class="modal-body" id="visitSummaryModalBody"></div>
+      </div>
+    </div>
+
+    <!-- Digital My Patient ID Modal -->
+    <div id="patientDigitalIdModal" class="modal-backdrop" onclick="if(event.target===this) closeDigitalIdModal();">
+      <div class="modal-dialog pux-id-card" role="dialog" aria-modal="true" aria-labelledby="digitalIdModalTitle">
+        <div class="pux-id-stripe"></div>
+        <div class="pux-id-head">
+          <span class="pux-id-head-title" id="digitalIdModalTitle">MMWGH LINGKOD &mdash; Outpatient Digital ID</span>
+          <button type="button" class="btn-close-modal" onclick="closeDigitalIdModal()" aria-label="Close digital ID">&times;</button>
+        </div>
+        <div class="pux-id-body">
+          <div class="pux-id-person">
+            <div class="pux-id-avatar" id="digitalIdAvatar"><?= htmlspecialchars($initials) ?></div>
+            <div style="min-width:0;">
+              <div class="pux-id-name" id="digitalIdFullName"><?= htmlspecialchars($patientName) ?></div>
+              <div class="pux-id-demog" id="digitalIdDemog">Verified Outpatient</div>
+            </div>
+          </div>
+          <div class="pux-id-mono" id="digitalIdMonoCode"><?= htmlspecialchars($patientId ?: 'PT-VERIFIED') ?></div>
+          <div class="pux-id-qr-wrap" id="digitalIdQrBox" aria-label="Patient ID QR Code"></div>
+          <p class="pux-id-hint">Present this QR code at the MMWGH triage or clinic desk for fast check-in.</p>
+        </div>
+        <div class="pux-id-foot">
+          <button type="button" class="pux-btn-secondary" onclick="downloadPatientQr()">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+            <span>Download ID</span>
+          </button>
+          <button type="button" class="pux-btn-primary" onclick="closeDigitalIdModal()">Done</button>
+        </div>
+      </div>
+    </div>
+
     <!-- â”€â”€ Change Password Modal â”€â”€ -->
     <div id="passwordModal" class="modal-backdrop">
       <div class="modal-dialog" style="max-width:440px;">
@@ -4694,6 +5025,11 @@ $initials  = count($nameParts) >= 2
         if (s.includes('complete')) return 'status-completed';
         if (s.includes('cancel') || s.includes('reject') || s.includes('no-show')) return 'status-cancelled';
         return 'status-waiting';
+      }
+
+      function openUpcomingAppointments() {
+        switchView('appointments');
+        filterApptTab('upcoming', document.getElementById('btnApptUpcoming'));
       }
 
       function openCompletedAppointments() {
@@ -5413,6 +5749,20 @@ $initials  = count($nameParts) >= 2
         paintAppointmentList();
       }
 
+      function renderDirectQrBtn(item, forcedSlipType) {
+        if (!item || !window.PatientSlip) return '';
+        const st = String(item.status || '').toLowerCase();
+        const stRaw = String(item.status_raw || '').toLowerCase();
+        const isConfirmed = ['confirmed', 'approved', 'checked in', 'in consultation', 'rescheduled'].includes(st)
+          || ['approved', 'confirmed', 'arrived', 'ongoing'].includes(stRaw);
+        if (!isConfirmed) return '';
+        if (!window.PatientSlip.canGenerateSlip(item, forcedSlipType)) return '';
+        return `<button type="button" class="btn-row-qr" title="View QR Appointment Slip" onclick="event.stopPropagation(); openPatientSlipById(${Number(item.id)}, '${escapeHtml(forcedSlipType || '')}')">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect><path d="M14 14h3v3h-3z"></path><path d="M20 14v3"></path><path d="M14 20h7"></path></svg>
+          <span>View QR</span>
+        </button>`;
+      }
+
       function renderRowActionTrigger(item, forcedSlipType) {
         const canSlip = window.PatientSlip ? window.PatientSlip.canGenerateSlip(item, forcedSlipType) : false;
         const canResched = Boolean(item.can_reschedule);
@@ -5496,9 +5846,11 @@ $initials  = count($nameParts) >= 2
         const fuNote = (item._isImminentFollowUp && item.follow_up_notes)
           ? `<span class="teleconsult-session-note">${escapeHtml(item.follow_up_notes)}</span>`
           : '';
+        const forcedSlip = (item.is_rescheduled || item.moved_by_staff) ? 'rescheduled' : '';
+        const directQrBtn = item._isImminentFollowUp ? '' : renderDirectQrBtn(item, forcedSlip);
         const actionsBtn = item._isImminentFollowUp
           ? `<button type="button" class="followup-slip-btn" title="View Follow-Up Slip" aria-label="View Follow-Up Slip" onclick="openPatientSlipById(${Number(item.id)}, 'followUp')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg></button>`
-          : renderRowActionTrigger(item, (item.is_rescheduled || item.moved_by_staff) ? 'rescheduled' : '');
+          : renderRowActionTrigger(item, forcedSlip);
         return `<tr class="item-row visit-row">
           <td class="col-consult">
           <div class="appt-info-left">
@@ -5534,7 +5886,7 @@ $initials  = count($nameParts) >= 2
           </div>
           </td>
           <td class="col-actions">
-          <div class="appt-actions-cell">${actionsBtn}</div>
+          <div class="appt-actions-cell">${directQrBtn}${actionsBtn}</div>
           </td>
         </tr>`;
       }
@@ -5728,6 +6080,15 @@ $initials  = count($nameParts) >= 2
         const directFollowUpBtn = isCompletedWithFollowUp
           ? `<button type="button" class="followup-slip-btn" title="View Follow-Up Slip" aria-label="View Follow-Up Slip" onclick="openPatientSlipById(${Number(item.id)}, 'followUp')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg></button>`
           : '';
+        const directSummaryBtn = isCompletedStatus
+          ? `<button type="button" class="btn-row-summary" onclick="event.stopPropagation(); openVisitSummaryModal(${Number(item.id)})">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
+              <span>View Summary / Rx</span>
+            </button>`
+          : '';
+        const directQrBtn = (!isCompletedStatus && isUpcomingTab)
+          ? renderDirectQrBtn(item, isResched ? 'rescheduled' : '')
+          : '';
         const actionsBtn = isCompletedWithFollowUp ? '' : renderRowActionTrigger(item, isResched ? 'rescheduled' : '');
 
         return `<tr class="item-row visit-row">
@@ -5766,6 +6127,8 @@ $initials  = count($nameParts) >= 2
           </td>
           <td class="col-actions">
           <div class="appt-actions-cell">
+            ${directQrBtn}
+            ${directSummaryBtn}
             ${directFollowUpBtn}
             ${actionsBtn}
           </div>
@@ -6895,6 +7258,284 @@ $initials  = count($nameParts) >= 2
       function closeModal() {
         document.getElementById('detailsModal')?.classList.remove('active');
       }
+
+      // ── Completed Visit Summary / Rx & Printable Clinical Documents ──
+      let activeSummaryVisit = null;
+
+      function findVisitById(id) {
+        const pool = []
+          .concat(portalData.past || [])
+          .concat(portalData.upcoming || [])
+          .concat(portalData.rescheduled || [])
+          .concat(portalData.cancelled || []);
+        return pool.find(a => Number(a.id) === Number(id)) || null;
+      }
+
+      function getStructuredVisitMeds(visit) {
+        if (!visit) return [];
+        const allMeds = Array.isArray(portalData.medications) ? portalData.medications : [];
+        const matched = allMeds.filter(m =>
+          (m.appointment_id && Number(m.appointment_id) === Number(visit.id))
+          || (visit.patient_code && m.patient_id && String(m.patient_id) === String(visit.patient_code))
+          || (visit.date && m.prescribed_date && String(m.prescribed_date) === String(visit.date) && String(m.department || '').toLowerCase() === String(visit.department || '').toLowerCase())
+        );
+        return matched;
+      }
+
+      function openVisitSummaryModal(visitId) {
+        const visit = findVisitById(visitId);
+        if (!visit) return;
+        activeSummaryVisit = visit;
+
+        const body = document.getElementById('visitSummaryModalBody');
+        const titleEl = document.getElementById('visitSummaryModalTitle');
+        if (titleEl) titleEl.textContent = `${visit.department || 'Outpatient'} Consultation Summary`;
+
+        const diag = (visit.diagnosis || '').trim() || 'Recorded in clinic chart.';
+        const treat = (visit.treatment || '').trim() || 'Follow attending physician instructions.';
+        const rxText = (visit.prescription || '').trim();
+        const meds = getStructuredVisitMeds(visit);
+        const docName = (visit.doctor && visit.doctor !== 'Pending assignment') ? visit.doctor : 'Attending Physician';
+
+        let rxHtml = '';
+        if (meds.length) {
+          rxHtml = `<div class="pux-rx-list">${meds.map(m => `
+            <div class="pux-rx-item">
+              <div class="pux-rx-name">${escapeHtml(m.name || m.medicine_name || 'Medication')}</div>
+              <div class="pux-rx-dose">${escapeHtml(m.dosage || m.schedule || 'As directed')}${m.quantity ? ` &middot; Qty: ${escapeHtml(m.quantity)}` : ''}</div>
+            </div>
+          `).join('')}</div>`;
+          if (rxText) {
+            rxHtml += `<div class="pux-clinical-text" style="margin-top:8px; color:#475569;">${escapeHtml(rxText)}</div>`;
+          }
+        } else if (rxText) {
+          rxHtml = `<div class="pux-clinical-text">${escapeHtml(rxText)}</div>`;
+        } else {
+          rxHtml = '<div class="pux-clinical-text" style="color:#64748b;">No prescription medications recorded for this visit.</div>';
+        }
+
+        if (body) {
+          body.innerHTML = `
+            <div class="pux-summary-meta">
+              <div><span class="pux-meta-lbl">Department</span><span class="pux-meta-val">${escapeHtml(visit.department || 'Outpatient')}</span></div>
+              <div><span class="pux-meta-lbl">Visit Date</span><span class="pux-meta-val">${escapeHtml(visit.attended_date || visit.date || 'Completed')}</span></div>
+              <div><span class="pux-meta-lbl">Attending Physician</span><span class="pux-meta-val">${escapeHtml(docName)}</span></div>
+              <div><span class="pux-meta-lbl">Reference ID</span><span class="pux-meta-val" style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:#15803d;">${escapeHtml(visit.patient_code || visit.reference_no || '')}</span></div>
+            </div>
+            <div class="pux-clinical-block">
+              <div class="pux-clinical-label">Diagnosis</div>
+              <div class="pux-clinical-text">${escapeHtml(diag)}</div>
+            </div>
+            <div class="pux-clinical-block">
+              <div class="pux-clinical-label">Treatment Plan</div>
+              <div class="pux-clinical-text">${escapeHtml(treat)}</div>
+            </div>
+            <div class="pux-clinical-block">
+              <div class="pux-clinical-label">Prescribed Medications (Rx)</div>
+              ${rxHtml}
+            </div>
+            <div class="pux-modal-actions">
+              <button type="button" class="pux-btn-secondary" onclick="printPatientVisitDocument('medcert')">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
+                <span>Print Medical Certificate</span>
+              </button>
+              <button type="button" class="pux-btn-primary" onclick="printPatientVisitDocument('rx')">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
+                <span>Print Prescription (Rx)</span>
+              </button>
+            </div>
+          `;
+        }
+        document.getElementById('patientVisitSummaryModal')?.classList.add('active');
+      }
+
+      function closeVisitSummaryModal() {
+        document.getElementById('patientVisitSummaryModal')?.classList.remove('active');
+      }
+
+      function printPatientVisitDocument(docType) {
+        const visit = activeSummaryVisit;
+        if (!visit) return;
+        const prof = portalData.profile || {};
+        const origin = window.location.origin || '';
+        const dohLogo = `${origin}/sdn/public/assets/logos/doh%20logo.png`;
+        const mmwghLogo = `${origin}/sdn/public/assets/mmwgh_logo.png`;
+        const patientName = visit.patient_name || prof.full_name || <?= json_encode($patientName) ?>;
+        const pid = visit.patient_code || prof.patient_id || <?= json_encode($patientId) ?>;
+        const ageSex = [prof.age ? `${prof.age} yrs` : '', prof.gender || ''].filter(Boolean).join(' / ') || 'Outpatient';
+        const visitDate = visit.attended_date || visit.date || new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+        const docName = (visit.doctor && visit.doctor !== 'Pending assignment') ? visit.doctor : 'Attending Physician';
+        const diag = (visit.diagnosis || '').trim() || 'Evaluated at Outpatient Department';
+        const treat = (visit.treatment || '').trim() || 'Follow outpatient care instructions.';
+        const rxText = (visit.prescription || '').trim();
+        const meds = getStructuredVisitMeds(visit);
+
+        let bodyContent = '';
+        let docTitle = '';
+        if (docType === 'medcert') {
+          docTitle = 'Medical Certificate';
+          bodyContent = `
+            <h1 class="doc-title">MEDICAL CERTIFICATE</h1>
+            <p class="salutation">To Whom It May Concern:</p>
+            <p class="cert-body">
+              This is to certify that <strong>${escapeHtml(patientName)}</strong> (${escapeHtml(ageSex)}, Patient ID: <span class="mono">${escapeHtml(pid)}</span>) was examined and treated at the <strong>${escapeHtml(visit.department || 'Outpatient')} Department</strong> of Mariveles Mental Wellness and General Hospital on <strong>${escapeHtml(visitDate)}</strong>.
+            </p>
+            <div class="box">
+              <div class="lbl">Clinical Impression / Diagnosis</div>
+              <div class="val">${escapeHtml(diag)}</div>
+            </div>
+            <div class="box">
+              <div class="lbl">Remarks / Recommendation</div>
+              <div class="val">${escapeHtml(treat)}</div>
+            </div>
+            <p class="cert-foot">This certificate is issued upon the patient's request for medical documentation purposes.</p>
+          `;
+        } else {
+          docTitle = 'Prescription (Rx)';
+          const medItemsHtml = meds.length
+            ? meds.map((m, idx) => `
+                <div class="rx-row">
+                  <div class="rx-med">${idx + 1}. ${escapeHtml(m.name || m.medicine_name || 'Medication')}${m.quantity ? ` <span class="rx-qty">#${escapeHtml(m.quantity)}</span>` : ''}</div>
+                  <div class="rx-sig">Sig: ${escapeHtml(m.dosage || m.schedule || 'As directed')}</div>
+                </div>
+              `).join('')
+            : '';
+          const freeRxHtml = rxText ? `<div class="rx-notes">${escapeHtml(rxText)}</div>` : '';
+          bodyContent = `
+            <div class="rx-banner"><span class="rx-symbol">&#8478;</span><span class="doc-title-inline">OUTPATIENT PRESCRIPTION</span></div>
+            <div class="rx-meta">
+              <div><strong>Patient:</strong> ${escapeHtml(patientName)} (${escapeHtml(ageSex)})</div>
+              <div><strong>Patient ID:</strong> <span class="mono">${escapeHtml(pid)}</span></div>
+              <div><strong>Department:</strong> ${escapeHtml(visit.department || 'Outpatient')}</div>
+              <div><strong>Date:</strong> ${escapeHtml(visitDate)}</div>
+            </div>
+            <div class="rx-body">
+              ${medItemsHtml || freeRxHtml || '<div class="rx-notes">No prescription items recorded for this consultation.</div>'}
+              ${medItemsHtml && freeRxHtml ? `<div class="rx-notes" style="margin-top:12px;"><strong>Additional Instructions:</strong> ${escapeHtml(rxText)}</div>` : ''}
+            </div>
+          `;
+        }
+
+        const html = `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>${escapeHtml(docTitle)} - ${escapeHtml(patientName)}</title>
+          <style>
+            @page { size: A5 portrait; margin: 14mm; }
+            body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; color: #0f172a; margin: 0; padding: 20px; font-size: 13px; line-height: 1.5; }
+            .lh { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 2px solid #15803d; padding-bottom: 10px; margin-bottom: 18px; text-align: center; }
+            .lh img { width: 52px; height: 52px; object-fit: contain; }
+            .lh-mid { flex: 1; }
+            .lh-sub { font-size: 10.5px; color: #475569; }
+            .lh h2 { margin: 2px 0; font-size: 14px; font-weight: 700; color: #0f172a; }
+            .doc-title { text-align: center; font-size: 16px; letter-spacing: 0.08em; margin: 10px 0 18px; color: #0f172a; }
+            .rx-banner { display: flex; align-items: baseline; gap: 10px; margin-bottom: 12px; }
+            .rx-symbol { font-size: 28px; font-weight: 700; color: #15803d; line-height: 1; }
+            .doc-title-inline { font-size: 14px; font-weight: 700; letter-spacing: 0.06em; color: #0f172a; }
+            .rx-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; padding: 10px 12px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; margin-bottom: 16px; font-size: 12px; }
+            .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 600; color: #15803d; }
+            .box { border: 1px solid #e2e8f0; border-radius: 6px; padding: 10px 12px; margin: 12px 0; }
+            .lbl { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #64748b; margin-bottom: 3px; }
+            .val { font-size: 13px; color: #0f172a; white-space: pre-line; }
+            .rx-body { min-height: 180px; padding: 6px 2px; }
+            .rx-row { padding: 8px 0; border-bottom: 1px dashed #e2e8f0; }
+            .rx-med { font-weight: 700; font-size: 13.5px; color: #0f172a; }
+            .rx-qty { font-weight: 600; color: #15803d; margin-left: 6px; }
+            .rx-sig { font-size: 12.5px; color: #334155; margin-top: 2px; padding-left: 14px; }
+            .rx-notes { font-size: 12.5px; color: #1e293b; white-space: pre-line; }
+            .sig-block { margin-top: 34px; text-align: right; }
+            .sig-name { display: inline-block; min-width: 210px; border-top: 1px solid #334155; padding-top: 4px; font-weight: 700; text-align: center; }
+            .sig-role { font-size: 11px; color: #64748b; text-align: center; }
+            .cert-foot { font-size: 12px; color: #475569; margin-top: 16px; }
+          </style></head><body>
+          <div class="lh">
+            <img src="${escapeHtml(dohLogo)}" alt="DOH" />
+            <div class="lh-mid">
+              <div class="lh-sub">Republic of the Philippines &middot; Department of Health</div>
+              <h2>Mariveles Mental Wellness and General Hospital</h2>
+              <div class="lh-sub">P. Monroe St., Poblacion, Mariveles, Bataan &middot; Tel. (047) 935-4645</div>
+            </div>
+            <img src="${escapeHtml(mmwghLogo)}" alt="MMWGH" />
+          </div>
+          ${bodyContent}
+          <div class="sig-block">
+            <div class="sig-name">${escapeHtml(docName)}</div>
+            <div class="sig-role">Attending Physician &middot; ${escapeHtml(visit.department || 'Outpatient Department')}</div>
+          </div>
+        </body></html>`;
+
+        const w = window.open('', '_blank', 'width=760,height=880');
+        if (!w) {
+          showPortalToast('Pop-up Blocked', 'Please allow pop-ups in your browser to print this document.', 'warning');
+          return;
+        }
+        w.document.open();
+        w.document.write(html);
+        w.document.close();
+        w.focus();
+        setTimeout(() => { try { w.print(); } catch (e) {} }, 250);
+      }
+
+      // ── Digital "My Patient ID" Modal ──
+      let lastDigitalIdQrValue = '';
+
+      function openDigitalIdModal() {
+        const prof = portalData.profile || {};
+        const fullName = (prof.full_name || <?= json_encode($patientName) ?>).trim();
+        const pid = (prof.patient_id || <?= json_encode($patientId) ?> || 'PT-VERIFIED').trim();
+        const sexAge = [prof.gender || '', prof.age ? `${prof.age} yrs old` : ''].filter(Boolean).join(' · ') || 'Verified Outpatient';
+
+        const nameEl = document.getElementById('digitalIdFullName');
+        const demogEl = document.getElementById('digitalIdDemog');
+        const monoEl = document.getElementById('digitalIdMonoCode');
+        const avEl = document.getElementById('digitalIdAvatar');
+        if (nameEl) nameEl.textContent = fullName;
+        if (demogEl) demogEl.textContent = sexAge;
+        if (monoEl) monoEl.textContent = pid;
+
+        if (avEl) {
+          if (prof.profile_image) {
+            avEl.innerHTML = `<img src="${escapeHtml(prof.profile_image)}" alt="${escapeHtml(fullName)}" style="width:100%;height:100%;object-fit:cover;display:block;">`;
+          } else {
+            const parts = fullName.split(/\s+/).filter(Boolean);
+            const init = parts.slice(0, 2).map(s => s[0].toUpperCase()).join('') || 'PT';
+            avEl.textContent = init;
+          }
+        }
+
+        const qrBox = document.getElementById('digitalIdQrBox');
+        if (qrBox && pid) {
+          const drawQr = () => {
+            if (typeof QRCode !== 'function') {
+              setTimeout(drawQr, 180);
+              return;
+            }
+            if (lastDigitalIdQrValue !== pid || !qrBox.childNodes.length) {
+              qrBox.innerHTML = '';
+              new QRCode(qrBox, {
+                text: pid,
+                width: 158,
+                height: 158,
+                colorDark: '#0f172a',
+                colorLight: '#ffffff',
+                correctLevel: QRCode.CorrectLevel.M
+              });
+              lastDigitalIdQrValue = pid;
+            }
+          };
+          drawQr();
+        }
+
+        document.getElementById('patientDigitalIdModal')?.classList.add('active');
+      }
+
+      function closeDigitalIdModal() {
+        document.getElementById('patientDigitalIdModal')?.classList.remove('active');
+      }
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          closeVisitSummaryModal();
+          closeDigitalIdModal();
+        }
+      });
 
       function initSidebarToggle() {
         const sidebar = document.getElementById('patientSidebar');

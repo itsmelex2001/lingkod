@@ -102,8 +102,8 @@
   <section class="rounded-[10px] border border-[#E2E8F0] bg-white">
     <div class="flex flex-col gap-3 border-b border-[#E2E8F0] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
       <div>
-        <h2 class="text-[15px] font-bold text-slate-900">Automated Email Reminders</h2>
-        <p class="mt-0.5 text-[13px] text-slate-500">
+        <h2 class="text-[15px] font-semibold tracking-normal text-slate-900">Automated Email Reminders</h2>
+        <p class="mt-0.5 text-xs font-normal text-slate-500">
           Configure automated patient email notifications powered by PHPMailer.
         </p>
       </div>
@@ -144,15 +144,15 @@
   <!-- Sender & Template Configuration -->
   <section class="rounded-[10px] border border-[#E2E8F0] bg-white p-5">
     <div class="mb-4 border-b border-[#E2E8F0] pb-3">
-      <h3 class="text-[14px] font-bold text-slate-900">Sender &amp; Reminder Template</h3>
-      <p class="mt-0.5 text-[12.5px] text-slate-500">
+      <h3 class="text-[15px] font-semibold tracking-normal text-slate-900">Sender &amp; Reminder Template</h3>
+      <p class="mt-0.5 text-xs font-normal text-slate-500">
         Uses existing hospital SMTP credentials via PHPMailer. Click a chip to insert a dynamic placeholder.
       </p>
     </div>
 
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
       <div>
-        <label for="cfg-email-sender" class="block text-[12px] font-semibold text-slate-700">
+        <label for="cfg-email-sender" class="mb-1.5 block text-xs font-medium text-slate-700">
           Sender Display Name
         </label>
         <input
@@ -169,7 +169,7 @@
       </div>
 
       <div>
-        <label for="cfg-email-lead" class="block text-[12px] font-semibold text-slate-700">
+        <label for="cfg-email-lead" class="mb-1.5 block text-xs font-medium text-slate-700">
           Reminder Lead Time
         </label>
         <select
@@ -187,7 +187,7 @@
       </div>
 
       <div class="sm:col-span-2">
-        <label for="cfg-email-subject" class="block text-[12px] font-semibold text-slate-700">
+        <label for="cfg-email-subject" class="mb-1.5 block text-xs font-medium text-slate-700">
           Email Subject
         </label>
         <input
@@ -206,7 +206,7 @@
 
       <div class="sm:col-span-2">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <label for="cfg-email-body" class="block text-[12px] font-semibold text-slate-700">
+          <label for="cfg-email-body" class="mb-1.5 block text-xs font-medium text-slate-700">
             Email Body Template
           </label>
           <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Insert template placeholder">
@@ -258,7 +258,7 @@
 >
   <div class="space-y-3 text-[13px]">
     <div>
-      <label for="cfg-test-recipient" class="block text-[12px] font-semibold text-slate-700">
+      <label for="cfg-test-recipient" class="mb-1.5 block text-xs font-medium text-slate-700">
         Recipient Email Address
       </label>
       <input
