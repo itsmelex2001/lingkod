@@ -408,3 +408,147 @@ function enforcePortalSessionTimeout(?PDO $pdo, string $portal = 'admin'): bool 
     $_SESSION[$tsKey] = time();
     return false;
 }
+
+function bookingFormatPeriod(?string $preferredSlot, ?string $scheduledTime): string {
+    $slot = trim((string)$preferredSlot);
+    if ($slot !== '') {
+        return stripos($slot, 'afternoon') !== false ? 'Afternoon' : 'Morning';
+    }
+    $time = trim((string)$scheduledTime) ?: '08:00:00';
+    $hour = (int)date('H', strtotime($time));
+    return ($hour < 12) ? 'Morning' : 'Afternoon';
+}
+
+function bookingFormatStatusLabel(?string $status): string {
+    $s = strtolower(trim((string)$status));
+    if (in_array($s, ['', 'pending', 'for_approval', 'for approval', 'for_processing'], true)) {
+        return 'For Approval';
+    }
+    if (in_array($s, ['approved', 'confirmed'], true)) {
+        return 'Approved';
+    }
+    if (in_array($s, ['completed', 'attended'], true)) {
+        return 'Completed';
+    }
+    return ucwords(str_replace('_', ' ', $s));
+}
+
+function bookingNextEligibleDateLabel(string $isoDate): string {
+    $ts = strtotime($isoDate . ' +1 day');
+    if ($ts === false) {
+        return 'the next open day';
+    }
+    if ((int)date('w', $ts) === 0) {
+        $ts = strtotime('+1 day', $ts);
+    }
+    return date('M j, Y', $ts);
+}
+
+function buildSelfBookingIdentityWhere($userId, string $patientId, string $email): array {
+    $clauses = [];
+    $params  = [];
+    if ($userId !== null && $userId !== '') {
+        $clauses[] = 'user_id = ?';
+        $params[]  = $userId;
+    }
+    $pid = trim($patientId);
+    if ($pid !== '') {
+        $clauses[] = 'patient_id = ?';
+        $params[]  = $pid;
+    }
+    $em = trim(strtolower($email));
+    if ($em !== '') {
+        $clauses[] = 'LOWER(TRIM(email)) = LOWER(TRIM(?))';
+        $params[]  = $em;
+    }
+    return [$clauses, $params];
+}
+
+/**
+ * Return a conflict error message if the patient already has any active or for_approval
+ * self-booking (Patient (Me)) on $appointmentDate, regardless of department or time block.
+ * Other Patient rows are never considered here.
+ */
+function findSelfBookingSameDateConflict(PDO $pdo, $userId, string $patientId, string $email, string $appointmentDate, ?int $excludeRecordId = null): ?string {
+    $appointmentDate = trim($appointmentDate);
+    if ($appointmentDate === '') {
+        return null;
+    }
+    [$clauses, $params] = buildSelfBookingIdentityWhere($userId, $patientId, $email);
+    if (empty($clauses)) {
+        return null;
+    }
+
+    $idSql = implode(' OR ', $clauses);
+    $excludeSql = '';
+    if ($excludeRecordId !== null && $excludeRecordId > 0) {
+        $excludeSql = ' AND id <> ?';
+        $params[] = $excludeRecordId;
+    }
+    $params[] = $appointmentDate;
+
+    $stmt = $pdo->prepare("
+        SELECT id, department, scheduled_time, preferred_time_slot, status
+        FROM patients
+        WHERE ({$idSql}){$excludeSql}
+          AND appointment_date = ?
+          AND COALESCE(inquiry_only, 0) = 0
+          AND COALESCE(appointment_recipient, 'Patient (Me)') NOT IN ('Other Patient', 'Someone Else / Dependent')
+          AND LOWER(COALESCE(status, '')) NOT IN ('cancelled', 'canceled', 'rejected', 'declined', 'cancelled_by_patient', 'no-show', 'no_show', 'missed', 'transferred')
+        LIMIT 1
+    ");
+    $stmt->execute($params);
+    $eb = $stmt->fetch(PDO::FETCH_ASSOC);
+    if (!$eb) {
+        return null;
+    }
+
+    $ebDept    = trim((string)($eb['department'] ?? '')) ?: 'clinic';
+    $ebPeriod  = bookingFormatPeriod($eb['preferred_time_slot'] ?? null, $eb['scheduled_time'] ?? null);
+    $ebStatus  = bookingFormatStatusLabel($eb['status'] ?? '');
+    $dateTs    = strtotime($appointmentDate);
+    $dateLabel = $dateTs !== false ? date('M j, Y', $dateTs) : $appointmentDate;
+    $nextLabel = bookingNextEligibleDateLabel($appointmentDate);
+
+    return "You already have a {$ebDept} appointment on {$dateLabel} ({$ebPeriod} — {$ebStatus}). You cannot book another appointment for yourself on the same date, including a different time block. You can book again starting {$nextLabel} (at least 1 day after), or select Other Patient to book for someone else.";
+}
+
+/**
+ * Return upcoming/today active (including for_approval) self-booked dates keyed by YYYY-MM-DD.
+ */
+function getActiveSelfBookedDates(PDO $pdo, $userId, string $patientId, string $email): array {
+    [$clauses, $params] = buildSelfBookingIdentityWhere($userId, $patientId, $email);
+    if (empty($clauses)) {
+        return [];
+    }
+
+    $idSql = implode(' OR ', $clauses);
+    $today = date('Y-m-d');
+    $params[] = $today;
+
+    $stmt = $pdo->prepare("
+        SELECT appointment_date, department, scheduled_time, preferred_time_slot, status
+        FROM patients
+        WHERE ({$idSql})
+          AND appointment_date >= ?
+          AND COALESCE(inquiry_only, 0) = 0
+          AND COALESCE(appointment_recipient, 'Patient (Me)') NOT IN ('Other Patient', 'Someone Else / Dependent')
+          AND LOWER(COALESCE(status, '')) NOT IN ('cancelled', 'canceled', 'rejected', 'declined', 'cancelled_by_patient', 'no-show', 'no_show', 'missed', 'transferred')
+        ORDER BY appointment_date ASC, id ASC
+    ");
+    $stmt->execute($params);
+
+    $map = [];
+    foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $row) {
+        $d = substr(trim((string)($row['appointment_date'] ?? '')), 0, 10);
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) || isset($map[$d])) {
+            continue;
+        }
+        $map[$d] = [
+            'department' => trim((string)($row['department'] ?? '')) ?: 'Clinic',
+            'period'     => bookingFormatPeriod($row['preferred_time_slot'] ?? null, $row['scheduled_time'] ?? null),
+            'status'     => bookingFormatStatusLabel($row['status'] ?? ''),
+        ];
+    }
+    return $map;
+}

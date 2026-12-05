@@ -98,27 +98,37 @@ if ($selectedDept === 'General Management' || strtolower($selectedDept) === 'gen
 
 $originatingInquiryId = substr(trim(strip_tags((string)($_GET['inquiry_id'] ?? ''))), 0, 40);
 $originatingInquiryRef = '';
-if ($originatingInquiryId !== '' && $isLoggedIn && isset($pdo)) {
+$activeOpenInquiries = 0;
+$maxActiveOpenInquiries = defined('INQ_MAX_ACTIVE_OPEN') ? (int)INQ_MAX_ACTIVE_OPEN : 2;
+$inquiryLimitReached = false;
+if ($isLoggedIn && isset($pdo)) {
     try {
         ensureOnlineInquiryTables($pdo);
         $pInqCtx = inqResolvePatientContext($pdo);
         if ($pInqCtx) {
             [$ownWhere, $ownParams] = inqBuildPatientOwnershipWhere($pInqCtx);
-            $isNumId = ctype_digit($originatingInquiryId);
-            $sqlInq = $isNumId
-                ? "SELECT reference_no, department, recommended_department FROM online_inquiries WHERE (id = ? OR reference_no = ?) AND {$ownWhere} LIMIT 1"
-                : "SELECT reference_no, department, recommended_department FROM online_inquiries WHERE reference_no = ? AND {$ownWhere} LIMIT 1";
-            $stmtInq = $pdo->prepare($sqlInq);
-            $stmtInq->execute($isNumId
-                ? array_merge([(int)$originatingInquiryId, $originatingInquiryId], $ownParams)
-                : array_merge([$originatingInquiryId], $ownParams));
-            $inqRow = $stmtInq->fetch(PDO::FETCH_ASSOC);
-            if ($inqRow) {
-                $originatingInquiryRef = trim((string)($inqRow['reference_no'] ?? ''));
-                if ($selectedDept === '') {
-                    $candDept = trim((string)($inqRow['recommended_department'] ?: $inqRow['department'] ?? ''));
-                    if (in_array($candDept, INQ_CLINICAL_DEPTS, true)) {
-                        $selectedDept = $candDept;
+            $cntOpenStmt = $pdo->prepare("SELECT COUNT(*) FROM online_inquiries WHERE {$ownWhere} AND status = 'open'");
+            $cntOpenStmt->execute($ownParams);
+            $activeOpenInquiries = (int)$cntOpenStmt->fetchColumn();
+            $inquiryLimitReached = $activeOpenInquiries >= $maxActiveOpenInquiries;
+
+            if ($originatingInquiryId !== '') {
+                $isNumId = ctype_digit($originatingInquiryId);
+                $sqlInq = $isNumId
+                    ? "SELECT reference_no, department, recommended_department FROM online_inquiries WHERE (id = ? OR reference_no = ?) AND {$ownWhere} LIMIT 1"
+                    : "SELECT reference_no, department, recommended_department FROM online_inquiries WHERE reference_no = ? AND {$ownWhere} LIMIT 1";
+                $stmtInq = $pdo->prepare($sqlInq);
+                $stmtInq->execute($isNumId
+                    ? array_merge([(int)$originatingInquiryId, $originatingInquiryId], $ownParams)
+                    : array_merge([$originatingInquiryId], $ownParams));
+                $inqRow = $stmtInq->fetch(PDO::FETCH_ASSOC);
+                if ($inqRow) {
+                    $originatingInquiryRef = trim((string)($inqRow['reference_no'] ?? ''));
+                    if ($selectedDept === '') {
+                        $candDept = trim((string)($inqRow['recommended_department'] ?: $inqRow['department'] ?? ''));
+                        if (in_array($candDept, INQ_CLINICAL_DEPTS, true)) {
+                            $selectedDept = $candDept;
+                        }
                     }
                 }
             }
@@ -163,6 +173,18 @@ if ($isLoggedIn && isset($pdo)) {
     }
 }
 
+$bookedSelfDates = [];
+if ($isLoggedIn && isset($pdo)) {
+    try {
+        $hasStaffSess = !empty($_SESSION['user'])
+            && in_array(strtolower(trim((string)($_SESSION['role'] ?? ''))), ['admin', 'superadmin', 'staff'], true);
+        $pSelfUserId = $_SESSION['patient_user_id'] ?? ($hasStaffSess ? null : ($_SESSION['user_id'] ?? null));
+        $bookedSelfDates = getActiveSelfBookedDates($pdo, $pSelfUserId, (string)$sessionPatientId, (string)($sessionEmail ?: $email));
+    } catch (Throwable $ignoreBookedDates) {
+        $bookedSelfDates = [];
+    }
+}
+
 $hrn = trim((string)($patient['hrn'] ?? ''));
 $hasCompleteIdentity = $isLoggedIn
     && $firstName !== ''
@@ -190,9 +212,13 @@ $profileBootstrap = [
     'contactNumber'       => $contactNumber,
     'email'               => $email,
     'address'             => $address,
-    'hrn'                 => $hrn,
-    'withCompanion'       => $withCompanion === 1 ? 'yes' : 'no',
-    'originatingInquiryId'=> $originatingInquiryRef !== '' ? $originatingInquiryRef : $originatingInquiryId,
+    'hrn'                    => $hrn,
+    'withCompanion'          => $withCompanion === 1 ? 'yes' : 'no',
+    'originatingInquiryId'   => $originatingInquiryRef !== '' ? $originatingInquiryRef : $originatingInquiryId,
+    'activeOpenInquiries'    => $activeOpenInquiries,
+    'maxActiveOpenInquiries' => $maxActiveOpenInquiries,
+    'inquiryLimitReached'    => $inquiryLimitReached,
+    'bookedSelfDates'        => (object)$bookedSelfDates,
 ];
 ?>
 <!doctype html>
@@ -432,13 +458,23 @@ $profileBootstrap = [
               </div>
 
               <!-- Inquiry Only Box -->
-              <label class="ba-inquiry-box" id="inquiryBadgeBtn" for="inquiryOnlyCheckbox">
-                <input type="checkbox" id="inquiryOnlyCheckbox" name="inquiry_only" />
+              <label class="ba-inquiry-box<?= $inquiryLimitReached ? ' is-disabled' : '' ?>" id="inquiryBadgeBtn" for="inquiryOnlyCheckbox"<?= $inquiryLimitReached ? ' aria-disabled="true"' : '' ?>>
+                <input type="checkbox" id="inquiryOnlyCheckbox" name="inquiry_only"<?= $inquiryLimitReached ? ' disabled' : '' ?> />
                 <span class="ba-inquiry-copy">
                   <span class="ba-inquiry-title">Inquiry only</span>
                   <span class="ba-inquiry-desc">Check this box if you are only making an inquiry and not booking a consultation.</span>
                 </span>
               </label>
+              <?php if ($inquiryLimitReached): ?>
+              <div id="inquiryLimitNotice" class="ba-inquiry-limit-note" role="status">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <line x1="12" y1="8" x2="12" y2="12"></line>
+                  <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                </svg>
+                <span>You already have <?= $activeOpenInquiries ?> active (Open) inquiries. Please wait for clinic staff to answer or close an existing ticket in <a href="/sdn/pages/patient-dashboard.php?tab=inquiry">My Inquiries</a> before submitting another.</span>
+              </div>
+              <?php endif; ?>
 
               <!-- Appointment Recipient -->
               <div>

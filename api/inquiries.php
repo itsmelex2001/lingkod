@@ -10,7 +10,7 @@
  *   POST { action: 'patient_reply', inquiry_id, message }
  *
  * Staff endpoints (requires staff/admin session):
- *   GET  ?scope=staff                    -> list inquiries routed to staff's department (+ General Inquiry)
+ *   GET  ?scope=staff                    -> list inquiries strictly matching staff's designated department
  *   GET  ?scope=staff&id=<id>            -> fetch single inquiry + thread messages + patient profile (clears staff_unread)
  *   POST { action: 'staff_reply', inquiry_id, message, status?, recommended_department? }
  *   POST { action: 'transfer', inquiry_id, department }
@@ -20,13 +20,13 @@
 date_default_timezone_set('Asia/Manila');
 @ini_set('display_errors', '0');
 
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
 header('Content-Type: application/json; charset=utf-8');
 
 require_once __DIR__ . '/config/cors.php';
 require_once __DIR__ . '/config/db.php';
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 require_once __DIR__ . '/config/patient_remember.php';
 require_once __DIR__ . '/config/inquiry_helper.php';
 
@@ -163,9 +163,9 @@ try {
                     echo json_encode(['success' => false, 'message' => 'Inquiry not found.']);
                     exit;
                 }
-                if ($staff['role'] === 'staff' && $staff['dept_bucket'] !== '') {
+                if ($staff['role'] === 'staff') {
                     $rowBucket = inqDeptBucket((string)$row['department']);
-                    if ($rowBucket !== $staff['dept_bucket'] && $rowBucket !== 'general_inquiry') {
+                    if ($staff['dept_bucket'] === '' || $rowBucket !== $staff['dept_bucket']) {
                         http_response_code(403);
                         echo json_encode(['success' => false, 'message' => 'This inquiry belongs to another department.']);
                         exit;
@@ -192,17 +192,29 @@ try {
                 exit;
             }
 
-            // Staff list
-            if ($staff['role'] === 'staff' && $staff['department'] !== '') {
-                $stmt = $pdo->prepare("
-                    SELECT * FROM online_inquiries
-                    WHERE department = ? OR department = 'General Inquiry'
-                    ORDER BY CASE WHEN status = 'open' THEN 0 WHEN status = 'answered' THEN 1 ELSE 2 END,
-                             staff_unread DESC,
-                             last_message_at DESC,
-                             id DESC
-                ");
-                $stmt->execute([$staff['department']]);
+            // Staff list: strictly restricted to the staff member's designated department
+            if ($staff['role'] === 'staff') {
+                if ($staff['department'] === '' || $staff['dept_bucket'] === '') {
+                    $rawRows = [];
+                } else {
+                    $allowedDeptLower = match ($staff['dept_bucket']) {
+                        'psychiatry' => ['psychiatry', 'opu psychiatry'],
+                        'neurology'  => ['neurology'],
+                        'general'    => ['general medical', 'general'],
+                        default      => [strtolower($staff['department'])],
+                    };
+                    $ph = implode(',', array_fill(0, count($allowedDeptLower), '?'));
+                    $stmt = $pdo->prepare("
+                        SELECT * FROM online_inquiries
+                        WHERE LOWER(TRIM(department)) IN ({$ph})
+                        ORDER BY CASE WHEN status = 'open' THEN 0 WHEN status = 'answered' THEN 1 ELSE 2 END,
+                                 staff_unread DESC,
+                                 last_message_at DESC,
+                                 id DESC
+                    ");
+                    $stmt->execute($allowedDeptLower);
+                    $rawRows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+                }
             } else {
                 $stmt = $pdo->query("
                     SELECT * FROM online_inquiries
@@ -211,8 +223,9 @@ try {
                              last_message_at DESC,
                              id DESC
                 ");
+                $rawRows = $stmt->fetchAll(PDO::FETCH_ASSOC);
             }
-            $rows = array_map('inqFormatRow', $stmt->fetchAll(PDO::FETCH_ASSOC));
+            $rows = array_map('inqFormatRow', $rawRows);
             $openCount   = count(array_filter($rows, static fn($x) => $x['status_key'] === 'open'));
             $unreadCount = count(array_filter($rows, static fn($x) => $x['staff_unread']));
 
@@ -470,9 +483,9 @@ try {
                 echo json_encode(['success' => false, 'message' => 'Inquiry not found.']);
                 exit;
             }
-            if ($staff['role'] === 'staff' && $staff['dept_bucket'] !== '') {
+            if ($staff['role'] === 'staff') {
                 $rowBucket = inqDeptBucket((string)$row['department']);
-                if ($rowBucket !== $staff['dept_bucket'] && $rowBucket !== 'general_inquiry') {
+                if ($staff['dept_bucket'] === '' || $rowBucket !== $staff['dept_bucket']) {
                     http_response_code(403);
                     echo json_encode(['success' => false, 'message' => 'This inquiry is assigned to another department.']);
                     exit;

@@ -574,7 +574,7 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                     </div>
                 </section>
 
-                <!-- ═════════ VIEW 2A-2: PATIENT INQUIRIES ═════════ -->
+                <!-- ═════════ VIEW 2A-2: PATIENT INQUIRIES (Minimal Two-Pane Split Inbox) ═════════ -->
                 <section id="view-inquiries" class="view-panel">
                     <div class="view-header">
                         <div>
@@ -582,54 +582,102 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                             <p>Review online inquiry tickets and pre-screening questions without using clinic slot quotas.</p>
                         </div>
                         <div class="view-header-actions">
-                            <button type="button" class="btn-clean outline" onclick="loadData()">Refresh</button>
+                            <button type="button" class="btn-clean outline" id="btnRefreshInquiries" onclick="loadData()">Refresh</button>
                         </div>
                     </div>
 
-                    <div class="content-card">
-                        <div class="card-toolbar">
-                            <div class="toolbar-left">
-                                <div class="filter-pills-group" role="group" aria-label="Filter inquiries by status">
-                                    <button type="button" class="filter-pill-btn inquiry-pill-filter active" data-inquiry-status="all">
-                                        All <span id="inqCountAll" aria-live="polite" aria-atomic="true">0</span>
-                                    </button>
-                                    <button type="button" class="filter-pill-btn inquiry-pill-filter" data-inquiry-status="open">
-                                        Open / Pending <span id="inqCountOpen" aria-live="polite" aria-atomic="true">0</span>
-                                    </button>
-                                    <button type="button" class="filter-pill-btn inquiry-pill-filter" data-inquiry-status="answered">
-                                        Answered <span id="inqCountAnswered" aria-live="polite" aria-atomic="true">0</span>
-                                    </button>
-                                    <button type="button" class="filter-pill-btn inquiry-pill-filter" data-inquiry-status="closed">
-                                        Resolved / Closed <span id="inqCountClosed" aria-live="polite" aria-atomic="true">0</span>
-                                    </button>
-                                </div>
+                    <div class="inq-split-shell" id="inqSplitShell">
+                        <!-- Left Pane: Search, Minimal Underline Status Tabs & Thread List -->
+                        <aside class="inq-split-list-pane" aria-label="Inquiry threads">
+                            <div class="inq-split-search-bar">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                                <input type="search" id="inquiriesSearchInput" placeholder="Search patient, subject, or INQ ID..." aria-label="Search patient, subject, or INQ ID" autocomplete="off" data-no-retain="1" data-lpignore="true" spellcheck="false" readonly onfocus="this.removeAttribute('readonly')">
                             </div>
-                            <div class="toolbar-right">
-                                <div class="search-input-box">
-                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-                                    <input type="search" id="inquiriesSearchInput" placeholder="Search patient, subject, or INQ ID..." aria-label="Search patient, subject, or INQ ID" autocomplete="off" data-no-retain="1" data-lpignore="true" spellcheck="false" readonly onfocus="this.removeAttribute('readonly')">
-                                </div>
-                                <button type="button" class="btn-clean outline btn-icon-only" id="btnRefreshInquiries" title="Refresh inquiries" aria-label="Refresh inquiries" onclick="loadData()">
-                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
+
+                            <div class="inq-split-tabs" role="tablist" aria-label="Filter inquiries by status">
+                                <button type="button" class="inq-tab-btn inquiry-pill-filter active" data-inquiry-status="all">
+                                    All <span id="inqCountAll" aria-live="polite" aria-atomic="true">0</span>
+                                </button>
+                                <button type="button" class="inq-tab-btn inquiry-pill-filter" data-inquiry-status="open">
+                                    Open <span id="inqCountOpen" aria-live="polite" aria-atomic="true">0</span>
+                                </button>
+                                <button type="button" class="inq-tab-btn inquiry-pill-filter" data-inquiry-status="answered">
+                                    Answered <span id="inqCountAnswered" aria-live="polite" aria-atomic="true">0</span>
+                                </button>
+                                <button type="button" class="inq-tab-btn inquiry-pill-filter" data-inquiry-status="closed">
+                                    Closed <span id="inqCountClosed" aria-live="polite" aria-atomic="true">0</span>
                                 </button>
                             </div>
-                        </div>
 
-                        <div class="table-wrap">
-                            <table class="clean-table consult-table inquiries-table">
-                                <thead>
-                                    <tr>
-                                        <th scope="col">Patient</th>
-                                        <th scope="col">Submitted</th>
-                                        <th scope="col">Department &amp; Concern</th>
-                                        <th scope="col">Status</th>
-                                        <th scope="col">Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="inquiriesTableBody">
-                                    <tr><td colspan="5" class="table-empty-row">Loading inquiries...</td></tr>
-                                </tbody>
-                            </table>
+                            <div class="inq-split-list" id="inquiriesTableBody" role="listbox" aria-label="Inquiries list">
+                                <div class="inq-list-empty">Loading inquiries...</div>
+                            </div>
+                        </aside>
+
+                        <!-- Right Pane: Active Conversation Thread & Reply Composer -->
+                        <div class="inq-split-thread-pane" id="inqSplitThreadPane">
+                            <div class="inq-split-empty" id="inqSplitEmpty">
+                                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+                                <div class="inq-split-empty-title">Select an inquiry</div>
+                                <p>Choose a patient conversation from the left pane to read messages, reroute, or send a reply.</p>
+                            </div>
+
+                            <div class="inq-split-active" id="inqSplitActive" hidden>
+                                <!-- Thread Header Strip -->
+                                <div class="inq-thread-head">
+                                    <div class="inq-thread-head-main">
+                                        <button type="button" class="inq-mobile-back-btn" onclick="closeStaffInquiryThreadModal()" aria-label="Back to inquiry list">
+                                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+                                            <span>Inbox</span>
+                                        </button>
+                                        <div class="inq-thread-title-block">
+                                            <h3 id="stqModalSubject">Patient Inquiry</h3>
+                                            <div class="inq-thread-meta" id="stqModalMeta"></div>
+                                        </div>
+                                    </div>
+                                    <div class="inq-thread-head-actions" id="stqTicketActionsBar">
+                                        <button type="button" id="stqMarkAnsweredBtn" class="btn-clean outline sm" onclick="updateStaffInquiryStatus('answered')">Mark Answered</button>
+                                        <button type="button" id="stqMarkClosedBtn" class="btn-clean outline sm" onclick="updateStaffInquiryStatus('closed')">Close</button>
+                                        <button type="button" id="stqConvertApptBtn" class="btn-clean outline sm" onclick="convertStaffInquiryToAppointment()">Convert to Appt</button>
+                                    </div>
+                                </div>
+
+                                <!-- Patient Info & Department Reroute Sub-strip -->
+                                <div class="inq-thread-subbar">
+                                    <div class="inq-patient-brief" id="stqPatientBrief"></div>
+                                    <div class="inq-reroute-inline" id="stqRerouteWrap">
+                                        <select id="stqTransferDept" class="inq-select-compact" aria-label="Reroute department">
+                                            <option value="General Medical">General Medical</option>
+                                            <option value="Psychiatry">Psychiatry</option>
+                                            <option value="Neurology">Neurology</option>
+                                        </select>
+                                        <button type="button" id="stqTransferBtn" class="btn-clean outline sm" onclick="transferStaffInquiry()">Reroute</button>
+                                    </div>
+                                </div>
+
+                                <!-- Chronological Message Thread -->
+                                <div class="inq-thread-messages" id="stqThreadMessages"></div>
+
+                                <!-- Clean Bottom Reply Composer -->
+                                <div class="inq-reply-composer" id="stqReplyFooter">
+                                    <div class="inq-composer-top">
+                                        <label for="stqReplyText" class="inq-composer-lbl">Reply to patient</label>
+                                        <div class="inq-rec-dept-inline">
+                                            <label for="stqRecDeptSelect">Recommend dept:</label>
+                                            <select id="stqRecDeptSelect" class="inq-select-compact">
+                                                <option value="General Medical">General Medical</option>
+                                                <option value="Psychiatry">Psychiatry</option>
+                                                <option value="Neurology">Neurology</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <textarea id="stqReplyText" class="inq-reply-textarea" rows="3" maxlength="2500" placeholder="Write pre-screening guidance, preparation instructions, or next steps..."></textarea>
+                                    <div class="inq-composer-actions">
+                                        <button type="button" id="stqSendCloseBtn" class="btn-clean outline sm" onclick="submitStaffInquiryReply('closed')">Send &amp; Close</button>
+                                        <button type="button" id="stqSendReplyBtn" class="btn-clean primary sm" onclick="submitStaffInquiryReply('answered')">Send Reply</button>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </section>
@@ -822,62 +870,107 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                     </div>
                 </section>
 
-                <!-- ═════════ VIEW 3: PATIENT RECORDS (With Search & Sorting) ═════════ -->
+                <!-- ═════════ VIEW 3: PATIENT RECORDS (Two-State: List View <-> Inline EHR Chart View) ═════════ -->
                 <section id="view-records" class="view-panel">
-                    <div class="view-header">
-                        <div>
-                            <h1>Patient Records</h1>
-                            <p>Search, sort, and inspect patient consultation histories and clinical records.</p>
+                    <!-- State A: Patient Records List View -->
+                    <div id="recordsListView">
+                        <div class="view-header">
+                            <div>
+                                <h1>Patient Records</h1>
+                                <p>Search, sort, and inspect patient consultation histories and clinical records.</p>
+                            </div>
+                        </div>
+
+                        <div class="content-card records-list-card">
+                            <div class="card-toolbar records-toolbar">
+                                <div class="toolbar-left">
+                                    <div class="search-input-box records-search-box">
+                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                                        <input type="search" id="recordsSearchInput" placeholder="Search patient name, ID, or complaint..." aria-label="Search patient records" autocomplete="off" data-no-retain="1" data-lpignore="true" spellcheck="false" readonly onfocus="this.removeAttribute('readonly')">
+                                    </div>
+                                </div>
+                                <div class="toolbar-right records-toolbar-actions">
+                                    <div class="records-date-range" role="group" aria-label="Filter patient records by consult date">
+                                        <label for="recordsDateFrom" class="records-date-lbl">From</label>
+                                        <input type="date" id="recordsDateFrom" class="records-date-input" aria-label="Filter records from date">
+                                        <span class="records-date-sep" aria-hidden="true">&ndash;</span>
+                                        <label for="recordsDateTo" class="records-date-lbl">To</label>
+                                        <input type="date" id="recordsDateTo" class="records-date-input" aria-label="Filter records to date">
+                                        <button type="button" id="recordsDateClearBtn" class="records-date-clear" onclick="clearRecordsDateFilter()" hidden title="Clear date filter">Clear</button>
+                                    </div>
+                                    <select id="recordsSortSelect" class="select-filter" aria-label="Sort records">
+                                        <option value="date_desc">Sort: Newest First</option>
+                                        <option value="date_asc">Sort: Oldest First</option>
+                                        <option value="name_asc">Sort: Name (A – Z)</option>
+                                        <option value="name_desc">Sort: Name (Z – A)</option>
+                                    </select>
+                                    <button type="button" class="btn-clean outline records-export-btn" onclick="exportRecordsCSV()">
+                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                                        <span>Export CSV</span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="table-wrap records-table-wrap">
+                                <table class="clean-table records-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Patient</th>
+                                            <th>Consult Date</th>
+                                            <th>Department &amp; Complaint</th>
+                                            <th>Attending Physician</th>
+                                            <th>Status</th>
+                                            <th>Action</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="recordsTableBody">
+                                        <tr><td colspan="6" class="table-empty-row">Loading records...</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
                         </div>
                     </div>
 
-                    <div class="content-card">
-                        <div class="card-toolbar records-toolbar">
-                            <div class="toolbar-left">
-                                <div class="search-input-box records-search-box">
-                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-                                    <input type="search" id="recordsSearchInput" placeholder="Search patient name, ID, physician, complaint..." aria-label="Search patient records" autocomplete="off" data-no-retain="1" data-lpignore="true" spellcheck="false" readonly onfocus="this.removeAttribute('readonly')">
-                                </div>
-                            </div>
-                            <div class="toolbar-right records-toolbar-actions">
-                                <div class="records-date-range" role="group" aria-label="Filter patient records by consult date">
-                                    <label for="recordsDateFrom" class="records-date-lbl">From</label>
-                                    <input type="date" id="recordsDateFrom" class="records-date-input" aria-label="Filter records from date">
-                                    <span class="records-date-sep" aria-hidden="true">&ndash;</span>
-                                    <label for="recordsDateTo" class="records-date-lbl">To</label>
-                                    <input type="date" id="recordsDateTo" class="records-date-input" aria-label="Filter records to date">
-                                    <button type="button" id="recordsDateClearBtn" class="records-date-clear" onclick="clearRecordsDateFilter()" hidden title="Clear date filter">Clear</button>
-                                </div>
-                                <select id="recordsSortSelect" class="select-filter" aria-label="Sort records">
-                                    <option value="date_desc">Sort: Newest First</option>
-                                    <option value="date_asc">Sort: Oldest First</option>
-                                    <option value="name_asc">Sort: Name (A – Z)</option>
-                                    <option value="name_desc">Sort: Name (Z – A)</option>
-                                </select>
-                                <button type="button" class="btn-clean outline records-export-btn" onclick="exportRecordsCSV()">
-                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-                                    <span>Export CSV</span>
+                    <!-- State B: Inline Patient Consultation Record View -->
+                    <div id="recordsDetailView" class="rec-ehr-view" hidden>
+                        <div class="rec-ehr-topbar">
+                            <div class="rec-ehr-topbar-left">
+                                <button type="button" class="rec-ehr-back-btn" onclick="closeInlinePatientRecord()">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+                                    <span>Back to Patient Records</span>
                                 </button>
+                                <nav class="rec-ehr-breadcrumb" aria-label="Breadcrumb">
+                                    <span class="rec-ehr-crumb-muted">Patient Records</span>
+                                    <span class="rec-ehr-crumb-sep" aria-hidden="true">/</span>
+                                    <span class="rec-ehr-crumb-current" id="inlineRecBreadcrumbName">Patient Record</span>
+                                </nav>
+                            </div>
+                            <div class="rec-ehr-topbar-right">
+                                <div class="rec-ehr-history-select-wrap" id="inlineRecHistoryWrap">
+                                    <span class="rec-ehr-history-pill" id="inlineRecHistoryBadge" title="Total consultations">1</span>
+                                    <select id="inlineRecHistorySelect" class="rec-ehr-history-select" aria-label="Switch visit history" onchange="switchInlinePatientRecordVisit(this.value)"></select>
+                                </div>
+                                <div class="rec-ehr-print-group">
+                                    <button type="button" id="inlineRecConsultFormBtn" class="rec-ehr-doc-btn" style="display:none;" onclick="printConsultationFormFromDetails()">
+                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
+                                        <span>Consultation Form</span>
+                                    </button>
+                                    <button type="button" id="inlineRecSlipBtn" class="rec-ehr-doc-btn" style="display:none;" onclick="printFollowUpSlipFromDetails()">
+                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+                                        <span id="inlineRecSlipBtnLabel">Follow-Up Slip</span>
+                                    </button>
+                                    <button type="button" id="inlineRecMedCertBtn" class="rec-ehr-doc-btn" style="display:none;" onclick="printMedicalCertificateFromDetails()">
+                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
+                                        <span>Medical Certificate</span>
+                                    </button>
+                                    <button type="button" id="inlineRecRxBtn" class="rec-ehr-doc-btn" style="display:none;" onclick="printPrescriptionFromDetails()">
+                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
+                                        <span>Prescription (Rx)</span>
+                                    </button>
+                                </div>
                             </div>
                         </div>
-
-                        <div class="table-wrap">
-                            <table class="clean-table records-table">
-                                <thead>
-                                    <tr>
-                                        <th>Patient</th>
-                                        <th>Consult Date</th>
-                                        <th>Department &amp; Complaint</th>
-                                        <th>Attending Physician</th>
-                                        <th>Status</th>
-                                        <th>Action</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="recordsTableBody">
-                                    <tr><td colspan="6" class="table-empty-row">Loading records...</td></tr>
-                                </tbody>
-                            </table>
-                        </div>
+                        <div id="recordsDetailBody" class="rec-ehr-body"></div>
                     </div>
                 </section>
 
@@ -1183,7 +1276,7 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
         </div>
     </div>
 
-    <div id="patientDetailsModal" class="clean-modal-backdrop" role="presentation">
+    <div id="patientDetailsModal" class="clean-modal-backdrop staff-slideover-drawer" role="presentation">
         <div class="clean-modal-box pdr-modal-box" role="dialog" aria-modal="true" aria-labelledby="patientDetailsModalTitle">
             <div class="clean-modal-header pdr-modal-header">
                 <div class="pdr-header-title-group">
@@ -1244,8 +1337,8 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
         </div>
     </div>
 
-    <!-- ── MODAL 1B: Review Pending Appointment / Inquiry Request ── -->
-    <div id="appointmentReviewModal" class="clean-modal-backdrop" role="presentation">
+    <!-- ── MODAL 1B: Review Pending Appointment / Inquiry Request (Right Slide-Over Drawer) ── -->
+    <div id="appointmentReviewModal" class="clean-modal-backdrop staff-slideover-drawer" role="presentation">
         <div class="clean-modal-box rev-modal-box" role="dialog" aria-modal="true" aria-labelledby="reviewModalTitle">
             <div class="clean-modal-header rev-modal-header">
                 <div class="rev-header-left">
@@ -1269,67 +1362,7 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
         </div>
     </div>
 
-    <!-- ── MODAL 1C: Staff Online Inquiry Triage & Reply Modal ── -->
-    <div id="staffInquiryThreadModal" class="clean-modal-backdrop" role="presentation">
-        <div class="clean-modal-box stq-modal-box" role="dialog" aria-modal="true" aria-labelledby="stqModalSubject">
-            <div class="clean-modal-header stq-modal-header">
-                <div class="stq-header-left">
-                    <h3 id="stqModalSubject">Patient Inquiry</h3>
-                    <div class="stq-header-meta" id="stqModalMeta"></div>
-                </div>
-                <button type="button" class="clean-modal-close rev-close-btn" aria-label="Close inquiry thread" onclick="closeStaffInquiryThreadModal()">&times;</button>
-            </div>
-
-            <div class="stq-triage-bar">
-                <div class="stq-patient-brief" id="stqPatientBrief"></div>
-                <div class="stq-triage-controls">
-                    <div class="stq-control-group">
-                        <label for="stqTransferDept" class="stq-ctrl-lbl">Department</label>
-                        <div class="stq-inline-control">
-                            <select id="stqTransferDept" class="form-control-clean stq-select">
-                                <option value="General Medical">General Medical</option>
-                                <option value="Psychiatry">Psychiatry</option>
-                                <option value="Neurology">Neurology</option>
-                            </select>
-                            <button type="button" id="stqTransferBtn" class="btn-clean outline sm" onclick="transferStaffInquiry()">Reroute</button>
-                        </div>
-                    </div>
-                    <div class="stq-control-group">
-                        <span class="stq-ctrl-lbl">Status &amp; Triage</span>
-                        <div class="stq-inline-control">
-                            <button type="button" id="stqMarkAnsweredBtn" class="btn-clean outline sm" onclick="updateStaffInquiryStatus('answered')">Mark Answered</button>
-                            <button type="button" id="stqMarkClosedBtn" class="btn-clean outline sm" onclick="updateStaffInquiryStatus('closed')">Close</button>
-                            <button type="button" id="stqConvertApptBtn" class="btn-clean outline sm stq-convert-btn" onclick="convertStaffInquiryToAppointment()">Convert to Appointment</button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <div class="stq-thread-scroll" id="stqThreadMessages"></div>
-
-            <div class="stq-reply-footer">
-                <div class="stq-reply-top">
-                    <label for="stqReplyText" class="stq-ctrl-lbl">Structured Staff Response</label>
-                    <div class="stq-rec-dept">
-                        <label for="stqRecDeptSelect">Recommend dept for booking:</label>
-                        <select id="stqRecDeptSelect" class="form-control-clean stq-select-sm">
-                            <option value="General Medical">General Medical</option>
-                            <option value="Psychiatry">Psychiatry</option>
-                            <option value="Neurology">Neurology</option>
-                        </select>
-                    </div>
-                </div>
-                <textarea id="stqReplyText" class="form-control-clean stq-reply-textarea" rows="3" maxlength="2500" placeholder="Provide pre-screening guidance, preparation instructions, or next steps for the patient..."></textarea>
-                <div class="stq-reply-actions">
-                    <button type="button" class="btn-clean outline" onclick="closeStaffInquiryThreadModal()">Cancel</button>
-                    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                        <button type="button" id="stqSendCloseBtn" class="btn-clean outline" onclick="submitStaffInquiryReply('closed')">Close</button>
-                        <button type="button" id="stqSendReplyBtn" class="btn-clean primary" onclick="submitStaffInquiryReply('answered')">Send Reply</button>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
+    <!-- Staff Online Inquiry Thread now rendered inline inside #view-inquiries Two-Pane Split Inbox -->
 
     <!-- ── MODAL 3: OPD Walk-In Admission (3-Step Workflow) ── -->
     <div id="walkinModal" class="clean-modal-backdrop" role="presentation">

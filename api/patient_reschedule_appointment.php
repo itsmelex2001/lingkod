@@ -75,7 +75,7 @@ try {
     }
 
     $stmt = $pdo->prepare("
-        SELECT id, patient_id, reference_no, full_name, department, status, appointment_date
+        SELECT id, patient_id, reference_no, full_name, department, status, appointment_date, appointment_recipient
         FROM patients
         WHERE id = ? AND (" . implode(' OR ', $ownerClauses) . ")
         LIMIT 1
@@ -94,6 +94,17 @@ try {
         http_response_code(409);
         echo json_encode(['success' => false, 'message' => 'This visit is already approved, so it can no longer be rescheduled here.']);
         exit;
+    }
+
+    $rowRecipient = strtolower(trim((string)($row['appointment_recipient'] ?? 'Patient (Me)')));
+    $rowIsOther   = in_array($rowRecipient, ['other patient', 'someone else / dependent', 'someone_else'], true);
+    if (!$rowIsOther) {
+        $sameDayConflict = findSelfBookingSameDateConflict($pdo, $userId, $patientId, $patientEmail, $newDate, $recordId);
+        if ($sameDayConflict !== null) {
+            http_response_code(409);
+            echo json_encode(['success' => false, 'message' => $sameDayConflict]);
+            exit;
+        }
     }
 
     // 1. Validate against hospital clinic hours, holidays, and department capacity rules

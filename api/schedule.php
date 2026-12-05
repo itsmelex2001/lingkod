@@ -5,10 +5,11 @@
  * GET  - Fetch master schedule
  */
 
-session_start();
 require_once __DIR__ . '/config/cors.php';
 require_once __DIR__ . '/config/db.php';
-require_once __DIR__ . '/config/db.php';
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 
 $method = $_SERVER['REQUEST_METHOD'];
 $actor  = $_SESSION['user'] ?? null;

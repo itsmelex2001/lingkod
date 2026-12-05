@@ -81,6 +81,41 @@ document.addEventListener('DOMContentLoaded', () => {
   const firstTimeModeNotice = document.getElementById('firstTimeModeNotice');
   let isFirstTimePatient = profile.isFirstTime !== undefined ? Boolean(profile.isFirstTime) : true;
   let completedDepartments = Array.isArray(profile.completedDepartments) ? profile.completedDepartments : [];
+  let bookedSelfDates = (profile.bookedSelfDates && typeof profile.bookedSelfDates === 'object') ? { ...profile.bookedSelfDates } : {};
+
+  function getNextEligibleOpenDateLabel(isoDate) {
+    if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return 'the next open day';
+    const parts = isoDate.split('-').map((n) => parseInt(n, 10));
+    const dt = new Date(parts[0], parts[1] - 1, parts[2]);
+    dt.setDate(dt.getDate() + 1);
+    if (dt.getDay() === 0) dt.setDate(dt.getDate() + 1);
+    return dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  }
+
+  function getSelfDateConflictMessage(isoDate) {
+    if (isInquiryMode()) return '';
+    const recipient = document.querySelector('input[name="booking_for"]:checked')?.value || 'Patient (Me)';
+    if (recipient === 'Other Patient') return '';
+    if (!isoDate || !bookedSelfDates || !bookedSelfDates[isoDate]) return '';
+    const b = bookedSelfDates[isoDate];
+    const dept = b.department || 'clinic';
+    const period = b.period || 'scheduled';
+    const status = b.status || 'For Approval';
+    const nextLabel = getNextEligibleOpenDateLabel(isoDate);
+    return `You already have a ${dept} appointment on ${formatReadableDate(isoDate)} (${period} — ${status}). You cannot book another appointment for yourself on the same date, including a different time block. You can book again starting ${nextLabel} (at least 1 day after), or select Other Patient to book for someone else.`;
+  }
+
+  function syncAppointmentDateConflictUI() {
+    if (!inputAppointmentDate) return '';
+    const dt = inputAppointmentDate.value;
+    if (!dt) {
+      setFieldError(inputAppointmentDate, '');
+      return '';
+    }
+    const conflictMsg = getSelfDateConflictMessage(dt);
+    setFieldError(inputAppointmentDate, conflictMsg);
+    return conflictMsg;
+  }
 
   function normalizeDeptBucket(dept) {
     const d = String(dept || '').toLowerCase().trim();
@@ -291,6 +326,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   bookingForRadios.forEach((r) => r.addEventListener('change', () => {
     updateRecipientState();
+    syncAppointmentDateConflictUI();
     refreshPatientFirstTimeStatus();
   }));
 
@@ -379,6 +415,9 @@ document.addEventListener('DOMContentLoaded', () => {
         if (res.ok && data && data.success && typeof data.is_first_time === 'boolean') {
           isFirstTimePatient = data.is_first_time;
           completedDepartments = Array.isArray(data.completed_departments) ? data.completed_departments : [];
+          if (recipient !== 'Other Patient' && data.booked_self_dates && typeof data.booked_self_dates === 'object') {
+            bookedSelfDates = { ...data.booked_self_dates };
+          }
           lastPatientStatusKey = statusKey;
         }
       } catch (err) {
@@ -388,6 +427,7 @@ document.addEventListener('DOMContentLoaded', () => {
           pendingPatientStatusPromise = null;
         }
         applyPatientTypeModeLock();
+        syncAppointmentDateConflictUI();
       }
     })();
 
@@ -429,8 +469,20 @@ document.addEventListener('DOMContentLoaded', () => {
 
   timeSlotRadios.forEach((r) => r.addEventListener('change', updateSlotCards));
 
+  if (inputAppointmentDate) {
+    inputAppointmentDate.addEventListener('change', () => {
+      const msg = syncAppointmentDateConflictUI();
+      if (msg) {
+        showAlert(msg);
+      } else {
+        clearAlert();
+      }
+    });
+  }
+
   function isInquiryMode() {
-    return Boolean(inquiryOnlyCheckbox && inquiryOnlyCheckbox.checked);
+    if (profile.inquiryLimitReached) return false;
+    return Boolean(inquiryOnlyCheckbox && !inquiryOnlyCheckbox.disabled && inquiryOnlyCheckbox.checked);
   }
 
   function syncBookingProgress() {
@@ -565,7 +617,17 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   if (inquiryOnlyCheckbox) {
+    if (profile.inquiryLimitReached) {
+      inquiryOnlyCheckbox.checked = false;
+      inquiryOnlyCheckbox.disabled = true;
+    }
     inquiryOnlyCheckbox.addEventListener('change', () => {
+      if (profile.inquiryLimitReached) {
+        inquiryOnlyCheckbox.checked = false;
+        inquiryOnlyCheckbox.disabled = true;
+        applyInquiryModeUI();
+        return;
+      }
       applyInquiryModeUI();
       if (isInquiryMode()) {
         showAlert('Inquiry Only mode enabled: You can submit a general inquiry without reserving a date or time slot.', false);
@@ -725,6 +787,14 @@ document.addEventListener('DOMContentLoaded', () => {
       setFieldError(inputAppointmentDate, 'The clinic is closed on Sundays. Please choose Monday to Saturday.');
       inputAppointmentDate.focus();
       showAlert('Outpatient clinic is closed on Sundays. Please pick Monday to Saturday.');
+      return false;
+    }
+
+    const selfConflictMsg = getSelfDateConflictMessage(dt);
+    if (selfConflictMsg) {
+      setFieldError(inputAppointmentDate, selfConflictMsg);
+      inputAppointmentDate.focus();
+      showAlert(selfConflictMsg);
       return false;
     }
     setFieldError(inputAppointmentDate, '');
@@ -911,6 +981,7 @@ document.addEventListener('DOMContentLoaded', () => {
       } else {
         // Transition to Step 3 immediately; background check updates mode lock if not already cached
         applyPatientTypeModeLock();
+        syncAppointmentDateConflictUI();
         refreshPatientFirstTimeStatus();
         currentStep = 3;
       }
@@ -1176,11 +1247,11 @@ document.addEventListener('DOMContentLoaded', () => {
         savedAt: Date.now()
       };
       localStorage.setItem(BOOKING_DRAFT_KEY, JSON.stringify(draft));
-    } catch (_) {}
+    } catch (_) { }
   }
 
   function clearBookingDraft() {
-    try { localStorage.removeItem(BOOKING_DRAFT_KEY); } catch (_) {}
+    try { localStorage.removeItem(BOOKING_DRAFT_KEY); } catch (_) { }
   }
 
   function restoreBookingDraft() {
@@ -1221,7 +1292,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (d.with_companion === 'no' && radioCompanionNo) radioCompanionNo.checked = true;
       else if (d.with_companion === 'yes' && radioCompanionYes) radioCompanionYes.checked = true;
       const hasUrlDept = Boolean(new URLSearchParams(window.location.search).get('dept') || profile.originatingInquiryId);
-      if (inquiryOnlyCheckbox && typeof d.inquiry_only === 'boolean' && !profile.originatingInquiryId) inquiryOnlyCheckbox.checked = d.inquiry_only;
+      if (inquiryOnlyCheckbox && typeof d.inquiry_only === 'boolean' && !profile.originatingInquiryId && !profile.inquiryLimitReached) inquiryOnlyCheckbox.checked = d.inquiry_only;
       if (departmentSelect && d.department && !hasUrlDept) { departmentSelect.value = d.department; syncSelectPlaceholder(departmentSelect); }
       if (inputChiefComplaints && d.chief_complaints) inputChiefComplaints.value = d.chief_complaints;
       if (inputExistingConditions && d.existing_medical_conditions) inputExistingConditions.value = d.existing_medical_conditions;
@@ -1244,7 +1315,7 @@ document.addEventListener('DOMContentLoaded', () => {
         currentStep = (restoredStep === 3 && isInquiryMode()) ? 2 : restoredStep;
       }
       if (currentStep === 4) populateReviewStep();
-    } catch (_) {}
+    } catch (_) { }
   }
 
   if (btnProceedBooking) {
@@ -1272,7 +1343,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   updateRecipientState();
   restoreBookingDraft();
-  if (new URLSearchParams(window.location.search).get('inquiry') === '1' && inquiryOnlyCheckbox) {
+  if (new URLSearchParams(window.location.search).get('inquiry') === '1' && inquiryOnlyCheckbox && !profile.inquiryLimitReached) {
     inquiryOnlyCheckbox.checked = true;
     if (currentStep === 3) currentStep = 2;
   }

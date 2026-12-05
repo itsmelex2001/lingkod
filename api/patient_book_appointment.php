@@ -98,11 +98,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && ($_GET['action'] ?? '') === 'check_p
     $qLast       = trim((string)($_GET['last_name'] ?? ''));
     $qBirth      = trim((string)($_GET['birthdate'] ?? ''));
     $qDept       = trim((string)($_GET['department'] ?? ''));
+    $qHasStaff   = !empty($_SESSION['user'])
+        && in_array(strtolower(trim((string)($_SESSION['role'] ?? ''))), ['admin', 'superadmin', 'staff'], true);
+    $qUserId     = $_SESSION['patient_user_id'] ?? ($qHasStaff ? null : ($_SESSION['user_id'] ?? null));
 
     $completedDepts = getPatientCompletedDepartments($pdo, $qSessionPid, $qEmail, $qFirst, $qLast, $qBirth, $isOther);
     $firstTime = empty($completedDepts);
     $deptBucket = normalizeBookingDeptBucket($qDept);
     $teleAllowed = $deptBucket !== '' ? in_array($deptBucket, $completedDepts, true) : !$firstTime;
+    $bookedSelfDates = [];
+    if (!$isOther) {
+        try {
+            $bookedSelfDates = getActiveSelfBookedDates($pdo, $qUserId, $qSessionPid, $qEmail);
+        } catch (Throwable $ignoreBooked) {
+            $bookedSelfDates = [];
+        }
+    }
 
     echo json_encode([
         'success'               => true,
@@ -110,6 +121,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && ($_GET['action'] ?? '') === 'check_p
         'patient_type'          => $firstTime ? 'first-time' : 'returning',
         'completed_departments' => $completedDepts,
         'teleconsult_allowed'   => $teleAllowed,
+        'booked_self_dates'     => (object)$bookedSelfDates,
     ]);
     exit;
 }
@@ -553,74 +565,22 @@ if ($inquiryOnly) {
     }
 }
 
-function resolveBookingPeriod(?string $preferredSlot, ?string $scheduledTime): string {
-    $slot = trim((string)$preferredSlot);
-    if ($slot !== '') {
-        return stripos($slot, 'afternoon') !== false ? 'Afternoon' : 'Morning';
-    }
-    $time = trim((string)$scheduledTime) ?: '08:00:00';
-    $hour = (int)date('H', strtotime($time));
-    return ($hour < 12) ? 'Morning' : 'Afternoon';
-}
+// Anti-Double Booking / Same-Date Self-Booking Validation (blocks same date for both same and different time blocks, including for_approval; Other Patient bookings always proceed)
+$hasStaffSession = !empty($_SESSION['user'])
+    && in_array(strtolower(trim((string)($_SESSION['role'] ?? ''))), ['admin', 'superadmin', 'staff'], true);
+$patientSessionUserId = $_SESSION['patient_user_id'] ?? ($hasStaffSession ? null : ($_SESSION['user_id'] ?? null));
 
-function findSameDayBookingConflict(array $existingDayBookings, string $requestedDeptBucket, string $deptName, string $reqPeriod): ?string {
-    foreach ($existingDayBookings as $eb) {
-        $ebDeptBucket = normalizeBookingDeptBucket((string)($eb['department'] ?? ''));
-        if ($ebDeptBucket !== '' && $ebDeptBucket === $requestedDeptBucket) {
-            return "You already have a {$deptName} appointment on this date. Only one booking per department per day is allowed for yourself. You may choose another date, another department in a different time block, or book for another patient.";
-        }
-
-        $ebPeriod = resolveBookingPeriod($eb['preferred_time_slot'] ?? null, $eb['scheduled_time'] ?? null);
-        if ($ebPeriod === $reqPeriod) {
-            return "You already have an appointment scheduled for the {$reqPeriod} time block on this date. Please choose a different time block or date.";
-        }
-    }
-    return null;
-}
-
-// Anti-Double Booking / Same-Day Department & Time-Block Conflict Validation (only for Patient (Me); Other Patient bookings always proceed)
 if (!$inquiryOnly && !$isOtherPatient && $appointmentDate !== '') {
-    $conflictUserId = $_SESSION['user_id'] ?? $_SESSION['patient_user_id'] ?? ($existingAccount['user_id'] ?? null);
-    $conflictClauses = [];
-    $conflictParams  = [];
-    if (!empty($conflictUserId)) {
-        $conflictClauses[] = 'user_id = ?';
-        $conflictParams[]  = $conflictUserId;
-    }
-    if ($sessionPatientId !== '') {
-        $conflictClauses[] = 'patient_id = ?';
-        $conflictParams[]  = $sessionPatientId;
-    }
-    if ($email !== '') {
-        $conflictClauses[] = 'LOWER(TRIM(email)) = LOWER(TRIM(?))';
-        $conflictParams[]  = $email;
-    }
-
-    if (!empty($conflictClauses)) {
-        $reqPeriod = resolveBookingPeriod($preferredTimeSlot, $scheduledTime);
-        $idSql = implode(' OR ', $conflictClauses);
-        $stmtConflict = $pdo->prepare("
-            SELECT id, department, scheduled_time, preferred_time_slot, status
-            FROM patients
-            WHERE ($idSql)
-              AND appointment_date = ?
-              AND COALESCE(inquiry_only, 0) = 0
-              AND COALESCE(appointment_recipient, 'Patient (Me)') NOT IN ('Other Patient', 'Someone Else / Dependent')
-              AND LOWER(COALESCE(status, '')) NOT IN ('cancelled', 'rejected', 'declined', 'cancelled_by_patient', 'no-show', 'no_show', 'missed', 'transferred')
-        ");
-        $stmtConflict->execute(array_merge($conflictParams, [$appointmentDate]));
-        $existingDayBookings = $stmtConflict->fetchAll(PDO::FETCH_ASSOC);
-
-        $conflictMsg = findSameDayBookingConflict($existingDayBookings, $requestedDeptBucket, $deptName, $reqPeriod);
-        if ($conflictMsg !== null) {
-            http_response_code(409);
-            echo json_encode([
-                'success' => false,
-                'error'   => 'Conflict',
-                'message' => $conflictMsg
-            ]);
-            exit;
-        }
+    $conflictUserId = $patientSessionUserId ?: ($existingAccount['user_id'] ?? null);
+    $conflictMsg = findSelfBookingSameDateConflict($pdo, $conflictUserId, $sessionPatientId, $email, $appointmentDate);
+    if ($conflictMsg !== null) {
+        http_response_code(409);
+        echo json_encode([
+            'success' => false,
+            'error'   => 'Conflict',
+            'message' => $conflictMsg
+        ]);
+        exit;
     }
 }
 
@@ -636,7 +596,7 @@ try {
         $hrn = 'HRN-' . substr($newPatientId, 3);
     }
 
-    $userId = $_SESSION['user_id'] ?? $_SESSION['patient_user_id'] ?? ($existingAccount['user_id'] ?? null);
+    $userId = $patientSessionUserId ?: ($existingAccount['user_id'] ?? null);
     if (!$userId && $email !== '') {
         $uStmt = $pdo->prepare("SELECT id FROM users WHERE LOWER(email) = LOWER(?) LIMIT 1");
         $uStmt->execute([$email]);

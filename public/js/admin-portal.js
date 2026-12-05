@@ -1702,7 +1702,7 @@ function formatDoctorScheduleHtml(d) {
     }
     const startLabel = formatDocTime12(d.schedule_start, '08:00');
     const endLabel = formatDocTime12(d.schedule_end, '17:00');
-    return `<div class="doc-name-col"><span style="font-size:0.82rem;font-weight:600;color:#0f172a;">${escapeHtml(dateLabel)}</span><div class="doc-sub-meta">${escapeHtml(startLabel)} – ${escapeHtml(endLabel)}</div></div>`;
+    return `<div class="doc-name-col"><span class="doc-sched-date">${escapeHtml(dateLabel)}</span><div class="doc-sched-time">${escapeHtml(startLabel)} – ${escapeHtml(endLabel)}</div></div>`;
 }
 
 function renderDoctorsTable(list) {
@@ -1739,18 +1739,18 @@ function renderDoctorsTable(list) {
             ? `<div class="doc-sub-meta">${escapeHtml(metaParts.join(' · '))}</div>`
             : '';
 
-        const statusBtnHtml = `<button type="button" class="doc-status-btn ${isIn ? 'is-in' : 'is-out'}" onclick="toggleDoctorDuty(${safeId}, '${nextStatus}')" title="Click to mark ${isIn ? 'Off Duty (OUT)' : 'On Duty (IN)'}">
+        const statusBtnHtml = `<button type="button" class="doc-status-btn ${isIn ? 'is-in' : 'is-out'}" onclick="toggleDoctorDuty(${safeId}, '${nextStatus}')" title="Click to mark ${isIn ? 'Off Duty' : 'On Duty'}">
             <span class="doc-status-dot"></span>
             <span>${isIn ? 'On Duty' : 'Off Duty'}</span>
         </button>`;
 
         const toggleIcon = isIn
-            ? '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>'
-            : '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>';
+            ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>'
+            : '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>';
 
         return `
         <tr>
-            <td class="cell-primary">
+            <td class="cell-primary col-doc-name">
                 <div class="table-person-cell">
                     ${renderEntityAvatarHtml(d.profile_image, d.name, 'doctor')}
                     <div class="doc-name-col">
@@ -1759,26 +1759,26 @@ function renderDoctorsTable(list) {
                     </div>
                 </div>
             </td>
-            <td class="cell-secondary">${safeSpec}</td>
-            <td><span class="table-dept-tag">${safeDept}</span></td>
-            <td class="cell-tabular">${formatDoctorScheduleHtml(d)}</td>
-            <td class="cell-tabular">
+            <td class="cell-secondary col-doc-spec">${safeSpec}</td>
+            <td class="col-doc-dept"><span class="table-dept-tag doc-dept-tag">${safeDept}</span></td>
+            <td class="cell-tabular col-doc-sched">${formatDoctorScheduleHtml(d)}</td>
+            <td class="cell-tabular col-doc-load">
                 <div class="doc-load-wrap">
                     <div class="doc-load-nums"><span class="capacity-val">${booked}</span><span class="capacity-total"> / ${total}</span></div>
                     <div class="doc-load-track" aria-hidden="true"><div class="doc-load-fill ${barTone}" style="width:${pct}%;"></div></div>
                 </div>
             </td>
-            <td>${statusBtnHtml}</td>
+            <td class="col-doc-status">${statusBtnHtml}</td>
             <td class="col-actions">
                 <div class="row-actions">
                     <button type="button" class="table-action-btn table-action-icon" aria-label="Edit doctor" title="Edit doctor" onclick="openEditDoctorModal(${safeId})">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
                     </button>
-                    <button type="button" class="table-action-btn table-action-icon ${isIn ? '' : 'is-restore'}" aria-label="Toggle duty status" title="${isIn ? 'Mark Off Duty (OUT)' : 'Mark On Duty (IN)'}" onclick="toggleDoctorDuty(${safeId}, '${nextStatus}')">
+                    <button type="button" class="table-action-btn table-action-icon ${isIn ? '' : 'is-restore'}" aria-label="Toggle duty status" title="${isIn ? 'Mark Off Duty' : 'Mark On Duty'}" onclick="toggleDoctorDuty(${safeId}, '${nextStatus}')">
                         ${toggleIcon}
                     </button>
                     <button type="button" class="table-action-btn table-action-icon danger" aria-label="Delete doctor" title="Delete doctor" onclick="deleteDoctor(${safeId})">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>
                     </button>
                 </div>
             </td>
@@ -3351,29 +3351,123 @@ function updateAdminNotifications(statsRes) {
     }).join('');
 }
 
-// ── AUDIT LOG FILTERING & CATEGORY SORTING ───────────────────────────────────
+// ── AUDIT LOG FILTERING, FORMATTING & PAGINATION ─────────────────────────────
 let allAuditLogs = [];
+let auditCurrentPage = 1;
+const AUDIT_PAGE_SIZE = 20;
+
+const AUDIT_ACTION_LABELS = {
+    PATIENT_BOOK_APPOINTMENT: 'Patient Booked Appointment',
+    PATIENT_CANCEL_APPOINTMENT: 'Patient Cancelled Appointment',
+    PATIENT_RESCHEDULE_APPOINTMENT: 'Patient Rescheduled Appointment',
+    PATIENT_INQUIRY_SUBMITTED: 'Patient Inquiry Submitted',
+    PATIENT_WALKIN_REGISTERED: 'Walk-in Patient Registered',
+    STAFF_PASSWORD_CHANGED: 'Staff Password Changed',
+    ADMIN_PASSWORD_CHANGED: 'Admin Password Changed',
+    PASSWORD_CHANGED: 'Password Changed',
+    USER_LOGIN: 'User Logged In',
+    USER_LOGOUT: 'User Logged Out',
+    LOGIN_FAILED: 'Failed Login Attempt',
+    SCHEDULE_UPDATED: 'Schedule Updated',
+    APPOINTMENT_APPROVED: 'Appointment Approved',
+    APPOINTMENT_REJECTED: 'Appointment Rejected',
+    APPOINTMENT_CANCELLED: 'Appointment Cancelled',
+    APPOINTMENT_COMPLETED: 'Appointment Completed',
+    FOLLOWUP_SCHEDULED: 'Follow-up Scheduled'
+};
+
+function formatAuditActionTitle(raw) {
+    const s = String(raw || '').trim();
+    if (!s) return 'System Event';
+    const upperKey = s.toUpperCase().replace(/\s+/g, '_');
+    if (AUDIT_ACTION_LABELS[upperKey]) return AUDIT_ACTION_LABELS[upperKey];
+    // Convert UPPER_SNAKE_CASE or snake_case into readable Title Case so long enums never split mid-word
+    if (/^[A-Z0-9_]+$/.test(s) || s.includes('_')) {
+        const keepUpper = new Set(['ID', 'HRN', 'OPD', 'OPU', 'SMS', 'PDF', 'QR', 'RBAC', 'PMI', 'API', 'DPA']);
+        return s
+            .split(/[_\s]+/)
+            .filter(Boolean)
+            .map(w => {
+                const u = w.toUpperCase();
+                if (keepUpper.has(u)) return u;
+                return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
+            })
+            .join(' ');
+    }
+    return s;
+}
+
+function formatAuditTimestamp(ts) {
+    if (!ts) return '<div class="date-stack-sub">—</div>';
+    const d = new Date(String(ts).replace(' ', 'T'));
+    if (isNaN(d.getTime())) return `<div class="date-stack-main">${escapeHtml(String(ts))}</div>`;
+    const dateLine = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    const timeLine = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+    return `<div class="date-stack-main">${escapeHtml(dateLine)}</div><div class="date-stack-sub audit-time-mono">${escapeHtml(timeLine)}</div>`;
+}
+
+function formatAuditActor(rawUser) {
+    const raw = String(rawUser || '').trim();
+    if (!raw || raw.toLowerCase() === 'system') {
+        return '<span class="audit-actor"><span class="audit-actor-role is-system">System</span></span>';
+    }
+    const lower = raw.toLowerCase();
+    if (lower === 'admin' || lower === 'administrator' || lower === 'admin:' || lower === 'superadmin') {
+        return '<span class="audit-actor"><span class="audit-actor-role is-admin">Admin</span><span class="audit-actor-handle">@admin</span></span>';
+    }
+    const staffMatch = raw.match(/^staff\s*:\s*(.*)$/i);
+    if (staffMatch) {
+        const handle = (staffMatch[1] || '').trim().replace(/^@+/, '');
+        if (!handle) {
+            return '<span class="audit-actor"><span class="audit-actor-role is-staff">Staff</span></span>';
+        }
+        return `<span class="audit-actor" title="${escapeHtml(handle)}"><span class="audit-actor-role is-staff">Staff</span><span class="audit-actor-handle">@${escapeHtml(handle)}</span></span>`;
+    }
+    const cleaned = raw.replace(/:+\s*$/, '').trim();
+    if (!cleaned) {
+        return '<span class="audit-actor"><span class="audit-actor-role is-system">System</span></span>';
+    }
+    if (cleaned.includes('@') && cleaned.includes('.')) {
+        return `<span class="audit-actor" title="${escapeHtml(cleaned)}"><span class="audit-actor-email">${escapeHtml(cleaned)}</span></span>`;
+    }
+    const handle = cleaned.replace(/^@+/, '');
+    return `<span class="audit-actor" title="${escapeHtml(handle)}"><span class="audit-actor-handle">@${escapeHtml(handle)}</span></span>`;
+}
+
+function formatAuditDetails(rawDetails) {
+    const escaped = escapeHtml(String(rawDetails || ''));
+    if (!escaped) return '<span class="audit-details-muted">—</span>';
+    return escaped.replace(/\b((?:APT|PT|INQ|HRN|DOC|FU)-\d{4}-[A-Z0-9]+)\b/gi, '<span class="audit-ref-id">$1</span>');
+}
 
 function classifyAuditCategory(log) {
     const text = `${log.action || ''} ${log.details || ''}`.toLowerCase();
     if (/doctor|specialization|leave|slot/i.test(text)) {
-        return { key: 'doctor', label: 'Doctors', badgeClass: 'badge-teal' };
+        return { key: 'doctor', label: 'Doctors', pillClass: 'is-doctor' };
     }
     if (/staff|rbac|account|role|user added|user updated|user deleted/i.test(text)) {
-        return { key: 'staff', label: 'User Management', badgeClass: 'badge-purple' };
+        return { key: 'staff', label: 'User Management', pillClass: 'is-staff' };
     }
-    if (/patient|appointment|walk-in|walkin|inquiry|consultation|triage|no-show|transfer|approved|check-in|check in/i.test(text)) {
-        return { key: 'patient', label: 'Patient & Appts', badgeClass: 'badge-green' };
+    if (/patient|appointment|walk-in|walkin|inquiry|consultation|triage|no-show|transfer|approved|check-in|check in|follow-up|followup/i.test(text)) {
+        return { key: 'patient', label: 'Patient & Appts', pillClass: 'is-patient' };
     }
     if (/login|logout|auth|password|session|security/i.test(text)) {
-        return { key: 'auth', label: 'Auth & Security', badgeClass: 'badge-orange' };
+        return { key: 'auth', label: 'Auth & Security', pillClass: 'is-auth' };
     }
-    return { key: 'system', label: 'System', badgeClass: 'badge-gray' };
+    return { key: 'system', label: 'System', pillClass: 'is-system' };
 }
 
-function filterAndSortAuditTable() {
+function changeAuditPage(delta) {
+    auditCurrentPage = Math.max(1, auditCurrentPage + delta);
+    filterAndSortAuditTable(false);
+    const card = document.querySelector('#view-audit .audit-table-card');
+    if (card) card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function filterAndSortAuditTable(resetPage = false) {
     const tbody = document.getElementById('audit-tbody');
     if (!tbody) return;
+    if (resetPage) auditCurrentPage = 1;
 
     const searchVal = (document.getElementById('auditSearchInput')?.value || '').toLowerCase().trim();
     const catFilter = (document.getElementById('auditCategoryFilter')?.value || 'all').toLowerCase();
@@ -3386,10 +3480,13 @@ function filterAndSortAuditTable() {
             _idx: idx,
             _catKey: cat.key,
             _catLabel: cat.label,
-            _catBadge: cat.badgeClass,
+            _catPill: cat.pillClass,
+            _actionTitle: formatAuditActionTitle(l.action),
             _cleanDetails: cleanDeptLabel(l.details || '')
         };
     });
+
+    const totalAll = list.length;
 
     if (catFilter !== 'all') {
         list = list.filter(l => l._catKey === catFilter);
@@ -3398,6 +3495,7 @@ function filterAndSortAuditTable() {
     if (searchVal) {
         list = list.filter(l =>
             (l.action || '').toLowerCase().includes(searchVal) ||
+            (l._actionTitle || '').toLowerCase().includes(searchVal) ||
             (l.user || '').toLowerCase().includes(searchVal) ||
             (l._cleanDetails || '').toLowerCase().includes(searchVal) ||
             (l._catLabel || '').toLowerCase().includes(searchVal)
@@ -3412,7 +3510,7 @@ function filterAndSortAuditTable() {
             return a._catLabel.localeCompare(b._catLabel) || (b.timestamp || '').localeCompare(a.timestamp || '');
         }
         if (sortOrder === 'action') {
-            return (a.action || '').localeCompare(b.action || '') || (b.timestamp || '').localeCompare(a.timestamp || '');
+            return a._actionTitle.localeCompare(b._actionTitle) || (b.timestamp || '').localeCompare(a.timestamp || '');
         }
         if (sortOrder === 'user') {
             return (a.user || '').localeCompare(b.user || '') || (b.timestamp || '').localeCompare(a.timestamp || '');
@@ -3421,22 +3519,47 @@ function filterAndSortAuditTable() {
         return (b.timestamp || '').localeCompare(a.timestamp || '') || (a._idx - b._idx);
     });
 
-    if (list.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:30px; color:var(--muted);">No audit logs match the selected filters.</td></tr>';
-        syncTableScrollbars();
+    const totalFiltered = list.length;
+    const totalPages = Math.max(1, Math.ceil(totalFiltered / AUDIT_PAGE_SIZE));
+    if (auditCurrentPage > totalPages) auditCurrentPage = totalPages;
+
+    const footerCountEl = document.getElementById('auditFooterCount');
+    const paginationEl = document.getElementById('auditPagination');
+    const prevBtn = document.getElementById('auditPrevBtn');
+    const nextBtn = document.getElementById('auditNextBtn');
+    const pageInfoEl = document.getElementById('auditPageInfo');
+
+    if (totalFiltered === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" class="audit-empty-cell">No audit logs match the selected filters.</td></tr>';
+        if (footerCountEl) footerCountEl.textContent = totalAll > 0 ? `Showing 0 of ${totalAll} events` : 'Showing 0 events';
+        if (paginationEl) paginationEl.style.display = 'none';
         return;
     }
 
-    tbody.innerHTML = list.map(l => `
+    const startIdx = (auditCurrentPage - 1) * AUDIT_PAGE_SIZE;
+    const endIdx = Math.min(startIdx + AUDIT_PAGE_SIZE, totalFiltered);
+    const pageRows = list.slice(startIdx, endIdx);
+
+    if (footerCountEl) {
+        const suffix = totalFiltered !== totalAll ? ` (filtered from ${totalAll})` : '';
+        footerCountEl.textContent = `Showing ${startIdx + 1}–${endIdx} of ${totalFiltered} event${totalFiltered === 1 ? '' : 's'}${suffix}`;
+    }
+    if (paginationEl) {
+        paginationEl.style.display = totalPages > 1 ? 'inline-flex' : 'none';
+    }
+    if (pageInfoEl) pageInfoEl.textContent = `Page ${auditCurrentPage} of ${totalPages}`;
+    if (prevBtn) prevBtn.disabled = auditCurrentPage <= 1;
+    if (nextBtn) nextBtn.disabled = auditCurrentPage >= totalPages;
+
+    tbody.innerHTML = pageRows.map(l => `
         <tr>
-            <td>${formatStackedTimestamp(l.timestamp)}</td>
-            <td><span class="badge ${l._catBadge}" style="font-size:0.75rem;">${escapeHtml(l._catLabel)}</span></td>
-            <td><strong style="color: #0f172a;">${escapeHtml(l.action)}</strong></td>
-            <td style="color: #334155;">${escapeHtml(l.user)}</td>
-            <td style="color: #334155;">${escapeHtml(l._cleanDetails)}</td>
+            <td class="col-audit-time">${formatAuditTimestamp(l.timestamp)}</td>
+            <td class="col-audit-cat"><span class="badge audit-cat-pill ${l._catPill}">${escapeHtml(l._catLabel)}</span></td>
+            <td class="col-audit-action"><span class="audit-action-title">${escapeHtml(l._actionTitle)}</span></td>
+            <td class="col-audit-user">${formatAuditActor(l.user)}</td>
+            <td class="col-audit-details"><div class="audit-details-text">${formatAuditDetails(l._cleanDetails)}</div></td>
         </tr>
     `).join('');
-    syncTableScrollbars();
 }
 
 function resetAuditFilters() {
@@ -3446,6 +3569,7 @@ function resetAuditFilters() {
     if (catEl) catEl.value = 'all';
     const sortEl = document.getElementById('auditSortOrder');
     if (sortEl) sortEl.value = 'newest';
+    auditCurrentPage = 1;
     loadAudit();
 }
 
@@ -3456,7 +3580,7 @@ async function loadAudit() {
         const res = await fetch('/sdn/api/logs.php?_=' + Date.now()).then(r => r.json());
         if (res.success && Array.isArray(res.data)) {
             allAuditLogs = res.data;
-            filterAndSortAuditTable();
+            filterAndSortAuditTable(false);
         }
     } catch (e) { console.error('Error loading audit trail:', e); }
 }

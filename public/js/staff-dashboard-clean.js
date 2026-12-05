@@ -460,7 +460,12 @@ document.addEventListener('DOMContentLoaded', () => {
     if (viewName === 'walkins') renderWalkins();
     if (viewName === 'inquiries') renderInquiries();
     if (viewName === 'clinical-consult') renderConsultationWorkspace();
-    if (viewName === 'records') renderRecords();
+    if (viewName === 'records') {
+      closeInlinePatientRecord(true);
+      renderRecords();
+    } else if (typeof closeInlinePatientRecord === 'function') {
+      closeInlinePatientRecord(true);
+    }
     if (viewName === 'schedules') renderDoctorSchedules();
     if (viewName === 'followups') renderFollowUps();
     if (viewName !== 'settings' && typeof stopStaffQrScanner === 'function') stopStaffQrScanner();
@@ -1227,9 +1232,9 @@ document.addEventListener('DOMContentLoaded', () => {
         </div>
         <div class="staff-cal-booked-list">
           ${patients.map(p => {
-            const nameParts = String(p.full_name || 'PT').trim().split(/\s+/).filter(Boolean);
-            const init = (nameParts.slice(0, 2).map(w => w[0]).join('') || 'PT').toUpperCase();
-            return `
+      const nameParts = String(p.full_name || 'PT').trim().split(/\s+/).filter(Boolean);
+      const init = (nameParts.slice(0, 2).map(w => w[0]).join('') || 'PT').toUpperCase();
+      return `
             <button type="button" class="staff-cal-booked-item" onclick="openPatientDetailsModal('${escapeHtml(p.patient_id)}')">
               <span class="staff-cal-booked-avatar" aria-hidden="true">${escapeHtml(init)}</span>
               <div class="staff-cal-booked-info">
@@ -1239,7 +1244,7 @@ document.addEventListener('DOMContentLoaded', () => {
               <div class="staff-cal-booked-status">${renderOverviewStatusPill(p.status || 'pending')}</div>
             </button>
           `;
-          }).join('')}
+    }).join('')}
         </div>
       </div>
     ` : '';
@@ -1733,9 +1738,13 @@ document.addEventListener('DOMContentLoaded', () => {
         : `<div class="aq-schedule"><div class="aq-schedule-date">${escapeHtml(dateParts.full)}</div><div class="aq-schedule-time">${escapeHtml(timeLabel)}</div>${prevBadge}</div>`;
 
       const complaintText = p.chief_complaints || (isInquiry ? 'General clinic inquiry' : 'General consultation');
+      const safeRowPid = escapeHtml(p.patient_id);
+      const rowOpenCall = isForApproval
+        ? `openAppointmentReviewModal('${safeRowPid}')`
+        : `openPatientDetailsModal('${safeRowPid}')`;
 
       return `
-        <tr>
+        <tr class="queue-row-clickable" onclick="if(!event.target.closest('button,select,input,a,.row-menu')){${rowOpenCall}}">
           <td>
             <div class="aq-patient-row">
               ${renderPatientMiniAvatar(p, 36)}
@@ -1892,10 +1901,12 @@ document.addEventListener('DOMContentLoaded', () => {
     }).join('');
   }
 
-  // ── 6C. Dedicated Inquiries View Renderer ──
+  // ── 6C. Dedicated Inquiries View Renderer (Minimal Two-Pane Split Inbox) ──
+  let activeStaffInqKey = null; // 'ticket:<id>' | 'legacy:<patient_id>'
+
   function renderInquiries() {
-    const tbody = document.getElementById('inquiriesTableBody');
-    if (!tbody) return;
+    const listEl = document.getElementById('inquiriesTableBody');
+    if (!listEl) return;
 
     const q = (inquirySearch || '').toLowerCase().trim();
     const matchingTickets = staffOnlineInquiries.filter(item => {
@@ -1924,126 +1935,78 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     if (!matchingTickets.length && !legacyRows.length) {
-      tbody.innerHTML = `
-        <tr>
-          <td colspan="5" class="table-empty-row">
-            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
-            <div>No inquiries matching current filter criteria.</div>
-          </td>
-        </tr>
+      listEl.innerHTML = `
+        <div class="inq-list-empty">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+          <div>No inquiries matching current filter.</div>
+        </div>
       `;
       return;
     }
 
-    const renderInqStatusPill = (stKey, stLabel) => {
-      if (stKey === 'answered') return `<span class="status-pill completed">${escapeHtml(stLabel || 'Answered')}</span>`;
-      if (stKey === 'closed') return `<span class="status-pill cancelled">${escapeHtml(stLabel || 'Closed')}</span>`;
-      return `<span class="status-pill pending">${escapeHtml(stLabel || 'Open')}</span>`;
-    };
-
     const ticketHtml = matchingTickets.map(inq => {
-      const unreadDot = inq.staff_unread ? '<span class="aq-unread-dot" title="Unread patient message" aria-label="Unread"></span>' : '';
-      const initials = String(inq.patient_name || 'PT').trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase() || 'PT';
-      const deptLabel = inq.department || 'General Inquiry';
-      const preview = inq.last_message_preview || inq.subject || '';
+      const key = `ticket:${Number(inq.id)}`;
+      const isSelected = activeStaffInqKey === key;
+      const stKey = (inq.status_key || 'open').toLowerCase();
+      const dotCls = stKey === 'answered' ? 'is-answered' : (stKey === 'closed' ? 'is-closed' : 'is-open');
+      const snippet = inq.subject || inq.last_message_preview || 'General inquiry';
+      const ts = inq.last_activity_date || inq.submitted_date || '';
+      const tm = inq.last_activity_time || inq.submitted_time || '';
       return `
-        <tr>
-          <td>
-            <div class="aq-patient-row">
-              <div class="staff-mini-avatar" style="width:36px;height:36px;border-radius:50%;background:#f1f5f9;color:#334155;font-weight:700;font-size:0.78rem;display:flex;align-items:center;justify-content:center;flex-shrink:0;">${escapeHtml(initials)}</div>
-              <div class="aq-patient-info">
-                <div class="aq-patient-head">
-                  ${unreadDot}
-                  <span class="aq-patient-name">${escapeHtml(inq.patient_name || 'Patient')}</span>
-                  <span class="aq-tag is-inquiry">Ticket</span>
-                </div>
-                <div class="aq-meta-line">
-                  <span class="aq-ref-code">${escapeHtml(inq.reference_no)}</span>
-                  ${inq.patient_contact ? `<span aria-hidden="true">&middot;</span><span>${escapeHtml(inq.patient_contact)}</span>` : ''}
-                </div>
-              </div>
-            </div>
-          </td>
-          <td>
-            <div class="aq-schedule">
-              <div class="aq-schedule-date">${escapeHtml(inq.last_activity_date || inq.submitted_date)}</div>
-              <div class="aq-schedule-time">${escapeHtml(inq.last_activity_time || inq.submitted_time)}</div>
-            </div>
-          </td>
-          <td>
-            <div class="aq-dept-wrap">
-              <span class="aq-dept-name"><span class="aq-dept-dot" aria-hidden="true"></span>${escapeHtml(deptLabel)}</span>
-              <div class="aq-complaint" title="${escapeHtml(inq.subject + (preview ? ' — ' + preview : ''))}"><strong>${escapeHtml(inq.subject)}</strong>${preview ? ' — ' + escapeHtml(preview) : ''}</div>
-            </div>
-          </td>
-          <td>${renderInqStatusPill(inq.status_key, inq.status)}</td>
-          <td>
-            <div class="row-actions">
-              <button type="button" class="btn-clean primary sm" onclick="openStaffInquiryThreadModal(${Number(inq.id)})">Open Thread</button>
-              <div class="row-menu">
-                <button type="button" class="row-menu-btn" aria-label="More inquiry actions" onclick="toggleRowMenu(event, this)">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg>
-                </button>
-                <div class="row-menu-pop">
-                  <button type="button" class="row-menu-item" onclick="openStaffInquiryThreadModal(${Number(inq.id)})">Reply / Reroute</button>
-                  <button type="button" class="row-menu-item" onclick="quickUpdateStaffInquiryStatus(${Number(inq.id)}, 'answered')">Mark Answered</button>
-                  <button type="button" class="row-menu-item" onclick="quickUpdateStaffInquiryStatus(${Number(inq.id)}, 'closed')">Mark Closed</button>
-                </div>
-              </div>
-            </div>
-          </td>
-        </tr>
+        <button type="button" class="inq-list-item${isSelected ? ' is-active' : ''}${inq.staff_unread ? ' is-unread' : ''}" role="option" aria-selected="${isSelected ? 'true' : 'false'}" onclick="openStaffInquiryThreadModal(${Number(inq.id)})">
+          <div class="inq-item-top">
+            <span class="inq-item-name">
+              <span class="inq-status-dot ${dotCls}" title="${escapeHtml(inq.status || 'Open')}" aria-hidden="true"></span>
+              <span class="inq-item-name-text">${escapeHtml(inq.patient_name || 'Patient')}</span>
+            </span>
+            <span class="inq-item-time">${escapeHtml(ts)}</span>
+          </div>
+          <div class="inq-item-mid">
+            <span class="inq-item-ref">${escapeHtml(inq.reference_no)}</span>
+            ${tm ? `<span class="inq-item-subtime">${escapeHtml(tm)}</span>` : ''}
+          </div>
+          <div class="inq-item-snippet">${escapeHtml(snippet)}</div>
+        </button>
       `;
     }).join('');
 
     const legacyHtml = legacyRows.map(p => {
+      const key = `legacy:${p.patient_id}`;
+      const isSelected = activeStaffInqKey === key;
       const statusNorm = (p.status || 'pending').toLowerCase();
-      const isLockedDoc = statusNorm === 'completed' || statusNorm === 'transferred' || isCancelledStatus(statusNorm);
-      const primaryAction = !isLockedDoc
-        ? `<button type="button" class="btn-clean primary sm" onclick="openResolveInquiryModal('${escapeHtml(p.patient_id)}', '${escapeHtml(p.full_name)}')">Resolve</button>`
-        : '';
+      const isPending = inApprovalStatus(statusNorm);
+      const dotCls = isPending ? 'is-open' : 'is-closed';
       const dateParts = formatDateBadge(p.created_at || p.appointment_date);
+      const safePid = escapeHtml(p.patient_id);
       return `
-        <tr>
-          <td>
-            <div class="aq-patient-row">
-              ${renderPatientMiniAvatar(p, 36)}
-              <div class="aq-patient-info">
-                <div class="aq-patient-head">
-                  <span class="aq-patient-name">${escapeHtml(p.full_name || 'Patient')}</span>
-                  <span class="aq-tag is-inquiry">Inquiry</span>
-                </div>
-                <div class="aq-meta-line">
-                  <span class="aq-ref-code">${escapeHtml(p.reference_no || p.patient_id)}</span>
-                  ${p.contact_number ? `<span aria-hidden="true">&middot;</span><span>${escapeHtml(p.contact_number)}</span>` : ''}
-                </div>
-              </div>
-            </div>
-          </td>
-          <td>
-            <div class="aq-schedule">
-              <div class="aq-schedule-date">${escapeHtml(dateParts.full || 'Online Portal')}</div>
-              <div class="aq-schedule-time">Inquiry Only</div>
-            </div>
-          </td>
-          <td>
-            <div class="aq-dept-wrap">
-              <span class="aq-dept-name"><span class="aq-dept-dot" aria-hidden="true"></span>${escapeHtml(formatDeptLabel(p.department))}</span>
-              <div class="aq-complaint" title="${escapeHtml(p.chief_complaints || 'General clinic inquiry')}">${escapeHtml(p.chief_complaints || 'General clinic inquiry')}</div>
-            </div>
-          </td>
-          <td>${renderStatusPill(statusNorm)}</td>
-          <td>
-            <div class="row-actions">
-              ${primaryAction}
-              <button type="button" class="btn-clean outline sm" onclick="openAppointmentReviewModal('${escapeHtml(p.patient_id)}')">Review</button>
-            </div>
-          </td>
-        </tr>
+        <button type="button" class="inq-list-item${isSelected ? ' is-active' : ''}" role="option" aria-selected="${isSelected ? 'true' : 'false'}" onclick="openLegacyInquiryInSplitPane('${safePid}')">
+          <div class="inq-item-top">
+            <span class="inq-item-name">
+              <span class="inq-status-dot ${dotCls}" title="${escapeHtml(isPending ? 'For Approval' : 'Resolved')}" aria-hidden="true"></span>
+              <span class="inq-item-name-text">${escapeHtml(p.full_name || 'Patient')}</span>
+            </span>
+            <span class="inq-item-time">${escapeHtml(dateParts.monthDay || '')}</span>
+          </div>
+          <div class="inq-item-mid">
+            <span class="inq-item-ref">${escapeHtml(p.reference_no || p.patient_id)}</span>
+            <span class="inq-item-subtime">Portal Inquiry</span>
+          </div>
+          <div class="inq-item-snippet">${escapeHtml(p.chief_complaints || 'General clinic inquiry')}</div>
+        </button>
       `;
     }).join('');
 
-    tbody.innerHTML = ticketHtml + legacyHtml;
+    listEl.innerHTML = ticketHtml + legacyHtml;
+
+    // On desktop, auto-select the first visible inquiry when the Inquiries view is open and nothing is selected
+    const inqViewActive = document.getElementById('view-inquiries')?.classList.contains('active');
+    if (inqViewActive && !activeStaffInqKey && window.innerWidth >= 1024) {
+      if (matchingTickets.length) {
+        openStaffInquiryThreadModal(Number(matchingTickets[0].id));
+      } else if (legacyRows.length) {
+        openLegacyInquiryInSplitPane(legacyRows[0].patient_id);
+      }
+    }
   }
 
   // ── 7. Records View Renderer (Grouped by Unique Patient, With Search & Sorting) ──
@@ -2198,8 +2161,9 @@ document.addEventListener('DOMContentLoaded', () => {
         ? `<span class="other-patient-pill">Other Patient${escapeHtml(otherRel)}</span>`
         : '';
 
+      const safeRowPid = escapeHtml(p.patient_id);
       return `
-        <tr>
+        <tr class="records-row-clickable" onclick="openInlinePatientRecord('${safeRowPid}')">
           <td>
             <div class="staff-patient-cell">
               ${renderPatientMiniAvatar(p, 34)}
@@ -2228,7 +2192,7 @@ document.addEventListener('DOMContentLoaded', () => {
           <td>${statusPill}</td>
           <td>
             <div class="table-action-group">
-              <button type="button" class="btn-clean outline sm" onclick="openPatientDetailsModal('${p.patient_id}')">View Record</button>
+              <button type="button" class="btn-clean outline sm" onclick="event.stopPropagation(); openInlinePatientRecord('${safeRowPid}')">View Record</button>
             </div>
           </td>
         </tr>
@@ -4854,6 +4818,24 @@ document.addEventListener('DOMContentLoaded', () => {
       ? (assignedDoctorRaw.startsWith('Dr.') ? assignedDoctorRaw : 'Dr. ' + assignedDoctorRaw)
       : 'Attending Physician';
 
+    let parsedVitals = {};
+    if (p.vitals_json) {
+      try {
+        parsedVitals = typeof p.vitals_json === 'string' ? JSON.parse(p.vitals_json) : p.vitals_json;
+      } catch (e) { parsedVitals = {}; }
+    }
+    const fmtVital = (raw, unit) => {
+      const s = String(raw || '').trim();
+      if (!s) return 'N/A';
+      return unit && !s.toLowerCase().includes(unit.trim().toLowerCase()) ? `${s}${unit}` : s;
+    };
+    const vBp = fmtVital(parsedVitals.bp || p.blood_pressure, ' mmHg');
+    const vTemp = fmtVital(parsedVitals.temp || p.temperature, ' °C');
+    const vPulse = fmtVital(parsedVitals.pulse || p.heart_rate, ' bpm');
+    const vRr = fmtVital(parsedVitals.rr || p.respiratory_rate, '/min');
+    const vSpo2 = fmtVital(parsedVitals.spo2 || p.spo2, '%');
+    const vWeight = fmtVital(parsedVitals.weight || p.weight, ' kg');
+
     const slipHtml = `<!DOCTYPE html>
 <html>
 <head>
@@ -5005,27 +4987,28 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     .vitals-grid {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 8px;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 6px;
     }
     .vital-box {
       background: rgba(255, 255, 255, 0.55);
       border: 1px solid #cbd5e1;
       border-radius: 8px;
-      padding: 6px 6px;
+      padding: 6px 4px;
       text-align: center;
     }
     .vital-box .v-lbl {
-      font-size: 0.64rem;
+      font-size: 0.62rem;
       font-weight: 700;
       color: #64748b;
       text-transform: uppercase;
     }
     .vital-box .v-val {
-      font-size: 0.9rem;
+      font-size: 0.82rem;
       font-weight: 800;
       color: #0f172a;
       margin-top: 2px;
+      white-space: nowrap;
     }
     .rounded-outline-box {
       background: rgba(255, 255, 255, 0.55);
@@ -5135,27 +5118,35 @@ document.addEventListener('DOMContentLoaded', () => {
       <div class="section-heading">1. Triage Vital Signs</div>
       <div class="vitals-grid">
         <div class="vital-box">
-          <div class="v-lbl">Blood Pressure</div>
-          <div class="v-val">${escapeHtml(p.blood_pressure || 'N/A mmHg')}</div>
+          <div class="v-lbl">BP</div>
+          <div class="v-val">${escapeHtml(vBp)}</div>
         </div>
         <div class="vital-box">
-          <div class="v-lbl">Temperature</div>
-          <div class="v-val">${escapeHtml(p.temperature || 'N/A °C')}</div>
+          <div class="v-lbl">Temp</div>
+          <div class="v-val">${escapeHtml(vTemp)}</div>
         </div>
         <div class="vital-box">
-          <div class="v-lbl">Heart Rate</div>
-          <div class="v-val">${escapeHtml(p.heart_rate || 'N/A bpm')}</div>
+          <div class="v-lbl">Pulse</div>
+          <div class="v-val">${escapeHtml(vPulse)}</div>
+        </div>
+        <div class="vital-box">
+          <div class="v-lbl">RR</div>
+          <div class="v-val">${escapeHtml(vRr)}</div>
+        </div>
+        <div class="vital-box">
+          <div class="v-lbl">SpO2</div>
+          <div class="v-val">${escapeHtml(vSpo2)}</div>
         </div>
         <div class="vital-box">
           <div class="v-lbl">Weight</div>
-          <div class="v-val">${escapeHtml(p.weight || 'N/A kg')}</div>
+          <div class="v-val">${escapeHtml(vWeight)}</div>
         </div>
       </div>
     </div>
 
     <!-- 2. Diagnosis & Clinical Assessment -->
     <div class="section-block">
-      <div class="section-heading">2. Diagnosis &amp; Clinical Assesment</div>
+      <div class="section-heading">2. Diagnosis &amp; Clinical Assessment</div>
       <div class="rounded-outline-box">
         <div style="font-weight:700; color:#0f172a;">${escapeHtml(diagnosis)}</div>
       </div>
@@ -5333,6 +5324,73 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  function renderStructuredPrescriptionHtml(rawRx) {
+    const normalized = String(rawRx || '').replace(/\r\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+    if (!normalized) return '';
+
+    const numberedSplit = normalized.split(/\n(?=\s*\d+[\.\)]\s+)/).map(s => s.trim()).filter(Boolean);
+    const blocks = numberedSplit.length > 1
+      ? numberedSplit
+      : normalized.split(/\n\s*\n+/).map(s => s.trim()).filter(Boolean);
+
+    const parseMedBlock = (block) => {
+      const lines = block.split('\n').map(l => l.trim()).filter(Boolean);
+      let head = (lines[0] || '').replace(/^Rx:\s*/i, '').trim();
+      let restLines = lines.slice(1);
+      let dispense = '';
+      let sigLines = [];
+
+      const dispInline = head.match(/(?:[-–—|•]\s*)?(Dispense\s*:\s*[^;\n]+|\(Qty:\s*[^)]+\)|#\s*\d+[^;\n]*)$/i);
+      if (dispInline) {
+        dispense = dispInline[1].replace(/^\(|\)$/g, '').trim();
+        head = head.slice(0, dispInline.index).replace(/[-–—|•,\s]+$/, '').trim();
+      }
+
+      const sigInline = head.match(/\b(Sig\s*:.*)$/i);
+      if (sigInline) {
+        sigLines.push(sigInline[1].trim());
+        head = head.slice(0, sigInline.index).replace(/[-–—|•,\s]+$/, '').trim();
+      }
+
+      for (const ln of restLines) {
+        if (!dispense && /^(?:Dispense\s*:|Qty\s*:|#\s*\d+)/i.test(ln)) {
+          dispense = ln.trim();
+        } else {
+          const mInlineDisp = ln.match(/(?:[-–—|•]\s*)?(Dispense\s*:\s*[^;\n]+)$/i);
+          if (!dispense && mInlineDisp) {
+            dispense = mInlineDisp[1].trim();
+            const before = ln.slice(0, mInlineDisp.index).replace(/[-–—|•,\s]+$/, '').trim();
+            if (before) sigLines.push(before);
+          } else {
+            sigLines.push(ln);
+          }
+        }
+      }
+
+      if (dispense && !/^Dispense\s*:/i.test(dispense)) {
+        dispense = `Dispense: ${dispense.replace(/^Qty\s*:\s*/i, '')}`;
+      }
+
+      return {
+        title: head || block,
+        dispense,
+        sig: sigLines.join(' ').replace(/\s+/g, ' ').trim()
+      };
+    };
+
+    const cards = blocks.map(parseMedBlock).map(item => `
+      <div class="pdr-rx-card">
+        <div class="pdr-rx-card-top">
+          <div class="pdr-rx-med-name">${escapeHtml(item.title)}</div>
+          ${item.dispense ? `<span class="pdr-rx-dispense-pill">${escapeHtml(item.dispense)}</span>` : ''}
+        </div>
+        ${item.sig ? `<div class="pdr-rx-sig">${escapeHtml(item.sig)}</div>` : ''}
+      </div>
+    `).join('');
+
+    return `<div class="pdr-rx-list">${cards}</div>`;
+  }
+
   function renderPatientDetailsView(p, isHydrating) {
     currentDetailsRecord = p;
     const prePrimaryBtn = document.getElementById('staffDetailsPrimaryBtn');
@@ -5468,76 +5526,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const hasClinical = Boolean(p.medical_history_diagnosis || p.medical_history_treatment || p.medical_history_prescription);
     const hasFollowUp = Boolean(p.next_visit_date || p.follow_up_notes);
 
-    const renderStructuredPrescriptionHtml = (rawRx) => {
-      const normalized = String(rawRx || '').replace(/\r\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
-      if (!normalized) return '';
-
-      // Split into numbered items ("1. ...", "2. ...") or blank-line separated blocks
-      const numberedSplit = normalized.split(/\n(?=\s*\d+[\.\)]\s+)/).map(s => s.trim()).filter(Boolean);
-      const blocks = numberedSplit.length > 1
-        ? numberedSplit
-        : normalized.split(/\n\s*\n+/).map(s => s.trim()).filter(Boolean);
-
-      const parseMedBlock = (block) => {
-        const lines = block.split('\n').map(l => l.trim()).filter(Boolean);
-        let head = (lines[0] || '').replace(/^Rx:\s*/i, '').trim();
-        let restLines = lines.slice(1);
-        let dispense = '';
-        let sigLines = [];
-
-        // Extract inline "Dispense: ..." or "(Qty: ...)" or "#6 tabs" from head line
-        const dispInline = head.match(/(?:[-–—|•]\s*)?(Dispense\s*:\s*[^;\n]+|\(Qty:\s*[^)]+\)|#\s*\d+[^;\n]*)$/i);
-        if (dispInline) {
-          dispense = dispInline[1].replace(/^\(|\)$/g, '').trim();
-          head = head.slice(0, dispInline.index).replace(/[-–—|•,\s]+$/, '').trim();
-        }
-
-        // Check if Sig: is inline on the first line
-        const sigInline = head.match(/\b(Sig\s*:.*)$/i);
-        if (sigInline) {
-          sigLines.push(sigInline[1].trim());
-          head = head.slice(0, sigInline.index).replace(/[-–—|•,\s]+$/, '').trim();
-        }
-
-        for (const ln of restLines) {
-          if (!dispense && /^(?:Dispense\s*:|Qty\s*:|#\s*\d+)/i.test(ln)) {
-            dispense = ln.trim();
-          } else {
-            const mInlineDisp = ln.match(/(?:[-–—|•]\s*)?(Dispense\s*:\s*[^;\n]+)$/i);
-            if (!dispense && mInlineDisp) {
-              dispense = mInlineDisp[1].trim();
-              const before = ln.slice(0, mInlineDisp.index).replace(/[-–—|•,\s]+$/, '').trim();
-              if (before) sigLines.push(before);
-            } else {
-              sigLines.push(ln);
-            }
-          }
-        }
-
-        if (dispense && !/^Dispense\s*:/i.test(dispense)) {
-          dispense = `Dispense: ${dispense.replace(/^Qty\s*:\s*/i, '')}`;
-        }
-
-        return {
-          title: head || block,
-          dispense,
-          sig: sigLines.join(' ').replace(/\s+/g, ' ').trim()
-        };
-      };
-
-      const cards = blocks.map(parseMedBlock).map(item => `
-        <div class="pdr-rx-card">
-          <div class="pdr-rx-card-top">
-            <div class="pdr-rx-med-name">${escapeHtml(item.title)}</div>
-            ${item.dispense ? `<span class="pdr-rx-dispense-pill">${escapeHtml(item.dispense)}</span>` : ''}
-          </div>
-          ${item.sig ? `<div class="pdr-rx-sig">${escapeHtml(item.sig)}</div>` : ''}
-        </div>
-      `).join('');
-
-      return `<div class="pdr-rx-list">${cards}</div>`;
-    };
-
     syncStaffDetailsHistoryHeader(p);
 
     const historyEntries = getVisitHistoryEntries(p);
@@ -5621,8 +5609,8 @@ document.addEventListener('DOMContentLoaded', () => {
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="pdr-inquiry-icon" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
         <div>
           <strong>Inquiry Follow-up:</strong> Contact ${escapeHtml(p.full_name || 'inquirer')} via
-          ${p.contact_number ? `<a href="tel:${escapeHtml(p.contact_number)}">${escapeHtml(p.contact_number)}</a>` : 'phone'}
-          ${p.email ? ` or <a href="mailto:${escapeHtml(p.email)}">${escapeHtml(p.email)}</a>` : ''}.
+          ${p.contact_number ? `<span>${escapeHtml(p.contact_number)}</span>` : 'phone'}
+          ${p.email ? ` or <span>${escapeHtml(p.email)}</span>` : ''}.
         </div>
       </div>` : ''}
 
@@ -5681,11 +5669,11 @@ document.addEventListener('DOMContentLoaded', () => {
             <div class="pdr-stack-list">
               <div class="pdr-stack-item">
                 <span class="pdr-kv-label">Phone</span>
-                <span class="pdr-kv-val${p.contact_number ? '' : ' is-muted'}">${p.contact_number ? `<a href="tel:${escapeHtml(p.contact_number)}">${escapeHtml(p.contact_number)}</a>` : 'Not provided'}</span>
+                <span class="pdr-kv-val${p.contact_number ? '' : ' is-muted'}">${escapeHtml(p.contact_number || 'Not provided')}</span>
               </div>
               <div class="pdr-stack-item">
                 <span class="pdr-kv-label">Email</span>
-                <span class="pdr-kv-val${p.email ? '' : ' is-muted'}">${p.email ? `<a href="mailto:${escapeHtml(p.email)}">${escapeHtml(p.email)}</a>` : 'Not provided'}</span>
+                <span class="pdr-kv-val${p.email ? '' : ' is-muted'}">${escapeHtml(p.email || 'Not provided')}</span>
               </div>
               <div class="pdr-stack-item">
                 <span class="pdr-kv-label">Address</span>
@@ -5866,6 +5854,440 @@ document.addEventListener('DOMContentLoaded', () => {
     detailsReturnFocus = null;
   };
 
+  // ── 11A-2. Inline Patient Consultation Record View (Inside Patient Records Section) ──
+  let inlineRecordAbortCtrl = null;
+  let currentInlineRecordId = null;
+
+  function scrollRecordsWorkspaceTop() {
+    const scroller = document.querySelector('.staff-main-content');
+    if (scroller && typeof scroller.scrollTo === 'function') {
+      scroller.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function syncInlineRecordTopbar(p) {
+    const crumbName = document.getElementById('inlineRecBreadcrumbName');
+    const histWrap = document.getElementById('inlineRecHistoryWrap');
+    const histBadge = document.getElementById('inlineRecHistoryBadge');
+    const histSelect = document.getElementById('inlineRecHistorySelect');
+    const consultBtn = document.getElementById('inlineRecConsultFormBtn');
+    const slipBtn = document.getElementById('inlineRecSlipBtn');
+    const slipLabel = document.getElementById('inlineRecSlipBtnLabel');
+    const medCertBtn = document.getElementById('inlineRecMedCertBtn');
+    const rxBtn = document.getElementById('inlineRecRxBtn');
+
+    if (crumbName) crumbName.textContent = p.full_name || 'Patient Record';
+
+    const statusNorm = (p.status || '').toLowerCase();
+    const isInquiry = isInquiryRecord(p);
+    const isCompleted = statusNorm === 'completed';
+    const isTele = !isInquiry && String(p.consultation_mode || '').trim().toLowerCase() === 'teleconsultation';
+    const hasDiagnosis = Boolean((p.medical_history_diagnosis || '').trim());
+    const hasPrescription = Boolean((p.medical_history_prescription || '').trim() || formatMedicationsReadable(p.active_medications));
+
+    if (consultBtn) consultBtn.style.display = (!isInquiry && isCompleted) ? '' : 'none';
+    if (medCertBtn) medCertBtn.style.display = (!isInquiry && (isCompleted || hasDiagnosis)) ? '' : 'none';
+    if (rxBtn) rxBtn.style.display = (!isInquiry && hasPrescription) ? '' : 'none';
+
+    const allowSlip = Boolean(window.PatientSlip && window.PatientSlip.canGenerateSlip(p));
+    if (slipBtn) slipBtn.style.display = allowSlip ? '' : 'none';
+    if (allowSlip && slipLabel) {
+      const st = window.PatientSlip.resolveSlipType(p);
+      slipLabel.textContent = st === 'followUp'
+        ? 'Follow-Up Slip'
+        : (st === 'rescheduled'
+          ? (isTele ? 'Rescheduled Teleconsult' : 'Rescheduled Slip')
+          : (isTele ? 'Teleconsult Slip' : 'Appointment Slip'));
+    }
+
+    const entries = getVisitHistoryEntries(p);
+    const totalCount = Math.max(1, entries.length);
+    if (histBadge) histBadge.textContent = String(totalCount);
+
+    if (histSelect && histWrap) {
+      if (entries.length > 0) {
+        histWrap.style.display = 'inline-flex';
+        histSelect.innerHTML = entries.map(item => {
+          const pid = item.patient_id || p.patient_id;
+          const dt = item.date_formatted || item.appointment_date || 'Visit';
+          const dept = item.department ? ` · ${item.department}` : '';
+          const modeTag = item._modeKey === 'teleconsultation' ? ' (Tele)' : '';
+          const sel = (pid === p.patient_id || item.is_current) ? ' selected' : '';
+          return `<option value="${escapeHtml(pid)}"${sel}>${escapeHtml(dt + dept + modeTag)}</option>`;
+        }).join('');
+        histSelect.value = p.patient_id;
+      } else {
+        histWrap.style.display = 'inline-flex';
+        const curDt = formatDateBadge(p.appointment_date || p.created_at).full;
+        histSelect.innerHTML = `<option value="${escapeHtml(p.patient_id)}" selected>${escapeHtml(curDt)} · Current Visit</option>`;
+      }
+    }
+  }
+
+  function renderInlinePatientRecord(p, isHydrating) {
+    currentDetailsRecord = p;
+    currentDetailsPatientId = p.patient_id;
+    window.currentDetailsPatientId = p.patient_id;
+    syncInlineRecordTopbar(p);
+
+    const bodyEl = document.getElementById('recordsDetailBody');
+    if (!bodyEl) return;
+
+    const statusNorm = (p.status || '').toLowerCase();
+    const isInquiry = isInquiryRecord(p);
+    const isTele = !isInquiry && String(p.consultation_mode || '').trim().toLowerCase() === 'teleconsultation';
+    const dateParts = formatDateBadge(p.appointment_date || p.created_at);
+    const timeLabel = p.preferred_time_slot || formatTime12(p.scheduled_time) || '8:00 AM';
+    const deptDisplay = formatDeptLabel(p.department);
+    const recipientLabel = p.appointment_recipient || 'Patient (Me)';
+    const companionLabel = (p.with_companion == 1 || p.with_companion === true || p.with_companion === '1') ? 'Yes' : 'No';
+    const consultModeDisplay = isInquiry
+      ? `${p.mode_of_inquiry || 'Online Portal'} (Inquiry Only)`
+      : ((!p.consultation_mode || /^in-person$/i.test(p.consultation_mode)) ? 'Face-to-Face' : p.consultation_mode);
+    const docDisplay = isInquiry
+      ? 'General Inquiry'
+      : (p.assigned_doctor && p.assigned_doctor !== 'None'
+        ? (p.assigned_doctor.startsWith('Dr.') ? p.assigned_doctor : `Dr. ${p.assigned_doctor}`)
+        : 'Unassigned');
+
+    const nameParts = String(p.full_name || 'PT').trim().split(/\s+/).filter(Boolean);
+    const initials = (nameParts.slice(0, 2).map(w => w[0]).join('') || 'PT').toUpperCase();
+    const displayPtId = p.canonical_patient_id || p.patient_id;
+    const apptRef = p.reference_no || p.patient_id;
+
+    const demoParts = [
+      p.gender || null,
+      p.age != null && p.age !== '' ? `${p.age} yrs` : null,
+      p.birthdate && p.birthdate !== '0000-00-00' ? p.birthdate : null,
+      recipientLabel + (p.relationship_to_patient ? ` (${p.relationship_to_patient})` : '')
+    ].filter(Boolean);
+
+    const avatarHtml = p.profile_image
+      ? `<img src="${escapeHtml(p.profile_image)}" alt="" onerror="this.remove();"><span class="pdr-avatar-fallback">${escapeHtml(initials)}</span>`
+      : escapeHtml(initials);
+
+    const existingCond = String(p.existing_medical_conditions || '').trim();
+    const currentMeds = formatMedicationsReadable(p.current_medications) || formatMedicationsReadable(p.active_medications) || '';
+    const referralSrc = String(p.referral_source || '').trim();
+
+    const rawTeleLink = String(p.teleconsult_link || '').trim();
+    const safeTeleLink = /^https?:\/\/\S+$/i.test(rawTeleLink) ? rawTeleLink : '';
+    const telePlatform = String(p.teleconsult_platform || '').trim();
+    const teleNotes = String(p.teleconsult_notes || '').trim();
+
+    let vitals = null;
+    if (p.vitals_json) {
+      try { vitals = typeof p.vitals_json === 'string' ? JSON.parse(p.vitals_json) : p.vitals_json; } catch (e) { }
+    }
+    const fmtVitalUnit = (raw, unit) => {
+      const s = String(raw || '').trim();
+      if (!s) return '—';
+      return s.toLowerCase().includes(unit.trim().toLowerCase()) ? s : `${s}${unit}`;
+    };
+    const hasAnyVital = Boolean(vitals && (vitals.bp || vitals.temp || vitals.pulse || vitals.rr || vitals.spo2 || vitals.weight));
+    const vitalTiles = hasAnyVital ? [
+      { label: 'BP', val: String(vitals.bp || '').trim() || '—' },
+      { label: 'TEMP', val: fmtVitalUnit(vitals.temp, ' °C') },
+      { label: 'PULSE', val: fmtVitalUnit(vitals.pulse, ' bpm') },
+      { label: 'RR', val: fmtVitalUnit(vitals.rr, '/min') },
+      { label: 'SPO2', val: fmtVitalUnit(vitals.spo2, '%') },
+      { label: 'WEIGHT', val: fmtVitalUnit(vitals.weight, ' kg') }
+    ] : [];
+
+    const hasClinical = Boolean(p.medical_history_diagnosis || p.medical_history_treatment || p.medical_history_prescription);
+    const hasFollowUp = Boolean(p.next_visit_date || p.follow_up_notes);
+
+    const rawNote = String(p.latest_progress_note?.note || '').trim();
+    const isInitialBookingLog = /^Online Appointment Booked\b/i.test(rawNote);
+    const cleanedNote = (isInitialBookingLog && !inApprovalStatus(statusNorm))
+      ? rawNote.replace(/\s*Status:\s*For Approval\.?\s*$/i, '')
+      : rawNote;
+    const noteHeading = isInitialBookingLog
+      ? 'Booking Note'
+      : `Progress Note · ${p.latest_progress_note?.noted_by || 'Staff'}`;
+
+    const historyEntries = getVisitHistoryEntries(p);
+    const historyTimelineHtml = historyEntries.length
+      ? historyEntries.map(item => {
+        const isCurrent = Boolean(item.is_current || item.patient_id === p.patient_id);
+        const itemPid = escapeHtml(item.patient_id || '');
+        return `
+          <div class="rec-ehr-hist-item${isCurrent ? ' is-current' : ''}">
+            <div class="rec-ehr-hist-main">
+              <div class="rec-ehr-hist-head">
+                <span class="rec-ehr-hist-date">${escapeHtml(item.date_formatted || item.appointment_date || 'Visit')}</span>
+                <span class="rec-ehr-hist-time">${escapeHtml(item.time_formatted || '8:00 AM')}</span>
+                ${isCurrent ? '<span class="rec-ehr-current-tag">Viewing</span>' : ''}
+              </div>
+              <div class="rec-ehr-hist-meta">
+                ${escapeHtml(item.department || deptDisplay)} &middot; ${escapeHtml(item.assigned_doctor || 'Attending Physician')} &middot; <span class="rec-ehr-mono">${escapeHtml(item.reference_no || item.patient_id || '')}</span>
+              </div>
+              ${item.diagnosis ? `<div class="rec-ehr-hist-line"><strong>Dx:</strong> ${escapeHtml(item.diagnosis)}</div>` : (item.chief_complaints ? `<div class="rec-ehr-hist-line"><strong>Complaint:</strong> ${escapeHtml(item.chief_complaints)}</div>` : '')}
+            </div>
+            <div class="rec-ehr-hist-side">
+              <span class="pdr-mode-chip${item._modeKey === 'teleconsultation' ? ' is-tele' : ''}">${escapeHtml(item._modeLabel)}</span>
+              ${renderOverviewStatusPill(item.status || 'completed')}
+              ${(!isCurrent && itemPid) ? `<button type="button" class="rec-ehr-hist-open-btn" onclick="openInlinePatientRecord('${itemPid}')">Open Visit</button>` : ''}
+            </div>
+          </div>
+        `;
+      }).join('')
+      : '<div class="rec-ehr-hist-empty">No prior consultations recorded for this patient.</div>';
+
+    bodyEl.innerHTML = `
+      <!-- Patient Identity Banner Card -->
+      <div class="rec-ehr-banner">
+        <div class="rec-ehr-banner-left">
+          <div class="rec-ehr-avatar${p.profile_image ? ' has-photo' : ''}" aria-hidden="true">${avatarHtml}</div>
+          <div class="rec-ehr-identity">
+            <div class="rec-ehr-name-row">
+              <h2 class="rec-ehr-name">${escapeHtml(p.full_name || 'Patient')}</h2>
+              <span class="rec-ehr-pid-chip">${escapeHtml(displayPtId)}</span>
+            </div>
+            <div class="rec-ehr-demo">${escapeHtml(demoParts.join(' · '))}</div>
+          </div>
+        </div>
+        <div class="rec-ehr-banner-right">
+          <div class="rec-ehr-badge-row">
+            ${renderOverviewStatusPill(statusNorm)}
+            <span class="pdr-mode-chip${isTele ? ' is-tele' : ''}">${escapeHtml(consultModeDisplay)}</span>
+            <span class="pdr-ref-chip">${escapeHtml(apptRef)}</span>
+          </div>
+          <span class="rec-ehr-dept-label">${escapeHtml(deptDisplay)}</span>
+        </div>
+      </div>
+
+      <!-- Balanced 2-Column Clinical Workspace Grid (4 / 8) -->
+      <div class="rec-ehr-grid">
+        <!-- Left Column (4 cols): Administrative & Patient Context -->
+        <aside class="rec-ehr-col-left">
+          <div class="rec-ehr-card">
+            <div class="rec-ehr-card-title">Visit Details</div>
+            <div class="rec-ehr-kv-grid">
+              <div class="rec-ehr-kv is-full">
+                <span class="rec-ehr-kv-label">Schedule</span>
+                <span class="rec-ehr-kv-val">${isInquiry ? '<span class="is-muted">No clinic slot (Inquiry Only)</span>' : `${escapeHtml(dateParts.full)}<span class="rec-ehr-kv-sub">${escapeHtml(timeLabel)}</span>`}</span>
+              </div>
+              <div class="rec-ehr-kv is-full">
+                <span class="rec-ehr-kv-label">Attending Physician</span>
+                <span class="rec-ehr-kv-val${docDisplay === 'Unassigned' ? ' is-muted' : ''}">${escapeHtml(docDisplay)}</span>
+              </div>
+              <div class="rec-ehr-kv">
+                <span class="rec-ehr-kv-label">Mode</span>
+                <span class="rec-ehr-kv-val">${escapeHtml(consultModeDisplay)}</span>
+              </div>
+              ${isTele ? '' : `
+              <div class="rec-ehr-kv">
+                <span class="rec-ehr-kv-label">Companion</span>
+                <span class="rec-ehr-kv-val">${companionLabel}</span>
+              </div>`}
+            </div>
+            ${isTele && (telePlatform || safeTeleLink || teleNotes) ? `
+            <div class="rec-ehr-divider"></div>
+            <div class="rec-ehr-kv-list">
+              ${telePlatform ? `<div class="rec-ehr-kv"><span class="rec-ehr-kv-label">Teleconsult Channel</span><span class="rec-ehr-kv-val">${escapeHtml(telePlatform)}</span></div>` : ''}
+              ${safeTeleLink ? `<div class="rec-ehr-kv"><span class="rec-ehr-kv-label">Meeting Link</span><span class="rec-ehr-kv-val"><a href="${escapeHtml(safeTeleLink)}" target="_blank" rel="noopener noreferrer">${escapeHtml(safeTeleLink)}</a></span></div>` : ''}
+              ${teleNotes ? `<div class="rec-ehr-kv"><span class="rec-ehr-kv-label">Teleconsult Notes</span><span class="rec-ehr-kv-val">${escapeHtml(teleNotes)}</span></div>` : ''}
+            </div>` : ''}
+          </div>
+
+          <div class="rec-ehr-card">
+            <div class="rec-ehr-card-title">Contact &amp; Address</div>
+            <div class="rec-ehr-kv-list">
+              <div class="rec-ehr-kv">
+                <span class="rec-ehr-kv-label">Phone</span>
+                <span class="rec-ehr-kv-val${p.contact_number ? '' : ' is-muted'}">${escapeHtml(p.contact_number || 'Not provided')}</span>
+              </div>
+              <div class="rec-ehr-kv">
+                <span class="rec-ehr-kv-label">Email</span>
+                <span class="rec-ehr-kv-val${p.email ? '' : ' is-muted'}">${escapeHtml(p.email || 'Not provided')}</span>
+              </div>
+              <div class="rec-ehr-kv">
+                <span class="rec-ehr-kv-label">Home Address</span>
+                <span class="rec-ehr-kv-val${p.address ? '' : ' is-muted'}">${escapeHtml(p.address || 'Not specified')}</span>
+              </div>
+              ${referralSrc && referralSrc.toLowerCase() !== 'none' ? `
+              <div class="rec-ehr-kv">
+                <span class="rec-ehr-kv-label">Referral</span>
+                <span class="rec-ehr-kv-val">${escapeHtml(referralSrc)}</span>
+              </div>` : ''}
+            </div>
+          </div>
+
+          <div class="rec-ehr-card">
+            <div class="rec-ehr-card-title">Medical Background</div>
+            <div class="rec-ehr-kv-list">
+              <div class="rec-ehr-kv">
+                <span class="rec-ehr-kv-label">Existing Conditions</span>
+                <span class="rec-ehr-kv-val${!existingCond || /^none$/i.test(existingCond) ? ' is-muted' : ''}">${escapeHtml(existingCond || 'None reported')}</span>
+              </div>
+              <div class="rec-ehr-kv">
+                <span class="rec-ehr-kv-label">Current Medications</span>
+                <span class="rec-ehr-kv-val${!currentMeds || /^none$/i.test(currentMeds) ? ' is-muted' : ''}">${escapeHtml(currentMeds || 'None reported')}</span>
+              </div>
+            </div>
+          </div>
+        </aside>
+
+        <!-- Right Column (8 cols): Clinical Encounter & Documentation -->
+        <div class="rec-ehr-col-right">
+          <div class="rec-ehr-complaint-strip">
+            <div class="rec-ehr-strip-label">${isInquiry ? 'Inquiry Question / Concern' : 'Chief Complaint / Reason for Consultation'}</div>
+            <div class="rec-ehr-complaint-val">${escapeHtml(p.chief_complaints || 'General consultation')}</div>
+          </div>
+
+          ${vitalTiles.length ? `
+          <div class="rec-ehr-card">
+            <div class="rec-ehr-card-title">Recorded Vital Signs</div>
+            <div class="rec-ehr-vitals-grid">
+              ${vitalTiles.map(v => `
+                <div class="rec-ehr-vital-tile">
+                  <span class="rec-ehr-vital-lbl">${escapeHtml(v.label)}</span>
+                  <span class="rec-ehr-vital-val">${escapeHtml(v.val)}</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>` : ''}
+
+          ${hasClinical ? `
+          <div class="rec-ehr-card is-clinical">
+            <div class="rec-ehr-card-title"><span class="pdr-emerald-dot" aria-hidden="true"></span>Clinical Assessment &amp; Prescription (Rx)</div>
+            ${(p.medical_history_diagnosis || p.medical_history_treatment) ? `
+            <div class="rec-ehr-dx-grid${(p.medical_history_diagnosis && p.medical_history_treatment) ? '' : ' is-single'}">
+              ${p.medical_history_diagnosis ? `
+              <div class="rec-ehr-dx-box">
+                <div class="rec-ehr-micro-lbl">Diagnosis</div>
+                <div class="rec-ehr-dx-val is-dx">${escapeHtml(p.medical_history_diagnosis)}</div>
+              </div>` : ''}
+              ${p.medical_history_treatment ? `
+              <div class="rec-ehr-dx-box">
+                <div class="rec-ehr-micro-lbl">Treatment Plan</div>
+                <div class="rec-ehr-dx-val">${escapeHtml(p.medical_history_treatment)}</div>
+              </div>` : ''}
+            </div>` : ''}
+            ${p.medical_history_prescription ? `
+            <div class="rec-ehr-rx-wrap">
+              <div class="rec-ehr-micro-lbl">Prescribed Medications (Rx)</div>
+              ${renderStructuredPrescriptionHtml(p.medical_history_prescription)}
+            </div>` : ''}
+          </div>` : ''}
+
+          ${hasFollowUp ? `
+          <div class="rec-ehr-card is-followup">
+            <div class="rec-ehr-card-title-row">
+              <div class="rec-ehr-card-title"><span class="pdr-emerald-dot" aria-hidden="true"></span>Scheduled Follow-Up</div>
+              ${p.follow_up_mode ? `<span class="pdr-ref-chip">${escapeHtml(p.follow_up_mode)}</span>` : ''}
+            </div>
+            <div class="rec-ehr-prose">
+              ${p.next_visit_date ? `<strong>${escapeHtml(formatDateBadge(p.next_visit_date).full)}</strong>` : ''}${p.next_visit_date && p.follow_up_notes ? ' — ' : ''}${p.follow_up_notes ? escapeHtml(p.follow_up_notes) : ''}
+            </div>
+          </div>` : ''}
+
+          ${cleanedNote ? `
+          <div class="rec-ehr-card">
+            <div class="rec-ehr-card-title">${escapeHtml(noteHeading)}</div>
+            <div class="rec-ehr-prose">${escapeHtml(cleanedNote)}</div>
+          </div>` : ''}
+
+          <details class="rec-ehr-card rec-ehr-history-details"${historyEntries.length > 1 ? ' open' : ''}>
+            <summary class="rec-ehr-history-summary">
+              <span class="rec-ehr-card-title" style="margin:0;">Prior Visit History</span>
+              <span class="rec-ehr-hist-count-pill">${historyEntries.length} encounter${historyEntries.length === 1 ? '' : 's'}</span>
+            </summary>
+            <div class="rec-ehr-hist-list">
+              ${isHydrating ? '<div class="pdr-hydrating-hint">Loading full visit history&hellip;</div>' : historyTimelineHtml}
+            </div>
+          </details>
+        </div>
+      </div>
+    `;
+  }
+
+  window.openInlinePatientRecord = async function (patientId) {
+    if (!patientId) return;
+    const listView = document.getElementById('recordsListView');
+    const detailView = document.getElementById('recordsDetailView');
+    const bodyEl = document.getElementById('recordsDetailBody');
+    if (!listView || !detailView || !bodyEl) {
+      openPatientDetailsModal(patientId);
+      return;
+    }
+
+    currentInlineRecordId = patientId;
+    currentDetailsPatientId = patientId;
+    window.currentDetailsPatientId = patientId;
+
+    if (inlineRecordAbortCtrl) {
+      try { inlineRecordAbortCtrl.abort(); } catch (e) { }
+    }
+    inlineRecordAbortCtrl = new AbortController();
+
+    listView.hidden = true;
+    detailView.hidden = false;
+    scrollRecordsWorkspaceTop();
+
+    const cachedEntry = patientDetailsCache.get(patientId);
+    const isCacheFresh = cachedEntry && (Date.now() - cachedEntry.ts) < 45000;
+    const localRecord = (allPatients || []).find(x => x.patient_id === patientId);
+    const instantRecord = cachedEntry ? cachedEntry.data : localRecord;
+
+    if (instantRecord) {
+      renderInlinePatientRecord(instantRecord, !isCacheFresh);
+      if (isCacheFresh) return;
+    } else {
+      bodyEl.innerHTML = `
+        <div class="pdr-skeleton" aria-busy="true" aria-label="Loading patient consultation record">
+          <div class="pdr-skel-bar" style="height:82px;"></div>
+          <div class="rec-ehr-grid" style="margin-top:14px;">
+            <div class="pdr-skel-bar" style="height:240px;"></div>
+            <div class="pdr-skel-bar" style="height:240px;"></div>
+          </div>
+        </div>
+      `;
+    }
+
+    try {
+      const res = await fetch(`/sdn/api/patients.php?id=${encodeURIComponent(patientId)}&_=${Date.now()}`, {
+        credentials: 'same-origin',
+        signal: inlineRecordAbortCtrl.signal
+      }).then(r => r.json());
+
+      if (currentInlineRecordId !== patientId || detailView.hidden) return;
+
+      if (res && res.success && res.data) {
+        patientDetailsCache.set(patientId, { data: res.data, ts: Date.now() });
+        renderInlinePatientRecord(res.data, false);
+      } else if (!instantRecord) {
+        bodyEl.innerHTML = '<div class="rec-ehr-error">Unable to load patient consultation record.</div>';
+      }
+    } catch (e) {
+      if (e && e.name === 'AbortError') return;
+      if (!instantRecord && currentInlineRecordId === patientId) {
+        bodyEl.innerHTML = '<div class="rec-ehr-error">Network error loading patient consultation record.</div>';
+      }
+    }
+  };
+
+  window.switchInlinePatientRecordVisit = function (patientId) {
+    if (patientId && patientId !== currentInlineRecordId) {
+      openInlinePatientRecord(patientId);
+    }
+  };
+
+  window.closeInlinePatientRecord = function (silent = false) {
+    if (inlineRecordAbortCtrl) {
+      try { inlineRecordAbortCtrl.abort(); } catch (e) { }
+      inlineRecordAbortCtrl = null;
+    }
+    currentInlineRecordId = null;
+    const listView = document.getElementById('recordsListView');
+    const detailView = document.getElementById('recordsDetailView');
+    if (detailView) detailView.hidden = true;
+    if (listView) listView.hidden = false;
+    if (!silent) scrollRecordsWorkspaceTop();
+  };
+
   // ── 11B. Review Pending Request Modal (Dedicated Triage Dialog — No Print Forms) ──
   const reviewModal = document.getElementById('appointmentReviewModal');
   let reviewReturnFocus = null;
@@ -5981,7 +6403,7 @@ document.addEventListener('DOMContentLoaded', () => {
         ${isInquiry ? `
         <div class="rev-notice-bar">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
-          <span>Inquiry only &mdash; no clinic slot reserved. Contact via ${p.contact_number ? `<a href="tel:${escapeHtml(p.contact_number)}">${escapeHtml(p.contact_number)}</a>` : 'phone'}${p.email ? ` or <a href="mailto:${escapeHtml(p.email)}">${escapeHtml(p.email)}</a>` : ''}.</span>
+          <span>Inquiry only &mdash; no clinic slot reserved. Contact via ${p.contact_number ? escapeHtml(p.contact_number) : 'phone'}${p.email ? ` or ${escapeHtml(p.email)}` : ''}.</span>
         </div>` : ''}
 
         <div class="rev-details-grid">
@@ -6027,11 +6449,11 @@ document.addEventListener('DOMContentLoaded', () => {
             <dl class="rev-dl">
               <div class="rev-dl-row">
                 <dt>Phone</dt>
-                <dd class="${p.contact_number ? '' : 'is-muted'}">${p.contact_number ? `<a href="tel:${escapeHtml(p.contact_number)}">${escapeHtml(p.contact_number)}</a>` : 'Not provided'}</dd>
+                <dd class="${p.contact_number ? '' : 'is-muted'}">${escapeHtml(p.contact_number || 'Not provided')}</dd>
               </div>
               <div class="rev-dl-row">
                 <dt>Email</dt>
-                <dd class="${p.email ? '' : 'is-muted'}">${p.email ? `<a href="mailto:${escapeHtml(p.email)}">${escapeHtml(p.email)}</a>` : 'Not provided'}</dd>
+                <dd class="${p.email ? '' : 'is-muted'}">${escapeHtml(p.email || 'Not provided')}</dd>
               </div>
               <div class="rev-dl-row">
                 <dt>Address</dt>
@@ -6133,26 +6555,31 @@ document.addEventListener('DOMContentLoaded', () => {
     reviewReturnFocus = null;
   };
 
-  // ── 11C. Staff Online Inquiry Triage & Reply Drawer/Modal ──
-  const staffInqModal = document.getElementById('staffInquiryThreadModal');
+  // ── 11C. Staff Online Inquiry Two-Pane Split Inbox Controller ──
+  const inqSplitShell = document.getElementById('inqSplitShell');
+  const inqSplitEmpty = document.getElementById('inqSplitEmpty');
+  const inqSplitActive = document.getElementById('inqSplitActive');
   let activeStaffInqId = null;
   let activeStaffInqData = null;
   let activeStaffInqSnapshot = null;
 
-  if (staffInqModal) {
-    staffInqModal.addEventListener('click', (e) => {
-      if (e.target === staffInqModal) closeStaffInquiryThreadModal();
-    });
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && staffInqModal.classList.contains('open')) {
-        closeStaffInquiryThreadModal();
-      }
-    });
+  function setInquirySplitMode(mode) {
+    // mode: 'empty' | 'ticket' | 'legacy'
+    if (inqSplitEmpty) inqSplitEmpty.hidden = (mode !== 'empty');
+    if (inqSplitActive) inqSplitActive.hidden = (mode === 'empty');
+    if (inqSplitShell) inqSplitShell.classList.toggle('is-thread-open', mode !== 'empty');
+    const ticketActions = document.getElementById('stqTicketActionsBar');
+    const rerouteWrap = document.getElementById('stqRerouteWrap');
+    const replyFooter = document.getElementById('stqReplyFooter');
+    if (ticketActions) ticketActions.style.display = (mode === 'ticket') ? '' : 'none';
+    if (rerouteWrap) rerouteWrap.style.display = (mode === 'ticket') ? '' : 'none';
+    if (replyFooter) replyFooter.style.display = (mode === 'ticket') ? '' : 'none';
   }
 
   function paintStaffInquiryModal(inq, messages, snapshot) {
     activeStaffInqData = inq;
     activeStaffInqSnapshot = snapshot || null;
+    setInquirySplitMode('ticket');
 
     const subjEl = document.getElementById('stqModalSubject');
     const metaEl = document.getElementById('stqModalMeta');
@@ -6165,22 +6592,20 @@ document.addEventListener('DOMContentLoaded', () => {
     if (metaEl) {
       const stCls = inq.status_key === 'answered' ? 'completed' : (inq.status_key === 'closed' ? 'cancelled' : 'pending');
       metaEl.innerHTML = `
-        <span class="pdr-ref-chip">${escapeHtml(inq.reference_no)}</span>
-        <span class="aq-tag is-inquiry">${escapeHtml(inq.department)}</span>
+        <span class="inq-meta-ref">${escapeHtml(inq.reference_no)}</span>
+        <span class="inq-meta-sep" aria-hidden="true">&middot;</span>
+        <span class="inq-meta-dept">${escapeHtml(inq.department)}</span>
         <span class="status-pill ${stCls}">${escapeHtml(inq.status)}</span>
       `;
     }
     if (briefEl) {
       briefEl.innerHTML = `
-        <div>
-          <strong>${escapeHtml(inq.patient_name || 'Patient')}</strong>
-          ${inq.patient_id ? `<span style="color:#64748b;"> (${escapeHtml(inq.patient_id)})</span>` : ''}
-        </div>
-        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-          ${inq.patient_contact ? `<a href="tel:${escapeHtml(inq.patient_contact)}">${escapeHtml(inq.patient_contact)}</a>` : ''}
-          ${inq.patient_email ? `<a href="mailto:${escapeHtml(inq.patient_email)}">${escapeHtml(inq.patient_email)}</a>` : ''}
-          <span style="color:#64748b;">Opened ${escapeHtml(inq.submitted_date)} · ${escapeHtml(inq.submitted_time)}</span>
-        </div>
+        <strong>${escapeHtml(inq.patient_name || 'Patient')}</strong>
+        ${inq.patient_id ? `<span class="inq-brief-muted">${escapeHtml(inq.patient_id)}</span>` : ''}
+        ${inq.patient_contact ? `<span class="inq-brief-sep">&middot;</span><span>${escapeHtml(inq.patient_contact)}</span>` : ''}
+        ${inq.patient_email ? `<span class="inq-brief-sep">&middot;</span><span>${escapeHtml(inq.patient_email)}</span>` : ''}
+        <span class="inq-brief-sep">&middot;</span>
+        <span class="inq-brief-muted">${escapeHtml(inq.submitted_date)} ${escapeHtml(inq.submitted_time)}</span>
       `;
     }
     const clinicalDept = ['General Medical', 'Psychiatry', 'Neurology'].includes(inq.department)
@@ -6194,9 +6619,9 @@ document.addEventListener('DOMContentLoaded', () => {
         const cls = m.sender_role === 'staff' ? 'is-staff' : (m.sender_role === 'system' ? 'is-system' : 'is-patient');
         const metaLine = m.sender_role === 'system'
           ? ''
-          : `<div class="stq-msg-meta">${escapeHtml(m.sender_name)} &middot; ${escapeHtml(m.date_label)}</div>`;
-        return `<div class="stq-msg ${cls}">
-          <div class="stq-msg-bubble">${escapeHtml(m.message)}</div>
+          : `<div class="inq-msg-meta">${escapeHtml(m.sender_name)} &middot; ${escapeHtml(m.date_label)}</div>`;
+        return `<div class="inq-msg ${cls}">
+          <div class="inq-msg-bubble">${escapeHtml(m.message)}</div>
           ${metaLine}
         </div>`;
       }).join('');
@@ -6205,18 +6630,25 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   window.openStaffInquiryThreadModal = async function (inquiryId) {
-    if (!staffInqModal) return;
-    activeStaffInqId = Number(inquiryId);
+    const idNum = Number(inquiryId);
+    if (!idNum) return;
+    activeStaffInqId = idNum;
+    activeStaffInqKey = `ticket:${idNum}`;
+    setInquirySplitMode('ticket');
+    renderInquiries();
+
     const msgEl = document.getElementById('stqThreadMessages');
     const txt = document.getElementById('stqReplyText');
     if (txt) txt.value = '';
-    if (msgEl) msgEl.innerHTML = '<div style="text-align:center; padding:24px; color:#64748b; font-size:0.84rem;">Loading inquiry thread...</div>';
-    staffInqModal.classList.add('open');
+    if (msgEl) msgEl.innerHTML = '<div class="inq-list-empty">Loading inquiry thread...</div>';
 
     try {
-      const res = await fetch(`/sdn/api/inquiries.php?scope=staff&id=${activeStaffInqId}&_=${Date.now()}`).then(r => r.json());
+      const res = await fetch(`/sdn/api/inquiries.php?scope=staff&id=${activeStaffInqId}&_=${Date.now()}`, {
+        credentials: 'same-origin'
+      }).then(r => r.json());
+      if (activeStaffInqKey !== `ticket:${idNum}`) return;
       if (!res || !res.success || !res.inquiry) {
-        if (msgEl) msgEl.innerHTML = `<div style="text-align:center; padding:24px; color:#dc2626;">${escapeHtml((res && res.message) || 'Could not load inquiry.')}</div>`;
+        if (msgEl) msgEl.innerHTML = `<div class="inq-list-empty" style="color:#dc2626;">${escapeHtml((res && res.message) || 'Could not load inquiry.')}</div>`;
         return;
       }
       paintStaffInquiryModal(res.inquiry, res.messages || [], res.patient_snapshot || null);
@@ -6226,13 +6658,65 @@ document.addEventListener('DOMContentLoaded', () => {
         renderInquiries();
       }
     } catch (e) {
-      if (msgEl) msgEl.innerHTML = '<div style="text-align:center; padding:24px; color:#dc2626;">Network error loading inquiry.</div>';
+      if (msgEl) msgEl.innerHTML = '<div class="inq-list-empty" style="color:#dc2626;">Network error loading inquiry.</div>';
+    }
+  };
+
+  window.openLegacyInquiryInSplitPane = function (patientId) {
+    const p = (allPatients || []).find(item => item.patient_id === patientId);
+    if (!p) return;
+    activeStaffInqId = null;
+    activeStaffInqData = null;
+    activeStaffInqKey = `legacy:${p.patient_id}`;
+    setInquirySplitMode('legacy');
+    renderInquiries();
+
+    const subjEl = document.getElementById('stqModalSubject');
+    const metaEl = document.getElementById('stqModalMeta');
+    const briefEl = document.getElementById('stqPatientBrief');
+    const msgEl = document.getElementById('stqThreadMessages');
+    const statusNorm = (p.status || 'pending').toLowerCase();
+    const isLocked = statusNorm === 'completed' || statusNorm === 'transferred' || isCancelledStatus(statusNorm);
+    const dateParts = formatDateBadge(p.created_at || p.appointment_date);
+    const safePid = escapeHtml(p.patient_id);
+
+    if (subjEl) subjEl.textContent = p.chief_complaints || 'Portal Inquiry';
+    if (metaEl) {
+      metaEl.innerHTML = `
+        <span class="inq-meta-ref">${escapeHtml(p.reference_no || p.patient_id)}</span>
+        <span class="inq-meta-sep" aria-hidden="true">&middot;</span>
+        <span class="inq-meta-dept">${escapeHtml(formatDeptLabel(p.department))}</span>
+        ${renderStatusPill(statusNorm)}
+      `;
+    }
+    if (briefEl) {
+      briefEl.innerHTML = `
+        <strong>${escapeHtml(p.full_name || 'Patient')}</strong>
+        ${p.contact_number ? `<span class="inq-brief-sep">&middot;</span><span>${escapeHtml(p.contact_number)}</span>` : ''}
+        ${p.email ? `<span class="inq-brief-sep">&middot;</span><span>${escapeHtml(p.email)}</span>` : ''}
+        <span class="inq-brief-sep">&middot;</span>
+        <span class="inq-brief-muted">${escapeHtml(dateParts.full || 'Online Portal')}</span>
+      `;
+    }
+    if (msgEl) {
+      msgEl.innerHTML = `
+        <div class="inq-msg is-patient">
+          <div class="inq-msg-bubble">${escapeHtml(p.chief_complaints || 'General clinic inquiry')}</div>
+          <div class="inq-msg-meta">${escapeHtml(p.full_name || 'Patient')} &middot; ${escapeHtml(dateParts.full || 'Online Portal')}</div>
+        </div>
+        <div class="inq-legacy-actions">
+          ${!isLocked ? `<button type="button" class="btn-clean primary sm" onclick="openResolveInquiryModal('${safePid}', '${escapeHtml(p.full_name || '')}')">Resolve Inquiry</button>` : ''}
+          <button type="button" class="btn-clean outline sm" onclick="openAppointmentReviewModal('${safePid}')">Open Details Drawer</button>
+        </div>
+      `;
     }
   };
 
   window.closeStaffInquiryThreadModal = function () {
-    if (staffInqModal) staffInqModal.classList.remove('open');
     activeStaffInqId = null;
+    activeStaffInqKey = null;
+    setInquirySplitMode('empty');
+    renderInquiries();
   };
 
   window.submitStaffInquiryReply = async function (targetStatus = 'answered') {
@@ -6257,6 +6741,7 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       const res = await fetch('/sdn/api/inquiries.php', {
         method: 'POST',
+        credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'staff_reply',
@@ -6291,6 +6776,7 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       const res = await fetch('/sdn/api/inquiries.php', {
         method: 'POST',
+        credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'transfer', inquiry_id: activeStaffInqId, department: dept })
       }).then(r => r.json());
@@ -6313,6 +6799,7 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       const res = await fetch('/sdn/api/inquiries.php', {
         method: 'POST',
+        credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'update_status', inquiry_id: activeStaffInqId, status: nextStatus })
       }).then(r => r.json());
@@ -6332,6 +6819,7 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       const res = await fetch('/sdn/api/inquiries.php', {
         method: 'POST',
+        credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'update_status', inquiry_id: Number(inquiryId), status: nextStatus })
       }).then(r => r.json());
@@ -8020,16 +8508,16 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     const columns = [
-      { label: 'Patient ID',          align: 'Center', minWidth: 105, maxWidth: 140 },
-      { label: 'Reference No.',       align: 'Center', minWidth: 112, maxWidth: 145 },
-      { label: 'Full Name',           align: 'Left',   minWidth: 150, maxWidth: 230 },
-      { label: 'Gender',              align: 'Center', minWidth: 74,  maxWidth: 96  },
-      { label: 'Contact Number',      align: 'Center', minWidth: 122, maxWidth: 155 },
-      { label: 'Department',          align: 'Left',   minWidth: 124, maxWidth: 175 },
-      { label: 'Visit Date',          align: 'Center', minWidth: 108, maxWidth: 140 },
-      { label: 'Time / Slot',         align: 'Center', minWidth: 145, maxWidth: 210 },
-      { label: 'Attending Physician', align: 'Left',   minWidth: 155, maxWidth: 230 },
-      { label: 'Status',              align: 'Center', minWidth: 108, maxWidth: 140 }
+      { label: 'Patient ID', align: 'Center', minWidth: 105, maxWidth: 140 },
+      { label: 'Reference No.', align: 'Center', minWidth: 112, maxWidth: 145 },
+      { label: 'Full Name', align: 'Left', minWidth: 150, maxWidth: 230 },
+      { label: 'Gender', align: 'Center', minWidth: 74, maxWidth: 96 },
+      { label: 'Contact Number', align: 'Center', minWidth: 122, maxWidth: 155 },
+      { label: 'Department', align: 'Left', minWidth: 124, maxWidth: 175 },
+      { label: 'Visit Date', align: 'Center', minWidth: 108, maxWidth: 140 },
+      { label: 'Time / Slot', align: 'Center', minWidth: 145, maxWidth: 210 },
+      { label: 'Attending Physician', align: 'Left', minWidth: 155, maxWidth: 230 },
+      { label: 'Status', align: 'Center', minWidth: 108, maxWidth: 140 }
     ];
 
     const rowsToExport = allPatients.filter(p => {
@@ -8441,17 +8929,21 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     }
 
-    // Pass 2: Post-consultation follow-ups recorded via next_visit_date / follow_up_notes on completed visits
+    // Pass 2: Post-consultation follow-ups recorded via next_visit_date / follow_up_notes
     for (const [, list] of byPerson) {
       for (let i = 0; i < list.length; i++) {
         const row = list[i];
         const st = String(row.status || '').toLowerCase().trim();
-        if (st !== 'completed') continue;
+        if (isCancelledStatus(st) || st === 'transferred') continue;
         if (claimedSourceIds.has(row.patient_id)) continue;
 
         const targetDate = parseCleanIsoDate(row.next_visit_date);
         const fuNotes = String(row.follow_up_notes || '').trim();
-        if (!targetDate && !fuNotes) continue;
+        if (st === 'completed') {
+          if (!targetDate && !fuNotes) continue;
+        } else {
+          if (!targetDate) continue;
+        }
 
         // Check if this patient already had a subsequent non-follow-up-tagged visit after this completed consult
         let laterVisit = null;
@@ -8708,8 +9200,8 @@ document.addEventListener('DOMContentLoaded', () => {
         <tr>
           <td colspan="6" class="modern-table-empty">
             ${hasFilters
-              ? 'No follow-up appointments match the active filters right now. <button type="button" class="link-action-btn" style="margin-left:6px;" onclick="resetFollowUpFilters()">Reset filters</button>'
-              : 'No scheduled follow-up appointments right now.'}
+          ? 'No follow-up appointments match the active filters right now. <button type="button" class="link-action-btn" style="margin-left:6px;" onclick="resetFollowUpFilters()">Reset filters</button>'
+          : 'No scheduled follow-up appointments right now.'}
           </td>
         </tr>
       `;
@@ -8743,7 +9235,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       return `
-        <tr>
+        <tr class="queue-row-clickable" onclick="if(!event.target.closest('button,select,input,a')){openPatientDetailsModal('${recPid}')}">
           <td>
             <div class="staff-patient-cell">
               ${renderPatientMiniAvatar(p, 36)}
@@ -8797,11 +9289,18 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     try {
-      const res = await fetch('/sdn/api/patients.php', {
+      const resp = await fetch('/sdn/api/patients.php', {
         method: 'POST',
+        credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'check_in_followup', patient_id: patientId, mode: 'checkin' })
-      }).then(r => r.json());
+      });
+      const res = await resp.json().catch(() => null);
+
+      if (resp.status === 401) {
+        showToast('Your staff session expired. Please sign in again.', 3600, 'error');
+        return;
+      }
 
       if (res && res.success) {
         showToast(res.message || 'Follow-up patient checked in.');
@@ -8823,16 +9322,44 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   };
 
-  window.handleFollowUpReschedule = function (patientId, kind) {
+  window.handleFollowUpReschedule = function (patientId) {
     if (!patientId) return;
-    if (kind === 'booked') {
-      openScheduleAssistModal(patientId);
-      return;
-    }
     openFollowUpScheduleModal(patientId);
   };
 
   const followUpScheduleModal = document.getElementById('followUpScheduleModal');
+
+  function syncFollowUpModalFieldsFromPatient(target) {
+    const dateInput = document.getElementById('fuModalDate');
+    const modeSelect = document.getElementById('fuModalMode');
+    const docSelect = document.getElementById('fuModalDoctor');
+    const notesInput = document.getElementById('fuModalNotes');
+    const todayStr = getManilaTodayStr();
+    if (!target) return;
+
+    const isBookedFu = String(target.consultation_nature || '').toLowerCase().includes('follow');
+    const existingNext = parseCleanIsoDate(isBookedFu ? (target.appointment_date || target.next_visit_date) : target.next_visit_date);
+    if (dateInput) {
+      dateInput.value = (existingNext && existingNext >= todayStr) ? existingNext : getNextClinicDateStr('');
+    }
+    if (modeSelect) {
+      modeSelect.value = normalizeFollowUpMode(target.follow_up_mode || target.consultation_mode);
+    }
+    if (notesInput) {
+      const cleanNote = String(target.follow_up_notes || '').trim()
+        || String(target.chief_complaints || '').replace(/^follow-?up\s*:\s*/i, '').trim()
+        || String(target.medical_history_diagnosis || '').trim();
+      notesInput.value = cleanNote;
+    }
+    if (docSelect) {
+      if (target.assigned_doctor) {
+        const matchOpt = Array.from(docSelect.options).find(o => normalizeDoctorName(o.value) === normalizeDoctorName(target.assigned_doctor));
+        docSelect.value = matchOpt ? matchOpt.value : '';
+      } else {
+        docSelect.value = '';
+      }
+    }
+  }
 
   window.openFollowUpScheduleModal = function (patientId) {
     if (!followUpScheduleModal) return;
@@ -8860,46 +9387,83 @@ document.addEventListener('DOMContentLoaded', () => {
     const target = patientId ? (allPatients || []).find(p => p.patient_id === patientId) : null;
     if (target) {
       if (titleEl) titleEl.textContent = 'Reschedule Follow-up';
-      if (subEl) subEl.textContent = 'Update the return visit date, consultation mode, or instructions.';
+      if (subEl) subEl.textContent = 'Update the return visit date, consultation mode, physician, or instructions.';
       if (hiddenPid) hiddenPid.value = target.patient_id;
       if (selectWrap) selectWrap.style.display = 'none';
       if (summaryEl) {
         summaryEl.style.display = 'block';
         const prevDate = target.appointment_date ? formatDateBadge(target.appointment_date).full : '';
-        summaryEl.innerHTML = `<strong>${escapeHtml(target.full_name || 'Patient')}</strong><span>${escapeHtml(target.canonical_patient_id || target.patient_id)}${prevDate ? ' · Prior visit ' + escapeHtml(prevDate) : ''}</span>`;
+        summaryEl.innerHTML = `<strong>${escapeHtml(target.full_name || 'Patient')}</strong><span>${escapeHtml(target.canonical_patient_id || target.patient_id)}${prevDate ? ' · Visit ' + escapeHtml(prevDate) : ''}</span>`;
       }
-      const existingNext = parseCleanIsoDate(target.next_visit_date);
-      if (dateInput) dateInput.value = existingNext && existingNext >= todayStr ? existingNext : getNextClinicDateStr('');
-      if (modeSelect) modeSelect.value = normalizeFollowUpMode(target.follow_up_mode || target.consultation_mode);
-      if (notesInput) notesInput.value = String(target.follow_up_notes || '').trim();
-      if (docSelect && target.assigned_doctor) {
-        const matchOpt = Array.from(docSelect.options).find(o => normalizeDoctorName(o.value) === normalizeDoctorName(target.assigned_doctor));
-        if (matchOpt) docSelect.value = matchOpt.value;
-      }
+      syncFollowUpModalFieldsFromPatient(target);
     } else {
       if (titleEl) titleEl.textContent = 'Schedule Follow-up';
-      if (subEl) subEl.textContent = 'Assign a return visit date for a completed department patient.';
+      if (subEl) subEl.textContent = 'Connect a patient appointment to a scheduled follow-up visit (updates Follow-up tab, Queue, Calendar & Patient Portal).';
       if (hiddenPid) hiddenPid.value = '';
       if (selectWrap) selectWrap.style.display = '';
       if (summaryEl) summaryEl.style.display = 'none';
       if (patSelect) {
-        // Latest completed visit per unique patient
-        const latestCompletedByPerson = new Map();
-        (allPatients || []).filter(p => String(p.status || '').toLowerCase() === 'completed' && !isInquiryRecord(p)).forEach(p => {
+        // Group latest eligible department appointment per unique patient by follow-up need
+        const latestByPerson = new Map();
+        (allPatients || []).forEach(p => {
+          if (isInquiryRecord(p)) return;
+          const st = String(p.status || '').toLowerCase().trim();
+          if (isCancelledStatus(st) || st === 'transferred') return;
+          if (!['completed', 'ongoing', 'arrived', 'approved', 'confirmed'].includes(st)) return;
           const k = buildLookupPersonKey(p);
-          const cur = latestCompletedByPerson.get(k);
+          const cur = latestByPerson.get(k);
           if (!cur || (Number(p.id) || 0) > (Number(cur.id) || 0)) {
-            latestCompletedByPerson.set(k, p);
+            latestByPerson.set(k, p);
           }
         });
-        const candidates = Array.from(latestCompletedByPerson.values())
-          .sort((a, b) => String(a.full_name || '').localeCompare(String(b.full_name || '')));
-        patSelect.innerHTML = candidates.length
-          ? '<option value="">Select completed patient visit...</option>' + candidates.map(p => {
-              const dt = formatDateBadge(p.appointment_date || p.created_at).full;
-              return `<option value="${escapeHtml(p.patient_id)}">${escapeHtml(p.full_name || 'Patient')} (${escapeHtml(p.canonical_patient_id || p.patient_id)} · ${escapeHtml(dt)})</option>`;
-            }).join('')
-          : '<option value="">No completed visits available yet</option>';
+
+        const needsFollowUp = [];
+        const completedReady = [];
+        const alreadyScheduled = [];
+
+        Array.from(latestByPerson.values()).forEach(p => {
+          const st = String(p.status || '').toLowerCase().trim();
+          const isBookedFu = String(p.consultation_nature || '').toLowerCase().includes('follow') && st !== 'completed';
+          const nextDt = parseCleanIsoDate(isBookedFu ? p.appointment_date : p.next_visit_date);
+          const isOverdue = nextDt && nextDt < todayStr;
+          const hasFutureFu = nextDt && nextDt >= todayStr;
+          const hasFuHint = Boolean(String(p.follow_up_notes || '').trim() || String(p.medical_history_diagnosis || '').trim());
+
+          if (isOverdue || st === 'ongoing' || st === 'arrived' || (st === 'completed' && hasFuHint && !hasFutureFu)) {
+            needsFollowUp.push({ p, tag: isOverdue ? 'Overdue Follow-up' : (st === 'completed' ? 'Needs Follow-up' : 'In Consultation') });
+          } else if (hasFutureFu) {
+            alreadyScheduled.push({ p, tag: `Scheduled ${formatDateBadge(nextDt).full}` });
+          } else {
+            completedReady.push({ p, tag: st === 'completed' ? 'Completed' : 'Confirmed' });
+          }
+        });
+
+        const sortByName = (a, b) => String(a.p.full_name || '').localeCompare(String(b.p.full_name || ''));
+        needsFollowUp.sort(sortByName);
+        completedReady.sort(sortByName);
+        alreadyScheduled.sort(sortByName);
+
+        const renderOpt = ({ p, tag }) => {
+          const dt = formatDateBadge(p.appointment_date || p.created_at).full;
+          const diag = String(p.medical_history_diagnosis || '').trim();
+          const meta = [p.canonical_patient_id || p.patient_id, dt, diag ? diag.slice(0, 28) : '', tag].filter(Boolean).join(' · ');
+          return `<option value="${escapeHtml(p.patient_id)}">${escapeHtml(p.full_name || 'Patient')} (${escapeHtml(meta)})</option>`;
+        };
+
+        const groups = [];
+        if (needsFollowUp.length) {
+          groups.push(`<optgroup label="Needs Follow-up / Active Consultations (${needsFollowUp.length})">${needsFollowUp.map(renderOpt).join('')}</optgroup>`);
+        }
+        if (completedReady.length) {
+          groups.push(`<optgroup label="Other Department Appointments (${completedReady.length})">${completedReady.map(renderOpt).join('')}</optgroup>`);
+        }
+        if (alreadyScheduled.length) {
+          groups.push(`<optgroup label="Already Scheduled — Update / Reschedule (${alreadyScheduled.length})">${alreadyScheduled.map(renderOpt).join('')}</optgroup>`);
+        }
+
+        patSelect.innerHTML = groups.length
+          ? '<option value="">Select patient appointment...</option>' + groups.join('')
+          : '<option value="">No department appointments available yet</option>';
       }
       if (dateInput) dateInput.value = getNextClinicDateStr('');
       if (modeSelect) modeSelect.value = 'Face-to-Face';
@@ -8908,6 +9472,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
     followUpScheduleModal.classList.add('open');
   };
+
+  document.getElementById('fuModalPatientSelect')?.addEventListener('change', (e) => {
+    const pid = (e.target.value || '').trim();
+    if (!pid) return;
+    const matched = (allPatients || []).find(p => p.patient_id === pid);
+    if (matched) syncFollowUpModalFieldsFromPatient(matched);
+  });
 
   window.closeFollowUpScheduleModal = function () {
     followUpScheduleModal?.classList.remove('open');
@@ -8943,8 +9514,9 @@ document.addEventListener('DOMContentLoaded', () => {
     if (btn) btn.disabled = true;
 
     try {
-      const res = await fetch('/sdn/api/patients.php', {
+      const resp = await fetch('/sdn/api/patients.php', {
         method: 'POST',
+        credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'schedule_followup',
@@ -8954,7 +9526,13 @@ document.addEventListener('DOMContentLoaded', () => {
           assigned_doctor: doctor,
           follow_up_notes: notes
         })
-      }).then(r => r.json());
+      });
+      const res = await resp.json().catch(() => null);
+
+      if (resp.status === 401) {
+        showToast('Your staff session expired. Please sign in again.', 3600, 'error');
+        return;
+      }
 
       if (res && res.success) {
         showToast(res.message || 'Follow-up schedule saved.');

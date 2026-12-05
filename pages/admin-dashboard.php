@@ -384,46 +384,58 @@ $csrfToken = $_SESSION['csrf_token'];
             </div>
 
             <div class="doc-stats-grid">
-                <div class="admin-ov-kpi-card">
-                    <div class="admin-ov-kpi-top">
-                        <div class="admin-ov-kpi-label">TOTAL PHYSICIANS</div>
-                        <svg class="admin-ov-kpi-icon-sm" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-                            <path d="M7 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM14.5 9a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM1.615 16.428a1.224 1.224 0 0 1-.569-1.175 6.002 6.002 0 0 1 11.908 0c.058.467-.172.92-.57 1.174A9.953 9.953 0 0 1 7 18a9.953 9.953 0 0 1-5.385-1.572ZM14.5 16h-.106c.07-.297.088-.611.048-.933a7.47 7.47 0 0 0-1.588-3.755 4.502 4.502 0 0 1 5.874 2.636.818.818 0 0 1-.36.98A7.465 7.465 0 0 1 14.5 16Z" />
-                        </svg>
+                <div class="doc-kpi-card">
+                    <div class="doc-kpi-top">
+                        <span class="doc-kpi-label">Total Doctors</span>
+                        <span class="doc-kpi-icon-badge" aria-hidden="true">
+                            <svg width="15" height="15" viewBox="0 0 20 20" fill="currentColor">
+                                <path d="M7 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM14.5 9a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM1.615 16.428a1.224 1.224 0 0 1-.569-1.175 6.002 6.002 0 0 1 11.908 0c.058.467-.172.92-.57 1.174A9.953 9.953 0 0 1 7 18a9.953 9.953 0 0 1-5.385-1.572ZM14.5 16h-.106c.07-.297.088-.611.048-.933a7.47 7.47 0 0 0-1.588-3.755 4.502 4.502 0 0 1 5.874 2.636.818.818 0 0 1-.36.98A7.465 7.465 0 0 1 14.5 16Z" />
+                            </svg>
+                        </span>
                     </div>
-                    <div class="admin-ov-kpi-value" id="docStatTotal">0</div>
+                    <div class="doc-kpi-value" id="docStatTotal">0</div>
+                    <div class="doc-kpi-sub">Active hospital directory</div>
                 </div>
-                <div class="admin-ov-kpi-card">
-                    <div class="admin-ov-kpi-top">
-                        <div class="admin-ov-kpi-label">ON DUTY (IN)</div>
-                        <svg class="admin-ov-kpi-icon-sm" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-                            <path fill-rule="evenodd" d="M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm3.857-9.809a.75.75 0 0 0-1.214-.882l-3.483 4.79-1.88-1.88a.75.75 0 1 0-1.06 1.061l2.5 2.5a.75.75 0 0 0 1.137-.089l4-5.5Z" clip-rule="evenodd" />
-                        </svg>
+                <div class="doc-kpi-card">
+                    <div class="doc-kpi-top">
+                        <span class="doc-kpi-label">Active Today</span>
+                        <span class="doc-kpi-icon-badge is-emerald" aria-hidden="true">
+                            <svg width="15" height="15" viewBox="0 0 20 20" fill="currentColor">
+                                <path fill-rule="evenodd" d="M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm3.857-9.809a.75.75 0 0 0-1.214-.882l-3.483 4.79-1.88-1.88a.75.75 0 1 0-1.06 1.061l2.5 2.5a.75.75 0 0 0 1.137-.089l4-5.5Z" clip-rule="evenodd" />
+                            </svg>
+                        </span>
                     </div>
-                    <div class="admin-ov-kpi-value" id="docStatIn">0</div>
+                    <div class="doc-kpi-value" id="docStatIn">0</div>
+                    <div class="doc-kpi-sub">Available for consultation</div>
                 </div>
-                <div class="admin-ov-kpi-card">
-                    <div class="admin-ov-kpi-top">
-                        <div class="admin-ov-kpi-label">OFF DUTY (OUT)</div>
-                        <svg class="admin-ov-kpi-icon-sm" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-                            <path fill-rule="evenodd" d="M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm.75-13a.75.75 0 0 0-1.5 0v5c0 .414.336.75.75.75h4a.75.75 0 0 0 0-1.5h-3.25V5Z" clip-rule="evenodd" />
-                        </svg>
+                <div class="doc-kpi-card">
+                    <div class="doc-kpi-top">
+                        <span class="doc-kpi-label">Off Duty</span>
+                        <span class="doc-kpi-icon-badge is-amber" aria-hidden="true">
+                            <svg width="15" height="15" viewBox="0 0 20 20" fill="currentColor">
+                                <path fill-rule="evenodd" d="M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm.75-13a.75.75 0 0 0-1.5 0v5c0 .414.336.75.75.75h4a.75.75 0 0 0 0-1.5h-3.25V5Z" clip-rule="evenodd" />
+                            </svg>
+                        </span>
                     </div>
-                    <div class="admin-ov-kpi-value" id="docStatOut">0</div>
+                    <div class="doc-kpi-value" id="docStatOut">0</div>
+                    <div class="doc-kpi-sub">On leave or off-schedule</div>
                 </div>
-                <div class="admin-ov-kpi-card">
-                    <div class="admin-ov-kpi-top">
-                        <div class="admin-ov-kpi-label">TODAY'S SLOTS</div>
-                        <svg class="admin-ov-kpi-icon-sm" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-                            <path fill-rule="evenodd" d="M5.75 2a.75.75 0 0 1 .75.75V4h7V2.75a.75.75 0 0 1 1.5 0V4h.25A2.75 2.75 0 0 1 18 6.75v8.5A2.75 2.75 0 0 1 15.25 18H4.75A2.75 2.75 0 0 1 2 15.25v-8.5A2.75 2.75 0 0 1 4.75 4H5V2.75A.75.75 0 0 1 5.75 2Zm-1 5.5c-.69 0-1.25.56-1.25 1.25v6.5c0 .69.56 1.25 1.25 1.25h10.5c.69 0 1.25-.56 1.25-1.25v-6.5c0-.69-.56-1.25-1.25-1.25H4.75Z" clip-rule="evenodd" />
-                        </svg>
+                <div class="doc-kpi-card">
+                    <div class="doc-kpi-top">
+                        <span class="doc-kpi-label">Daily Slot Utilization</span>
+                        <span class="doc-kpi-icon-badge" aria-hidden="true">
+                            <svg width="15" height="15" viewBox="0 0 20 20" fill="currentColor">
+                                <path fill-rule="evenodd" d="M5.75 2a.75.75 0 0 1 .75.75V4h7V2.75a.75.75 0 0 1 1.5 0V4h.25A2.75 2.75 0 0 1 18 6.75v8.5A2.75 2.75 0 0 1 15.25 18H4.75A2.75 2.75 0 0 1 2 15.25v-8.5A2.75 2.75 0 0 1 4.75 4H5V2.75A.75.75 0 0 1 5.75 2Zm-1 5.5c-.69 0-1.25.56-1.25 1.25v6.5c0 .69.56 1.25 1.25 1.25h10.5c.69 0 1.25-.56 1.25-1.25v-6.5c0-.69-.56-1.25-1.25-1.25H4.75Z" clip-rule="evenodd" />
+                            </svg>
+                        </span>
                     </div>
-                    <div class="admin-ov-kpi-value" id="docStatCapacity">0 / 0</div>
+                    <div class="doc-kpi-value" id="docStatCapacity">0 / 0</div>
+                    <div class="doc-kpi-sub">Booked vs. total capacity today</div>
                 </div>
             </div>
 
-            <div class="modern-table-shell">
-                <div class="modern-table-toolbar">
+            <div class="modern-table-shell doc-directory-shell">
+                <div class="modern-table-toolbar doc-toolbar">
                     <div class="dept-category-tabs" role="tablist" aria-label="Filter doctors by department">
                         <button type="button" class="dept-tab active" data-dept="all" onclick="setDocDeptCategory('all')">
                             All <span class="dept-tab-count" id="docCountAll">0</span>
@@ -444,29 +456,29 @@ $csrfToken = $_SESSION['csrf_token'];
                         <option value="neurology">Neurology</option>
                         <option value="general">General Medical</option>
                     </select>
-                    <div class="modern-table-controls">
-                        <div class="modern-search-box">
-                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-                            <input type="search" id="docSearchInput" placeholder="Search doctor, PRC, or specialization..." oninput="filterDoctorsTable()" autocomplete="off" data-no-retain="1" data-lpignore="true" spellcheck="false" readonly onfocus="this.removeAttribute('readonly')">
+                    <div class="modern-table-controls doc-controls">
+                        <div class="modern-search-box doc-search-box">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                            <input type="search" id="docSearchInput" placeholder="Search doctor or specialization..." oninput="filterDoctorsTable()" autocomplete="off" data-no-retain="1" data-lpignore="true" spellcheck="false" readonly onfocus="this.removeAttribute('readonly')">
                         </div>
-                        <select id="docStatusFilter" class="modern-select" onchange="filterDoctorsTable()" aria-label="Filter by status">
+                        <select id="docStatusFilter" class="modern-select doc-status-select" onchange="filterDoctorsTable()" aria-label="Filter by status">
                             <option value="all">All Statuses</option>
-                            <option value="in">On Duty (IN)</option>
-                            <option value="out">Off Duty (OUT)</option>
+                            <option value="in">On Duty</option>
+                            <option value="out">Off Duty</option>
                         </select>
-                        <button type="button" class="modern-reset-btn" onclick="resetDoctorFilters()">Reset</button>
+                        <button type="button" class="modern-reset-btn doc-reset-btn" onclick="resetDoctorFilters()">Reset</button>
                     </div>
                 </div>
                 <div class="modern-table-scroll">
-                    <table class="modern-table">
+                    <table class="modern-table doc-directory-table">
                         <thead class="modern-thead">
                             <tr>
-                                <th>Doctor</th>
-                                <th>Specialization</th>
-                                <th>Department</th>
-                                <th>Schedule</th>
-                                <th>Today's Load</th>
-                                <th>Status</th>
+                                <th class="col-doc-name">Doctor</th>
+                                <th class="col-doc-spec">Specialization</th>
+                                <th class="col-doc-dept">Department</th>
+                                <th class="col-doc-sched">Schedule</th>
+                                <th class="col-doc-load">Today's Load</th>
+                                <th class="col-doc-status">Status</th>
                                 <th class="col-actions">Actions</th>
                             </tr>
                         </thead>
@@ -716,75 +728,59 @@ $csrfToken = $_SESSION['csrf_token'];
                 </div>
             </div>
 
-            <!-- Audit Log Category & Sort Toolbar -->
-            <div class="rbac-action-toolbar pmi-action-toolbar" style="margin-bottom: 16px; flex-shrink: 0;">
-                <div class="pmi-search-wrap">
-                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-                    <input type="search" id="auditSearchInput" class="form-control pmi-search-input" placeholder="Search action, user, or details..." oninput="filterAndSortAuditTable()" autocomplete="off" data-no-retain="1" data-lpignore="true" spellcheck="false" readonly onfocus="this.removeAttribute('readonly')">
+            <!-- Unified Single-Row Audit Filter Toolbar -->
+            <div class="audit-toolbar">
+                <div class="audit-search-wrap">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                    <input type="search" id="auditSearchInput" class="audit-search-input" placeholder="Search action, user, or details..." aria-label="Search audit logs" oninput="filterAndSortAuditTable(true)" autocomplete="off" data-no-retain="1" data-lpignore="true" spellcheck="false" readonly onfocus="this.removeAttribute('readonly')">
                 </div>
-                <div class="pmi-filters-wrap">
-                    <div class="filter-item">
-                        <label for="auditCategoryFilter" class="toolbar-label">Category:</label>
-                        <select id="auditCategoryFilter" class="form-control pmi-select" onchange="filterAndSortAuditTable()">
-                            <option value="all">All Categories</option>
-                            <option value="patient">Patient &amp; Appointments</option>
-                            <option value="staff">User Management</option>
-                            <option value="doctor">Doctors</option>
-                            <option value="auth">Authentication &amp; Security</option>
-                            <option value="system">System &amp; General</option>
-                        </select>
-                    </div>
-                    <div class="filter-item">
-                        <label for="auditSortOrder" class="toolbar-label">Sort By:</label>
-                        <select id="auditSortOrder" class="form-control pmi-select" onchange="filterAndSortAuditTable()">
-                            <option value="newest">Newest First</option>
-                            <option value="oldest">Oldest First</option>
-                            <option value="category">Category (A–Z)</option>
-                            <option value="action">Action (A–Z)</option>
-                            <option value="user">User (A–Z)</option>
-                        </select>
-                    </div>
-                    <button class="btn btn-outline btn-reset-filters" onclick="resetAuditFilters()" title="Refresh Audit Log" aria-label="Refresh Audit Log">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 2v6h6M21.5 22v-6h-6"/><path d="M22 11.5A10 10 0 0 0 3.2 7.2M2 12.5a10 10 0 0 0 18.8 4.3"/></svg>
+                <div class="audit-controls-wrap">
+                    <select id="auditCategoryFilter" class="audit-select" aria-label="Filter by category" onchange="filterAndSortAuditTable(true)">
+                        <option value="all">All Categories</option>
+                        <option value="patient">Patient &amp; Appts</option>
+                        <option value="staff">User Management</option>
+                        <option value="doctor">Doctors</option>
+                        <option value="auth">Auth &amp; Security</option>
+                        <option value="system">System &amp; General</option>
+                    </select>
+                    <select id="auditSortOrder" class="audit-select" aria-label="Sort audit logs" onchange="filterAndSortAuditTable(true)">
+                        <option value="newest">Sort: Newest First</option>
+                        <option value="oldest">Sort: Oldest First</option>
+                        <option value="category">Sort: Category (A–Z)</option>
+                        <option value="action">Sort: Action (A–Z)</option>
+                        <option value="user">Sort: User (A–Z)</option>
+                    </select>
+                    <button type="button" class="audit-refresh-btn" onclick="resetAuditFilters()" title="Refresh Audit Log" aria-label="Refresh Audit Log">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 2v6h6M21.5 22v-6h-6"/><path d="M22 11.5A10 10 0 0 0 3.2 7.2M2 12.5a10 10 0 0 0 18.8 4.3"/></svg>
                         <span>Refresh</span>
                     </button>
                 </div>
             </div>
 
             <div class="custom-table-card audit-table-card">
-                <div class="custom-table-header">
-                    <table class="data-table">
-                        <colgroup>
-                            <col style="width: 16%;">
-                            <col style="width: 16%;">
-                            <col style="width: 20%;">
-                            <col style="width: 14%;">
-                            <col style="width: 34%;">
-                        </colgroup>
+                <div class="audit-table-scroll" id="audit-scroll-body">
+                    <table class="data-table audit-data-table">
                         <thead>
                             <tr>
-                                <th>Time</th>
-                                <th>Category</th>
-                                <th>Action</th>
-                                <th>User</th>
-                                <th>Details</th>
+                                <th class="col-audit-time">Timestamp</th>
+                                <th class="col-audit-cat">Category</th>
+                                <th class="col-audit-action">Action</th>
+                                <th class="col-audit-user">Actor / User</th>
+                                <th class="col-audit-details">Details</th>
                             </tr>
                         </thead>
-                    </table>
-                </div>
-                <div class="custom-table-body" id="audit-scroll-body">
-                    <table class="data-table">
-                        <colgroup>
-                            <col style="width: 16%;">
-                            <col style="width: 16%;">
-                            <col style="width: 20%;">
-                            <col style="width: 14%;">
-                            <col style="width: 34%;">
-                        </colgroup>
                         <tbody id="audit-tbody">
-                            <tr><td colspan="5" style="text-align:center; padding:30px;">Loading audit logs...</td></tr>
+                            <tr><td colspan="5" class="audit-empty-cell">Loading audit logs...</td></tr>
                         </tbody>
                     </table>
+                </div>
+                <div class="audit-table-footer" id="auditTableFooter">
+                    <div class="audit-footer-count" id="auditFooterCount">Showing 0 events</div>
+                    <div class="audit-pagination" id="auditPagination" style="display:none;">
+                        <button type="button" class="audit-page-btn" id="auditPrevBtn" onclick="changeAuditPage(-1)">Prev</button>
+                        <span class="audit-page-info" id="auditPageInfo">Page 1 of 1</span>
+                        <button type="button" class="audit-page-btn" id="auditNextBtn" onclick="changeAuditPage(1)">Next</button>
+                    </div>
                 </div>
             </div>
         </section>

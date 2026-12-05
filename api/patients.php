@@ -14,9 +14,11 @@
  */
 
 date_default_timezone_set('Asia/Manila');
-session_start();
 require_once __DIR__ . '/config/cors.php';
 require_once __DIR__ . '/config/db.php';
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 
 requireAuth();
 
@@ -1352,6 +1354,203 @@ if (!in_array($action, $unrestrictedStaffActions, true)) {
         respondOk(['message' => "$name marked as no-show."]);
     }
 
+    $upsertLinkedFollowUpAppointment = static function (
+        PDO $pdo,
+        array $sourcePatient,
+        string $nextVisit,
+        string $cleanMode,
+        ?string $canonicalDoc,
+        string $followUpNote,
+        string $actor
+    ): array {
+        $srcPid = (string)($sourcePatient['patient_id'] ?? '');
+        $srcId  = (int)($sourcePatient['id'] ?? 0);
+        $srcSt  = strtolower(trim((string)($sourcePatient['status'] ?? '')));
+        $srcNat = strtolower(trim((string)($sourcePatient['consultation_nature'] ?? '')));
+        $effectiveDoc = ($canonicalDoc !== null && $canonicalDoc !== '')
+            ? $canonicalDoc
+            : (trim((string)($sourcePatient['assigned_doctor'] ?? '')) ?: null);
+
+        $fuReason = $followUpNote !== ''
+            ? $followUpNote
+            : (trim((string)($sourcePatient['medical_history_diagnosis'] ?? ''))
+                ?: trim((string)($sourcePatient['chief_complaints'] ?? 'Post-consultation follow-up')));
+        $complaintText = stripos($fuReason, 'follow-up') === 0 ? $fuReason : ('Follow-up: ' . $fuReason);
+
+        $pCols = [];
+        try { $pCols = dbTableColumns($pdo, 'patients'); } catch (Throwable $ignoreCols) {}
+        $hasFuMode  = in_array('follow_up_mode', $pCols, true);
+        $hasFuNotes = in_array('follow_up_notes', $pCols, true);
+        $hasRefNo   = in_array('reference_no', $pCols, true);
+        $hasProfImg = in_array('profile_image', $pCols, true);
+
+        $syncApptsMirror = static function (PDO $pdo, string $fuPid, ?string $refNo, string $dept, string $date, string $mode, string $slotLabel, string $schedTime, string $endTime, string $notes): void {
+            try {
+                $existingApptId = null;
+                if ($refNo) {
+                    $chk = $pdo->prepare("SELECT id FROM appointments WHERE reference_no = ? OR patient_id = ? ORDER BY id DESC LIMIT 1");
+                    $chk->execute([$refNo, $fuPid]);
+                    $existingApptId = $chk->fetchColumn();
+                } else {
+                    $chk = $pdo->prepare("SELECT id FROM appointments WHERE patient_id = ? ORDER BY id DESC LIMIT 1");
+                    $chk->execute([$fuPid]);
+                    $existingApptId = $chk->fetchColumn();
+                }
+                if ($existingApptId) {
+                    $pdo->prepare("UPDATE appointments SET appointment_date = ?, start_time = ?, end_time = ?, consultation_mode = ?, preferred_time_slot = ?, notes = ? WHERE id = ?")
+                        ->execute([$date, $schedTime, $endTime, $mode, $slotLabel, $notes, (int)$existingApptId]);
+                } else {
+                    $pdo->prepare("INSERT INTO appointments (patient_id, department, appointment_date, start_time, end_time, status, notes, consultation_mode, preferred_time_slot, reference_no) VALUES (?, ?, ?, ?, ?, 'scheduled', ?, ?, ?, ?)")
+                        ->execute([$fuPid, $dept, $date, $schedTime, $endTime, $notes, $mode, $slotLabel, $refNo]);
+                }
+            } catch (Throwable $ignoreAppt) {
+                try {
+                    $pdo->prepare("INSERT INTO appointments (patient_id, department, appointment_date, start_time, end_time, status, notes) VALUES (?, ?, ?, ?, ?, 'scheduled', ?)")
+                        ->execute([$fuPid, $dept, $date, $schedTime, $endTime, $notes]);
+                } catch (Throwable $ignoreFallback) {}
+            }
+        };
+
+        $isActiveFollowUpRow = str_contains($srcNat, 'follow')
+            && !in_array($srcSt, ['completed', 'cancelled', 'rejected', 'no-show', 'transferred'], true);
+
+        if ($isActiveFollowUpRow) {
+            $slotLabel = trim((string)($sourcePatient['preferred_time_slot'] ?? '')) ?: 'Morning (8:00 AM - 12:00 PM)';
+            $schedTime = trim((string)($sourcePatient['scheduled_time'] ?? '')) ?: '08:00:00';
+            $endTime   = stripos($slotLabel, 'afternoon') !== false ? '17:00:00' : '12:00:00';
+
+            $sets = ['appointment_date = ?', 'consultation_mode = ?', 'assigned_doctor = COALESCE(?, assigned_doctor)', 'chief_complaints = ?', 'updated_at = CURRENT_TIMESTAMP'];
+            $vals = [$nextVisit, $cleanMode, $effectiveDoc, $complaintText];
+            if ($hasFuMode) { $sets[] = 'follow_up_mode = ?'; $vals[] = $cleanMode; }
+            if ($hasFuNotes) { $sets[] = 'follow_up_notes = ?'; $vals[] = $followUpNote !== '' ? $followUpNote : null; }
+            $vals[] = $srcPid;
+            $pdo->prepare("UPDATE patients SET " . implode(', ', $sets) . " WHERE patient_id = ?")->execute($vals);
+
+            $syncApptsMirror($pdo, $srcPid, $sourcePatient['reference_no'] ?? null, (string)($sourcePatient['department'] ?? ''), $nextVisit, $cleanMode, $slotLabel, $schedTime, $endTime, 'Scheduled follow-up consultation: ' . $fuReason);
+            return ['followup_patient_id' => $srcPid, 'reference_no' => $sourcePatient['reference_no'] ?? null, 'created' => false];
+        }
+
+        // Look for an existing active Follow-up Consultation for this same person in the same department after $srcId
+        $existingFu = null;
+        try {
+            $matchClauses = [];
+            $matchParams  = [$srcId, (string)($sourcePatient['full_name'] ?? '')];
+            if (!empty($sourcePatient['hrn'])) { $matchClauses[] = 'hrn = ?'; $matchParams[] = (string)$sourcePatient['hrn']; }
+            if (!empty($sourcePatient['email'])) { $matchClauses[] = 'LOWER(TRIM(email)) = LOWER(TRIM(?))'; $matchParams[] = (string)$sourcePatient['email']; }
+            if (!empty($sourcePatient['user_id'])) { $matchClauses[] = 'user_id = ?'; $matchParams[] = (int)$sourcePatient['user_id']; }
+            $idExtraSql = !empty($matchClauses) ? (' AND (' . implode(' OR ', $matchClauses) . ')') : '';
+            $selRef = $hasRefNo ? ', reference_no' : '';
+            $findStmt = $pdo->prepare(
+                "SELECT id, patient_id, department, preferred_time_slot, scheduled_time{$selRef}
+                 FROM patients
+                 WHERE id > ?
+                   AND LOWER(TRIM(COALESCE(full_name, ''))) = LOWER(TRIM(?))
+                   {$idExtraSql}
+                   AND LOWER(COALESCE(consultation_nature, '')) LIKE '%follow%'
+                   AND COALESCE(inquiry_only, 0) = 0
+                   AND LOWER(COALESCE(status, '')) NOT IN ('completed', 'cancelled', 'rejected', 'no-show', 'transferred')
+                 ORDER BY id DESC
+                 LIMIT 5"
+            );
+            $findStmt->execute($matchParams);
+            foreach ($findStmt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $cand) {
+                if (isDeptMatch($cand['department'] ?? '', $sourcePatient['department'] ?? '')) {
+                    $existingFu = $cand;
+                    break;
+                }
+            }
+        } catch (Throwable $ignoreFindFu) {}
+
+        if ($existingFu) {
+            $fuPid = (string)$existingFu['patient_id'];
+            $slotLabel = trim((string)($existingFu['preferred_time_slot'] ?? '')) ?: 'Morning (8:00 AM - 12:00 PM)';
+            $schedTime = trim((string)($existingFu['scheduled_time'] ?? '')) ?: '08:00:00';
+            $endTime   = stripos($slotLabel, 'afternoon') !== false ? '17:00:00' : '12:00:00';
+
+            $sets = ['appointment_date = ?', 'consultation_mode = ?', 'assigned_doctor = COALESCE(?, assigned_doctor)', 'chief_complaints = ?', 'updated_at = CURRENT_TIMESTAMP'];
+            $vals = [$nextVisit, $cleanMode, $effectiveDoc, $complaintText];
+            if ($hasFuMode) { $sets[] = 'follow_up_mode = ?'; $vals[] = $cleanMode; }
+            if ($hasFuNotes) { $sets[] = 'follow_up_notes = ?'; $vals[] = $followUpNote !== '' ? $followUpNote : null; }
+            $vals[] = $fuPid;
+            $pdo->prepare("UPDATE patients SET " . implode(', ', $sets) . " WHERE patient_id = ?")->execute($vals);
+
+            $syncApptsMirror($pdo, $fuPid, $existingFu['reference_no'] ?? null, (string)($sourcePatient['department'] ?? ''), $nextVisit, $cleanMode, $slotLabel, $schedTime, $endTime, 'Scheduled follow-up consultation: ' . $fuReason);
+            return ['followup_patient_id' => $fuPid, 'reference_no' => $existingFu['reference_no'] ?? null, 'created' => false];
+        }
+
+        // Create a real linked Follow-up Consultation appointment (visible in Follow-up tab, Appointment Queue, Calendar, and Patient Portal)
+        $newFuPid  = dbNextPatientId($pdo);
+        $slotLabel = 'Morning (8:00 AM - 12:00 PM)';
+        $schedTime = '08:00:00';
+        $endTime   = '12:00:00';
+
+        $cols = [
+            'patient_id', 'user_id', 'department', 'full_name', 'first_name', 'last_name', 'middle_initial',
+            'gender', 'birthdate', 'age', 'contact_number', 'email', 'address',
+            'with_companion', 'relationship_to_patient', 'appointment_recipient',
+            'chief_complaints', 'consultation_nature', 'illness_description',
+            'existing_medical_conditions', 'current_medications',
+            'patient_type', 'appointment_type', 'consultation_mode', 'appointment_date',
+            'referral_source', 'status', 'assigned_doctor', 'assigned_date', 'receiver',
+            'unscheduled_walkin', 'inquiry_only', 'hrn', 'specialty',
+            'scheduled_time', 'preferred_time_slot', 'active_medications'
+        ];
+        $vals = [
+            $newFuPid,
+            $sourcePatient['user_id'] ?? null,
+            $sourcePatient['department'] ?? 'General Medical',
+            $sourcePatient['full_name'] ?? 'Patient',
+            $sourcePatient['first_name'] ?? null,
+            $sourcePatient['last_name'] ?? null,
+            $sourcePatient['middle_initial'] ?? null,
+            $sourcePatient['gender'] ?? null,
+            $sourcePatient['birthdate'] ?? null,
+            $sourcePatient['age'] ?? null,
+            $sourcePatient['contact_number'] ?? null,
+            $sourcePatient['email'] ?? null,
+            $sourcePatient['address'] ?? null,
+            isset($sourcePatient['with_companion']) ? (int)$sourcePatient['with_companion'] : 0,
+            $sourcePatient['relationship_to_patient'] ?? null,
+            $sourcePatient['appointment_recipient'] ?? 'Patient (Me)',
+            $complaintText,
+            'Follow-up Consultation',
+            $sourcePatient['illness_description'] ?? null,
+            $sourcePatient['existing_medical_conditions'] ?? null,
+            $sourcePatient['current_medications'] ?? null,
+            'returning',
+            'online',
+            $cleanMode,
+            $nextVisit,
+            $sourcePatient['referral_source'] ?? null,
+            'approved',
+            $effectiveDoc,
+            date('Y-m-d'),
+            $actor,
+            0,
+            0,
+            $sourcePatient['hrn'] ?? null,
+            $sourcePatient['specialty'] ?? (($sourcePatient['department'] ?? 'General Medical') . ' Consultation'),
+            $schedTime,
+            $slotLabel,
+            $sourcePatient['active_medications'] ?? null,
+        ];
+        if ($hasProfImg) { $cols[] = 'profile_image'; $vals[] = $sourcePatient['profile_image'] ?? null; }
+        if ($hasFuMode)  { $cols[] = 'follow_up_mode'; $vals[] = $cleanMode; }
+        if ($hasFuNotes) { $cols[] = 'follow_up_notes'; $vals[] = $followUpNote !== '' ? $followUpNote : null; }
+
+        $phSql = implode(', ', array_fill(0, count($cols), '?'));
+        $insId = dbInsertGetId($pdo, "INSERT INTO patients (" . implode(', ', $cols) . ") VALUES ({$phSql})", $vals);
+        $fuRefNo = sprintf('APT-%s-%04d', date('Y'), $insId);
+        if ($hasRefNo) {
+            try {
+                $pdo->prepare("UPDATE patients SET reference_no = ? WHERE id = ?")->execute([$fuRefNo, $insId]);
+            } catch (Throwable $ignoreRefUpd) {}
+        }
+
+        $syncApptsMirror($pdo, $newFuPid, $fuRefNo, (string)($sourcePatient['department'] ?? 'General Medical'), $nextVisit, $cleanMode, $slotLabel, $schedTime, $endTime, 'Scheduled follow-up consultation: ' . $fuReason);
+        return ['followup_patient_id' => $newFuPid, 'reference_no' => $fuRefNo, 'created' => true];
+    };
+
     // ── 7. Completed (Final Step: Officially signed off by Doctor OR Inquiry Resolved) ────────
     if ($action === 'completed') {
         $isInquiry = !empty($patient['inquiry_only']) || ($patient['consultation_nature'] ?? '') === 'General Inquiry';
@@ -1543,6 +1742,26 @@ if (!in_array($action, $unrestrictedStaffActions, true)) {
             $noteStmt->execute([$patientId, "Inquiry Resolved: " . $resolveNote, $actor]);
         }
 
+        $linkedFollowUp = null;
+        if (!$isInquiry && $cleanNextVisit !== null) {
+            try {
+                $fuSource = $patient;
+                $fuSource['medical_history_diagnosis'] = $diag !== '' ? $diag : ($patient['medical_history_diagnosis'] ?? null);
+                $fuSource['active_medications'] = $activeMedsJson !== null ? $activeMedsJson : ($patient['active_medications'] ?? null);
+                $linkedFollowUp = $upsertLinkedFollowUpAppointment(
+                    $pdo,
+                    $fuSource,
+                    $cleanNextVisit,
+                    $cleanFollowUpMode ?: (trim((string)($patient['consultation_mode'] ?? 'Face-to-Face')) ?: 'Face-to-Face'),
+                    null,
+                    $followUpNote,
+                    $actor
+                );
+            } catch (Throwable $ignoreLinkedFu) {
+                error_log('[patients.php completed linked follow-up] ' . $ignoreLinkedFu->getMessage());
+            }
+        }
+
         addLog($pdo, 'info', $isInquiry ? 'Inquiry Resolved' : 'Patient Completed', $actor,
                $isInquiry 
                    ? "Inquiry $patientId ($name) was resolved and marked completed."
@@ -1556,6 +1775,8 @@ if (!in_array($action, $unrestrictedStaffActions, true)) {
                 'next_visit_date'             => $cleanNextVisit,
                 'follow_up_mode'              => $cleanFollowUpMode,
                 'follow_up_notes'             => $followUpNote ?: null,
+                'followup_patient_id'         => $linkedFollowUp['followup_patient_id'] ?? null,
+                'followup_reference_no'       => $linkedFollowUp['reference_no'] ?? null,
             ],
         ]);
     }
@@ -1727,16 +1948,34 @@ if (!in_array($action, $unrestrictedStaffActions, true)) {
         );
         $upd->execute([$nextVisit, $cleanMode, $followUpNote !== '' ? $followUpNote : null, $canonicalDoc, $patientId]);
 
+        $linkedFollowUp = null;
+        try {
+            $linkedFollowUp = $upsertLinkedFollowUpAppointment(
+                $pdo,
+                $patient,
+                $nextVisit,
+                $cleanMode,
+                $canonicalDoc,
+                $followUpNote,
+                $actor
+            );
+        } catch (Throwable $eFu) {
+            error_log('[patients.php schedule_followup linked appointment] ' . $eFu->getMessage());
+        }
+
+        $linkedIdTxt = !empty($linkedFollowUp['followup_patient_id']) ? " (Appointment {$linkedFollowUp['followup_patient_id']})" : '';
         addLog($pdo, 'info', 'Follow-up Scheduled', $actor,
-               "Follow-up for $patientId ($name) set to $nextVisit ($cleanMode)" . ($canonicalDoc ? " with $canonicalDoc." : "."));
+               "Follow-up for $patientId ($name) set to $nextVisit ($cleanMode){$linkedIdTxt}" . ($canonicalDoc ? " with $canonicalDoc." : "."));
 
         respondOk([
-            'message'         => "Follow-up for $name scheduled for $nextVisit ($cleanMode).",
-            'patient_id'      => $patientId,
-            'next_visit_date' => $nextVisit,
-            'follow_up_mode'  => $cleanMode,
-            'follow_up_notes' => $followUpNote !== '' ? $followUpNote : null,
-            'assigned_doctor' => $canonicalDoc ?: ($patient['assigned_doctor'] ?? null),
+            'message'               => "Follow-up for $name scheduled for $nextVisit ($cleanMode).",
+            'patient_id'            => $patientId,
+            'followup_patient_id'   => $linkedFollowUp['followup_patient_id'] ?? null,
+            'followup_reference_no' => $linkedFollowUp['reference_no'] ?? null,
+            'next_visit_date'       => $nextVisit,
+            'follow_up_mode'        => $cleanMode,
+            'follow_up_notes'       => $followUpNote !== '' ? $followUpNote : null,
+            'assigned_doctor'       => $canonicalDoc ?: ($patient['assigned_doctor'] ?? null),
         ]);
     }
 

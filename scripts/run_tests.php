@@ -60,9 +60,13 @@ if (in_array('sqlite', PDO::getAvailableDrivers(), true)) {
     $mem->exec("CREATE TABLE patients (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         patient_id TEXT,
+        user_id INTEGER,
+        email TEXT,
         department TEXT,
         appointment_date TEXT,
         scheduled_time TEXT,
+        preferred_time_slot TEXT,
+        appointment_recipient TEXT DEFAULT 'Patient (Me)',
         inquiry_only INTEGER DEFAULT 0,
         status TEXT
     )");
@@ -277,6 +281,131 @@ check(
     str_contains($authSrc, "\$_SESSION['user_id'] = (int)\$user['id'];")
         && str_contains($authSrc, 'WHERE id = ? OR (LOWER(username) = LOWER(?) AND LOWER(role) = LOWER(?))')
         && str_contains($authSrc, '!password_verify($newPass, $persistedHash) || password_verify($currentPass, $persistedHash)')
+);
+
+// 6. Booking layout centering, 2-inquiry cap disable + notice, and 6 vitals on printed consultation form
+$bookCssSrc  = file_get_contents($root . '/assets/css/book-appointment-v2.css') ?: '';
+$bookPageSrc = file_get_contents($root . '/pages/patient-book-appointment.php') ?: '';
+$bookJsSrc   = file_get_contents($root . '/assets/js/book-appointment-v2.js') ?: '';
+$staffJsSrc  = file_get_contents($root . '/public/js/staff-dashboard-clean.js') ?: '';
+check(
+    'book-appointment-v2.css retains centered desktop two-column layout without density width override',
+    str_contains($bookCssSrc, 'width: calc(360px + max(24px, (100vw - 1200px) / 2))')
+        && !str_contains($bookCssSrc, 'GLOBAL UI DENSITY & PROPORTIONAL SCALING — BOOKING WIZARD')
+);
+check(
+    'patient-book-appointment disables inquiryOnlyCheckbox and shows inquiryLimitNotice at 2 open inquiries',
+    str_contains($bookPageSrc, '$inquiryLimitReached = $activeOpenInquiries >= $maxActiveOpenInquiries;')
+        && str_contains($bookPageSrc, 'id="inquiryLimitNotice"')
+        && str_contains($bookJsSrc, 'inquiryLimitReached')
+);
+check(
+    'printConsultationSlip reads vitals_json and renders all 6 vital boxes (BP, Temp, Pulse, RR, SpO2, Weight)',
+    str_contains($staffJsSrc, 'grid-template-columns: repeat(6, minmax(0, 1fr));')
+        && str_contains($staffJsSrc, '${escapeHtml(vBp)}')
+        && str_contains($staffJsSrc, '${escapeHtml(vTemp)}')
+        && str_contains($staffJsSrc, '${escapeHtml(vPulse)}')
+        && str_contains($staffJsSrc, '${escapeHtml(vRr)}')
+        && str_contains($staffJsSrc, '${escapeHtml(vSpo2)}')
+        && str_contains($staffJsSrc, '${escapeHtml(vWeight)}')
+);
+
+// 7. Same-date self-booking conflict rules (including for_approval, different time blocks, next-day allowance, and Other Patient exemption)
+if (isset($mem) && $mem instanceof PDO) {
+    $d1 = date('Y-m-d', strtotime('+3 days'));
+    $d1Next = date('Y-m-d', strtotime('+4 days'));
+    $dOtherOnly = date('Y-m-d', strtotime('+5 days'));
+    $dCancelled = date('Y-m-d', strtotime('+6 days'));
+
+    $insSelf = $mem->prepare("
+        INSERT INTO patients (patient_id, user_id, email, department, appointment_date, scheduled_time, preferred_time_slot, appointment_recipient, inquiry_only, status)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
+    ");
+    // Self booking still for_approval in Morning on $d1
+    $insSelf->execute(['PT-2026-100', 77, 'self@example.com', 'General Medical', $d1, '08:00:00', 'Morning (8:00 AM - 12:00 PM)', 'Patient (Me)', 'for_approval']);
+    $selfRowId = (int)$mem->lastInsertId();
+    // Other Patient booking by the same account on $dOtherOnly
+    $insSelf->execute(['PT-2026-101', 77, 'self@example.com', 'Neurology', $dOtherOnly, '08:00:00', 'Morning (8:00 AM - 12:00 PM)', 'Other Patient', 'for_approval']);
+    // Cancelled self booking on $dCancelled
+    $insSelf->execute(['PT-2026-102', 77, 'self@example.com', 'Psychiatry', $dCancelled, '13:00:00', 'Afternoon (1:00 PM - 5:00 PM)', 'Patient (Me)', 'cancelled']);
+
+    $cSame = findSelfBookingSameDateConflict($mem, 77, 'PT-2026-100', 'self@example.com', $d1);
+    check(
+        'findSelfBookingSameDateConflict blocks same date (including for_approval and different time blocks)',
+        $cSame !== null && str_contains($cSame, 'For Approval') && str_contains($cSame, 'different time block')
+    );
+    check(
+        'findSelfBookingSameDateConflict allows booking 1 day after existing self-appointment',
+        findSelfBookingSameDateConflict($mem, 77, 'PT-2026-100', 'self@example.com', $d1Next) === null
+    );
+    check(
+        'findSelfBookingSameDateConflict ignores Other Patient bookings on the same account',
+        findSelfBookingSameDateConflict($mem, 77, 'PT-2026-100', 'self@example.com', $dOtherOnly) === null
+    );
+    check(
+        'findSelfBookingSameDateConflict ignores cancelled self-bookings',
+        findSelfBookingSameDateConflict($mem, 77, 'PT-2026-100', 'self@example.com', $dCancelled) === null
+    );
+    check(
+        'findSelfBookingSameDateConflict excludes own record id during reschedule',
+        findSelfBookingSameDateConflict($mem, 77, 'PT-2026-100', 'self@example.com', $d1, $selfRowId) === null
+            && findSelfBookingSameDateConflict($mem, 77, 'PT-2026-100', 'self@example.com', $d1, $selfRowId + 99) !== null
+    );
+
+    $bookedMap = getActiveSelfBookedDates($mem, 77, 'PT-2026-100', 'self@example.com');
+    check(
+        'getActiveSelfBookedDates returns active/for_approval self dates only (excludes Other Patient & cancelled)',
+        isset($bookedMap[$d1]) && ($bookedMap[$d1]['status'] ?? '') === 'For Approval'
+            && !isset($bookedMap[$dOtherOnly]) && !isset($bookedMap[$dCancelled])
+    );
+}
+
+$reschedSrc = file_get_contents($root . '/api/patient_reschedule_appointment.php') ?: '';
+check(
+    'Booking & reschedule APIs enforce findSelfBookingSameDateConflict for self only (Other Patient exempt)',
+    str_contains($bookApiSrc, 'if (!$inquiryOnly && !$isOtherPatient && $appointmentDate !== \'\')')
+        && str_contains($bookApiSrc, 'findSelfBookingSameDateConflict(')
+        && str_contains($reschedSrc, 'findSelfBookingSameDateConflict(')
+        && str_contains($bookJsSrc, 'getSelfDateConflictMessage')
+);
+
+$inquiriesApiSrc = file_get_contents($root . '/api/inquiries.php') ?: '';
+check(
+    'inquiries.php strictly scopes staff inquiries to designated department without leaking General Inquiry',
+    !str_contains($inquiriesApiSrc, "OR department = 'General Inquiry'")
+        && !str_contains($inquiriesApiSrc, "&& \$rowBucket !== 'general_inquiry'")
+        && str_contains($inquiriesApiSrc, 'WHERE LOWER(TRIM(department)) IN ({$ph})')
+);
+
+foreach (['api/patients.php', 'api/inquiries.php', 'api/schedule.php'] as $staffApiFile) {
+    $src = file_get_contents($root . '/' . $staffApiFile) ?: '';
+    $pDb = strpos($src, 'config/db.php');
+    $pSs = strpos($src, 'session_start(');
+    check("{$staffApiFile} loads config/db.php before session_start()", $pDb !== false && $pSs !== false && $pDb < $pSs);
+}
+check(
+    'patients.php connects schedule_followup and completed consults to linked Follow-up Consultation appointments',
+    str_contains($patientsApiSrc, '$upsertLinkedFollowUpAppointment = static function')
+        && str_contains($patientsApiSrc, "'Follow-up Consultation'")
+        && str_contains($staffJsSrc, 'syncFollowUpModalFieldsFromPatient')
+);
+check(
+    'Patient Records uses two-state inline EHR detail view while keeping shared modal intact',
+    str_contains($staffDashSrc, 'id="recordsListView"')
+        && str_contains($staffDashSrc, 'id="recordsDetailView"')
+        && str_contains($staffDashSrc, 'id="inlineRecHistorySelect"')
+        && str_contains($staffDashSrc, 'id="patientDetailsModal"')
+        && str_contains($staffJsSrc, 'window.openInlinePatientRecord = async function')
+        && str_contains($staffJsSrc, 'window.closeInlinePatientRecord = function')
+);
+check(
+    'Inquiries uses Two-Pane Split Inbox and detail/review dialogs use Right Slide-Over Drawers',
+    str_contains($staffDashSrc, 'id="inqSplitShell"')
+        && str_contains($staffDashSrc, 'id="inqSplitActive"')
+        && !str_contains($staffDashSrc, 'id="staffInquiryThreadModal"')
+        && str_contains($staffDashSrc, 'id="patientDetailsModal" class="clean-modal-backdrop staff-slideover-drawer"')
+        && str_contains($staffDashSrc, 'id="appointmentReviewModal" class="clean-modal-backdrop staff-slideover-drawer"')
+        && str_contains($staffJsSrc, 'window.openLegacyInquiryInSplitPane = function')
 );
 
 if (!empty($failed)) {
