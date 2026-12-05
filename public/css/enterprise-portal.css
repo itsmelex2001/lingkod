@@ -9524,3 +9524,397 @@ body.portal-layout.admin-portal-v2 .admin-sidebar .nav-link:focus-visible {
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
   }
 }
+
+/* ============================================================================
+   GLOBAL UI DENSITY & PROPORTIONAL SCALING — STAFF PORTAL
+   Sleek, compact proportions across mobile (375px), tablet (768px), desktop (1280px).
+   ============================================================================ */
+
+/* Desktop sidebar: sleek 236px width & compact nav rows */
+@media (min-width: 1025px) {
+  .staff-sidebar {
+    width: 236px !important;
+    min-width: 236px !important;
+    max-width: 236px !important;
+    padding: 14px 10px !important;
+  }
+
+  .staff-sidebar.is-collapsed {
+    width: 72px !important;
+    min-width: 72px !important;
+    max-width: 72px !important;
+  }
+}
+
+.staff-sidebar .sidebar-brand {
+  padding: 2px 6px 12px !important;
+  gap: 10px !important;
+}
+
+.staff-sidebar .sidebar-brand-box {
+  width: 34px !important;
+  height: 34px !important;
+  min-width: 34px !important;
+  border-radius: 9px !important;
+}
+
+.staff-sidebar .staff-nav-label {
+  font-size: 10px !important;
+  letter-spacing: 0.07em !important;
+  padding: 0 10px !important;
+  margin-bottom: 4px !important;
+}
+
+.staff-sidebar .sidebar-nav-item {
+  padding: 8px 12px !important;
+  min-height: 36px !important;
+  font-size: 13px !important;
+  gap: 10px !important;
+  border-radius: 9px !important;
+}
+
+.staff-sidebar .sidebar-nav-item svg {
+  width: 18px !important;
+  height: 18px !important;
+  flex-shrink: 0;
+}
+
+.staff-sidebar .nav-badge {
+  font-size: 11px !important;
+  padding: 1px 7px !important;
+  min-height: 18px !important;
+}
+
+/* Header: compact icons & 32px avatar */
+.staff-header {
+  height: 54px !important;
+  min-height: 54px !important;
+  padding: 0 20px !important;
+}
+
+.staff-header .staff-notif-btn,
+.staff-header .staff-mobile-menu-btn {
+  width: 36px !important;
+  height: 36px !important;
+  min-width: 36px !important;
+  min-height: 36px !important;
+}
+
+.staff-header .staff-notif-btn svg,
+.staff-header .staff-mobile-menu-btn svg {
+  width: 18px !important;
+  height: 18px !important;
+}
+
+.staff-header .user-avatar-circle {
+  width: 32px !important;
+  height: 32px !important;
+  min-width: 32px !important;
+  font-size: 12px !important;
+}
+
+.staff-header .user-avatar-name {
+  font-size: 13px !important;
+}
+
+.staff-header .staff-avatar-sub {
+  font-size: 11px !important;
+}
+
+/* Canvas & section spacing */
+.staff-main-wrap .dashboard-canvas {
+  padding: 16px 24px 28px !important;
+  gap: 16px !important;
+}
+
+.staff-main-wrap .view-panel {
+  gap: 16px !important;
+}
+
+/* Typography scale */
+.staff-main-wrap .view-header h1,
+#view-overview .view-header h1,
+#view-followups .view-header h1 {
+  font-size: 22px !important;
+  line-height: 1.25 !important;
+  font-weight: 700 !important;
+}
+
+.staff-main-wrap .view-header p,
+#view-followups .view-header p {
+  font-size: 13px !important;
+  line-height: 1.45 !important;
+  margin-top: 2px !important;
+}
+
+.ov-card-header h2,
+.settings-card-title,
+.staff-cal-month-title,
+.cc-patient-ident h2 {
+  font-size: 15px !important;
+  font-weight: 600 !important;
+}
+
+.ov-card-header p,
+.settings-card-sub {
+  font-size: 12.5px !important;
+}
+
+/* KPI cards & big numbers */
+.overview-kpi-grid,
+.fu-kpi-grid {
+  gap: 14px !important;
+  margin-bottom: 14px !important;
+}
+
+.ov-kpi-card,
+.fu-kpi-card {
+  padding: 14px 16px !important;
+  min-height: 82px !important;
+  border-radius: 10px !important;
+}
+
+.ov-kpi-label,
+.fu-kpi-label {
+  font-size: 11px !important;
+  letter-spacing: 0.05em !important;
+}
+
+.ov-kpi-value,
+.fu-kpi-value {
+  font-size: 24px !important;
+  line-height: 1.15 !important;
+  font-weight: 700 !important;
+}
+
+.fu-kpi-sub {
+  font-size: 12px !important;
+}
+
+/* Cards & containers */
+.content-card,
+.overview-requests-card,
+.settings-card,
+.cc-section-card {
+  border-radius: 10px !important;
+}
+
+.settings-card,
+.cc-section-card {
+  padding: 16px 18px !important;
+}
+
+.ov-card-header,
+.card-toolbar {
+  padding: 12px 16px !important;
+}
+
+.ov-quick-lookup-card {
+  padding: 12px 16px !important;
+  margin-bottom: 14px !important;
+}
+
+/* Sleek buttons (36px desktop/tablet, 13px label, 15px icon, 6px gap) */
+.staff-main-wrap .btn-clean {
+  height: 36px !important;
+  min-height: 36px !important;
+  padding: 6px 14px !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  gap: 6px !important;
+  border-radius: 8px !important;
+  line-height: 1.2 !important;
+}
+
+.staff-main-wrap .btn-clean svg,
+.staff-main-wrap .search-input-box svg,
+.staff-main-wrap .sched-search-wrap svg {
+  width: 15px !important;
+  height: 15px !important;
+  flex-shrink: 0;
+}
+
+.staff-main-wrap .btn-clean.btn-icon-only {
+  width: 36px !important;
+  padding: 0 !important;
+}
+
+/* Compact micro-buttons in tables & modals (28–30px) */
+.staff-main-wrap .btn-clean.sm,
+.fu-action-btn,
+.ov-action-link,
+.pdr-doc-btn {
+  height: 29px !important;
+  min-height: 29px !important;
+  padding: 4px 10px !important;
+  font-size: 12px !important;
+  gap: 5px !important;
+  border-radius: 7px !important;
+}
+
+.fu-action-btn svg,
+.pdr-doc-btn svg {
+  width: 14px !important;
+  height: 14px !important;
+}
+
+/* Standardized 38px inputs & selects */
+.staff-main-wrap .form-control-clean,
+.staff-main-wrap .select-filter,
+.staff-main-wrap .search-input-box input,
+.sched-filter-input,
+.sched-filter-select,
+.fu-filter-select,
+.sched-reset-btn {
+  height: 38px !important;
+  min-height: 38px !important;
+  font-size: 13px !important;
+  border-radius: 8px !important;
+}
+
+.staff-main-wrap textarea.form-control-clean {
+  height: auto !important;
+  min-height: 74px !important;
+  padding: 8px 12px !important;
+}
+
+.staff-main-wrap .search-input-box {
+  height: 38px !important;
+}
+
+.staff-main-wrap .filter-pill-btn {
+  height: 32px !important;
+  padding: 4px 10px !important;
+  font-size: 12px !important;
+}
+
+/* Compact status badges & pills */
+.status-pill,
+.ov-status-pill,
+.fu-status-pill,
+.fu-mode-pill,
+.table-dept-tag,
+.sched-summary-pill {
+  padding: 2px 8px !important;
+  font-size: 11px !important;
+  font-weight: 500 !important;
+  line-height: 1.4 !important;
+  border-radius: 999px !important;
+}
+
+/* Tables & avatars: crisp 13px body, 11px uppercase headers, 32px table avatars */
+.clean-table thead th,
+.modern-table thead th,
+.fu-table thead.fu-thead th {
+  font-size: 11px !important;
+  letter-spacing: 0.05em !important;
+  padding: 10px 14px !important;
+}
+
+.clean-table tbody td,
+.modern-table tbody td,
+.fu-table tbody td {
+  font-size: 13px !important;
+  padding: 11px 14px !important;
+}
+
+.staff-patient-avatar {
+  width: 32px !important;
+  height: 32px !important;
+  min-width: 32px !important;
+  font-size: 11.5px !important;
+}
+
+.pdr-avatar,
+.cc-patient-avatar {
+  width: 40px !important;
+  height: 40px !important;
+  min-width: 40px !important;
+  font-size: 14px !important;
+}
+
+/* Compact modal headers, bodies & footers */
+.clean-modal-header,
+.pdr-modal-header {
+  padding: 14px 18px !important;
+}
+
+.clean-modal-header h3,
+.pdr-modal-header h3 {
+  font-size: 15.5px !important;
+}
+
+.clean-modal-body {
+  padding: 14px 18px !important;
+}
+
+.clean-modal-footer,
+.pdr-modal-footer {
+  padding: 12px 18px !important;
+}
+
+@media (max-width: 1024px) {
+  .staff-main-wrap .dashboard-canvas {
+    padding: 14px 16px 24px !important;
+    gap: 14px !important;
+  }
+
+  .staff-main-wrap .view-header h1,
+  #view-overview .view-header h1,
+  #view-followups .view-header h1 {
+    font-size: 20px !important;
+  }
+
+  .ov-kpi-value,
+  .fu-kpi-value {
+    font-size: 22px !important;
+  }
+
+  .staff-header {
+    padding: 0 12px !important;
+  }
+}
+
+@media (max-width: 639px) {
+  .staff-main-wrap .dashboard-canvas {
+    padding: 14px 14px 24px !important;
+    gap: 12px !important;
+  }
+
+  .staff-main-wrap .view-header h1,
+  #view-overview .view-header h1,
+  #view-followups .view-header h1 {
+    font-size: 18px !important;
+  }
+
+  .ov-kpi-value,
+  .fu-kpi-value {
+    font-size: 20px !important;
+  }
+
+  .ov-kpi-card,
+  .fu-kpi-card,
+  .settings-card,
+  .cc-section-card {
+    padding: 12px 14px !important;
+  }
+
+  .staff-main-wrap .btn-clean,
+  .sched-filter-input,
+  .sched-filter-select,
+  .sched-reset-btn,
+  .fu-filter-select,
+  .staff-main-wrap .form-control-clean,
+  .staff-main-wrap .select-filter {
+    height: 38px !important;
+    min-height: 38px !important;
+  }
+
+  .staff-main-wrap .btn-clean.sm,
+  .fu-action-btn,
+  .pdr-doc-btn {
+    height: 30px !important;
+    min-height: 30px !important;
+  }
+}
+

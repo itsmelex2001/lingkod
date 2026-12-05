@@ -1668,8 +1668,338 @@
   .modal-footer > button,
   .modal-footer > a {
     flex: 1 1 auto;
-    min-height: 44px;
+    min-height: 38px;
     justify-content: center;
   }
 }
+
+/* ============================================================================
+   GLOBAL UI DENSITY & PROPORTIONAL SCALING — PATIENT PORTAL
+   Sleek, compact proportions across mobile (375px), tablet (768px), desktop (1280px).
+   ============================================================================ */
+
+/* Desktop sidebar: sleek 236px width & compact nav items */
+@media (min-width: 1025px) {
+  .sidebar {
+    width: 236px !important;
+    min-width: 236px !important;
+    padding: 14px 10px !important;
+  }
+
+  .sidebar.is-collapsed {
+    width: 72px !important;
+    min-width: 72px !important;
+  }
+}
+
+.sidebar .sidebar-brand {
+  padding: 2px 6px 12px !important;
+  gap: 10px !important;
+}
+
+.sidebar .sidebar-brand-box {
+  width: 34px !important;
+  height: 34px !important;
+  min-width: 34px !important;
+  border-radius: 9px !important;
+}
+
+.sidebar .sidebar-section-lbl {
+  font-size: 10px !important;
+  letter-spacing: 0.07em !important;
+  padding: 0 10px !important;
+  margin-bottom: 4px !important;
+}
+
+.sidebar .nav-link {
+  padding: 8px 12px !important;
+  min-height: 36px !important;
+  font-size: 13px !important;
+  gap: 10px !important;
+  border-radius: 9px !important;
+}
+
+.sidebar .nav-link svg {
+  width: 18px !important;
+  height: 18px !important;
+  flex-shrink: 0;
+}
+
+/* Top header: compact 54px bar, 18px icons, 32px avatar */
+.topbar {
+  height: 54px !important;
+  min-height: 54px !important;
+  padding: 0 20px !important;
+}
+
+.topbar .btn-top-icon,
+.topbar .mobile-menu-btn {
+  width: 36px !important;
+  height: 36px !important;
+  min-width: 36px !important;
+  min-height: 36px !important;
+}
+
+.topbar .btn-top-icon svg,
+.topbar .mobile-menu-btn svg {
+  width: 18px !important;
+  height: 18px !important;
+}
+
+.topbar .user-avatar-circle {
+  width: 32px !important;
+  height: 32px !important;
+  min-width: 32px !important;
+  font-size: 12px !important;
+}
+
+.topbar .user-avatar-name {
+  font-size: 13px !important;
+}
+
+/* Main canvas & grid spacing */
+.dashboard-canvas {
+  padding: 16px 24px 28px !important;
+  gap: 16px !important;
+}
+
+.metrics-row,
+.dept-cards-grid,
+.content-grid,
+.settings-grid {
+  gap: 14px !important;
+}
+
+/* Hero banner: sleek compact padding */
+#view-dashboard .hero-banner,
+.hero-banner {
+  padding: 18px 20px !important;
+  border-radius: 12px !important;
+  gap: 12px 16px !important;
+}
+
+.hero-banner h1,
+.view-header h1,
+#view-appointments .view-header h1,
+#view-inquiries .view-header h1,
+#view-followups .view-header h1 {
+  font-size: 22px !important;
+  line-height: 1.25 !important;
+  font-weight: 700 !important;
+}
+
+.hero-banner p,
+.view-header p,
+#view-appointments .view-header p {
+  font-size: 13px !important;
+  line-height: 1.45 !important;
+}
+
+/* Section titles, KPI numbers & body text */
+.section-card h2,
+.section-card-header h2,
+.card-title,
+.modal-top h3 {
+  font-size: 15.5px !important;
+  font-weight: 600 !important;
+}
+
+.metric-card,
+#view-dashboard .metric-card,
+.section-card,
+.dept-card,
+.inquiry-card {
+  padding: 14px 16px !important;
+  border-radius: 10px !important;
+}
+
+.metric-label {
+  font-size: 11px !important;
+  letter-spacing: 0.05em !important;
+  text-transform: uppercase;
+}
+
+.metric-value,
+#view-dashboard .metric-value {
+  font-size: 24px !important;
+  line-height: 1.15 !important;
+  font-weight: 700 !important;
+}
+
+/* Card & section icon wrappers: 34px box with 16px SVG */
+.metric-icon,
+.dept-icon,
+.empty-state-icon,
+.inq-empty-icon {
+  width: 34px !important;
+  height: 34px !important;
+  min-width: 34px !important;
+  border-radius: 9px !important;
+}
+
+.metric-icon svg,
+.dept-icon svg,
+.empty-state-icon svg,
+.inq-empty-icon svg {
+  width: 16px !important;
+  height: 16px !important;
+}
+
+/* Primary & secondary buttons: 36px height, 13px text, 15px icon */
+.btn-hero-white,
+.btn-hero-outline,
+.view-header .btn-primary-action,
+.btn-primary-action,
+.btn-secondary-action,
+.btn-outline-action {
+  height: 36px !important;
+  min-height: 36px !important;
+  padding: 6px 14px !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  gap: 6px !important;
+  border-radius: 8px !important;
+  line-height: 1.2 !important;
+}
+
+.btn-hero-white svg,
+.btn-hero-outline svg,
+.btn-primary-action svg,
+.btn-secondary-action svg,
+.btn-outline-action svg {
+  width: 15px !important;
+  height: 15px !important;
+  flex-shrink: 0;
+}
+
+/* Micro-buttons & pills */
+.filter-pill,
+.btn-sm,
+.section-link,
+.visit-action-btn,
+.inq-open-btn {
+  height: 30px !important;
+  min-height: 30px !important;
+  padding: 4px 10px !important;
+  font-size: 12px !important;
+  gap: 5px !important;
+}
+
+.status-pill,
+.inquiry-dept-pill,
+.appt-code-tag {
+  padding: 2px 8px !important;
+  font-size: 11px !important;
+  font-weight: 500 !important;
+  line-height: 1.4 !important;
+  border-radius: 999px !important;
+}
+
+/* Tables & form inputs: 13px body, 11px headers, 38px inputs */
+.visit-table thead th {
+  font-size: 11px !important;
+  letter-spacing: 0.05em !important;
+  padding: 10px 14px !important;
+}
+
+.visit-table tbody td {
+  font-size: 13px !important;
+  padding: 11px 14px !important;
+}
+
+.dashboard-canvas input[type="text"],
+.dashboard-canvas input[type="search"],
+.dashboard-canvas input[type="email"],
+.dashboard-canvas input[type="tel"],
+.dashboard-canvas input[type="date"],
+.dashboard-canvas input[type="password"],
+.dashboard-canvas select,
+.modal-dialog input[type="text"],
+.modal-dialog input[type="date"],
+.modal-dialog input[type="password"],
+.modal-dialog select {
+  height: 38px !important;
+  min-height: 38px !important;
+  font-size: 13px !important;
+  border-radius: 8px !important;
+}
+
+.modal-top {
+  padding: 14px 16px !important;
+}
+
+.modal-body {
+  padding: 14px 16px !important;
+  font-size: 13px !important;
+}
+
+/* Mobile & tablet scale refinement */
+@media (max-width: 1024px) {
+  .topbar {
+    padding: 0 12px !important;
+  }
+
+  .dashboard-canvas {
+    padding: 14px 16px 24px !important;
+    gap: 14px !important;
+  }
+
+  .hero-banner h1,
+  .view-header h1,
+  #view-appointments .view-header h1 {
+    font-size: 20px !important;
+  }
+
+  .metric-value,
+  #view-dashboard .metric-value {
+    font-size: 22px !important;
+  }
+}
+
+@media (max-width: 639px) {
+  .dashboard-canvas {
+    padding: 14px 14px 24px !important;
+    gap: 12px !important;
+  }
+
+  #view-dashboard .hero-banner,
+  .hero-banner {
+    padding: 14px 16px !important;
+  }
+
+  .hero-banner h1,
+  .view-header h1,
+  #view-appointments .view-header h1 {
+    font-size: 18px !important;
+  }
+
+  .metric-value,
+  #view-dashboard .metric-value {
+    font-size: 20px !important;
+  }
+
+  .metric-card,
+  #view-dashboard .metric-card,
+  .section-card,
+  .dept-card,
+  .inquiry-card {
+    padding: 12px 14px !important;
+  }
+
+  .btn-hero-white,
+  .btn-hero-outline,
+  .view-header .btn-primary-action,
+  .btn-primary-action,
+  .btn-secondary-action,
+  .btn-outline-action {
+    height: 38px !important;
+    min-height: 38px !important;
+  }
+
+  .mobile-bottom-nav svg {
+    width: 18px !important;
+    height: 18px !important;
+  }
+}
+
 
