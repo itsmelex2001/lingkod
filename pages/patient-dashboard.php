@@ -1994,7 +1994,7 @@ $initials  = count($nameParts) >= 2
         width: 100%;
         border-collapse: collapse;
         background: #ffffff;
-        table-layout: fixed;
+        table-layout: auto;
       }
       .visit-table caption {
         caption-side: top;
@@ -2014,10 +2014,10 @@ $initials  = count($nameParts) >= 2
       #apptVisitTable thead th:not(.col-actions) {
         padding: 0 16px;
       }
-      .visit-table thead th.col-consult { width: 44%; }
-      .visit-table thead th.col-schedule { width: 32%; }
+      .visit-table thead th.col-consult { width: 34%; }
+      .visit-table thead th.col-schedule { width: 29%; }
       .visit-table thead th.col-status { width: 15%; text-align: left; }
-      .visit-table thead th.col-actions { width: 9%; text-align: right; }
+      .visit-table thead th.col-actions { width: 22%; min-width: 176px; text-align: right; white-space: nowrap; }
       .th-sort {
         display: inline-flex;
         align-items: center;
@@ -2087,7 +2087,9 @@ $initials  = count($nameParts) >= 2
         display: inline-flex;
         align-items: center;
         justify-content: flex-end;
+        flex-wrap: nowrap;
         gap: 6px;
+        width: 100%;
       }
       .visit-table.is-empty thead {
         display: none;

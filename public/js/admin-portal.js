@@ -1799,6 +1799,9 @@ function renderDoctorsTable(list) {
             <td class="col-doc-status">${statusBtnHtml}</td>
             <td class="col-actions">
                 <div class="row-actions">
+                    <button type="button" class="table-action-btn table-action-icon" aria-label="Manage schedule dates" title="Manage schedule dates" onclick="openAdminDocSchedModal(${safeId})">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+                    </button>
                     <button type="button" class="table-action-btn table-action-icon" aria-label="Edit doctor" title="Edit doctor" onclick="openEditDoctorModal(${safeId})">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
                     </button>
@@ -1940,8 +1943,14 @@ function openAddDoctorModal() {
     document.getElementById('docSlots').value = '20';
     document.getElementById('docStatus').value = 'in';
     if (document.getElementById('docScheduleDate')) document.getElementById('docScheduleDate').value = '';
+    if (document.getElementById('docDateFrom')) document.getElementById('docDateFrom').value = '';
+    if (document.getElementById('docDateTo')) document.getElementById('docDateTo').value = '';
+    if (document.getElementById('docShiftPreset')) document.getElementById('docShiftPreset').value = 'whole_day';
     if (document.getElementById('docScheduleStart')) document.getElementById('docScheduleStart').value = '08:00';
     if (document.getElementById('docScheduleEnd')) document.getElementById('docScheduleEnd').value = '17:00';
+    setAdminDocSchedMode('range');
+    resetDowCheckboxes('docDowGrid');
+    updateAdminDocSchedPreview();
     setAvatarModalState('doctor', null, 'DR');
     const delBtn = document.getElementById('btnDeleteDoctorModal');
     if (delBtn) delBtn.style.display = 'none';
@@ -1968,12 +1977,18 @@ function openEditDoctorModal(id) {
     if (document.getElementById('docScheduleDate')) {
         document.getElementById('docScheduleDate').value = (rawSchedDate && rawSchedDate >= todayIso) ? rawSchedDate : '';
     }
+    if (document.getElementById('docDateFrom')) document.getElementById('docDateFrom').value = '';
+    if (document.getElementById('docDateTo')) document.getElementById('docDateTo').value = '';
     if (document.getElementById('docScheduleStart')) {
         document.getElementById('docScheduleStart').value = normalizeTimeInputVal(doc.schedule_start, '08:00');
     }
     if (document.getElementById('docScheduleEnd')) {
         document.getElementById('docScheduleEnd').value = normalizeTimeInputVal(doc.schedule_end, '17:00');
     }
+    syncShiftPresetFromTimes('docShiftPreset', document.getElementById('docScheduleStart')?.value, document.getElementById('docScheduleEnd')?.value);
+    setAdminDocSchedMode(rawSchedDate && rawSchedDate >= todayIso ? 'single' : 'range');
+    resetDowCheckboxes('docDowGrid');
+    updateAdminDocSchedPreview();
     setAvatarModalState('doctor', doc.profile_image || null, doc.name);
     const delBtn = document.getElementById('btnDeleteDoctorModal');
     if (delBtn) delBtn.style.display = 'inline-block';
@@ -2101,9 +2116,46 @@ async function submitDoctorForm() {
         }).then(r => r.json());
 
         if (res.success) {
+            const savedDocId = isEdit ? Number(id) : Number(res.id || 0);
+            const schedMode = document.getElementById('docSchedMode')?.value || 'range';
+            const dFrom = (document.getElementById('docDateFrom')?.value || '').trim();
+            const dTo = (document.getElementById('docDateTo')?.value || '').trim();
+            const singleDate = (document.getElementById('docScheduleDate')?.value || '').trim();
+            const shiftVal = document.getElementById('docShiftPreset')?.value || 'whole_day';
+
+            let batchMsg = '';
+            if (savedDocId > 0 && ((schedMode === 'range' && dFrom && dTo) || (schedMode === 'single' && singleDate))) {
+                const days = schedMode === 'range' ? getCheckedDowValues('docDowGrid') : ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+                try {
+                    const bRes = await fetch('/sdn/api/schedule.php', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            action: 'batch_create',
+                            doctor_id: savedDocId,
+                            mode: schedMode,
+                            date_from: schedMode === 'range' ? dFrom : singleDate,
+                            date_to: schedMode === 'range' ? dTo : singleDate,
+                            days,
+                            shift: shiftVal,
+                            schedule_start,
+                            schedule_end,
+                            total_slots
+                        })
+                    }).then(r => r.json());
+                    if (bRes && bRes.success && bRes.message) {
+                        batchMsg = ' ' + bRes.message;
+                    } else if (bRes && bRes.message) {
+                        showToast(bRes.message, 'warning');
+                    }
+                } catch (batchErr) {
+                    console.warn('Batch schedule save warning:', batchErr);
+                }
+            }
+
             closeDoctorModal();
             loadDoctors();
-            showToast(isEdit ? 'Doctor updated successfully!' : 'Doctor added successfully!');
+            showToast((isEdit ? 'Doctor updated successfully!' : 'Doctor added successfully!') + batchMsg);
         } else {
             showToast(res.message || 'Operation failed', 'error');
         }
@@ -2249,9 +2301,9 @@ function filterPMITable() {
         const isOtherPatient = ['other patient', 'someone else / dependent'].includes(
             String(p.appointment_recipient || '').trim().toLowerCase()
         );
-        const otherRel = p.relationship_to_patient ? ` · ${p.relationship_to_patient}` : '';
+        const otherRelLabel = String(p.relationship_to_patient || '').trim() || 'Other Patient';
         const otherPatientTag = isOtherPatient
-            ? `<span style="display:inline-flex;align-items:center;margin-left:6px;padding:1px 7px;border-radius:999px;font-size:0.68rem;font-weight:700;background:#f5f3ff;color:#5b21b6;border:1px solid #ddd6fe;vertical-align:middle;">Other Patient${escapeHtml(otherRel)}</span>`
+            ? `<span style="display:inline-flex;align-items:center;margin-left:6px;padding:1px 7px;border-radius:999px;font-size:0.68rem;font-weight:700;background:#f5f3ff;color:#5b21b6;border:1px solid #ddd6fe;vertical-align:middle;">${escapeHtml(otherRelLabel)}</span>`
             : '';
 
         const lookupId = escapeHtml(rowLookupId);
@@ -5668,5 +5720,345 @@ window.printCategoryReport = printCategoryReport;
 
     document.getElementById('formularyModal')?.addEventListener('click', (e) => {
         if (e.target && e.target.id === 'formularyModal') closeFormularyModal();
+    });
+
+    // ── BATCH DATE-RANGE DOCTOR SCHEDULE HELPERS & MANAGER (ADMIN) ───────────
+    function resetDowCheckboxes(gridId) {
+        const defaults = new Set(['mon', 'tue', 'wed', 'thu', 'fri']);
+        document.querySelectorAll(`#${gridId} input[type="checkbox"]`).forEach(cb => {
+            cb.checked = defaults.has(cb.value);
+        });
+    }
+
+    function getCheckedDowValues(gridId) {
+        return Array.from(document.querySelectorAll(`#${gridId} input[type="checkbox"]:checked`)).map(cb => cb.value);
+    }
+
+    function syncShiftPresetFromTimes(selectId, startVal, endVal) {
+        const sel = document.getElementById(selectId);
+        if (!sel) return;
+        const s = String(startVal || '08:00').slice(0, 5);
+        const e = String(endVal || '17:00').slice(0, 5);
+        if (s === '08:00' && e === '12:00') sel.value = 'morning';
+        else if (s === '13:00' && e === '17:00') sel.value = 'afternoon';
+        else sel.value = 'whole_day';
+    }
+
+    function applyAdminShiftPreset(prefix) {
+        const sel = document.getElementById(prefix === 'doc' ? 'docShiftPreset' : 'mgrShiftPreset');
+        const val = sel?.value || 'whole_day';
+        const map = {
+            morning: ['08:00', '12:00'],
+            afternoon: ['13:00', '17:00'],
+            whole_day: ['08:00', '17:00']
+        };
+        const [st, en] = map[val] || map.whole_day;
+        if (prefix === 'doc') {
+            const sEl = document.getElementById('docScheduleStart');
+            const eEl = document.getElementById('docScheduleEnd');
+            if (sEl) sEl.value = st;
+            if (eEl) eEl.value = en;
+            updateAdminDocSchedPreview();
+        }
+    }
+
+    function countMatchingDatesInRange(dateFrom, dateTo, days) {
+        if (!dateFrom || !dateTo || dateTo < dateFrom) return 0;
+        const dowIdxMap = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 };
+        const allowed = new Set(days.map(d => dowIdxMap[d]).filter(v => v !== undefined));
+        if (!allowed.size) return 0;
+        const cur = new Date(dateFrom + 'T00:00:00');
+        const end = new Date(dateTo + 'T00:00:00');
+        if (Number.isNaN(cur.getTime()) || Number.isNaN(end.getTime())) return 0;
+        let count = 0;
+        let guard = 0;
+        while (cur <= end && guard < 95) {
+            if (allowed.has(cur.getDay())) count++;
+            cur.setDate(cur.getDate() + 1);
+            guard++;
+        }
+        return count;
+    }
+
+    function formatShortIsoLabel(ymd) {
+        if (!ymd) return '';
+        const dt = new Date(ymd + 'T00:00:00');
+        if (Number.isNaN(dt.getTime())) return ymd;
+        return dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    }
+
+    function addDaysToYmd(baseYmd, daysToAdd) {
+        const dt = baseYmd ? new Date(baseYmd + 'T00:00:00') : new Date();
+        if (Number.isNaN(dt.getTime())) return '';
+        dt.setDate(dt.getDate() + daysToAdd);
+        return dt.toLocaleDateString('en-CA');
+    }
+
+    function setAdminDocSchedMode(mode) {
+        const isRange = mode !== 'single';
+        const modeInp = document.getElementById('docSchedMode');
+        if (modeInp) modeInp.value = isRange ? 'range' : 'single';
+        document.getElementById('docModeRangeBtn')?.classList.toggle('is-active', isRange);
+        document.getElementById('docModeSingleBtn')?.classList.toggle('is-active', !isRange);
+        const rWrap = document.getElementById('docRangeFieldsWrap');
+        const sWrap = document.getElementById('docSingleFieldWrap');
+        if (rWrap) rWrap.style.display = isRange ? '' : 'none';
+        if (sWrap) sWrap.style.display = isRange ? 'none' : '';
+        updateAdminDocSchedPreview();
+    }
+
+    function applyAdminDocDuration(days) {
+        const fromEl = document.getElementById('docDateFrom');
+        const toEl = document.getElementById('docDateTo');
+        if (!fromEl || !toEl) return;
+        if (!fromEl.value) fromEl.value = new Date().toLocaleDateString('en-CA');
+        toEl.value = addDaysToYmd(fromEl.value, Math.max(0, days - 1));
+        updateAdminDocSchedPreview();
+    }
+
+    function updateAdminDocSchedPreview() {
+        const el = document.getElementById('docSchedPreview');
+        if (!el) return;
+        const mode = document.getElementById('docSchedMode')?.value || 'range';
+        const docName = (document.getElementById('docName')?.value || '').trim() || 'this physician';
+        if (mode === 'single') {
+            const d = (document.getElementById('docScheduleDate')?.value || '').trim();
+            if (!d) {
+                el.className = 'sched-preview-strip is-muted';
+                el.textContent = 'Leave blank for default Mon–Sat recurring clinic hours, or pick a specific date.';
+                return;
+            }
+            el.className = 'sched-preview-strip';
+            el.textContent = `This will schedule ${docName} for 1 clinic day on ${formatShortIsoLabel(d)}.`;
+            return;
+        }
+        const from = (document.getElementById('docDateFrom')?.value || '').trim();
+        const to = (document.getElementById('docDateTo')?.value || '').trim();
+        const days = getCheckedDowValues('docDowGrid');
+        if (!from || !to) {
+            el.className = 'sched-preview-strip is-muted';
+            el.textContent = 'Leave dates blank to keep default recurring hours, or pick a Start and End date to batch-schedule clinic days.';
+            return;
+        }
+        if (to < from) {
+            el.className = 'sched-preview-strip is-muted';
+            el.textContent = 'End date must be on or after Start date.';
+            return;
+        }
+        const cnt = countMatchingDatesInRange(from, to, days);
+        el.className = cnt > 0 ? 'sched-preview-strip' : 'sched-preview-strip is-muted';
+        el.textContent = cnt > 0
+            ? `This will schedule ${docName} for ${cnt} clinic day${cnt === 1 ? '' : 's'} between ${formatShortIsoLabel(from)} and ${formatShortIsoLabel(to)} (holidays skipped automatically).`
+            : 'No matching weekdays in this date range. Select at least one active day.';
+    }
+
+    function setMgrSchedMode(mode) {
+        const isRange = mode !== 'single';
+        const modeInp = document.getElementById('mgrSchedMode');
+        if (modeInp) modeInp.value = isRange ? 'range' : 'single';
+        document.getElementById('mgrModeRangeBtn')?.classList.toggle('is-active', isRange);
+        document.getElementById('mgrModeSingleBtn')?.classList.toggle('is-active', !isRange);
+        const rWrap = document.getElementById('mgrRangeFieldsWrap');
+        const sWrap = document.getElementById('mgrSingleFieldWrap');
+        if (rWrap) rWrap.style.display = isRange ? '' : 'none';
+        if (sWrap) sWrap.style.display = isRange ? 'none' : '';
+        updateMgrSchedPreview();
+    }
+
+    function applyMgrDuration(days) {
+        const fromEl = document.getElementById('mgrDateFrom');
+        const toEl = document.getElementById('mgrDateTo');
+        if (!fromEl || !toEl) return;
+        if (!fromEl.value) fromEl.value = new Date().toLocaleDateString('en-CA');
+        toEl.value = addDaysToYmd(fromEl.value, Math.max(0, days - 1));
+        updateMgrSchedPreview();
+    }
+
+    function updateMgrSchedPreview() {
+        const el = document.getElementById('mgrSchedPreview');
+        if (!el) return;
+        const mode = document.getElementById('mgrSchedMode')?.value || 'range';
+        const docName = (document.getElementById('mgrSchedDocName')?.value || '').trim() || 'this physician';
+        if (mode === 'single') {
+            const d = (document.getElementById('mgrSingleDate')?.value || '').trim();
+            if (!d) {
+                el.className = 'sched-preview-strip is-muted';
+                el.textContent = 'Select a clinic date to schedule.';
+                return;
+            }
+            el.className = 'sched-preview-strip';
+            el.textContent = `This will schedule ${docName} for 1 clinic day on ${formatShortIsoLabel(d)}.`;
+            return;
+        }
+        const from = (document.getElementById('mgrDateFrom')?.value || '').trim();
+        const to = (document.getElementById('mgrDateTo')?.value || '').trim();
+        const days = getCheckedDowValues('mgrDowGrid');
+        if (!from || !to) {
+            el.className = 'sched-preview-strip is-muted';
+            el.textContent = 'Select Start and End dates to preview scheduled clinic days.';
+            return;
+        }
+        if (to < from) {
+            el.className = 'sched-preview-strip is-muted';
+            el.textContent = 'End date must be on or after Start date.';
+            return;
+        }
+        const cnt = countMatchingDatesInRange(from, to, days);
+        el.className = cnt > 0 ? 'sched-preview-strip' : 'sched-preview-strip is-muted';
+        el.textContent = cnt > 0
+            ? `This will schedule ${docName} for ${cnt} clinic day${cnt === 1 ? '' : 's'} between ${formatShortIsoLabel(from)} and ${formatShortIsoLabel(to)}.`
+            : 'No matching weekdays in this date range.';
+    }
+
+    async function openAdminDocSchedModal(doctorId) {
+        const doc = allDoctorsList.find(d => Number(d.id) === Number(doctorId));
+        if (!doc) return;
+        document.getElementById('mgrSchedDocId').value = String(doc.id);
+        document.getElementById('mgrSchedDocName').value = doc.name || 'Physician';
+        document.getElementById('adminDocSchedTitle').textContent = `Schedule: ${doc.name || 'Physician'}`;
+        document.getElementById('adminDocSchedSub').textContent = `${formatApptDeptLabel(doc.department)} · ${doc.specialization || 'Outpatient Clinic'}`;
+
+        const todayIso = new Date().toLocaleDateString('en-CA');
+        document.getElementById('mgrDateFrom').value = todayIso;
+        document.getElementById('mgrDateTo').value = addDaysToYmd(todayIso, 13);
+        document.getElementById('mgrSingleDate').value = todayIso;
+        document.getElementById('mgrSlotLimit').value = Math.min(100, Math.max(1, parseInt(doc.total_slots, 10) || 20));
+        syncShiftPresetFromTimes('mgrShiftPreset', doc.schedule_start, doc.schedule_end);
+        setMgrSchedMode('range');
+        resetDowCheckboxes('mgrDowGrid');
+        updateMgrSchedPreview();
+
+        document.getElementById('adminDocSchedModal')?.classList.add('show');
+        await loadMgrSchedDates(doc.id);
+    }
+
+    function closeAdminDocSchedModal() {
+        document.getElementById('adminDocSchedModal')?.classList.remove('show');
+    }
+
+    async function loadMgrSchedDates(doctorId) {
+        const tbody = document.getElementById('mgrSchedDatesTbody');
+        const lbl = document.getElementById('mgrDatesCountLabel');
+        if (!tbody) return;
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:#64748b;padding:18px;">Loading scheduled dates...</td></tr>';
+        try {
+            const res = await fetch(`/sdn/api/schedule.php?action=list_dates&doctor_id=${encodeURIComponent(doctorId)}`).then(r => r.json());
+            const rows = (res && res.success && Array.isArray(res.data)) ? res.data : [];
+            if (lbl) lbl.textContent = `Active Upcoming Schedules (${rows.length})`;
+            if (!rows.length) {
+                tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:#64748b;padding:18px;">No explicit date-range schedules yet (using default recurring hours).</td></tr>';
+                return;
+            }
+            tbody.innerHTML = rows.map(r => `
+                <tr>
+                    <td style="font-weight:600;">${escapeHtml(r.date_label)}</td>
+                    <td><span class="sched-day-badge">${escapeHtml(r.day_short)}</span></td>
+                    <td>
+                        <span class="sched-shift-badge">${escapeHtml(r.shift_label)}</span>
+                        <div style="font-size:11px;color:#64748b;margin-top:2px;">${escapeHtml(r.time_label)}</div>
+                    </td>
+                    <td style="font-weight:600;color:#0f172a;">${r.remaining_slots} <span style="font-weight:400;color:#64748b;">/ ${r.total_slots}</span></td>
+                    <td style="text-align:right;">
+                        <button type="button" class="sched-del-btn" onclick="deleteMgrSchedDate(${Number(r.id)})">Delete</button>
+                    </td>
+                </tr>
+            `).join('');
+        } catch (err) {
+            tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:#dc2626;padding:18px;">Failed to load scheduled dates.</td></tr>';
+        }
+    }
+
+    async function submitMgrBatchSchedule() {
+        const doctor_id = Number(document.getElementById('mgrSchedDocId')?.value || 0);
+        const mode = document.getElementById('mgrSchedMode')?.value || 'range';
+        const date_from = mode === 'single'
+            ? (document.getElementById('mgrSingleDate')?.value || '').trim()
+            : (document.getElementById('mgrDateFrom')?.value || '').trim();
+        const date_to = mode === 'single' ? date_from : (document.getElementById('mgrDateTo')?.value || '').trim();
+        const days = mode === 'single' ? ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] : getCheckedDowValues('mgrDowGrid');
+        const shift = document.getElementById('mgrShiftPreset')?.value || 'whole_day';
+        const total_slots = parseInt(document.getElementById('mgrSlotLimit')?.value || '20', 10) || 20;
+        const btn = document.getElementById('btnSubmitMgrBatch');
+
+        if (!doctor_id || !date_from || (mode === 'range' && !date_to)) {
+            showToast('Please select valid schedule dates.', 'error');
+            return;
+        }
+        if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
+        try {
+            const resp = await fetch('/sdn/api/schedule.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'batch_create', doctor_id, mode, date_from, date_to, days, shift, total_slots })
+            });
+            const data = await resp.json().catch(() => ({}));
+            if (resp.ok && data.success) {
+                showToast(data.message || 'Schedule batch saved.', 'success');
+                await loadMgrSchedDates(doctor_id);
+                loadDoctors();
+                loadAudit();
+            } else {
+                showToast(data.message || 'Could not save schedule batch.', 'error');
+            }
+        } catch (err) {
+            showToast('Network error saving schedule batch.', 'error');
+        } finally {
+            if (btn) { btn.disabled = false; btn.textContent = 'Save Schedule Batch'; }
+        }
+    }
+
+    async function deleteMgrSchedDate(scheduleId) {
+        const docId = Number(document.getElementById('mgrSchedDocId')?.value || 0);
+        try {
+            const resp = await fetch('/sdn/api/schedule.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'delete_date', schedule_id: Number(scheduleId) })
+            });
+            const data = await resp.json().catch(() => ({}));
+            if (resp.ok && data.success) {
+                showToast(data.message || 'Schedule date removed.', 'success');
+                await loadMgrSchedDates(docId);
+                loadDoctors();
+            } else {
+                showToast(data.message || 'Could not delete date.', 'error');
+            }
+        } catch (err) {
+            showToast('Network error deleting date.', 'error');
+        }
+    }
+
+    async function clearMgrUpcomingSchedules() {
+        const docId = Number(document.getElementById('mgrSchedDocId')?.value || 0);
+        const docName = document.getElementById('mgrSchedDocName')?.value || 'this physician';
+        if (!docId) return;
+        const runClear = async () => {
+            try {
+                const resp = await fetch('/sdn/api/schedule.php', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'clear_range', doctor_id: docId })
+                });
+                const data = await resp.json().catch(() => ({}));
+                if (resp.ok && data.success) {
+                    showToast(data.message || 'Upcoming schedules cleared.', 'success');
+                    await loadMgrSchedDates(docId);
+                    loadDoctors();
+                } else {
+                    showToast(data.message || 'Could not clear schedules.', 'error');
+                }
+            } catch (err) {
+                showToast('Network error clearing schedules.', 'error');
+            }
+        };
+        if (typeof customConfirm === 'function') {
+            customConfirm('Clear Upcoming Schedules', `Remove all upcoming scheduled dates for ${docName}?`, runClear);
+        } else if (window.confirm(`Remove all upcoming scheduled dates for ${docName}?`)) {
+            runClear();
+        }
+    }
+
+    document.getElementById('adminDocSchedModal')?.addEventListener('click', (e) => {
+        if (e.target && e.target.id === 'adminDocSchedModal') closeAdminDocSchedModal();
     });
 

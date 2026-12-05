@@ -1254,8 +1254,67 @@ $csrfToken = $_SESSION['csrf_token'];
                         <input type="number" id="docSlots" class="form-control" value="20" min="1" max="100" oninput="this.classList.remove('input-error')">
                     </div>
                     <div class="form-group staff-col-span-2">
-                        <label for="docScheduleDate">Schedule Date <span class="staff-opt-hint">(leave blank for Mon–Sat recurring)</span></label>
-                        <input type="date" id="docScheduleDate" class="form-control" oninput="this.classList.remove('input-error')">
+                        <div class="sched-batch-box">
+                            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                                <span style="font-size:12px;font-weight:600;color:#334155;">Clinic Schedule Dates</span>
+                                <div class="sched-mode-seg" role="tablist" aria-label="Schedule mode">
+                                    <button type="button" class="sched-mode-btn is-active" id="docModeRangeBtn" onclick="setAdminDocSchedMode('range')">Date Range (Days / Weeks)</button>
+                                    <button type="button" class="sched-mode-btn" id="docModeSingleBtn" onclick="setAdminDocSchedMode('single')">Single Date</button>
+                                </div>
+                            </div>
+                            <input type="hidden" id="docSchedMode" value="range">
+
+                            <div id="docRangeFieldsWrap">
+                                <div class="sched-range-grid">
+                                    <div class="sched-field-col">
+                                        <label for="docDateFrom">Start Date</label>
+                                        <input type="date" id="docDateFrom" class="sched-compact-input" onchange="updateAdminDocSchedPreview()">
+                                    </div>
+                                    <div class="sched-field-col">
+                                        <label for="docDateTo">End Date</label>
+                                        <input type="date" id="docDateTo" class="sched-compact-input" onchange="updateAdminDocSchedPreview()">
+                                    </div>
+                                </div>
+                                <div class="sched-quick-chips" style="margin-top:8px;">
+                                    <span style="font-size:11.5px;color:#64748b;">Quick duration:</span>
+                                    <button type="button" class="sched-quick-chip" onclick="applyAdminDocDuration(7)">+1 Week</button>
+                                    <button type="button" class="sched-quick-chip" onclick="applyAdminDocDuration(14)">+2 Weeks</button>
+                                    <button type="button" class="sched-quick-chip" onclick="applyAdminDocDuration(30)">+1 Month</button>
+                                </div>
+                                <div style="margin-top:8px;">
+                                    <div style="font-size:12px;font-weight:500;color:#334155;margin-bottom:6px;">Active Days of Week</div>
+                                    <div class="sched-dow-grid" id="docDowGrid">
+                                        <label class="sched-dow-pill"><input type="checkbox" value="mon" checked onchange="updateAdminDocSchedPreview()"><span>Mon</span></label>
+                                        <label class="sched-dow-pill"><input type="checkbox" value="tue" checked onchange="updateAdminDocSchedPreview()"><span>Tue</span></label>
+                                        <label class="sched-dow-pill"><input type="checkbox" value="wed" checked onchange="updateAdminDocSchedPreview()"><span>Wed</span></label>
+                                        <label class="sched-dow-pill"><input type="checkbox" value="thu" checked onchange="updateAdminDocSchedPreview()"><span>Thu</span></label>
+                                        <label class="sched-dow-pill"><input type="checkbox" value="fri" checked onchange="updateAdminDocSchedPreview()"><span>Fri</span></label>
+                                        <label class="sched-dow-pill"><input type="checkbox" value="sat" onchange="updateAdminDocSchedPreview()"><span>Sat</span></label>
+                                        <label class="sched-dow-pill"><input type="checkbox" value="sun" onchange="updateAdminDocSchedPreview()"><span>Sun</span></label>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div id="docSingleFieldWrap" style="display:none;">
+                                <div class="sched-field-col">
+                                    <label for="docScheduleDate">Schedule Date <span class="staff-opt-hint">(leave blank for recurring Mon&ndash;Sat)</span></label>
+                                    <input type="date" id="docScheduleDate" class="sched-compact-input" onchange="updateAdminDocSchedPreview()">
+                                </div>
+                            </div>
+
+                            <div class="sched-field-col">
+                                <label for="docShiftPreset">Shift Preset</label>
+                                <select id="docShiftPreset" class="sched-compact-select" onchange="applyAdminShiftPreset('doc')">
+                                    <option value="whole_day">Whole Day (8:00 AM - 5:00 PM)</option>
+                                    <option value="morning">Morning (8:00 AM - 12:00 PM)</option>
+                                    <option value="afternoon">Afternoon (1:00 PM - 5:00 PM)</option>
+                                </select>
+                            </div>
+
+                            <div id="docSchedPreview" class="sched-preview-strip is-muted">
+                                Leave dates blank to keep default recurring hours, or pick a Start and End date to batch-schedule clinic days.
+                            </div>
+                        </div>
                     </div>
                     <div class="form-group">
                         <label for="docScheduleStart">Clinic Start Time <span class="required">*</span></label>
@@ -1273,6 +1332,118 @@ $csrfToken = $_SESSION['csrf_token'];
                     <button class="btn btn-outline" type="button" onclick="closeDoctorModal()">Cancel</button>
                     <button class="staff-btn-save" type="button" onclick="submitDoctorForm()">Save Doctor</button>
                 </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Admin Doctor Schedule Manager Modal (Batch Create + Active Dates List) -->
+    <div id="adminDocSchedModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="adminDocSchedTitle">
+        <div class="modal-content agov-modal-card" style="max-width:620px;">
+            <div class="agov-modal-head">
+                <div>
+                    <h2 id="adminDocSchedTitle">Manage Physician Schedule</h2>
+                    <p id="adminDocSchedSub">Batch-schedule clinic dates or manage upcoming active shifts.</p>
+                </div>
+                <button type="button" class="agov-modal-close" onclick="closeAdminDocSchedModal()" aria-label="Close modal">&times;</button>
+            </div>
+            <input type="hidden" id="mgrSchedDocId">
+            <input type="hidden" id="mgrSchedDocName">
+            <div class="agov-modal-body" style="max-height:74vh;overflow-y:auto;">
+                <div class="sched-batch-box">
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                        <span style="font-size:12.5px;font-weight:600;color:#0f172a;">Add Schedule Batch</span>
+                        <div class="sched-mode-seg" role="tablist" aria-label="Batch schedule mode">
+                            <button type="button" class="sched-mode-btn is-active" id="mgrModeRangeBtn" onclick="setMgrSchedMode('range')">Date Range (Days / Weeks)</button>
+                            <button type="button" class="sched-mode-btn" id="mgrModeSingleBtn" onclick="setMgrSchedMode('single')">Single Date</button>
+                        </div>
+                    </div>
+                    <input type="hidden" id="mgrSchedMode" value="range">
+
+                    <div id="mgrRangeFieldsWrap">
+                        <div class="sched-range-grid">
+                            <div class="sched-field-col">
+                                <label for="mgrDateFrom">Start Date</label>
+                                <input type="date" id="mgrDateFrom" class="sched-compact-input" onchange="updateMgrSchedPreview()">
+                            </div>
+                            <div class="sched-field-col">
+                                <label for="mgrDateTo">End Date</label>
+                                <input type="date" id="mgrDateTo" class="sched-compact-input" onchange="updateMgrSchedPreview()">
+                            </div>
+                        </div>
+                        <div class="sched-quick-chips" style="margin-top:8px;">
+                            <span style="font-size:11.5px;color:#64748b;">Quick duration:</span>
+                            <button type="button" class="sched-quick-chip" onclick="applyMgrDuration(7)">+1 Week</button>
+                            <button type="button" class="sched-quick-chip" onclick="applyMgrDuration(14)">+2 Weeks</button>
+                            <button type="button" class="sched-quick-chip" onclick="applyMgrDuration(30)">+1 Month</button>
+                        </div>
+                        <div style="margin-top:8px;">
+                            <div style="font-size:12px;font-weight:500;color:#334155;margin-bottom:6px;">Active Days of Week</div>
+                            <div class="sched-dow-grid" id="mgrDowGrid">
+                                <label class="sched-dow-pill"><input type="checkbox" value="mon" checked onchange="updateMgrSchedPreview()"><span>Mon</span></label>
+                                <label class="sched-dow-pill"><input type="checkbox" value="tue" checked onchange="updateMgrSchedPreview()"><span>Tue</span></label>
+                                <label class="sched-dow-pill"><input type="checkbox" value="wed" checked onchange="updateMgrSchedPreview()"><span>Wed</span></label>
+                                <label class="sched-dow-pill"><input type="checkbox" value="thu" checked onchange="updateMgrSchedPreview()"><span>Thu</span></label>
+                                <label class="sched-dow-pill"><input type="checkbox" value="fri" checked onchange="updateMgrSchedPreview()"><span>Fri</span></label>
+                                <label class="sched-dow-pill"><input type="checkbox" value="sat" onchange="updateMgrSchedPreview()"><span>Sat</span></label>
+                                <label class="sched-dow-pill"><input type="checkbox" value="sun" onchange="updateMgrSchedPreview()"><span>Sun</span></label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="mgrSingleFieldWrap" style="display:none;">
+                        <div class="sched-field-col">
+                            <label for="mgrSingleDate">Schedule Date</label>
+                            <input type="date" id="mgrSingleDate" class="sched-compact-input" onchange="updateMgrSchedPreview()">
+                        </div>
+                    </div>
+
+                    <div class="sched-range-grid">
+                        <div class="sched-field-col">
+                            <label for="mgrShiftPreset">Shift / Time Slot</label>
+                            <select id="mgrShiftPreset" class="sched-compact-select" onchange="updateMgrSchedPreview()">
+                                <option value="whole_day">Whole Day (8:00 AM - 5:00 PM)</option>
+                                <option value="morning">Morning (8:00 AM - 12:00 PM)</option>
+                                <option value="afternoon">Afternoon (1:00 PM - 5:00 PM)</option>
+                            </select>
+                        </div>
+                        <div class="sched-field-col">
+                            <label for="mgrSlotLimit">Daily Slot Limit</label>
+                            <input type="number" id="mgrSlotLimit" class="sched-compact-input" value="20" min="1" max="100">
+                        </div>
+                    </div>
+
+                    <div id="mgrSchedPreview" class="sched-preview-strip is-muted">Select dates to preview scheduled clinic days.</div>
+
+                    <div style="display:flex;justify-content:flex-end;">
+                        <button type="button" class="agov-btn-primary" id="btnSubmitMgrBatch" onclick="submitMgrBatchSchedule()">Save Schedule Batch</button>
+                    </div>
+                </div>
+
+                <div class="sched-dates-panel">
+                    <div class="sched-dates-head">
+                        <span class="sched-dates-head-title" id="mgrDatesCountLabel">Active Upcoming Schedules</span>
+                        <button type="button" class="sched-del-btn" id="btnClearMgrRange" onclick="clearMgrUpcomingSchedules()">Clear Upcoming</button>
+                    </div>
+                    <div class="sched-dates-scroll">
+                        <table class="sched-dates-table">
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Day</th>
+                                    <th>Shift</th>
+                                    <th>Slots Left</th>
+                                    <th style="text-align:right;">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="mgrSchedDatesTbody">
+                                <tr><td colspan="5" style="text-align:center;color:#64748b;padding:18px;">Loading scheduled dates...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <div class="agov-modal-foot">
+                <button type="button" class="agov-btn-outline" onclick="closeAdminDocSchedModal()">Close</button>
             </div>
         </div>
     </div>

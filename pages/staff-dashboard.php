@@ -985,6 +985,7 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                                 <span class="sched-summary-pill available" id="schedSummaryAvailable">0 Available</span>
                                 <span class="sched-summary-pill out" id="schedSummaryOut">0 Out</span>
                             </div>
+                            <button type="button" class="btn-clean primary" onclick="openStaffBatchScheduleModal()">+ Batch Schedule</button>
                             <button type="button" class="btn-clean outline" onclick="loadData()">Refresh</button>
                         </div>
                     </div>
@@ -1663,6 +1664,122 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                 <button type="button" class="btn-clean primary" id="btnConfirmTransfer" onclick="submitTransferPatient()">
                     Transfer Patient
                 </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Staff Batch Doctor Schedule Modal -->
+    <div id="staffBatchScheduleModal" class="clean-modal-backdrop" role="presentation" onclick="if(event.target===this) closeStaffBatchScheduleModal()">
+        <div class="clean-modal-box" style="max-width:660px;" role="dialog" aria-modal="true" aria-labelledby="staffBatchModalTitle">
+            <div class="clean-modal-header">
+                <div>
+                    <h3 id="staffBatchModalTitle">Doctor Schedule Batch Manager</h3>
+                    <p style="font-size:12px;color:#64748b;margin-top:2px;">Assign date-range or single-day clinic schedules and review upcoming dates</p>
+                </div>
+                <button type="button" class="clean-modal-close" onclick="closeStaffBatchScheduleModal()" aria-label="Close modal">&times;</button>
+            </div>
+            <div class="clean-modal-body" style="display:flex;flex-direction:column;gap:14px;max-height:74vh;overflow-y:auto;">
+                <div class="sched-batch-box">
+                    <div class="form-group-clean" style="margin-bottom:10px;">
+                        <label for="stSchedDoctorSelect" style="font-size:12px;font-weight:600;color:#334155;">Department Physician</label>
+                        <select id="stSchedDoctorSelect" class="form-control-clean" style="height:36px;font-size:13px;" onchange="onStaffBatchDoctorChange()">
+                            <option value="">Select department physician...</option>
+                        </select>
+                    </div>
+
+                    <input type="hidden" id="stSchedMode" value="range">
+                    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+                        <span style="font-size:12px;font-weight:600;color:#334155;">Schedule Pattern</span>
+                        <div class="sched-mode-seg" role="tablist" aria-label="Schedule mode">
+                            <button type="button" id="stModeRangeBtn" class="is-active" onclick="setStaffBatchMode('range')">Date Range (Days / Weeks)</button>
+                            <button type="button" id="stModeSingleBtn" onclick="setStaffBatchMode('single')">Single Date</button>
+                        </div>
+                    </div>
+
+                    <div id="stRangeFieldsWrap">
+                        <div class="sched-range-grid">
+                            <div class="form-group-clean" style="margin:0;">
+                                <label for="stDateFrom" style="font-size:12px;font-weight:600;color:#475569;">Start Date</label>
+                                <input type="date" id="stDateFrom" class="form-control-clean" style="height:36px;font-size:13px;" onchange="updateStaffBatchPreview()">
+                            </div>
+                            <div class="form-group-clean" style="margin:0;">
+                                <label for="stDateTo" style="font-size:12px;font-weight:600;color:#475569;">End Date</label>
+                                <input type="date" id="stDateTo" class="form-control-clean" style="height:36px;font-size:13px;" onchange="updateStaffBatchPreview()">
+                            </div>
+                        </div>
+                        <div class="sched-quick-chips">
+                            <button type="button" onclick="applyStaffBatchDuration(7)">+1 Week</button>
+                            <button type="button" onclick="applyStaffBatchDuration(14)">+2 Weeks</button>
+                            <button type="button" onclick="applyStaffBatchDuration(30)">+1 Month</button>
+                        </div>
+                        <div style="margin-top:10px;">
+                            <span style="display:block;font-size:12px;font-weight:600;color:#475569;margin-bottom:6px;">Active Days of Week</span>
+                            <div id="stDowGrid" class="sched-dow-grid">
+                                <label class="sched-dow-pill"><input type="checkbox" value="mon" checked onchange="updateStaffBatchPreview()"><span>Mon</span></label>
+                                <label class="sched-dow-pill"><input type="checkbox" value="tue" checked onchange="updateStaffBatchPreview()"><span>Tue</span></label>
+                                <label class="sched-dow-pill"><input type="checkbox" value="wed" checked onchange="updateStaffBatchPreview()"><span>Wed</span></label>
+                                <label class="sched-dow-pill"><input type="checkbox" value="thu" checked onchange="updateStaffBatchPreview()"><span>Thu</span></label>
+                                <label class="sched-dow-pill"><input type="checkbox" value="fri" checked onchange="updateStaffBatchPreview()"><span>Fri</span></label>
+                                <label class="sched-dow-pill"><input type="checkbox" value="sat" onchange="updateStaffBatchPreview()"><span>Sat</span></label>
+                                <label class="sched-dow-pill"><input type="checkbox" value="sun" onchange="updateStaffBatchPreview()"><span>Sun</span></label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="stSingleFieldWrap" style="display:none;">
+                        <div class="form-group-clean" style="margin:0;">
+                            <label for="stSingleDate" style="font-size:12px;font-weight:600;color:#475569;">Schedule Date</label>
+                            <input type="date" id="stSingleDate" class="form-control-clean" style="height:36px;font-size:13px;" onchange="updateStaffBatchPreview()">
+                        </div>
+                    </div>
+
+                    <div class="sched-range-grid" style="margin-top:10px;">
+                        <div class="form-group-clean" style="margin:0;">
+                            <label for="stShiftPreset" style="font-size:12px;font-weight:600;color:#475569;">Shift / Time</label>
+                            <select id="stShiftPreset" class="form-control-clean" style="height:36px;font-size:13px;">
+                                <option value="whole_day">Whole Day (8:00 AM - 5:00 PM)</option>
+                                <option value="morning">Morning (8:00 AM - 12:00 PM)</option>
+                                <option value="afternoon">Afternoon (1:00 PM - 5:00 PM)</option>
+                            </select>
+                        </div>
+                        <div class="form-group-clean" style="margin:0;">
+                            <label for="stSlotLimit" style="font-size:12px;font-weight:600;color:#475569;">Slot Limit / Day</label>
+                            <input type="number" id="stSlotLimit" class="form-control-clean" style="height:36px;font-size:13px;" min="1" max="100" value="20">
+                        </div>
+                    </div>
+
+                    <div id="stSchedPreview" class="sched-preview-strip is-muted">Select Start and End dates to preview scheduled clinic days.</div>
+
+                    <div style="display:flex;justify-content:flex-end;margin-top:10px;">
+                        <button type="button" id="btnSubmitStaffBatch" class="btn-clean primary" style="height:36px;" onclick="submitStaffBatchSchedule()">Save Schedule Batch</button>
+                    </div>
+                </div>
+
+                <div class="sched-dates-panel">
+                    <div class="sched-dates-panel-head">
+                        <span id="stDatesCountLabel">Active Upcoming Schedules</span>
+                        <button type="button" class="sched-del-btn" onclick="clearStaffBatchUpcoming()">Clear Upcoming</button>
+                    </div>
+                    <div class="sched-dates-scroll">
+                        <table class="sched-dates-table">
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Day</th>
+                                    <th>Shift &amp; Hours</th>
+                                    <th>Slots Left</th>
+                                    <th style="text-align:right;">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="stSchedDatesTbody">
+                                <tr><td colspan="5" style="text-align:center;color:#64748b;padding:18px;">Select a physician to view scheduled dates.</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <div class="clean-modal-footer">
+                <button type="button" class="btn-clean outline" onclick="closeStaffBatchScheduleModal()">Close</button>
             </div>
         </div>
     </div>

@@ -504,6 +504,48 @@ check(
         && str_contains($patientDashSrc, 'function openDigitalIdModal(')
 );
 
+// 10. Doctor Batch Schedule Range Expansion, Holiday/Closed-Day Skipping & Admin/Staff Wiring
+require_once $root . '/api/schedule.php';
+$winAm = scheduleResolveShiftWindow('morning');
+$winPm = scheduleResolveShiftWindow('afternoon');
+$winWd = scheduleResolveShiftWindow('whole_day');
+check(
+    'scheduleResolveShiftWindow maps morning, afternoon, and whole_day presets',
+    $winAm['start'] === '08:00:00' && $winAm['end'] === '12:00:00'
+        && $winPm['start'] === '13:00:00' && $winPm['end'] === '17:00:00'
+        && $winWd['start'] === '08:00:00' && $winWd['end'] === '17:00:00'
+);
+$expValid = scheduleExpandDateRange(
+    '2026-06-01', // Mon
+    '2026-06-14', // Sun (2 weeks)
+    ['mon', 'tue', 'wed', 'thu', 'fri', 'sun'],
+    [['date' => '2026-06-12', 'label' => 'Independence Day']],
+    ['sunday' => ['is_open' => false]]
+);
+check(
+    'scheduleExpandDateRange expands weekdays, skips holidays & closed clinic days, and rejects >90-day spans',
+    $expValid['error'] === null
+        && count($expValid['dates']) === 9
+        && !in_array('2026-06-12', $expValid['dates'], true)
+        && $expValid['skipped_holidays'] === 1
+        && $expValid['skipped_closed'] === 2
+        && scheduleExpandDateRange('2026-01-01', '2026-05-01', ['mon'])['error'] !== null
+);
+$schedApiSrc = file_get_contents($root . '/api/schedule.php') ?: '';
+check(
+    'Admin & Staff dashboards wire Date Range + Days-of-Week Batch Schedule modals to api/schedule.php',
+    str_contains($schedApiSrc, 'doctor_schedule_dates')
+        && str_contains($schedApiSrc, "action === 'batch_create'")
+        && str_contains($schedApiSrc, "action === 'delete_date'")
+        && str_contains($schedApiSrc, "action === 'clear_range'")
+        && str_contains($adminDashSrc, 'id="adminDocSchedModal"')
+        && str_contains($adminDashSrc, 'id="docModeRangeBtn"')
+        && str_contains($adminJsSrc, 'openAdminDocSchedModal')
+        && str_contains($staffDashSrc, 'id="staffBatchScheduleModal"')
+        && str_contains($staffDashSrc, 'onclick="openStaffBatchScheduleModal()"')
+        && str_contains($staffJsSrc, 'window.submitStaffBatchSchedule =')
+);
+
 if (!empty($failed)) {
     fwrite(STDERR, "TESTS FAILED (" . count($failed) . " of " . ($passed + count($failed)) . "):\n");
     foreach ($failed as $f) {

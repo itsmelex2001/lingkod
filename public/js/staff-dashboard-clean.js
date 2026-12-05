@@ -1151,15 +1151,36 @@ document.addEventListener('DOMContentLoaded', () => {
     maxHorizonDate.setDate(maxHorizonDate.getDate() + 60);
     const withinHorizon = dateObj <= maxHorizonDate;
     const hasBookedPatients = (dayPatients || []).length > 0;
-    const explicitFutureDocs = filteredDocs.filter(d => d.schedule_date && String(d.schedule_date).slice(0, 10) === ymd);
+    const explicitFutureDocs = filteredDocs.filter(d => {
+      if (Array.isArray(d.schedule_dates) && d.schedule_dates.length > 0) {
+        return d.schedule_dates.some(sd => String(sd.schedule_date || '').slice(0, 10) === ymd);
+      }
+      return d.schedule_date && String(d.schedule_date).slice(0, 10) === ymd;
+    });
 
     if (!withinHorizon && !hasBookedPatients && !explicitFutureDocs.length) {
       return [];
     }
 
-    const activeDocs = filteredDocs.filter(d => {
+    const activeDocs = [];
+    filteredDocs.forEach(d => {
+      if (Array.isArray(d.schedule_dates) && d.schedule_dates.length > 0) {
+        const match = d.schedule_dates.find(sd => String(sd.schedule_date || '').slice(0, 10) === ymd);
+        if (match) {
+          activeDocs.push(Object.assign({}, d, {
+            schedule_start: match.start_time || d.schedule_start,
+            schedule_end: match.end_time || d.schedule_end,
+            schedule_start_fmt: formatTime12(match.start_time || d.schedule_start),
+            schedule_end_fmt: formatTime12(match.end_time || d.schedule_end),
+            _totalSlots: Math.min(100, Math.max(1, parseInt(match.total_slots, 10) || d._totalSlots || 20))
+          }));
+        }
+        return;
+      }
       const sDate = d.schedule_date ? String(d.schedule_date).slice(0, 10) : '';
-      return !(sDate && sDate >= todayYmd && sDate !== ymd);
+      if (!(sDate && sDate >= todayYmd && sDate !== ymd)) {
+        activeDocs.push(d);
+      }
     });
 
     return groupDoctorsBySpecialization(activeDocs).map(({ spec, docs }) => {
@@ -2301,9 +2322,9 @@ document.addEventListener('DOMContentLoaded', () => {
       const isOtherPatient = ['other patient', 'someone else / dependent'].includes(
         String(p.appointment_recipient || '').trim().toLowerCase()
       );
-      const otherRel = p.relationship_to_patient ? ` · ${p.relationship_to_patient}` : '';
+      const otherRelLabel = String(p.relationship_to_patient || '').trim() || 'Other Patient';
       const otherBadge = isOtherPatient
-        ? `<span class="other-patient-pill">Other Patient${escapeHtml(otherRel)}</span>`
+        ? `<span class="other-patient-pill">${escapeHtml(otherRelLabel)}</span>`
         : '';
 
       const safeRowPid = escapeHtml(p.patient_id);
@@ -9642,6 +9663,273 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     }
   }
+
+  // ── Batch Date-Range Doctor Schedule Modal (Staff Portal) ──
+  function stAddDaysYmd(baseYmd, days) {
+    const dt = baseYmd ? new Date(baseYmd + 'T00:00:00') : new Date();
+    if (isNaN(dt.getTime())) return '';
+    dt.setDate(dt.getDate() + days);
+    return toLocalYmd(dt);
+  }
+
+  function stFormatIsoNice(ymd) {
+    if (!ymd) return '';
+    const dt = new Date(ymd + 'T00:00:00');
+    if (isNaN(dt.getTime())) return ymd;
+    return dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  }
+
+  function stGetCheckedDays() {
+    return Array.from(document.querySelectorAll('#stDowGrid input[type="checkbox"]:checked')).map(cb => cb.value);
+  }
+
+  function stCountMatchingDates(fromYmd, toYmd, days) {
+    if (!fromYmd || !toYmd || toYmd < fromYmd) return 0;
+    const map = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 };
+    const set = new Set(days.map(d => map[d]).filter(v => v !== undefined));
+    if (!set.size) return 0;
+    const cur = new Date(fromYmd + 'T00:00:00');
+    const end = new Date(toYmd + 'T00:00:00');
+    if (isNaN(cur.getTime()) || isNaN(end.getTime())) return 0;
+    let cnt = 0;
+    let guard = 0;
+    while (cur <= end && guard < 95) {
+      if (set.has(cur.getDay())) cnt++;
+      cur.setDate(cur.getDate() + 1);
+      guard++;
+    }
+    return cnt;
+  }
+
+  window.setStaffBatchMode = function (mode) {
+    const isRange = mode !== 'single';
+    const inp = document.getElementById('stSchedMode');
+    if (inp) inp.value = isRange ? 'range' : 'single';
+    document.getElementById('stModeRangeBtn')?.classList.toggle('is-active', isRange);
+    document.getElementById('stModeSingleBtn')?.classList.toggle('is-active', !isRange);
+    const rw = document.getElementById('stRangeFieldsWrap');
+    const sw = document.getElementById('stSingleFieldWrap');
+    if (rw) rw.style.display = isRange ? '' : 'none';
+    if (sw) sw.style.display = isRange ? 'none' : '';
+    window.updateStaffBatchPreview();
+  };
+
+  window.applyStaffBatchDuration = function (days) {
+    const fromEl = document.getElementById('stDateFrom');
+    const toEl = document.getElementById('stDateTo');
+    if (!fromEl || !toEl) return;
+    if (!fromEl.value) fromEl.value = toLocalYmd(new Date());
+    toEl.value = stAddDaysYmd(fromEl.value, Math.max(0, days - 1));
+    window.updateStaffBatchPreview();
+  };
+
+  window.updateStaffBatchPreview = function () {
+    const el = document.getElementById('stSchedPreview');
+    if (!el) return;
+    const sel = document.getElementById('stSchedDoctorSelect');
+    const docName = (sel && sel.selectedIndex > 0) ? sel.options[sel.selectedIndex].text : 'the selected physician';
+    const mode = document.getElementById('stSchedMode')?.value || 'range';
+    if (mode === 'single') {
+      const d = (document.getElementById('stSingleDate')?.value || '').trim();
+      if (!d) {
+        el.className = 'sched-preview-strip is-muted';
+        el.textContent = 'Select a clinic date to schedule.';
+        return;
+      }
+      el.className = 'sched-preview-strip';
+      el.textContent = `This will schedule ${docName} for 1 clinic day on ${stFormatIsoNice(d)}.`;
+      return;
+    }
+    const from = (document.getElementById('stDateFrom')?.value || '').trim();
+    const to = (document.getElementById('stDateTo')?.value || '').trim();
+    const days = stGetCheckedDays();
+    if (!from || !to) {
+      el.className = 'sched-preview-strip is-muted';
+      el.textContent = 'Select Start and End dates to preview scheduled clinic days.';
+      return;
+    }
+    if (to < from) {
+      el.className = 'sched-preview-strip is-muted';
+      el.textContent = 'End date must be on or after Start date.';
+      return;
+    }
+    const cnt = stCountMatchingDates(from, to, days);
+    el.className = cnt > 0 ? 'sched-preview-strip' : 'sched-preview-strip is-muted';
+    el.textContent = cnt > 0
+      ? `This will schedule ${docName} for ${cnt} clinic day${cnt === 1 ? '' : 's'} between ${stFormatIsoNice(from)} and ${stFormatIsoNice(to)}.`
+      : 'No matching weekdays in this date range.';
+  };
+
+  window.openStaffBatchScheduleModal = function (preselectDocId = null) {
+    const modal = document.getElementById('staffBatchScheduleModal');
+    const sel = document.getElementById('stSchedDoctorSelect');
+    if (!modal || !sel) return;
+    const docs = getStaffDeptDoctors();
+    sel.innerHTML = '<option value="">Select department physician...</option>'
+      + docs.map(d => `<option value="${Number(d.id)}">${escapeHtml(d.name)}</option>`).join('');
+
+    const targetId = preselectDocId || (docs[0] ? docs[0].id : '');
+    if (targetId) sel.value = String(targetId);
+
+    const todayIso = toLocalYmd(new Date());
+    const fromEl = document.getElementById('stDateFrom');
+    const toEl = document.getElementById('stDateTo');
+    const singleEl = document.getElementById('stSingleDate');
+    if (fromEl) fromEl.value = todayIso;
+    if (toEl) toEl.value = stAddDaysYmd(todayIso, 13);
+    if (singleEl) singleEl.value = todayIso;
+
+    const defaults = new Set(['mon', 'tue', 'wed', 'thu', 'fri']);
+    document.querySelectorAll('#stDowGrid input[type="checkbox"]').forEach(cb => { cb.checked = defaults.has(cb.value); });
+    window.setStaffBatchMode('range');
+    modal.classList.add('open');
+    window.onStaffBatchDoctorChange();
+  };
+
+  window.closeStaffBatchScheduleModal = function () {
+    document.getElementById('staffBatchScheduleModal')?.classList.remove('open');
+  };
+
+  window.onStaffBatchDoctorChange = async function () {
+    const sel = document.getElementById('stSchedDoctorSelect');
+    const docId = Number(sel?.value || 0);
+    const docs = getStaffDeptDoctors();
+    const doc = docs.find(d => Number(d.id) === docId);
+    if (doc) {
+      const slotEl = document.getElementById('stSlotLimit');
+      if (slotEl) slotEl.value = Math.min(100, Math.max(1, parseInt(doc.total_slots, 10) || 20));
+    }
+    window.updateStaffBatchPreview();
+    await loadStaffBatchDates(docId);
+  };
+
+  async function loadStaffBatchDates(docId) {
+    const tbody = document.getElementById('stSchedDatesTbody');
+    const lbl = document.getElementById('stDatesCountLabel');
+    if (!tbody) return;
+    if (!docId) {
+      if (lbl) lbl.textContent = 'Active Upcoming Schedules';
+      tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:#64748b;padding:18px;">Select a physician to view scheduled dates.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:#64748b;padding:18px;">Loading scheduled dates...</td></tr>';
+    try {
+      const res = await fetch(`/sdn/api/schedule.php?action=list_dates&doctor_id=${encodeURIComponent(docId)}`, { credentials: 'same-origin' }).then(r => r.json());
+      const rows = (res && res.success && Array.isArray(res.data)) ? res.data : [];
+      if (lbl) lbl.textContent = `Active Upcoming Schedules (${rows.length})`;
+      if (!rows.length) {
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:#64748b;padding:18px;">No explicit date-range schedules yet (using default recurring hours).</td></tr>';
+        return;
+      }
+      tbody.innerHTML = rows.map(r => `
+        <tr>
+          <td style="font-weight:600;">${escapeHtml(r.date_label)}</td>
+          <td><span class="sched-day-badge">${escapeHtml(r.day_short)}</span></td>
+          <td>
+            <span class="sched-shift-badge">${escapeHtml(r.shift_label)}</span>
+            <div style="font-size:11px;color:#64748b;margin-top:2px;">${escapeHtml(r.time_label)}</div>
+          </td>
+          <td style="font-weight:600;color:#0f172a;">${r.remaining_slots} <span style="font-weight:400;color:#64748b;">/ ${r.total_slots}</span></td>
+          <td style="text-align:right;">
+            <button type="button" class="sched-del-btn" onclick="deleteStaffBatchDate(${Number(r.id)})">Delete</button>
+          </td>
+        </tr>
+      `).join('');
+    } catch (err) {
+      tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:#dc2626;padding:18px;">Failed to load scheduled dates.</td></tr>';
+    }
+  }
+
+  window.submitStaffBatchSchedule = async function () {
+    const doctor_id = Number(document.getElementById('stSchedDoctorSelect')?.value || 0);
+    const mode = document.getElementById('stSchedMode')?.value || 'range';
+    const date_from = mode === 'single'
+      ? (document.getElementById('stSingleDate')?.value || '').trim()
+      : (document.getElementById('stDateFrom')?.value || '').trim();
+    const date_to = mode === 'single' ? date_from : (document.getElementById('stDateTo')?.value || '').trim();
+    const days = mode === 'single' ? ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] : stGetCheckedDays();
+    const shift = document.getElementById('stShiftPreset')?.value || 'whole_day';
+    const total_slots = parseInt(document.getElementById('stSlotLimit')?.value || '20', 10) || 20;
+    const btn = document.getElementById('btnSubmitStaffBatch');
+
+    if (!doctor_id) {
+      showToast('Please select a physician.', 3000, 'error');
+      return;
+    }
+    if (!date_from || (mode === 'range' && !date_to)) {
+      showToast('Please select valid schedule dates.', 3000, 'error');
+      return;
+    }
+    if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
+    try {
+      const resp = await fetch('/sdn/api/schedule.php', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'batch_create', doctor_id, mode, date_from, date_to, days, shift, total_slots })
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (resp.ok && data.success) {
+        showToast(data.message || 'Schedule batch saved.');
+        await loadStaffBatchDates(doctor_id);
+        await loadData();
+      } else {
+        showToast(data.message || 'Could not save schedule batch.', 3200, 'error');
+      }
+    } catch (err) {
+      showToast('Network error saving schedule batch.', 3200, 'error');
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = 'Save Schedule Batch'; }
+    }
+  };
+
+  window.deleteStaffBatchDate = async function (scheduleId) {
+    const docId = Number(document.getElementById('stSchedDoctorSelect')?.value || 0);
+    try {
+      const resp = await fetch('/sdn/api/schedule.php', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'delete_date', schedule_id: Number(scheduleId) })
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (resp.ok && data.success) {
+        showToast(data.message || 'Schedule date removed.');
+        await loadStaffBatchDates(docId);
+        await loadData();
+      } else {
+        showToast(data.message || 'Could not remove date.', 3200, 'error');
+      }
+    } catch (err) {
+      showToast('Network error removing date.', 3200, 'error');
+    }
+  };
+
+  window.clearStaffBatchUpcoming = async function () {
+    const sel = document.getElementById('stSchedDoctorSelect');
+    const docId = Number(sel?.value || 0);
+    if (!docId) return;
+    const docName = (sel && sel.selectedIndex > 0) ? sel.options[sel.selectedIndex].text : 'this physician';
+    if (!window.confirm(`Remove all upcoming scheduled dates for ${docName}?`)) return;
+    try {
+      const resp = await fetch('/sdn/api/schedule.php', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'clear_range', doctor_id: docId })
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (resp.ok && data.success) {
+        showToast(data.message || 'Upcoming schedules cleared.');
+        await loadStaffBatchDates(docId);
+        await loadData();
+      } else {
+        showToast(data.message || 'Could not clear schedules.', 3200, 'error');
+      }
+    } catch (err) {
+      showToast('Network error clearing schedules.', 3200, 'error');
+    }
+  };
 
   window.openFollowUpScheduleModal = function (patientId) {
     if (!followUpScheduleModal) return;
