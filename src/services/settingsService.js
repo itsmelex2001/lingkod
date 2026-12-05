@@ -22,6 +22,10 @@ export function createSettingsService(apiBase = '/sdn/api') {
     saveScheduling: (payload) => api.put(url('/admin/settings/scheduling'), payload, { credentials: 'include' }),
     saveBookingStatus: (booking_status) =>
       api.post(url('/admin/settings/booking-status'), { booking_status }, { credentials: 'include' }),
+    saveEmailReminders: (payload) =>
+      api.put(url('/admin/settings/email-reminders'), payload, { credentials: 'include' }),
+    sendTestEmail: (payload) =>
+      api.post(url('/admin/settings/email-reminders/test'), payload, { credentials: 'include' }),
 
     fetchFaqs: (params = {}) => api.get(url('/admin/faqs', params), { credentials: 'include' }),
     createFaq: (payload) => api.post(url('/admin/faqs'), payload, { credentials: 'include' }),

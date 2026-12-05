@@ -44,8 +44,25 @@ if (!function_exists('envValue')) {
      */
     function appBaseUrl(): string
     {
+        $host = trim((string) ($_SERVER['HTTP_HOST'] ?? ''));
+        $hostClean = ($host !== '' && !str_contains($host, '<') && !str_contains($host, '>')) ? $host : '';
+        $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+            || (strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https');
+        $scheme = $isHttps ? 'https' : 'http';
+        $isLocalHost = $hostClean !== ''
+            && (str_starts_with($hostClean, 'localhost') || str_starts_with($hostClean, '127.0.0.1'));
+
         $appUrl = trim((string) envValue('APP_URL', ''));
-        if ($appUrl !== '' && !str_contains($appUrl, '<') && !str_contains($appUrl, '>')) {
+        $appUrlValid = ($appUrl !== '' && !str_contains($appUrl, '<') && !str_contains($appUrl, '>'));
+        $appUrlIsLocal = $appUrlValid && (bool) preg_match('#^https?://(localhost|127\.0\.0\.1)(:|/|$)#i', $appUrl);
+
+        // Prefer live HTTP_HOST over a stale localhost APP_URL when serving on a remote/Vercel host
+        if ($hostClean !== '' && !$isLocalHost) {
+            $reqUri = (string) ($_SERVER['REQUEST_URI'] ?? '');
+            $hasSdnPrefix = str_starts_with($reqUri, '/sdn/');
+            return $hasSdnPrefix ? "{$scheme}://{$hostClean}/sdn" : "{$scheme}://{$hostClean}";
+        }
+        if ($appUrlValid && (!$appUrlIsLocal || $isLocalHost || $hostClean === '')) {
             return rtrim($appUrl, '/');
         }
         $vercelProd = trim((string) envValue('VERCEL_PROJECT_PRODUCTION_URL', ''));
@@ -56,13 +73,8 @@ if (!function_exists('envValue')) {
         if ($vercelUrl !== '') {
             return 'https://' . rtrim(preg_replace('#^https?://#i', '', $vercelUrl), '/');
         }
-        $host = $_SERVER['HTTP_HOST'] ?? '';
-        if ($host !== '' && !str_contains($host, '<') && !str_contains($host, '>')) {
-            $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
-                || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
-            $scheme = $isHttps ? 'https' : 'http';
-            $isLocal = str_starts_with($host, 'localhost') || str_starts_with($host, '127.0.0.1');
-            return $isLocal ? "{$scheme}://{$host}/sdn" : "{$scheme}://{$host}";
+        if ($hostClean !== '') {
+            return $isLocalHost ? "{$scheme}://{$hostClean}/sdn" : "{$scheme}://{$hostClean}";
         }
         return 'http://localhost/sdn';
     }
@@ -317,7 +329,7 @@ if (!function_exists('createPdoConnection')) {
     {
         if (DB_DRIVER === 'pgsql') {
             $dsn = sprintf(
-                'pgsql:host=%s;port=%s;dbname=%s;sslmode=%s',
+                'pgsql:host=%s;port=%s;dbname=%s;sslmode=%s;connect_timeout=5',
                 DB_HOST,
                 DB_PORT,
                 DB_NAME,
@@ -328,6 +340,7 @@ if (!function_exists('createPdoConnection')) {
                 PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
                 PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
                 PDO::ATTR_EMULATE_PREPARES   => true,
+                PDO::ATTR_TIMEOUT            => 5,
             ]);
             $pdo->exec("SET TIME ZONE 'Asia/Manila'");
             return $pdo;
@@ -341,6 +354,7 @@ if (!function_exists('createPdoConnection')) {
                 PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
                 PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
                 PDO::ATTR_EMULATE_PREPARES   => false,
+                PDO::ATTR_TIMEOUT            => 5,
             ]
         );
     }

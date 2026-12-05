@@ -532,12 +532,31 @@ try {
                 $mStmt = $pdo->prepare("SELECT * FROM online_inquiry_messages WHERE inquiry_id = ? ORDER BY id ASC");
                 $mStmt->execute([$inqId]);
 
-                echo json_encode([
-                    'success'  => true,
+                // Flush JSON response immediately before non-blocking Inquiry Reply Alert email
+                respondOkAndContinue([
                     'message'  => $nextStatus === 'closed' ? 'Reply posted and inquiry closed.' : 'Reply sent to patient.',
                     'inquiry'  => inqFormatRow($rowStmt->fetch(PDO::FETCH_ASSOC)),
                     'messages' => array_map('inqFormatMessage', $mStmt->fetchAll(PDO::FETCH_ASSOC)),
                 ]);
+
+                if (!empty($row['patient_email'])) {
+                    try {
+                        require_once __DIR__ . '/config/settings_helper.php';
+                        if ((bool)getSettingValue($pdo, 'email_inquiry_reply_enabled', true)) {
+                            require_once __DIR__ . '/services/EmailService.php';
+                            EmailService::sendInquiryReplyEmail(
+                                (string)$row['patient_email'],
+                                (string)($row['patient_name'] ?? 'Patient'),
+                                (string)($row['reference_no'] ?? ('INQ-' . $inqId)),
+                                (string)($row['subject'] ?? 'Outpatient Inquiry'),
+                                inqPreview($message),
+                                $pdo
+                            );
+                        }
+                    } catch (Throwable $emailErr) {
+                        error_log('[inquiries.php staff_reply] Email alert error: ' . $emailErr->getMessage());
+                    }
+                }
                 exit;
             }
 

@@ -3788,7 +3788,7 @@ $initials  = count($nameParts) >= 2
                     <label class="field-label" for="apptSearchInput">Search</label>
                     <div class="search-input-wrap">
                       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-                      <input type="search" id="apptSearchInput" placeholder="Department, name, or reference" autocomplete="off" data-no-retain="1" readonly onfocus="this.removeAttribute('readonly')" oninput="paintAppointmentList()" />
+                      <input type="search" id="apptSearchInput" placeholder="Department, name, or reference" autocomplete="off" data-no-retain="1" readonly onfocus="this.removeAttribute('readonly')" oninput="debouncedPaintAppointmentList()" />
                     </div>
                   </div>
                   <div class="appt-sort-field">
@@ -3938,7 +3938,7 @@ $initials  = count($nameParts) >= 2
                     <label class="field-label" for="inquirySearchInput">Search</label>
                     <div class="search-input-wrap">
                       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-                      <input type="search" id="inquirySearchInput" placeholder="Reference, department, or subject" autocomplete="off" data-no-retain="1" readonly onfocus="this.removeAttribute('readonly')" oninput="renderInquiriesView()" />
+                      <input type="search" id="inquirySearchInput" placeholder="Reference, department, or subject" autocomplete="off" data-no-retain="1" readonly onfocus="this.removeAttribute('readonly')" oninput="debouncedRenderInquiriesView()" />
                     </div>
                   </div>
                 </div>
@@ -5173,6 +5173,17 @@ $initials  = count($nameParts) >= 2
         if (closedBox) closedBox.style.display = isClosed ? 'block' : 'none';
       }
 
+      const patientInquiryThreadCache = new Map();
+      const patientDebounce = (fn, delay = 250) => {
+        let t = null;
+        return (...args) => {
+          clearTimeout(t);
+          t = setTimeout(() => fn(...args), delay);
+        };
+      };
+      const debouncedPaintAppointmentList = patientDebounce(() => paintAppointmentList(), 250);
+      const debouncedRenderInquiriesView = patientDebounce(() => renderInquiriesView(), 250);
+
       async function openInquiryThreadModal(id) {
         activePatientThreadId = Number(id);
         const modal = document.getElementById('inquiryThreadModal');
@@ -5181,16 +5192,29 @@ $initials  = count($nameParts) >= 2
         const input = document.getElementById('inqReplyInput');
         if (errEl) { errEl.style.display = 'none'; errEl.textContent = ''; }
         if (input) input.value = '';
-        if (msgBox) msgBox.innerHTML = '<div style="text-align:center; padding:24px; color:#64748b; font-size:0.84rem;">Loading conversation...</div>';
         modal?.classList.add('active');
+
+        const cached = patientInquiryThreadCache.get(activePatientThreadId);
+        const isFresh = Boolean(cached && (Date.now() - cached.ts) < 30000);
+        if (cached) {
+          paintPatientInquiryThread(cached.inquiry, cached.messages || []);
+          if (isFresh && !cached.inquiry?.patient_unread) return;
+        } else if (msgBox) {
+          msgBox.innerHTML = '<div style="text-align:center; padding:24px; color:#64748b; font-size:0.84rem;">Loading conversation...</div>';
+        }
 
         try {
           const res = await fetch(`/sdn/api/inquiries.php?scope=patient&id=${activePatientThreadId}&_=${Date.now()}`, { credentials: 'same-origin' });
           const data = await res.json();
           if (!res.ok || !data.success || !data.inquiry) {
-            if (msgBox) msgBox.innerHTML = '<div style="text-align:center; padding:24px; color:#b91c1c; font-size:0.84rem;">Could not load this inquiry thread.</div>';
+            if (!cached && msgBox) msgBox.innerHTML = '<div style="text-align:center; padding:24px; color:#b91c1c; font-size:0.84rem;">Could not load this inquiry thread.</div>';
             return;
           }
+          patientInquiryThreadCache.set(Number(data.inquiry.id), {
+            ts: Date.now(),
+            inquiry: data.inquiry,
+            messages: data.messages || []
+          });
           paintPatientInquiryThread(data.inquiry, data.messages || []);
           // Update local unread state immediately
           const idx = patientInquiries.findIndex(x => Number(x.id) === Number(data.inquiry.id));
@@ -5200,7 +5224,7 @@ $initials  = count($nameParts) >= 2
             renderInquiriesView();
           }
         } catch (e) {
-          if (msgBox) msgBox.innerHTML = '<div style="text-align:center; padding:24px; color:#b91c1c; font-size:0.84rem;">Network error loading thread.</div>';
+          if (!cached && msgBox) msgBox.innerHTML = '<div style="text-align:center; padding:24px; color:#b91c1c; font-size:0.84rem;">Network error loading thread.</div>';
         }
       }
 
@@ -5228,6 +5252,11 @@ $initials  = count($nameParts) >= 2
             return;
           }
           if (input) input.value = '';
+          patientInquiryThreadCache.set(Number(data.inquiry.id), {
+            ts: Date.now(),
+            inquiry: data.inquiry,
+            messages: data.messages || []
+          });
           paintPatientInquiryThread(data.inquiry, data.messages || []);
           await loadPatientInquiries();
           showPortalToast('Follow-Up Sent', 'Your reply has been added to this inquiry.', 'success');

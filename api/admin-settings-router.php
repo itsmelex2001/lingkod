@@ -366,6 +366,76 @@ if (($method === 'POST' || $method === 'PUT') && $route === '/admin/settings/boo
     ]);
 }
 
+// ── PUT /admin/settings/email-reminders ──────────────────────────────────────
+if ($method === 'PUT' && $route === '/admin/settings/email-reminders') {
+    $b = getBody();
+    $errors = [];
+
+    $senderName = trim((string)($b['email_sender_name'] ?? ''));
+    $leadTime   = trim((string)($b['email_reminder_lead_time'] ?? '24h'));
+    $subject    = trim((string)($b['email_template_subject'] ?? ''));
+    $bodyText   = trim((string)($b['email_template_body'] ?? ''));
+
+    if ($senderName === '' || mb_strlen($senderName) > 120) {
+        $errors['email_sender_name'][] = 'Sender display name is required (up to 120 characters).';
+    }
+    if (!in_array($leadTime, ['24h', '12h', 'same_morning_6am'], true)) {
+        $errors['email_reminder_lead_time'][] = 'Choose a valid reminder lead time.';
+    }
+    if ($subject === '' || mb_strlen($subject) > 180) {
+        $errors['email_template_subject'][] = 'Email subject is required (up to 180 characters).';
+    }
+    if ($bodyText === '' || mb_strlen($bodyText) > 4000) {
+        $errors['email_template_body'][] = 'Email body is required (up to 4,000 characters).';
+    }
+
+    if ($errors) respondValidationErr($errors);
+
+    $updates = [
+        'email_confirm_enabled'       => [!empty($b['email_confirm_enabled']) ? '1' : '0', 'boolean'],
+        'email_reminder_enabled'      => [!empty($b['email_reminder_enabled']) ? '1' : '0', 'boolean'],
+        'email_inquiry_reply_enabled' => [!empty($b['email_inquiry_reply_enabled']) ? '1' : '0', 'boolean'],
+        'email_sender_name'           => [$senderName, 'string'],
+        'email_reminder_lead_time'    => [$leadTime, 'string'],
+        'email_template_subject'      => [$subject, 'string'],
+        'email_template_body'         => [$bodyText, 'string'],
+    ];
+
+    upsertSettingsGroup($pdo, 'email_reminders', $updates, $actorId, $actorName);
+
+    respondOk([
+        'message' => 'Email reminder settings saved.',
+        'data'    => fetchGroupedSettings($pdo)['email_reminders'],
+    ]);
+}
+
+// ── POST /admin/settings/email-reminders/test ────────────────────────────────
+if ($method === 'POST' && $route === '/admin/settings/email-reminders/test') {
+    $b = getBody();
+    $recipient = trim((string)($b['recipient_email'] ?? ''));
+    if (!filter_var($recipient, FILTER_VALIDATE_EMAIL)) {
+        respondValidationErr(['recipient_email' => ['Enter a valid recipient email address.']]);
+    }
+
+    try {
+        require_once __DIR__ . '/services/EmailService.php';
+        $result = EmailService::sendTestReminderEmail($recipient, [
+            'email_sender_name'      => $b['email_sender_name'] ?? '',
+            'email_template_subject' => $b['email_template_subject'] ?? '',
+            'email_template_body'    => $b['email_template_body'] ?? '',
+        ], $pdo);
+    } catch (Throwable $e) {
+        respondErr('Failed to send test email: ' . $e->getMessage(), 500);
+    }
+
+    if (!$result['ok']) {
+        respondErr('SMTP delivery failed: ' . ($result['error'] ?: 'Check SMTP configuration.'), 502);
+    }
+
+    safeAddLog($pdo, 'info', 'Test Email Sent', $actorName, "Sent test reminder email to {$recipient}.");
+    respondOk(['message' => "Test reminder email sent to {$recipient}."]);
+}
+
 // ── FAQ Management Endpoints ─────────────────────────────────────────────────
 if ($method === 'GET' && $route === '/admin/faqs') {
     $where  = [];
@@ -746,6 +816,15 @@ function fetchGroupedSettings(PDO $pdo): array {
             'qr_code_expiry_hours' => (int)$val('qr_code_expiry_hours', 48),
             'booking_status'       => (int)$val('booking_status', 1) === 1 ? 1 : 0,
             'departments'          => $depts,
+        ],
+        'email_reminders' => [
+            'email_confirm_enabled'       => (bool)$val('email_confirm_enabled', true),
+            'email_reminder_enabled'      => (bool)$val('email_reminder_enabled', true),
+            'email_inquiry_reply_enabled' => (bool)$val('email_inquiry_reply_enabled', true),
+            'email_sender_name'           => (string)$val('email_sender_name', 'MMWGH LINGKOD Outpatient Services'),
+            'email_reminder_lead_time'    => (string)$val('email_reminder_lead_time', '24h'),
+            'email_template_subject'      => (string)$val('email_template_subject', 'Appointment Reminder ({appointment_id}) — MMWGH LINGKOD'),
+            'email_template_body'         => (string)$val('email_template_body', "Hello {patient_name},\n\nThis is a reminder for your outpatient appointment ({appointment_id}) scheduled on {schedule_date}.\n\nDepartment: {department}\nAttending Physician: {doctor_name}\n\nPlease arrive 15 minutes early at Mariveles Mental Wellness and General Hospital with your QR slip and a valid ID.\n\nMMWGH LINGKOD Outpatient Services"),
         ],
         'meta' => [
             'updated_at' => $lastUpdated,

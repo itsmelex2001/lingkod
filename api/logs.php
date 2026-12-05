@@ -7,9 +7,11 @@
  * DELETE / POST {action:'clear'} → delete all logs (admin only)
  */
 
-session_start();
 require_once __DIR__ . '/config/cors.php';
 require_once __DIR__ . '/config/db.php';
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 
 requireRole('admin');
 
@@ -22,6 +24,9 @@ $idCast = dbIsPgsql() ? 'CAST(u.id AS TEXT)' : 'CAST(u.id AS CHAR)';
 
 // ── GET: list logs ───────────────────────────────────────────────────────────
 if ($method === 'GET' && $action !== 'export') {
+    session_write_close();
+    $limit = isset($_GET['limit']) && is_numeric($_GET['limit']) ? (int)$_GET['limit'] : 500;
+    $limit = max(1, min(1000, $limit));
     $stmt = $pdo->query("
         SELECT 
             l.id, 
@@ -36,12 +41,14 @@ if ($method === 'GET' && $action !== 'export') {
         FROM system_logs l
         LEFT JOIN users u ON l.{$uCol} = {$idCast}
         ORDER BY l.created_at DESC
+        LIMIT {$limit}
     ");
     respondOk(['data' => $stmt->fetchAll()]);
 }
 
 // ── GET ?action=export: download as CSV ─────────────────────────────────────
 if ($method === 'GET' && $action === 'export') {
+    session_write_close();
     $stmt = $pdo->query("
         SELECT 
             l.level, 
@@ -55,6 +62,7 @@ if ($method === 'GET' && $action === 'export') {
         FROM system_logs l
         LEFT JOIN users u ON l.{$uCol} = {$idCast}
         ORDER BY l.created_at DESC
+        LIMIT 2000
     ");
     $rows = $stmt->fetchAll();
 

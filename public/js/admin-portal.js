@@ -8,6 +8,20 @@ function escapeHtml(str) {
         .replace(/'/g, '&#039;');
 }
 
+function adminDebounce(fn, delay = 250) {
+    let timer = null;
+    return function (...args) {
+        clearTimeout(timer);
+        timer = setTimeout(() => fn.apply(this, args), delay);
+    };
+}
+
+const debouncedFilterAllAppointments = adminDebounce(() => filterAllAppointments(), 250);
+const debouncedFilterDoctorsTable = adminDebounce(() => filterDoctorsTable(), 250);
+const debouncedFilterPMITable = adminDebounce(() => filterPMITable(), 250);
+const debouncedFilterFormularyTable = adminDebounce(() => filterFormularyTable(), 250);
+const debouncedFilterAuditTable = adminDebounce(() => filterAndSortAuditTable(true), 250);
+
 document.addEventListener('DOMContentLoaded', () => {
     // Navigation setup
     document.querySelectorAll('.sidebar-nav .nav-link').forEach(link => {
@@ -30,6 +44,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 loadReports();
             } else if (targetView === 'audit') {
                 loadAudit();
+            } else if (targetView === 'appointments') {
+                loadAllAppointments();
+            } else if (targetView === 'formulary') {
+                loadFormulary();
             } else if (targetView === 'pmi') {
                 const statusEl = document.getElementById('pmiStatusFilter');
                 if (statusEl && statusEl.value !== 'all') {
@@ -81,6 +99,14 @@ document.addEventListener('DOMContentLoaded', () => {
                 const el = document.getElementById('docSearchInput');
                 if (el) el.value = val;
                 filterDoctorsTable();
+            } else if (activeId === 'view-appointments') {
+                const el = document.getElementById('apptSearchInput');
+                if (el) el.value = val;
+                filterAllAppointments();
+            } else if (activeId === 'view-formulary') {
+                const el = document.getElementById('formSearchInput');
+                if (el) el.value = val;
+                filterFormularyTable();
             } else if (activeId === 'view-pmi') {
                 const el = document.getElementById('pmiSearchInput');
                 if (el) el.value = val;
@@ -100,9 +126,9 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         };
 
-        globalSearchInput.addEventListener('input', (e) => {
+        globalSearchInput.addEventListener('input', adminDebounce((e) => {
             applyAdminGlobalSearch((e.target.value || '').trim());
-        });
+        }, 250));
 
         globalSearchInput.addEventListener('keydown', (e) => {
             if (e.key === 'Enter') {
@@ -144,6 +170,8 @@ document.addEventListener('DOMContentLoaded', () => {
                     repGenLastAutoRefresh = Date.now();
                     loadReports(true, true);
                 }
+            } else if (activeSection.id === 'view-appointments') {
+                loadAllAppointments(true);
             } else if (activeSection.id === 'view-audit') {
                 loadAudit();
             }
@@ -3237,6 +3265,79 @@ function navigateToAdminView(viewName) {
 
 let lastAdminStatsPayload = null;
 
+function formatAdminNotifTitle(rawAction) {
+    const code = String(rawAction || '').trim();
+    const map = {
+        PATIENT_INQUIRY_SUBMITTED: 'New Patient Inquiry',
+        PATIENT_BOOK_APPOINTMENT: 'New Appointment Booking',
+        APPOINTMENT_CANCELLED: 'Appointment Cancelled',
+        PATIENT_CANCEL_APPOINTMENT: 'Appointment Cancelled',
+        PATIENT_RESCHEDULE_APPOINTMENT: 'Appointment Rescheduled',
+        PATIENT_WALKIN_REGISTERED: 'New Walk-in Registration',
+        CONSULTATION_COMPLETED: 'Consultation Completed'
+    };
+    const upper = code.toUpperCase();
+    if (map[upper]) return map[upper];
+    if (/^[A-Z0-9]+(?:_[A-Z0-9]+)+$/.test(code)) {
+        return code.toLowerCase().split('_').map(w => w ? w[0].toUpperCase() + w.slice(1) : '').join(' ');
+    }
+    return code || 'System Alert';
+}
+
+function formatAdminNotifSummary(rawDetails) {
+    let text = cleanDeptLabel(rawDetails || '').trim();
+    // Strip leading raw email addresses or "email ·" prefixes so summary stays clean and scannable
+    text = text.replace(/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}\s*(?:[·•:|-]\s*)?/i, '').trim();
+    text = text.replace(/\b[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}\b/gi, '').replace(/\s{2,}/g, ' ').trim();
+    text = text.replace(/^[·•:|-]\s*/, '').trim();
+    return text || 'Recorded in system activity log.';
+}
+
+function formatAdminNotifTime(rawTs) {
+    if (!rawTs) return 'Recent';
+    const str = String(rawTs).trim();
+    if (/^(action needed|inquiry queue|schedule check|recent|just now)$/i.test(str)) return str;
+    const dt = new Date(str.replace(' ', 'T'));
+    if (Number.isNaN(dt.getTime())) return str;
+    const diffSec = Math.floor((Date.now() - dt.getTime()) / 1000);
+    if (diffSec >= 0 && diffSec < 60) return 'Just now';
+    if (diffSec >= 60 && diffSec < 3600) return `${Math.floor(diffSec / 60)}m ago`;
+    if (diffSec >= 3600 && diffSec < 86400) return `${Math.floor(diffSec / 3600)}h ago`;
+    return dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
+
+function isAdminNotifRoutineNoise(logRow) {
+    const raw = String(logRow?.action || '').trim().toLowerCase();
+    return [
+        'consultation_completed',
+        'patient completed',
+        'consultation completed',
+        'consultation ongoing',
+        'vitals recorded',
+        'follow-up checked in',
+        'logs cleared',
+        'login',
+        'logout',
+        'user login',
+        'user logout',
+        'test email sent'
+    ].some(noise => raw === noise || raw.startsWith(noise));
+}
+
+function resolveAdminNotifRoute(logRow) {
+    const raw = String(logRow?.action || '').trim().toLowerCase();
+    if (raw.includes('inquiry')) return 'pmi';
+    if (raw.includes('book') || raw.includes('appointment') || raw.includes('cancel') || raw.includes('walkin') || raw.includes('resched') || raw.includes('override')) {
+        return 'appointments';
+    }
+    if (raw.includes('formulary')) return 'formulary';
+    const cat = classifyAuditCategory(logRow);
+    if (cat.key === 'patient') return 'appointments';
+    if (cat.key === 'doctor') return 'doctors';
+    if (cat.key === 'staff') return 'rbac';
+    return 'audit';
+}
+
 function updateAdminNotifications(statsRes) {
     lastAdminStatsPayload = statsRes;
     const listEl = document.getElementById('adminNotifList');
@@ -3253,18 +3354,18 @@ function updateAdminNotifications(statsRes) {
         items.push({
             id: `pending-appt-${pendingAppts}`,
             title: `${pendingAppts} Appointment${pendingAppts > 1 ? 's' : ''} Pending Approval`,
-            desc: 'Online bookings waiting for staff verification and approval.',
+            desc: 'Online bookings waiting for review and confirmation.',
             time: 'Action Needed',
-            view: 'pmi',
+            view: 'appointments',
             type: 'warning'
         });
     } else if (pendingTotal > 0 && pendingInq === 0) {
         items.push({
             id: `pending-total-${pendingTotal}`,
             title: `${pendingTotal} Pending Patient Action${pendingTotal > 1 ? 's' : ''}`,
-            desc: 'Appointments or inquiries awaiting staff review in PMI.',
+            desc: 'Bookings or patient actions waiting for clinic review.',
             time: 'Action Needed',
-            view: 'pmi',
+            view: 'appointments',
             type: 'warning'
         });
     }
@@ -3273,7 +3374,7 @@ function updateAdminNotifications(statsRes) {
         items.push({
             id: `pending-inq-${pendingInq}`,
             title: `${pendingInq} Unresolved Patient Inquir${pendingInq > 1 ? 'ies' : 'y'}`,
-            desc: 'Patient inquiries waiting for clinic coordination in PMI.',
+            desc: 'Patient inquiries waiting for clinical staff coordination.',
             time: 'Inquiry Queue',
             view: 'pmi',
             type: 'warning'
@@ -3283,30 +3384,22 @@ function updateAdminNotifications(statsRes) {
     if (unassignedUp > 0) {
         items.push({
             id: `unassigned-up-${unassignedUp}`,
-            title: `${unassignedUp} Patient${unassignedUp > 1 ? 's' : ''} Need Physician Assignment`,
-            desc: 'Active appointments without an assigned attending doctor.',
+            title: `${unassignedUp} Unassigned Appointment${unassignedUp > 1 ? 's' : ''}`,
+            desc: 'Active appointments without an assigned attending physician.',
             time: 'Schedule Check',
-            view: 'reports',
+            view: 'appointments',
             type: 'warning'
         });
     }
 
-    const logs = statsRes.alerts || statsRes.audit_logs || [];
+    const logs = (statsRes.alerts || statsRes.audit_logs || []).filter(l => !isAdminNotifRoutineNoise(l));
     logs.slice(0, 6).forEach((l, idx) => {
-        const cat = classifyAuditCategory(l);
-        let targetView = 'audit';
-        if (cat.key === 'patient') targetView = 'pmi';
-        else if (cat.key === 'doctor') targetView = 'doctors';
-        else if (cat.key === 'staff') targetView = 'rbac';
-
-        const logDetails = cleanDeptLabel(l.details || l.description || '');
-        const actorPrefix = l.user ? `${l.user} · ` : '';
         items.push({
             id: `log-${l.id || idx}-${l.created_at || l.timestamp || ''}`,
-            title: l.action || 'System Activity',
-            desc: `${actorPrefix}${logDetails || 'Recorded in audit trail.'}`,
-            time: l.timestamp || 'Recent',
-            view: targetView,
+            title: formatAdminNotifTitle(l.action),
+            desc: formatAdminNotifSummary(l.details || l.description || ''),
+            time: formatAdminNotifTime(l.created_at || l.timestamp),
+            view: resolveAdminNotifRoute(l),
             type: 'info'
         });
     });
@@ -3329,7 +3422,7 @@ function updateAdminNotifications(statsRes) {
     }
 
     if (items.length === 0) {
-        listEl.innerHTML = '<div class="admin-notif-empty">No new notifications.</div>';
+        listEl.innerHTML = '<div class="admin-notif-empty">All caught up — no actionable alerts.</div>';
         return;
     }
 
@@ -3338,7 +3431,7 @@ function updateAdminNotifications(statsRes) {
         const safeIdAttr = escapeHtml(item.id).replace(/'/g, '&#39;');
         return `
             <div class="admin-notif-item ${isUnread ? 'unread' : ''}" onclick="handleAdminNotificationClick('${safeIdAttr}', '${item.view}')">
-                <div class="admin-notif-dot ${item.type === 'warning' ? 'dot-warning' : 'dot-info'}"></div>
+                <div class="admin-notif-dot" aria-hidden="true"></div>
                 <div class="admin-notif-content">
                     <div class="admin-notif-item-top">
                         <span class="admin-notif-item-title">${escapeHtml(item.title)}</span>
@@ -5022,5 +5115,558 @@ window.printCategoryReport = printCategoryReport;
         if (e.key === 'Escape' && document.getElementById('adminChangePasswordModal')?.classList.contains('show')) {
             closeAdminChangePasswordModal();
         }
+        if (e.key === 'Escape' && document.getElementById('apptOverrideModal')?.classList.contains('show')) {
+            closeApptOverrideModal();
+        }
+        if (e.key === 'Escape' && document.getElementById('formularyModal')?.classList.contains('show')) {
+            closeFormularyModal();
+        }
+    });
+
+    // ── MODULE 1: MASTER APPOINTMENTS & QUEUE MONITOR ────────────────────────
+    let allAppointmentsCache = [];
+
+    function normalizeApptDeptBucket(dept) {
+        const d = String(dept || '').toLowerCase().trim();
+        if (d.includes('neuro')) return 'neurology';
+        if (d.includes('psych') || d.includes('opu')) return 'psychiatry';
+        if (d.includes('general') || d.includes('medical')) return 'general';
+        return '';
+    }
+
+    function formatApptDeptLabel(dept) {
+        const b = normalizeApptDeptBucket(dept);
+        if (b === 'neurology') return 'Neurology';
+        if (b === 'psychiatry') return 'Psychiatry';
+        if (b === 'general') return 'General Medical';
+        return dept || 'Unassigned';
+    }
+
+    function normalizeApptStatusBucket(status) {
+        const s = String(status || '').toLowerCase().trim();
+        if (['pending', 'for_approval', 'for approval', 'for_processing', ''].includes(s)) return 'for_approval';
+        if (['approved', 'confirmed'].includes(s)) return 'confirmed';
+        if (['ongoing', 'arrived', 'in_clinic', 'in_consultation'].includes(s)) return 'in_consultation';
+        if (['completed', 'attended'].includes(s)) return 'completed';
+        if (['cancelled', 'canceled', 'rejected', 'declined', 'cancelled_by_patient', 'no-show', 'no_show'].includes(s)) return 'cancelled';
+        return s;
+    }
+
+    function getApptStatusMeta(status) {
+        const b = normalizeApptStatusBucket(status);
+        if (b === 'for_approval') return { label: 'For Approval', cls: 'is-amber' };
+        if (b === 'confirmed') return { label: 'Confirmed', cls: 'is-emerald' };
+        if (b === 'in_consultation') return { label: 'In Consultation', cls: 'is-teal' };
+        if (b === 'completed') return { label: 'Completed', cls: 'is-slate' };
+        if (b === 'cancelled') return { label: 'Cancelled', cls: 'is-rose' };
+        return { label: status || 'Unknown', cls: 'is-slate' };
+    }
+
+    function getApptTypeMode(row) {
+        const nature = String(row.consultation_nature || '').toLowerCase();
+        const aType = String(row.appointment_type || '').toLowerCase();
+        const isWalkin = Number(row.unscheduled_walkin) === 1 || aType.includes('walk');
+        const isFollowup = nature.includes('follow') || aType.includes('follow');
+        const typeLabel = isWalkin ? 'Walk-in' : (isFollowup ? 'Follow-up' : 'Online');
+        const modeRaw = String(row.consultation_mode || 'Face-to-Face').trim() || 'Face-to-Face';
+        return { typeLabel, modeRaw };
+    }
+
+    function formatApptDateShort(iso) {
+        if (!iso || iso === '0000-00-00') return 'Unscheduled';
+        const d = new Date(String(iso).slice(0, 10) + 'T00:00:00');
+        if (Number.isNaN(d.getTime())) return iso;
+        return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    }
+
+    function formatApptTimeShort(row) {
+        if (row.preferred_time_slot) return row.preferred_time_slot;
+        if (!row.scheduled_time) return '8:00 AM';
+        const [hStr, mStr] = String(row.scheduled_time).split(':');
+        const h = parseInt(hStr, 10);
+        if (Number.isNaN(h)) return row.scheduled_time;
+        const ampm = h >= 12 ? 'PM' : 'AM';
+        const h12 = (h % 12) || 12;
+        return `${h12}:${(mStr || '00').slice(0, 2)} ${ampm}`;
+    }
+
+    async function loadAllAppointments(silent = false) {
+        const tbody = document.getElementById('appointments-tbody');
+        if (!tbody) return;
+        if (!silent && !allAppointmentsCache.length) {
+            tbody.innerHTML = '<tr><td colspan="7" class="agov-empty">Loading appointments...</td></tr>';
+        }
+        try {
+            const res = await fetch('/sdn/api/patients.php?filter=all').then(r => r.json());
+            if (!res.success || !Array.isArray(res.data)) {
+                if (!silent) tbody.innerHTML = '<tr><td colspan="7" class="agov-empty">Failed to load appointments.</td></tr>';
+                return;
+            }
+            allAppointmentsCache = res.data.filter(r => {
+                const isInq = Number(r.inquiry_only) === 1
+                    || String(r.patient_id || '').toUpperCase().startsWith('INQ-')
+                    || String(r.appointment_type || '').toLowerCase() === 'inquiry';
+                return !isInq;
+            });
+            updateAppointmentsKPIs();
+            filterAllAppointments();
+        } catch (err) {
+            console.error('loadAllAppointments error:', err);
+            if (!silent) tbody.innerHTML = '<tr><td colspan="7" class="agov-empty">Network error loading appointments.</td></tr>';
+        }
+    }
+
+    function updateAppointmentsKPIs() {
+        const todayIso = new Date().toLocaleDateString('en-CA');
+        let totalToday = 0;
+        let pendingCount = 0;
+        let activeQueue = 0;
+        let completedToday = 0;
+
+        for (const r of allAppointmentsCache) {
+            const dIso = String(r.appointment_date || '').slice(0, 10);
+            const st = normalizeApptStatusBucket(r.status);
+            if (st === 'for_approval') pendingCount++;
+            if (st === 'in_consultation') activeQueue++;
+            if (dIso === todayIso && st !== 'cancelled') {
+                totalToday++;
+                if (st === 'completed') completedToday++;
+            }
+        }
+
+        const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = String(val); };
+        setTxt('apptKpiToday', totalToday);
+        setTxt('apptKpiPending', pendingCount);
+        setTxt('apptKpiActive', activeQueue);
+        setTxt('apptKpiCompleted', completedToday);
+    }
+
+    function filterAllAppointments() {
+        const tbody = document.getElementById('appointments-tbody');
+        const countEl = document.getElementById('apptTableCount');
+        if (!tbody) return;
+
+        const q = (document.getElementById('apptSearchInput')?.value || '').trim().toLowerCase();
+        const deptF = document.getElementById('apptDeptFilter')?.value || 'all';
+        const statusF = document.getElementById('apptStatusFilter')?.value || 'all';
+        const dateF = (document.getElementById('apptDateFilter')?.value || '').trim();
+
+        const filtered = allAppointmentsCache.filter(r => {
+            if (deptF !== 'all' && normalizeApptDeptBucket(r.department) !== deptF) return false;
+            if (statusF !== 'all' && normalizeApptStatusBucket(r.status) !== statusF) return false;
+            if (dateF && String(r.appointment_date || '').slice(0, 10) !== dateF) return false;
+            if (q) {
+                const hay = [
+                    r.full_name,
+                    r.reference_no,
+                    r.patient_id,
+                    r.assigned_doctor,
+                    r.department,
+                    r.chief_complaints
+                ].join(' ').toLowerCase();
+                if (!hay.includes(q)) return false;
+            }
+            return true;
+        });
+
+        if (countEl) {
+            countEl.textContent = `Showing ${filtered.length} of ${allAppointmentsCache.length} appointments`;
+        }
+
+        if (!filtered.length) {
+            tbody.innerHTML = '<tr><td colspan="7" class="agov-empty">No appointments match the current filters.</td></tr>';
+            return;
+        }
+
+        tbody.innerHTML = filtered.slice(0, 250).map(r => {
+            const refId = r.reference_no || r.patient_id || ('#' + r.id);
+            const deptLabel = formatApptDeptLabel(r.department);
+            const complaint = r.chief_complaints || r.consultation_nature || 'General Consultation';
+            const docName = (r.assigned_doctor && String(r.assigned_doctor).toLowerCase() !== 'none')
+                ? r.assigned_doctor
+                : 'Unassigned';
+            const schedDate = formatApptDateShort(r.appointment_date);
+            const schedTime = formatApptTimeShort(r);
+            const { typeLabel, modeRaw } = getApptTypeMode(r);
+            const stMeta = getApptStatusMeta(r.status);
+
+            return `
+                <tr>
+                    <td>
+                        <div class="agov-ref-code">${escapeHtml(refId)}</div>
+                        <div class="agov-cell-main">${escapeHtml(r.full_name || 'Unknown Patient')}</div>
+                        ${r.contact_number ? `<div class="agov-cell-sub">${escapeHtml(r.contact_number)}</div>` : ''}
+                    </td>
+                    <td>
+                        <span class="agov-dept-tag">${escapeHtml(deptLabel)}</span>
+                        <div class="agov-cell-sub agov-complaint" title="${escapeHtml(complaint)}">${escapeHtml(complaint)}</div>
+                    </td>
+                    <td>
+                        <div class="agov-cell-main" style="${docName === 'Unassigned' ? 'color:#94a3b8;font-weight:500;' : ''}">${escapeHtml(docName)}</div>
+                    </td>
+                    <td>
+                        <div class="agov-cell-main">${escapeHtml(schedDate)}</div>
+                        <div class="agov-cell-sub">${escapeHtml(schedTime)}</div>
+                    </td>
+                    <td>
+                        <div class="agov-cell-main">${escapeHtml(typeLabel)}</div>
+                        <div class="agov-cell-sub">${escapeHtml(modeRaw)}</div>
+                    </td>
+                    <td><span class="agov-pill ${stMeta.cls}">${escapeHtml(stMeta.label)}</span></td>
+                    <td class="agov-col-actions">
+                        <div class="agov-row-actions">
+                            <button type="button" class="agov-btn-row" onclick="openApptOverrideModal(${Number(r.id)})">Manage</button>
+                        </div>
+                    </td>
+                </tr>
+            `;
+        }).join('');
+    }
+
+    function resetAppointmentFilters() {
+        const ids = ['apptSearchInput', 'apptDateFilter'];
+        ids.forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+        const d = document.getElementById('apptDeptFilter');
+        if (d) d.value = 'all';
+        const s = document.getElementById('apptStatusFilter');
+        if (s) s.value = 'all';
+        filterAllAppointments();
+    }
+
+    function syncOverrideDoctorOptions(preselectDoctor = null) {
+        const docSel = document.getElementById('ovApptDoctor');
+        const deptVal = document.getElementById('ovApptDept')?.value || '';
+        if (!docSel) return;
+        const targetBucket = normalizeApptDeptBucket(deptVal);
+        const docs = Array.isArray(allDoctorsList) ? allDoctorsList : [];
+        const deptDocs = docs.filter(d => normalizeApptDeptBucket(d.department) === targetBucket);
+        const otherDocs = docs.filter(d => normalizeApptDeptBucket(d.department) !== targetBucket);
+
+        let html = '<option value="__keep__">Keep Current Physician</option><option value="">Unassigned</option>';
+        if (deptDocs.length) {
+            html += `<optgroup label="${escapeHtml(deptVal)} Physicians">`
+                + deptDocs.map(d => `<option value="${escapeHtml(d.name)}">${escapeHtml(d.name)}${String(d.status || '').toLowerCase() === 'out' ? ' (Off Duty)' : ''}</option>`).join('')
+                + '</optgroup>';
+        }
+        if (otherDocs.length) {
+            html += '<optgroup label="Other Departments">'
+                + otherDocs.map(d => `<option value="${escapeHtml(d.name)}">${escapeHtml(d.name)} — ${escapeHtml(formatApptDeptLabel(d.department))}</option>`).join('')
+                + '</optgroup>';
+        }
+        docSel.innerHTML = html;
+        if (preselectDoctor) {
+            const match = Array.from(docSel.options).find(o => o.value.toLowerCase() === String(preselectDoctor).toLowerCase());
+            docSel.value = match ? match.value : '__keep__';
+        }
+    }
+
+    function openApptOverrideModal(recordId) {
+        const row = allAppointmentsCache.find(r => Number(r.id) === Number(recordId));
+        if (!row) return;
+        document.getElementById('ovApptRecordId').value = String(row.id);
+        document.getElementById('ovApptPatientId').value = String(row.patient_id || '');
+
+        const refId = row.reference_no || row.patient_id || ('#' + row.id);
+        const stMeta = getApptStatusMeta(row.status);
+        document.getElementById('ovApptSummary').innerHTML = `
+            <strong>${escapeHtml(row.full_name || 'Patient')}</strong> &bull; <span class="agov-ref-code">${escapeHtml(refId)}</span><br>
+            <span>${escapeHtml(formatApptDateShort(row.appointment_date))} &middot; ${escapeHtml(formatApptTimeShort(row))} &middot; Current: <strong>${escapeHtml(stMeta.label)}</strong></span>
+        `;
+
+        const deptSel = document.getElementById('ovApptDept');
+        if (deptSel) {
+            const curDept = formatApptDeptLabel(row.department);
+            deptSel.value = ['General Medical', 'Neurology', 'Psychiatry'].includes(curDept) ? curDept : 'General Medical';
+        }
+        syncOverrideDoctorOptions(row.assigned_doctor || '');
+        const stSel = document.getElementById('ovApptStatus');
+        if (stSel) stSel.value = '__keep__';
+
+        document.getElementById('apptOverrideModal')?.classList.add('show');
+    }
+
+    function closeApptOverrideModal() {
+        document.getElementById('apptOverrideModal')?.classList.remove('show');
+    }
+
+    async function submitApptOverride() {
+        const recordId = document.getElementById('ovApptRecordId')?.value || '';
+        const patientId = document.getElementById('ovApptPatientId')?.value || '';
+        const department = document.getElementById('ovApptDept')?.value || '';
+        const assigned_doctor = document.getElementById('ovApptDoctor')?.value ?? '__keep__';
+        const status = document.getElementById('ovApptStatus')?.value ?? '__keep__';
+        const btn = document.getElementById('btnSubmitApptOverride');
+
+        if (!patientId) {
+            showToast('Missing appointment identifier.', 'error');
+            return;
+        }
+        if (btn) {
+            btn.disabled = true;
+            btn.textContent = 'Applying...';
+        }
+        try {
+            const resp = await fetch('/sdn/api/patients.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    action: 'admin_override',
+                    record_id: Number(recordId),
+                    patient_id: patientId,
+                    department,
+                    assigned_doctor,
+                    status
+                })
+            });
+            const data = await resp.json().catch(() => ({}));
+            if (resp.ok && data.success) {
+                if (typeof adminPatientDetailCache !== 'undefined') {
+                    adminPatientDetailCache.delete(String(patientId));
+                }
+                closeApptOverrideModal();
+                showToast(data.message || 'Appointment updated.', 'success');
+                await loadAllAppointments(true);
+                loadDashboard();
+                loadAudit();
+            } else {
+                showToast(data.message || 'Failed to update appointment.', 'error');
+            }
+        } catch (err) {
+            showToast('Network error applying override.', 'error');
+        } finally {
+            if (btn) {
+                btn.disabled = false;
+                btn.textContent = 'Apply Override';
+            }
+        }
+    }
+
+    document.getElementById('apptOverrideModal')?.addEventListener('click', (e) => {
+        if (e.target && e.target.id === 'apptOverrideModal') closeApptOverrideModal();
+    });
+
+    // ── MODULE 2: HOSPITAL FORMULARY / MEDICINE MASTERLIST ───────────────────
+    let hospitalFormularyCache = [];
+
+    async function loadFormulary(silent = false) {
+        const tbody = document.getElementById('formulary-tbody');
+        if (!tbody) return;
+        if (!silent && !hospitalFormularyCache.length) {
+            tbody.innerHTML = '<tr><td colspan="6" class="agov-empty">Loading hospital formulary...</td></tr>';
+        }
+        try {
+            const res = await fetch('/sdn/api/formulary.php').then(r => r.json());
+            if (!res.success || !Array.isArray(res.data)) {
+                if (!silent) tbody.innerHTML = '<tr><td colspan="6" class="agov-empty">Failed to load hospital formulary.</td></tr>';
+                return;
+            }
+            hospitalFormularyCache = res.data;
+            filterFormularyTable();
+        } catch (err) {
+            console.error('loadFormulary error:', err);
+            if (!silent) tbody.innerHTML = '<tr><td colspan="6" class="agov-empty">Network error loading formulary.</td></tr>';
+        }
+    }
+
+    function filterFormularyTable() {
+        const tbody = document.getElementById('formulary-tbody');
+        const countEl = document.getElementById('formularyTableCount');
+        if (!tbody) return;
+
+        const q = (document.getElementById('formSearchInput')?.value || '').trim().toLowerCase();
+        const deptF = document.getElementById('formDeptFilter')?.value || 'all';
+        const availF = document.getElementById('formAvailFilter')?.value || 'all';
+
+        const filtered = hospitalFormularyCache.filter(m => {
+            if (deptF !== 'all' && m.department !== deptF) return false;
+            if (availF !== 'all' && m.availability !== availF) return false;
+            if (q) {
+                const hay = [m.generic_name, m.brand_name, m.dosage_form, m.default_sig, m.department].join(' ').toLowerCase();
+                if (!hay.includes(q)) return false;
+            }
+            return true;
+        });
+
+        if (countEl) {
+            const availCount = filtered.filter(m => m.availability === 'available').length;
+            countEl.textContent = `Showing ${filtered.length} of ${hospitalFormularyCache.length} medicines (${availCount} available)`;
+        }
+
+        if (!filtered.length) {
+            tbody.innerHTML = '<tr><td colspan="6" class="agov-empty">No medicines match the current filters.</td></tr>';
+            return;
+        }
+
+        tbody.innerHTML = filtered.map(m => {
+            const isAvail = m.availability === 'available';
+            const pillCls = isAvail ? 'is-emerald' : 'is-amber';
+            const pillLbl = isAvail ? 'Available' : 'Out of Stock';
+            const toggleLbl = isAvail ? 'Mark Out of Stock' : 'Mark Available';
+            return `
+                <tr>
+                    <td>
+                        <div class="agov-cell-main">${escapeHtml(m.generic_name)}</div>
+                        ${m.brand_name ? `<div class="agov-cell-sub">Brand: ${escapeHtml(m.brand_name)}</div>` : ''}
+                    </td>
+                    <td>
+                        <div class="agov-cell-main" style="font-weight:500;">${escapeHtml(m.dosage_form)}</div>
+                        ${m.default_qty ? `<div class="agov-cell-sub">Default Qty: ${escapeHtml(m.default_qty)}</div>` : ''}
+                    </td>
+                    <td><span class="agov-dept-tag">${escapeHtml(m.department)}</span></td>
+                    <td><div class="agov-cell-sub" style="color:#334155;margin-top:0;">${escapeHtml(m.default_sig || '—')}</div></td>
+                    <td><span class="agov-pill ${pillCls}">${pillLbl}</span></td>
+                    <td class="agov-col-actions">
+                        <div class="agov-row-actions">
+                            <button type="button" class="agov-btn-row" onclick="openFormularyModal(${Number(m.id)})">Edit</button>
+                            <button type="button" class="agov-btn-row" onclick="toggleFormularyAvailability(${Number(m.id)})">${toggleLbl}</button>
+                            <button type="button" class="agov-btn-row is-danger" onclick="deleteFormularyMedicine(${Number(m.id)})">Delete</button>
+                        </div>
+                    </td>
+                </tr>
+            `;
+        }).join('');
+    }
+
+    function resetFormularyFilters() {
+        const s = document.getElementById('formSearchInput');
+        if (s) s.value = '';
+        const d = document.getElementById('formDeptFilter');
+        if (d) d.value = 'all';
+        const a = document.getElementById('formAvailFilter');
+        if (a) a.value = 'all';
+        filterFormularyTable();
+    }
+
+    function openFormularyModal(medId = null) {
+        const item = medId ? hospitalFormularyCache.find(m => Number(m.id) === Number(medId)) : null;
+        document.getElementById('formularyModalTitle').textContent = item ? 'Edit Medicine' : 'Add Medicine';
+        document.getElementById('formMedId').value = item ? String(item.id) : '';
+        document.getElementById('formGenericName').value = item ? (item.generic_name || '') : '';
+        document.getElementById('formBrandName').value = item ? (item.brand_name || '') : '';
+        document.getElementById('formDosageForm').value = item ? (item.dosage_form || '') : '';
+        document.getElementById('formDepartment').value = item ? (item.department || 'General Medical') : 'General Medical';
+        document.getElementById('formDefaultSig').value = item ? (item.default_sig || '') : '';
+        document.getElementById('formDefaultQty').value = item ? (item.default_qty || '') : '';
+        document.getElementById('formAvailability').value = item ? (item.availability || 'available') : 'available';
+        document.getElementById('formularyModal')?.classList.add('show');
+        document.getElementById('formGenericName')?.focus();
+    }
+
+    function closeFormularyModal() {
+        document.getElementById('formularyModal')?.classList.remove('show');
+    }
+
+    async function submitFormularyForm() {
+        const id = document.getElementById('formMedId')?.value || '';
+        const generic_name = (document.getElementById('formGenericName')?.value || '').trim();
+        const brand_name = (document.getElementById('formBrandName')?.value || '').trim();
+        const dosage_form = (document.getElementById('formDosageForm')?.value || '').trim();
+        const department = document.getElementById('formDepartment')?.value || 'General Medical';
+        const default_sig = (document.getElementById('formDefaultSig')?.value || '').trim();
+        const default_qty = (document.getElementById('formDefaultQty')?.value || '').trim();
+        const availability = document.getElementById('formAvailability')?.value || 'available';
+        const btn = document.getElementById('btnSubmitFormulary');
+
+        if (!generic_name || !dosage_form) {
+            showToast('Generic Name and Dosage & Form are required.', 'error');
+            return;
+        }
+        if (btn) {
+            btn.disabled = true;
+            btn.textContent = 'Saving...';
+        }
+        try {
+            const payload = {
+                action: id ? 'update' : 'create',
+                generic_name,
+                brand_name,
+                dosage_form,
+                department,
+                default_sig,
+                default_qty,
+                availability
+            };
+            if (id) payload.id = Number(id);
+
+            const resp = await fetch('/sdn/api/formulary.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            const data = await resp.json().catch(() => ({}));
+            if (resp.ok && data.success) {
+                closeFormularyModal();
+                showToast(data.message || 'Formulary saved.', 'success');
+                await loadFormulary(true);
+                loadAudit();
+            } else {
+                showToast(data.message || 'Failed to save medicine.', 'error');
+            }
+        } catch (err) {
+            showToast('Network error saving medicine.', 'error');
+        } finally {
+            if (btn) {
+                btn.disabled = false;
+                btn.textContent = 'Save Medicine';
+            }
+        }
+    }
+
+    async function toggleFormularyAvailability(medId) {
+        try {
+            const resp = await fetch('/sdn/api/formulary.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'toggle_availability', id: Number(medId) })
+            });
+            const data = await resp.json().catch(() => ({}));
+            if (resp.ok && data.success) {
+                showToast(data.message || 'Availability updated.', 'success');
+                await loadFormulary(true);
+                loadAudit();
+            } else {
+                showToast(data.message || 'Could not update availability.', 'error');
+            }
+        } catch (err) {
+            showToast('Network error updating availability.', 'error');
+        }
+    }
+
+    function deleteFormularyMedicine(medId) {
+        const item = hospitalFormularyCache.find(m => Number(m.id) === Number(medId));
+        if (!item) return;
+        const doDelete = async () => {
+            try {
+                const resp = await fetch('/sdn/api/formulary.php', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'delete', id: Number(medId) })
+                });
+                const data = await resp.json().catch(() => ({}));
+                if (resp.ok && data.success) {
+                    showToast(data.message || 'Medicine deleted.', 'success');
+                    await loadFormulary(true);
+                    loadAudit();
+                } else {
+                    showToast(data.message || 'Could not delete medicine.', 'error');
+                }
+            } catch (err) {
+                showToast('Network error deleting medicine.', 'error');
+            }
+        };
+
+        if (typeof showConfirmModal === 'function') {
+            showConfirmModal(
+                'Delete Formulary Medicine',
+                `Remove "${item.generic_name} ${item.dosage_form}" from the hospital formulary?`,
+                doDelete
+            );
+        } else if (window.confirm(`Remove "${item.generic_name} ${item.dosage_form}" from the hospital formulary?`)) {
+            doDelete();
+        }
+    }
+
+    document.getElementById('formularyModal')?.addEventListener('click', (e) => {
+        if (e.target && e.target.id === 'formularyModal') closeFormularyModal();
     });
 

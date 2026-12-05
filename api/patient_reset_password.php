@@ -168,12 +168,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                   . "Mariveles Mental Wellness and General Hospital\r\n"
                   . "LINGKOD Patient Portal";
 
+        // Flush success JSON immediately before non-blocking confirmation email
+        if (function_exists('respondOkAndContinue')) {
+            respondOkAndContinue([
+                'message'  => 'Your password has been successfully updated! You can now sign in.',
+                'redirect' => '/sdn/pages/patient-login.php'
+            ]);
+        }
+
         $smtpUser = trim((string) envValue('SMTP_USER', ''));
         $smtpPass = trim((string) envValue('SMTP_PASS', ''));
         if (!empty($smtpUser) && !empty($smtpPass) && class_exists(PHPMailer::class)) {
             try {
                 $mail = new PHPMailer(true);
                 $mail->isSMTP();
+                $mail->Timeout    = 5;
+                $mail->Timelimit  = 5;
                 $mail->Host       = (string) envValue('SMTP_HOST', 'smtp.gmail.com');
                 $mail->SMTPAuth   = true;
                 $mail->Username   = $smtpUser;
@@ -196,11 +206,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
 
-        echo json_encode([
-            'success'  => true,
-            'message'  => 'Your password has been successfully updated! You can now sign in.',
-            'redirect' => '/sdn/pages/patient-login.php'
-        ]);
+        if (!function_exists('respondOkAndContinue')) {
+            echo json_encode([
+                'success'  => true,
+                'message'  => 'Your password has been successfully updated! You can now sign in.',
+                'redirect' => '/sdn/pages/patient-login.php'
+            ]);
+        }
         exit;
 
     } catch (PDOException $e) {

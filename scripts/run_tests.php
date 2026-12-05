@@ -393,7 +393,7 @@ check(
     'Patient Records uses two-state inline EHR detail view while keeping shared modal intact',
     str_contains($staffDashSrc, 'id="recordsListView"')
         && str_contains($staffDashSrc, 'id="recordsDetailView"')
-        && str_contains($staffDashSrc, 'id="inlineRecHistorySelect"')
+        && str_contains($staffDashSrc, 'triggerInlinePrintAction(')
         && str_contains($staffDashSrc, 'id="patientDetailsModal"')
         && str_contains($staffJsSrc, 'window.openInlinePatientRecord = async function')
         && str_contains($staffJsSrc, 'window.closeInlinePatientRecord = function')
@@ -406,6 +406,92 @@ check(
         && str_contains($staffDashSrc, 'id="patientDetailsModal" class="clean-modal-backdrop staff-slideover-drawer"')
         && str_contains($staffDashSrc, 'id="appointmentReviewModal" class="clean-modal-backdrop staff-slideover-drawer"')
         && str_contains($staffJsSrc, 'window.openLegacyInquiryInSplitPane = function')
+);
+
+// 8. Admin Governance Modules (All Appointments, Hospital Formulary, Automated Email Reminders)
+$adminDashSrc     = file_get_contents($root . '/pages/admin-dashboard.php') ?: '';
+$formularyApiSrc  = file_get_contents($root . '/api/formulary.php') ?: '';
+$settingsApiSrc   = file_get_contents($root . '/api/admin-settings-router.php') ?: '';
+$settingsPageSrc  = file_get_contents($root . '/src/components/admin/settings/AdminSettingsPage.svelte') ?: '';
+check(
+    'Module 1: Admin All Appointments tab, KPIs, and audited admin_override action exist',
+    str_contains($adminDashSrc, 'data-view="appointments"')
+        && str_contains($adminDashSrc, 'id="view-appointments"')
+        && str_contains($adminDashSrc, 'id="apptOverrideModal"')
+        && str_contains($patientsApiSrc, "action === 'admin_override'")
+        && str_contains($patientsApiSrc, 'Admin Appointment Override')
+);
+check(
+    'Module 2: Hospital Formulary enforces auth + CSRF and syncs live to Staff Consultation',
+    str_contains($adminDashSrc, 'data-view="formulary"')
+        && str_contains($adminDashSrc, 'id="view-formulary"')
+        && str_contains($formularyApiSrc, 'requireAuth();')
+        && str_contains($formularyApiSrc, 'requireCsrfToken(')
+        && str_contains($staffJsSrc, 'syncHospitalFormularyFromApi')
+);
+$emailDefaults = defaultRuntimeSettings();
+require_once $root . '/api/services/EmailService.php';
+$renderedTpl = EmailService::renderTemplate('Hi {patient_name} ({appointment_id}) - {department}', [
+    'patient_name'   => 'Ana Reyes',
+    'appointment_id' => 'APT-2026-009',
+    'department'     => 'Neurology',
+]);
+check(
+    'Module 3: Email Reminders sub-tab, PHPMailer template rendering, and safe toggle wiring exist',
+    array_key_exists('email_confirm_enabled', $emailDefaults)
+        && array_key_exists('email_inquiry_reply_enabled', $emailDefaults)
+        && $renderedTpl === 'Hi Ana Reyes (APT-2026-009) - Neurology'
+        && str_contains($settingsApiSrc, "/admin/settings/email-reminders/test")
+        && str_contains($settingsPageSrc, "id: 'email_reminders'")
+        && str_contains($inquiriesApiSrc, 'sendInquiryReplyEmail(')
+        && str_contains($patientsApiSrc, "getSettingValue(\$pdo, 'email_confirm_enabled'")
+);
+
+// 9. Performance, Timeout, Non-Blocking Mail & Frontend Debounce/Caching Invariants
+$dbCfgSrc       = file_get_contents($root . '/api/config/db.php') ?: '';
+$corsCfgSrc     = file_get_contents($root . '/api/config/cors.php') ?: '';
+$logsApiSrc     = file_get_contents($root . '/api/logs.php') ?: '';
+$emailSvcSrc    = file_get_contents($root . '/api/services/EmailService.php') ?: '';
+$adminJsSrc     = file_get_contents($root . '/public/js/admin-portal.js') ?: '';
+check(
+    'PDO connector enforces explicit 5s connection timeout for MySQL and PostgreSQL',
+    str_contains($dbCfgSrc, 'PDO::ATTR_TIMEOUT')
+        && str_contains($dbCfgSrc, 'connect_timeout=5')
+);
+check(
+    'Heavy list endpoints enforce bounded LIMITs and release session locks',
+    str_contains($logsApiSrc, 'LIMIT {$limit}')
+        && str_contains($logsApiSrc, 'session_write_close()')
+        && str_contains($patientsApiSrc, 'LIMIT {$listLimit}')
+        && str_contains($patientsApiSrc, 'LIMIT 1500')
+);
+check(
+    'PHPMailer uses 5s Timeout/Timelimit and AJAX endpoints flush JSON before SMTP',
+    str_contains($emailSvcSrc, '$mail->Timeout    = 5;')
+        && str_contains($emailSvcSrc, '$mail->Timelimit  = 5;')
+        && str_contains($corsCfgSrc, 'function respondOkAndContinue(')
+        && str_contains($patientsApiSrc, 'respondOkAndContinue(')
+        && str_contains($inquiriesApiSrc, 'respondOkAndContinue(')
+);
+check(
+    'Dashboards apply 250ms search debounce, thread caching, and clinical note double-submit guard',
+    str_contains($staffJsSrc, 'const staffDebounce =')
+        && str_contains($staffJsSrc, 'staffInquiryThreadCache')
+        && str_contains($staffJsSrc, 'isSavingClinicalNote')
+        && str_contains($adminJsSrc, 'function adminDebounce(')
+        && str_contains($patientDashSrc, 'patientInquiryThreadCache')
+        && str_contains($patientDashSrc, 'debouncedPaintAppointmentList')
+);
+check(
+    'Notification bell popovers map enum titles, include footers, and filter routine Admin noise',
+    str_contains($adminDashSrc, 'View full Audit Log')
+        && str_contains($staffDashSrc, 'View Appointment Queue')
+        && str_contains($staffDashSrc, 'markAllStaffNotificationsRead(')
+        && str_contains($adminJsSrc, 'function formatAdminNotifTitle(')
+        && str_contains($adminJsSrc, 'function isAdminNotifRoutineNoise(')
+        && str_contains($adminJsSrc, "PATIENT_INQUIRY_SUBMITTED: 'New Patient Inquiry'")
+        && str_contains($staffJsSrc, 'function formatStaffNotifTitle(')
+        && str_contains($staffJsSrc, 'window.handleStaffNotificationClick =')
 );
 
 if (!empty($failed)) {

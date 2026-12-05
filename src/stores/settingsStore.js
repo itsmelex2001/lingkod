@@ -27,6 +27,16 @@ const DEFAULT_STATE = {
     booking_status: 1,
     departments: [],
   },
+  email_reminders: {
+    email_confirm_enabled: true,
+    email_reminder_enabled: true,
+    email_inquiry_reply_enabled: true,
+    email_sender_name: 'MMWGH LINGKOD Outpatient Services',
+    email_reminder_lead_time: '24h',
+    email_template_subject: 'Appointment Reminder ({appointment_id}) — MMWGH LINGKOD',
+    email_template_body:
+      'Hello {patient_name},\n\nThis is a reminder for your outpatient appointment ({appointment_id}) scheduled on {schedule_date}.\n\nDepartment: {department}\nAttending Physician: {doctor_name}\n\nPlease arrive 15 minutes early at Mariveles Mental Wellness and General Hospital with your QR slip and a valid ID.\n\nMMWGH LINGKOD Outpatient Services',
+  },
   meta: {
     updated_at: null,
   },
@@ -42,6 +52,7 @@ export function createSettingsStore() {
   const dirtySections = derived([serverState, draft], ([$server, $draft]) => ({
     general: JSON.stringify($server.general) !== JSON.stringify($draft.general),
     scheduling: JSON.stringify($server.scheduling) !== JSON.stringify($draft.scheduling),
+    email_reminders: JSON.stringify($server.email_reminders) !== JSON.stringify($draft.email_reminders),
   }));
 
   function hydrate(data) {
@@ -54,6 +65,7 @@ export function createSettingsStore() {
           : [],
       },
       scheduling: { ...clone(DEFAULT_STATE.scheduling), ...(data.scheduling || {}) },
+      email_reminders: { ...clone(DEFAULT_STATE.email_reminders), ...(data.email_reminders || {}) },
       meta: { ...(data.meta || {}) },
     };
     serverState.set(clone(merged));

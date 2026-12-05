@@ -277,11 +277,14 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                         </button>
                         <div class="staff-notif-dropdown" id="staffNotifDropdown">
                             <div class="staff-notif-head">
-                                <span>Pending Requests</span>
-                                <button type="button" class="link-action-btn" onclick="switchView('consultation')">Open Queue</button>
+                                <span class="staff-notif-head-title">Notifications</span>
+                                <button type="button" class="staff-notif-mark-read" id="staffNotifMarkAllBtn" onclick="markAllStaffNotificationsRead(event)">Mark all read</button>
                             </div>
                             <div class="staff-notif-list" id="staffNotifList">
-                                <div class="staff-notif-empty">No pending requests.</div>
+                                <div class="staff-notif-empty">No new notifications.</div>
+                            </div>
+                            <div class="staff-notif-foot">
+                                <button type="button" class="staff-notif-foot-link" onclick="switchView('consultation'); document.getElementById('staffNotifDropdown')?.classList.remove('show');">View Appointment Queue &rarr;</button>
                             </div>
                         </div>
                     </div>
@@ -704,7 +707,7 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                             </div>
                             <div class="cc-rail-search">
                                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-                                <input type="search" id="ccPatientSearch" placeholder="Filter in-clinic patients..." aria-label="Filter in-clinic patients" autocomplete="off" data-no-retain="1" data-lpignore="true" oninput="renderConsultationWorkspaceList()">
+                                <input type="search" id="ccPatientSearch" placeholder="Filter in-clinic patients..." aria-label="Filter in-clinic patients" autocomplete="off" data-no-retain="1" data-lpignore="true" oninput="debouncedRenderConsultationWorkspaceList()">
                             </div>
                             <div id="ccPatientList" class="cc-patient-list"></div>
                         </aside>
@@ -946,24 +949,20 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                                 </nav>
                             </div>
                             <div class="rec-ehr-topbar-right">
-                                <div class="rec-ehr-history-select-wrap" id="inlineRecHistoryWrap">
-                                    <span class="rec-ehr-history-pill" id="inlineRecHistoryBadge" title="Total consultations">1</span>
-                                    <select id="inlineRecHistorySelect" class="rec-ehr-history-select" aria-label="Switch visit history" onchange="switchInlinePatientRecordVisit(this.value)"></select>
-                                </div>
                                 <div class="rec-ehr-print-group">
-                                    <button type="button" id="inlineRecConsultFormBtn" class="rec-ehr-doc-btn" style="display:none;" onclick="printConsultationFormFromDetails()">
+                                    <button type="button" id="inlineRecConsultFormBtn" class="rec-ehr-doc-btn" style="display:none;" onclick="triggerInlinePrintAction('consult', this)">
                                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
                                         <span>Consultation Form</span>
                                     </button>
-                                    <button type="button" id="inlineRecSlipBtn" class="rec-ehr-doc-btn" style="display:none;" onclick="printFollowUpSlipFromDetails()">
+                                    <button type="button" id="inlineRecSlipBtn" class="rec-ehr-doc-btn" style="display:none;" onclick="triggerInlinePrintAction('slip', this)">
                                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
                                         <span id="inlineRecSlipBtnLabel">Follow-Up Slip</span>
                                     </button>
-                                    <button type="button" id="inlineRecMedCertBtn" class="rec-ehr-doc-btn" style="display:none;" onclick="printMedicalCertificateFromDetails()">
+                                    <button type="button" id="inlineRecMedCertBtn" class="rec-ehr-doc-btn" style="display:none;" onclick="triggerInlinePrintAction('medcert', this)">
                                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
                                         <span>Medical Certificate</span>
                                     </button>
-                                    <button type="button" id="inlineRecRxBtn" class="rec-ehr-doc-btn" style="display:none;" onclick="printPrescriptionFromDetails()">
+                                    <button type="button" id="inlineRecRxBtn" class="rec-ehr-doc-btn" style="display:none;" onclick="triggerInlinePrintAction('rx', this)">
                                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
                                         <span>Prescription (Rx)</span>
                                     </button>

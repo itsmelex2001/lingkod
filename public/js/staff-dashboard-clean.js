@@ -4,6 +4,16 @@
  */
 
 document.addEventListener('DOMContentLoaded', () => {
+  const staffDebounce = (fn, delay = 250) => {
+    let t = null;
+    return (...args) => {
+      clearTimeout(t);
+      t = setTimeout(() => fn(...args), delay);
+    };
+  };
+  const staffInquiryThreadCache = new Map();
+  let isSavingClinicalNote = false;
+
   let allPatients = [];
   let allDoctors = [];
   let departmentDoctors = [];
@@ -132,7 +142,7 @@ document.addEventListener('DOMContentLoaded', () => {
       : (name.slice(0, 2) || 'PT').toUpperCase();
     const fs = Math.max(10, Math.round(size * 0.34));
     if (p.profile_image) {
-      return `<span class="staff-patient-avatar" style="width:${size}px;height:${size}px;font-size:${fs}px;"><img src="${escapeHtml(p.profile_image)}" alt="" onerror="this.remove();"><span class="staff-patient-avatar-init">${escapeHtml(initials)}</span></span>`;
+      return `<span class="staff-patient-avatar has-photo" style="width:${size}px;height:${size}px;font-size:${fs}px;"><img src="${escapeHtml(p.profile_image)}" alt="" onerror="this.style.display='none';if(this.nextElementSibling){this.nextElementSibling.style.display='inline-flex';}"><span class="staff-patient-avatar-init" style="display:none;">${escapeHtml(initials)}</span></span>`;
     }
     return `<span class="staff-patient-avatar" style="width:${size}px;height:${size}px;font-size:${fs}px;"><span class="staff-patient-avatar-init">${escapeHtml(initials)}</span></span>`;
   }
@@ -730,11 +740,93 @@ document.addEventListener('DOMContentLoaded', () => {
     setElText('inqCountClosed', inqClosedCount);
   }
 
+  const STAFF_NOTIF_READ_KEY = 'sdn_staff_notif_read_ids';
+  let latestStaffNotifItems = [];
+
+  function getStaffReadNotifSet() {
+    try {
+      const raw = localStorage.getItem(STAFF_NOTIF_READ_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      return new Set(Array.isArray(arr) ? arr : []);
+    } catch (e) {
+      return new Set();
+    }
+  }
+
+  function saveStaffReadNotifSet(setObj) {
+    try {
+      localStorage.setItem(STAFF_NOTIF_READ_KEY, JSON.stringify(Array.from(setObj).slice(-80)));
+    } catch (e) { }
+  }
+
+  function formatStaffNotifTitle(raw) {
+    const code = String(raw || '').trim();
+    const map = {
+      PATIENT_INQUIRY_SUBMITTED: 'New Patient Inquiry',
+      PATIENT_BOOK_APPOINTMENT: 'New Appointment Booking',
+      APPOINTMENT_CANCELLED: 'Appointment Cancelled',
+      CONSULTATION_COMPLETED: 'Consultation Completed'
+    };
+    const upper = code.toUpperCase();
+    if (map[upper]) return map[upper];
+    if (/^[A-Z0-9]+(?:_[A-Z0-9]+)+$/.test(code)) {
+      return code.toLowerCase().split('_').map(w => w ? w[0].toUpperCase() + w.slice(1) : '').join(' ');
+    }
+    return code || 'Clinic Notification';
+  }
+
+  function formatStaffNotifRelativeTime(rawTs) {
+    if (!rawTs) return 'Just now';
+    const str = String(rawTs).trim();
+    const dt = new Date(/^\d{4}-\d{2}-\d{2}$/.test(str) ? str + 'T08:00:00' : str.replace(' ', 'T'));
+    if (isNaN(dt.getTime())) return str;
+    const diffSec = Math.floor((Date.now() - dt.getTime()) / 1000);
+    if (diffSec < 60 && diffSec >= 0) return 'Just now';
+    if (diffSec < 3600 && diffSec >= 0) return `${Math.floor(diffSec / 60)}m ago`;
+    if (diffSec < 86400 && diffSec >= 0) return `${Math.floor(diffSec / 3600)}h ago`;
+    return dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  }
+
+  window.markAllStaffNotificationsRead = function (e) {
+    if (e) e.stopPropagation();
+    const readSet = getStaffReadNotifSet();
+    latestStaffNotifItems.forEach(item => readSet.add(item.id));
+    saveStaffReadNotifSet(readSet);
+    updateNotifications();
+  };
+
+  window.handleStaffNotificationClick = function (notifId, kind, targetRef) {
+    if (notifId) {
+      const readSet = getStaffReadNotifSet();
+      readSet.add(notifId);
+      saveStaffReadNotifSet(readSet);
+    }
+    closeStaffNotif();
+    updateNotifications();
+    if (kind === 'inquiry') {
+      switchView('inquiries');
+      const idNum = Number(targetRef);
+      if (idNum > 0 && typeof window.openStaffInquiryThreadModal === 'function') {
+        setTimeout(() => window.openStaffInquiryThreadModal(idNum), 60);
+      } else if (targetRef && typeof window.openLegacyInquiryInSplitPane === 'function') {
+        setTimeout(() => window.openLegacyInquiryInSplitPane(targetRef), 60);
+      }
+      return;
+    }
+    switchView('consultation');
+    if (targetRef && typeof window.openAppointmentReviewModal === 'function') {
+      setTimeout(() => window.openAppointmentReviewModal(targetRef), 60);
+    } else if (targetRef && typeof window.openPatientDetailsModal === 'function') {
+      setTimeout(() => window.openPatientDetailsModal(targetRef), 60);
+    }
+  };
+
   function updateNotifications() {
     const pendingOnline = allPatients.filter(p => !isInquiryRecord(p) && !isWalkinRecord(p) && inApprovalStatus(p.status));
     const activeWalkins = allPatients.filter(p => isWalkinRecord(p) && (isConfirmedStatus(p.status) || isInClinicStatus(p.status) || inApprovalStatus(p.status))).length;
-    const openInquiries = staffOnlineInquiries.filter(i => (i.status_key || 'open') === 'open').length
-      + allPatients.filter(p => isInquiryRecord(p) && inApprovalStatus(p.status)).length;
+    const openOnlineInquiries = staffOnlineInquiries.filter(i => (i.status_key || 'open') === 'open');
+    const legacyPendingInq = allPatients.filter(p => isInquiryRecord(p) && inApprovalStatus(p.status));
+    const openInquiries = openOnlineInquiries.length + legacyPendingInq.length;
     const pendingAll = allPatients.filter(p => inApprovalStatus(p.status));
     const inClinicCount = allPatients.filter(p => !isInquiryRecord(p) && isInClinicStatus(p.status)).length;
     const dotEl = document.getElementById('staffNotifDot');
@@ -745,7 +837,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const followupsBadgeEl = document.getElementById('navFollowupsBadge');
     const listEl = document.getElementById('staffNotifList');
 
-    if (dotEl) dotEl.style.display = pendingAll.length > 0 ? 'block' : 'none';
     if (badgeEl) {
       badgeEl.style.display = pendingOnline.length > 0 ? 'inline-flex' : 'none';
       badgeEl.textContent = pendingOnline.length;
@@ -768,21 +859,75 @@ document.addEventListener('DOMContentLoaded', () => {
       followupsBadgeEl.textContent = fuSummary.activeCount;
     }
 
+    const items = [];
+    pendingOnline.forEach(p => {
+      const dept = formatDeptLabel(p.department);
+      const sched = formatRelativeRequestTime(p.appointment_date || p.created_at, p.scheduled_time, p.preferred_time_slot);
+      const complaint = (p.chief_complaints || '').trim();
+      items.push({
+        id: `appt-${p.id || p.patient_id}`,
+        kind: 'appointment',
+        ref: String(p.patient_id || ''),
+        title: formatStaffNotifTitle('PATIENT_BOOK_APPOINTMENT'),
+        summary: `${p.full_name || 'Patient'} requested ${dept} (${sched})${complaint ? ` — ${complaint}` : ''}.`,
+        time: formatStaffNotifRelativeTime(p.created_at || p.appointment_date),
+        sortTs: new Date(String(p.created_at || p.appointment_date || '').replace(' ', 'T')).getTime() || 0
+      });
+    });
+
+    openOnlineInquiries.forEach(inq => {
+      const dept = formatDeptLabel(inq.department);
+      items.push({
+        id: `inq-${inq.id}`,
+        kind: 'inquiry',
+        ref: String(inq.id),
+        title: formatStaffNotifTitle('PATIENT_INQUIRY_SUBMITTED'),
+        summary: `${inq.patient_name || 'Patient'} (${dept}): ${inq.subject || inq.last_message_preview || 'New online inquiry.'}`,
+        time: formatStaffNotifRelativeTime(inq.last_message_at || inq.created_at),
+        sortTs: new Date(String(inq.last_message_at || inq.created_at || '').replace(' ', 'T')).getTime() || 0
+      });
+    });
+
+    legacyPendingInq.forEach(p => {
+      const dept = formatDeptLabel(p.department);
+      items.push({
+        id: `linq-${p.id || p.patient_id}`,
+        kind: 'inquiry',
+        ref: String(p.patient_id || ''),
+        title: formatStaffNotifTitle('PATIENT_INQUIRY_SUBMITTED'),
+        summary: `${p.full_name || 'Patient'} (${dept}): ${p.chief_complaints || 'Online portal inquiry awaiting response.'}`,
+        time: formatStaffNotifRelativeTime(p.created_at || p.appointment_date),
+        sortTs: new Date(String(p.created_at || p.appointment_date || '').replace(' ', 'T')).getTime() || 0
+      });
+    });
+
+    items.sort((a, b) => b.sortTs - a.sortTs);
+    latestStaffNotifItems = items.slice(0, 12);
+
+    const readSet = getStaffReadNotifSet();
+    const unreadCount = latestStaffNotifItems.filter(it => !readSet.has(it.id)).length;
+    if (dotEl) dotEl.style.display = unreadCount > 0 ? 'block' : 'none';
+
     if (!listEl) return;
-    if (!pendingAll.length) {
-      listEl.innerHTML = '<div class="staff-notif-empty">All appointment requests are caught up.</div>';
+    if (!latestStaffNotifItems.length) {
+      listEl.innerHTML = '<div class="staff-notif-empty">All caught up — no pending bookings or inquiries.</div>';
       return;
     }
 
-    listEl.innerHTML = pendingAll.slice(0, 6).map(p => {
-      const timeText = isInquiryRecord(p)
-        ? 'Inquiry Only · Online Portal'
-        : formatRelativeRequestTime(p.appointment_date || p.created_at, p.scheduled_time, p.preferred_time_slot);
-      const dept = formatDeptLabel(p.department);
+    listEl.innerHTML = latestStaffNotifItems.map(item => {
+      const isUnread = !readSet.has(item.id);
+      const safeId = escapeHtml(item.id).replace(/'/g, '&#39;');
+      const safeRef = escapeHtml(item.ref).replace(/'/g, '&#39;');
       return `
-        <button type="button" class="staff-notif-item" onclick="openPatientDetailsModal('${escapeHtml(p.patient_id)}'); document.getElementById('staffNotifDropdown')?.classList.remove('show');">
-          <div class="staff-notif-item-title">${escapeHtml(p.full_name || 'Patient')}</div>
-          <div class="staff-notif-item-meta">${escapeHtml(dept)} &middot; ${escapeHtml(timeText)}</div>
+        <button type="button" class="staff-notif-item ${isUnread ? 'is-unread' : 'is-read'}" onclick="handleStaffNotificationClick('${safeId}', '${item.kind}', '${safeRef}')">
+          <span class="staff-notif-indicator" aria-hidden="true"></span>
+          <span class="staff-notif-body">
+            <span class="staff-notif-top">
+              <span class="staff-notif-item-title">${escapeHtml(item.title)}</span>
+              <span class="staff-notif-time">${escapeHtml(item.time)}</span>
+            </span>
+            <span class="staff-notif-item-meta">${escapeHtml(item.summary)}</span>
+          </span>
         </button>
       `;
     }).join('');
@@ -3763,6 +3908,37 @@ document.addEventListener('DOMContentLoaded', () => {
   ];
 
   let activeSuggestedMedicines = [];
+  let formularyLastSyncedAt = 0;
+
+  async function syncHospitalFormularyFromApi(force = false) {
+    const now = Date.now();
+    if (!force && formularyLastSyncedAt && (now - formularyLastSyncedAt) < 60000) return;
+    formularyLastSyncedAt = now;
+    try {
+      const resp = await fetch('/sdn/api/formulary.php?available_only=1', { credentials: 'same-origin' });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.success || !Array.isArray(data.data) || !data.data.length) return;
+
+      const nextBuckets = { general: [], neurology: [], psychiatry: [] };
+      data.data.forEach(item => {
+        const key = item.dept_key && nextBuckets[item.dept_key] ? item.dept_key : getDepartmentDrugKey(item.department);
+        const name = item.display_name || `${item.generic_name || ''} ${item.dosage_form || ''}`.trim();
+        if (!name) return;
+        nextBuckets[key].push({
+          name,
+          defaultDose: item.default_sig || '',
+          defaultQty: item.default_qty || ''
+        });
+      });
+
+      if (nextBuckets.general.length) DOH_MEDICINES.general = nextBuckets.general;
+      if (nextBuckets.neurology.length) DOH_MEDICINES.neurology = nextBuckets.neurology;
+      if (nextBuckets.psychiatry.length) DOH_MEDICINES.psychiatry = nextBuckets.psychiatry;
+    } catch (e) {
+      // Keep built-in DOH_MEDICINES fallback intact if API is unavailable
+    }
+  }
+  syncHospitalFormularyFromApi(true);
 
   function getDepartmentDrugKey(dept) {
     const d = (dept || window.STAFF_DEPT || '').toLowerCase();
@@ -3913,6 +4089,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function populateMedicineDropdown(dept, forcePopulate = false) {
+    syncHospitalFormularyFromApi(false);
     const key = getDepartmentDrugKey(dept);
     const list = DOH_MEDICINES[key] || DOH_MEDICINES.general;
 
@@ -4405,7 +4582,12 @@ document.addEventListener('DOMContentLoaded', () => {
     renderConsultationWorkspaceList();
   };
 
+  window.debouncedRenderConsultationWorkspaceList = staffDebounce(() => {
+    if (typeof renderConsultationWorkspaceList === 'function') renderConsultationWorkspaceList();
+  }, 250);
+
   window.submitClinicalNote = async function () {
+    if (isSavingClinicalNote) return;
     const patientId = document.getElementById('notePatientId').value;
     const diagnosis = document.getElementById('noteDiagnosis').value.trim();
     const treatment = document.getElementById('noteTreatment').value.trim();
@@ -4466,6 +4648,14 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     }
 
+    const submitBtn = document.getElementById('btnSubmitClinicalNote');
+    const origBtnText = submitBtn ? submitBtn.textContent : '';
+    isSavingClinicalNote = true;
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Saving...';
+    }
+
     try {
       await fetch('/sdn/api/staff.php', {
         method: 'POST',
@@ -4505,6 +4695,10 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
 
+      if (typeof patientDetailsCache !== 'undefined') {
+        patientDetailsCache.delete(patientId);
+      }
+
       const savedMeta = (completeResp && completeResp.data) ? completeResp.data : {};
       const nowLocal = new Date();
       const localTimestamp = `${nowLocal.getFullYear()}-${String(nowLocal.getMonth() + 1).padStart(2, '0')}-${String(nowLocal.getDate()).padStart(2, '0')} ${String(nowLocal.getHours()).padStart(2, '0')}:${String(nowLocal.getMinutes()).padStart(2, '0')}:${String(nowLocal.getSeconds()).padStart(2, '0')}`;
@@ -4541,16 +4735,37 @@ document.addEventListener('DOMContentLoaded', () => {
         });
       }
     } catch (e) {
-      showToast('Error saving consultation note.');
+      showToast('Error saving consultation note.', 3200, 'error');
+    } finally {
+      isSavingClinicalNote = false;
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = origBtnText || 'Save & Complete';
+      }
     }
   };
 
   // ── Dedicated Printable Medical Certificate & Prescription (Rx) Generators ──
   async function fetchFreshPatientForPrint(patientId) {
+    // Reuse already-hydrated record in memory so print buttons open instantly with zero redundant DB fetch
+    if (typeof currentDetailsRecord !== 'undefined' && currentDetailsRecord && currentDetailsRecord.patient_id === patientId) {
+      return currentDetailsRecord;
+    }
+    if (typeof patientDetailsCache !== 'undefined' && patientDetailsCache.has(patientId)) {
+      const cached = patientDetailsCache.get(patientId);
+      if (cached && cached.data) return cached.data;
+    }
     let p = allPatients.find(x => x.patient_id === patientId);
     try {
-      const res = await fetch(`/sdn/api/patients.php?id=${encodeURIComponent(patientId)}&_=${Date.now()}`).then(r => r.json());
-      if (res && res.success && res.data) p = Object.assign({}, p || {}, res.data);
+      const res = await fetch(`/sdn/api/patients.php?id=${encodeURIComponent(patientId)}&_=${Date.now()}`, {
+        credentials: 'same-origin'
+      }).then(r => r.json());
+      if (res && res.success && res.data) {
+        p = Object.assign({}, p || {}, res.data);
+        if (typeof patientDetailsCache !== 'undefined') {
+          patientDetailsCache.set(patientId, { data: p, ts: Date.now() });
+        }
+      }
     } catch (e) { }
     return p;
   }
@@ -4787,14 +5002,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // ── Print Slip Generator (Exact Government MMWGH Slip Layout) ──
   window.printConsultationSlip = async function (patientId, overrideData = {}) {
-    let p = allPatients.find(x => x.patient_id === patientId);
-
-    try {
-      const res = await fetch(`/sdn/api/patients.php?id=${encodeURIComponent(patientId)}&_=${Date.now()}`).then(r => r.json());
-      if (res && res.success && res.data) {
-        p = Object.assign({}, p || {}, res.data);
-      }
-    } catch (e) { }
+    const p = await fetchFreshPatientForPrint(patientId);
 
     if (!p) {
       showToast('Patient record not found for printing.');
@@ -5216,7 +5424,46 @@ document.addEventListener('DOMContentLoaded', () => {
   let currentDetailsPatientId = null;
   window.printPatientSlipFromDetails = function () {
     if (currentDetailsPatientId) {
-      printConsultationSlip(currentDetailsPatientId);
+      return printConsultationSlip(currentDetailsPatientId);
+    }
+  };
+  window.printConsultationFormFromDetails = window.printPatientSlipFromDetails;
+  window.printFollowUpSlipFromDetails = function () {
+    return openPatientSlipFromDetails();
+  };
+
+  window.triggerInlinePrintAction = async function (kind, btnEl) {
+    const pid = currentInlineRecordId || window.currentDetailsPatientId;
+    if (!pid) return;
+    if (btnEl && btnEl.dataset.printing === '1') return;
+
+    const origHtml = btnEl ? btnEl.innerHTML : '';
+    if (btnEl) {
+      btnEl.dataset.printing = '1';
+      btnEl.disabled = true;
+      btnEl.classList.add('is-loading');
+      btnEl.innerHTML = '<span class="rec-ehr-btn-spinner" aria-hidden="true"></span><span>Generating...</span>';
+    }
+
+    try {
+      if (kind === 'consult') {
+        await printConsultationSlip(pid);
+      } else if (kind === 'medcert') {
+        await printMedicalCertificate(pid);
+      } else if (kind === 'rx') {
+        await printPrescriptionSlip(pid);
+      } else if (kind === 'slip') {
+        await openPatientSlipFromDetails();
+      }
+    } finally {
+      if (btnEl) {
+        setTimeout(() => {
+          btnEl.innerHTML = origHtml;
+          btnEl.disabled = false;
+          btnEl.classList.remove('is-loading');
+          delete btnEl.dataset.printing;
+        }, 260);
+      }
     }
   };
 
@@ -5520,8 +5767,8 @@ document.addEventListener('DOMContentLoaded', () => {
       : `<span class="pdr-kv-val"><span>${escapeHtml(dateParts.full)}</span><span class="pdr-kv-sub">${escapeHtml(timeLabel)}</span></span>`;
     const isDocUnassigned = !isInquiry && (!p.assigned_doctor || p.assigned_doctor === 'None');
     const avatarHtml = p.profile_image
-      ? `<img src="${escapeHtml(p.profile_image)}" alt="" onerror="this.remove();"><span class="pdr-avatar-fallback">${escapeHtml(initials)}</span>`
-      : escapeHtml(initials);
+      ? `<img src="${escapeHtml(p.profile_image)}" alt="" onerror="this.style.display='none';if(this.nextElementSibling){this.nextElementSibling.style.display='inline-flex';}"><span class="pdr-avatar-fallback" style="display:none;">${escapeHtml(initials)}</span>`
+      : `<span class="pdr-avatar-fallback">${escapeHtml(initials)}</span>`;
 
     const hasClinical = Boolean(p.medical_history_diagnosis || p.medical_history_treatment || p.medical_history_prescription);
     const hasFollowUp = Boolean(p.next_visit_date || p.follow_up_notes);
@@ -5964,8 +6211,8 @@ document.addEventListener('DOMContentLoaded', () => {
     ].filter(Boolean);
 
     const avatarHtml = p.profile_image
-      ? `<img src="${escapeHtml(p.profile_image)}" alt="" onerror="this.remove();"><span class="pdr-avatar-fallback">${escapeHtml(initials)}</span>`
-      : escapeHtml(initials);
+      ? `<img src="${escapeHtml(p.profile_image)}" alt="" onerror="this.style.display='none';if(this.nextElementSibling){this.nextElementSibling.style.display='inline-flex';}"><span class="pdr-avatar-fallback" style="display:none;">${escapeHtml(initials)}</span>`
+      : `<span class="pdr-avatar-fallback">${escapeHtml(initials)}</span>`;
 
     const existingCond = String(p.existing_medical_conditions || '').trim();
     const currentMeds = formatMedicationsReadable(p.current_medications) || formatMedicationsReadable(p.active_medications) || '';
@@ -6012,13 +6259,14 @@ document.addEventListener('DOMContentLoaded', () => {
       ? historyEntries.map(item => {
         const isCurrent = Boolean(item.is_current || item.patient_id === p.patient_id);
         const itemPid = escapeHtml(item.patient_id || '');
+        const clickAttr = (!isCurrent && itemPid) ? ` onclick="openInlinePatientRecord('${itemPid}')"` : '';
         return `
-          <div class="rec-ehr-hist-item${isCurrent ? ' is-current' : ''}">
+          <div class="rec-ehr-hist-item${isCurrent ? ' is-current' : ' is-clickable'}"${clickAttr}>
             <div class="rec-ehr-hist-main">
               <div class="rec-ehr-hist-head">
                 <span class="rec-ehr-hist-date">${escapeHtml(item.date_formatted || item.appointment_date || 'Visit')}</span>
                 <span class="rec-ehr-hist-time">${escapeHtml(item.time_formatted || '8:00 AM')}</span>
-                ${isCurrent ? '<span class="rec-ehr-current-tag">Viewing</span>' : ''}
+                ${isCurrent ? '<span class="rec-ehr-current-tag">Currently Viewing</span>' : ''}
               </div>
               <div class="rec-ehr-hist-meta">
                 ${escapeHtml(item.department || deptDisplay)} &middot; ${escapeHtml(item.assigned_doctor || 'Attending Physician')} &middot; <span class="rec-ehr-mono">${escapeHtml(item.reference_no || item.patient_id || '')}</span>
@@ -6028,7 +6276,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <div class="rec-ehr-hist-side">
               <span class="pdr-mode-chip${item._modeKey === 'teleconsultation' ? ' is-tele' : ''}">${escapeHtml(item._modeLabel)}</span>
               ${renderOverviewStatusPill(item.status || 'completed')}
-              ${(!isCurrent && itemPid) ? `<button type="button" class="rec-ehr-hist-open-btn" onclick="openInlinePatientRecord('${itemPid}')">Open Visit</button>` : ''}
+              ${(!isCurrent && itemPid) ? `<button type="button" class="rec-ehr-switch-btn" onclick="event.stopPropagation(); openInlinePatientRecord('${itemPid}')">Switch to Visit &rarr;</button>` : ''}
             </div>
           </div>
         `;
@@ -6190,15 +6438,15 @@ document.addEventListener('DOMContentLoaded', () => {
             <div class="rec-ehr-prose">${escapeHtml(cleanedNote)}</div>
           </div>` : ''}
 
-          <details class="rec-ehr-card rec-ehr-history-details"${historyEntries.length > 1 ? ' open' : ''}>
-            <summary class="rec-ehr-history-summary">
+          <div class="rec-ehr-card rec-ehr-history-section">
+            <div class="rec-ehr-history-header">
               <span class="rec-ehr-card-title" style="margin:0;">Prior Visit History</span>
-              <span class="rec-ehr-hist-count-pill">${historyEntries.length} encounter${historyEntries.length === 1 ? '' : 's'}</span>
-            </summary>
+              <span class="rec-ehr-hist-count-pill">${historyEntries.length} visit${historyEntries.length === 1 ? '' : 's'}</span>
+            </div>
             <div class="rec-ehr-hist-list">
               ${isHydrating ? '<div class="pdr-hydrating-hint">Loading full visit history&hellip;</div>' : historyTimelineHtml}
             </div>
-          </details>
+          </div>
         </div>
       </div>
     `;
@@ -6335,8 +6583,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const nameParts = String(p.full_name || 'PT').trim().split(/\s+/).filter(Boolean);
     const initials = (nameParts.slice(0, 2).map(w => w[0]).join('') || 'PT').toUpperCase();
     const avatarHtml = p.profile_image
-      ? `<img src="${escapeHtml(p.profile_image)}" alt="" onerror="this.remove();"><span class="pdr-avatar-fallback">${escapeHtml(initials)}</span>`
-      : escapeHtml(initials);
+      ? `<img src="${escapeHtml(p.profile_image)}" alt="" onerror="this.style.display='none';if(this.nextElementSibling){this.nextElementSibling.style.display='inline-flex';}"><span class="pdr-avatar-fallback" style="display:none;">${escapeHtml(initials)}</span>`
+      : `<span class="pdr-avatar-fallback">${escapeHtml(initials)}</span>`;
 
     const demoParts = [
       p.gender || null,
@@ -6640,7 +6888,15 @@ document.addEventListener('DOMContentLoaded', () => {
     const msgEl = document.getElementById('stqThreadMessages');
     const txt = document.getElementById('stqReplyText');
     if (txt) txt.value = '';
-    if (msgEl) msgEl.innerHTML = '<div class="inq-list-empty">Loading inquiry thread...</div>';
+
+    const cachedInq = staffInquiryThreadCache.get(idNum);
+    const isFreshInq = Boolean(cachedInq && (Date.now() - cachedInq.ts) < 30000);
+    if (cachedInq) {
+      paintStaffInquiryModal(cachedInq.inquiry, cachedInq.messages || [], cachedInq.patient_snapshot || null);
+      if (isFreshInq && !cachedInq.inquiry?.staff_unread) return;
+    } else if (msgEl) {
+      msgEl.innerHTML = '<div class="inq-list-empty">Loading inquiry thread...</div>';
+    }
 
     try {
       const res = await fetch(`/sdn/api/inquiries.php?scope=staff&id=${activeStaffInqId}&_=${Date.now()}`, {
@@ -6648,9 +6904,15 @@ document.addEventListener('DOMContentLoaded', () => {
       }).then(r => r.json());
       if (activeStaffInqKey !== `ticket:${idNum}`) return;
       if (!res || !res.success || !res.inquiry) {
-        if (msgEl) msgEl.innerHTML = `<div class="inq-list-empty" style="color:#dc2626;">${escapeHtml((res && res.message) || 'Could not load inquiry.')}</div>`;
+        if (!cachedInq && msgEl) msgEl.innerHTML = `<div class="inq-list-empty" style="color:#dc2626;">${escapeHtml((res && res.message) || 'Could not load inquiry.')}</div>`;
         return;
       }
+      staffInquiryThreadCache.set(idNum, {
+        ts: Date.now(),
+        inquiry: res.inquiry,
+        messages: res.messages || [],
+        patient_snapshot: res.patient_snapshot || null
+      });
       paintStaffInquiryModal(res.inquiry, res.messages || [], res.patient_snapshot || null);
       const idx = staffOnlineInquiries.findIndex(x => Number(x.id) === Number(res.inquiry.id));
       if (idx >= 0) {
@@ -6658,7 +6920,7 @@ document.addEventListener('DOMContentLoaded', () => {
         renderInquiries();
       }
     } catch (e) {
-      if (msgEl) msgEl.innerHTML = '<div class="inq-list-empty" style="color:#dc2626;">Network error loading inquiry.</div>';
+      if (!cachedInq && msgEl) msgEl.innerHTML = '<div class="inq-list-empty" style="color:#dc2626;">Network error loading inquiry.</div>';
     }
   };
 
@@ -6735,8 +6997,16 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     const sendBtn = document.getElementById('stqSendReplyBtn');
     const closeBtn = document.getElementById('stqSendCloseBtn');
-    if (sendBtn) sendBtn.disabled = true;
-    if (closeBtn) closeBtn.disabled = true;
+    const origSendText = sendBtn ? sendBtn.textContent : '';
+    const origCloseText = closeBtn ? closeBtn.textContent : '';
+    if (sendBtn) {
+      sendBtn.disabled = true;
+      if (targetStatus !== 'closed') sendBtn.textContent = 'Sending...';
+    }
+    if (closeBtn) {
+      closeBtn.disabled = true;
+      if (targetStatus === 'closed') closeBtn.textContent = 'Sending...';
+    }
 
     try {
       const res = await fetch('/sdn/api/inquiries.php', {
@@ -6756,14 +7026,26 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
       if (txt) txt.value = '';
+      staffInquiryThreadCache.set(Number(activeStaffInqId), {
+        ts: Date.now(),
+        inquiry: res.inquiry,
+        messages: res.messages || [],
+        patient_snapshot: activeStaffInqSnapshot
+      });
       paintStaffInquiryModal(res.inquiry, res.messages || [], activeStaffInqSnapshot);
       showToast(res.message || 'Reply sent to patient.');
       await loadData();
     } catch (e) {
       showToast('Network error sending reply.', 3200, 'error');
     } finally {
-      if (sendBtn) sendBtn.disabled = false;
-      if (closeBtn) closeBtn.disabled = false;
+      if (sendBtn) {
+        sendBtn.disabled = false;
+        if (origSendText) sendBtn.textContent = origSendText;
+      }
+      if (closeBtn) {
+        closeBtn.disabled = false;
+        if (origCloseText) closeBtn.textContent = origCloseText;
+      }
     }
   };
 
@@ -8621,26 +8903,26 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const inputWalkinsSearch = document.getElementById('walkinsSearchInput');
   if (inputWalkinsSearch) {
-    inputWalkinsSearch.addEventListener('input', (e) => {
+    inputWalkinsSearch.addEventListener('input', staffDebounce((e) => {
       walkinSearch = e.target.value.trim();
       renderWalkins();
-    });
+    }, 250));
   }
 
   const inputInquiriesSearch = document.getElementById('inquiriesSearchInput');
   if (inputInquiriesSearch) {
-    inputInquiriesSearch.addEventListener('input', (e) => {
+    inputInquiriesSearch.addEventListener('input', staffDebounce((e) => {
       inquirySearch = e.target.value.trim();
       renderInquiries();
-    });
+    }, 250));
   }
 
   const inputConsultSearch = document.getElementById('consultSearchInput');
   if (inputConsultSearch) {
-    inputConsultSearch.addEventListener('input', (e) => {
+    inputConsultSearch.addEventListener('input', staffDebounce((e) => {
       consultSearch = e.target.value.trim();
       renderConsultations();
-    });
+    }, 250));
   }
 
   const selectConsultSort = document.getElementById('consultSortSelect');
@@ -8670,10 +8952,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const inputRecordsSearch = document.getElementById('recordsSearchInput');
   if (inputRecordsSearch) {
-    inputRecordsSearch.addEventListener('input', (e) => {
+    inputRecordsSearch.addEventListener('input', staffDebounce((e) => {
       recordsSearch = e.target.value.trim();
       renderRecords();
-    });
+    }, 250));
   }
 
   const selectRecordsSort = document.getElementById('recordsSortSelect');
@@ -8780,10 +9062,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const inputSchedSearch = document.getElementById('schedSearchInput');
   if (inputSchedSearch) {
-    inputSchedSearch.addEventListener('input', (e) => {
+    inputSchedSearch.addEventListener('input', staffDebounce((e) => {
       schedSearch = e.target.value.trim();
       renderDoctorSchedules();
-    });
+    }, 250));
   }
 
   const selectSchedSpec = document.getElementById('schedSpecFilter');
@@ -9548,10 +9830,10 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   };
 
-  document.getElementById('fuSearchInput')?.addEventListener('input', (e) => {
+  document.getElementById('fuSearchInput')?.addEventListener('input', staffDebounce((e) => {
     fuSearch = e.target.value.trim();
     renderFollowUps();
-  });
+  }, 250));
   document.getElementById('fuStatusFilter')?.addEventListener('change', (e) => {
     fuStatus = e.target.value;
     renderFollowUps();

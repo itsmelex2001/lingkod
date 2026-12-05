@@ -49,8 +49,14 @@ $batchLimit = $isVercel ? 8 : 200; // shortcut: cap per-run sends on Vercel's 10
 $deadline   = $isVercel ? (microtime(true) + 7.5) : null;
 
 require_once __DIR__ . '/api/config/db.php';
+require_once __DIR__ . '/api/config/settings_helper.php';
 require_once __DIR__ . '/api/services/EmailService.php';
 require_once __DIR__ . '/api/services/SmsService.php';
+
+$emailReminderEnabled = true;
+try {
+    $emailReminderEnabled = (bool)getSettingValue($pdo, 'email_reminder_enabled', true);
+} catch (\Throwable $ignore) {}
 
 $output = [
     'timestamp' => date('Y-m-d H:i:s'),
@@ -117,7 +123,7 @@ try {
         $smsOk   = false;
 
         // 1. Email (PHPMailer)
-        if (!empty($row['email'])) {
+        if ($emailReminderEnabled && !empty($row['email'])) {
             try {
                 $emailOk = EmailService::sendAppointmentEmail(
                     $row['email'],
@@ -126,7 +132,8 @@ try {
                     $timeFormatted,
                     $refId,
                     '1day',
-                    $consultationMode
+                    $consultationMode,
+                    $pdo
                 );
                 if ($emailOk) $output['scenario_1_day_before']['emails_sent']++;
             } catch (\Throwable $e) {
@@ -235,7 +242,7 @@ try {
         $smsOk   = false;
 
         // 1. Email (PHPMailer)
-        if (!empty($row['email'])) {
+        if ($emailReminderEnabled && !empty($row['email'])) {
             try {
                 $emailOk = EmailService::sendAppointmentEmail(
                     $row['email'],
@@ -244,7 +251,8 @@ try {
                     $timeFormatted,
                     $refId,
                     'dayof',
-                    $consultationMode
+                    $consultationMode,
+                    $pdo
                 );
                 if ($emailOk) $output['scenario_2_day_of']['emails_sent']++;
             } catch (\Throwable $e) {

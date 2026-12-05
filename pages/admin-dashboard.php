@@ -126,6 +126,13 @@ $csrfToken = $_SESSION['csrf_token'];
                 </a>
             </div>
             <div class="nav-group">
+                <div class="nav-group-label">HOSPITAL OPERATIONS</div>
+                <a href="#" class="nav-link" data-view="appointments" data-tooltip="All Appointments" aria-label="All Appointments">
+                    <svg width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line><path d="m9 16 2 2 4-4"></path></svg>
+                    <span>All Appointments</span>
+                </a>
+            </div>
+            <div class="nav-group">
                 <div class="nav-group-label">DIRECTORY</div>
                 <a href="#" class="nav-link" data-view="rbac" data-tooltip="User Management" aria-label="User Management">
                     <svg width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
@@ -138,6 +145,10 @@ $csrfToken = $_SESSION['csrf_token'];
                 <a href="#" class="nav-link" data-view="pmi" data-tooltip="Patient Master Index" aria-label="Patient Master Index">
                     <svg width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><rect width="20" height="16" x="2" y="4" rx="2"></rect><circle cx="8.5" cy="10.5" r="2"></circle><path d="M5.5 16a3.5 3.5 0 0 1 6 0"></path><path d="M14 9.5h4"></path><path d="M14 13.5h3"></path></svg>
                     <span>Patient Master Index</span>
+                </a>
+                <a href="#" class="nav-link" data-view="formulary" data-tooltip="Formulary" aria-label="Hospital Formulary">
+                    <svg width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"></path><path d="m8.5 8.5 7 7"></path></svg>
+                    <span>Formulary</span>
                 </a>
             </div>
             <div class="nav-group">
@@ -215,6 +226,9 @@ $csrfToken = $_SESSION['csrf_token'];
                         </div>
                         <div class="admin-notif-list" id="adminNotifList">
                             <div class="admin-notif-empty">Loading notifications...</div>
+                        </div>
+                        <div class="admin-notif-footer">
+                            <button type="button" class="admin-notif-footer-link" onclick="navigateToAdminView('audit')">View full Audit Log &rarr;</button>
                         </div>
                     </div>
                 </div>
@@ -368,6 +382,90 @@ $csrfToken = $_SESSION['csrf_token'];
             </div>
         </section>
 
+        <!-- Master Appointments & Queue Monitor -->
+        <section id="view-appointments" class="view-section">
+            <div class="agov-shell">
+                <div class="agov-header">
+                    <div>
+                        <h1>All Appointments</h1>
+                        <p>Cross-department monitor for online bookings, walk-ins, and follow-up visits.</p>
+                    </div>
+                    <button type="button" class="agov-btn-outline" onclick="loadAllAppointments(true)">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 2v6h6M21.5 22v-6h-6"/><path d="M22 11.5A10 10 0 0 0 3.2 7.2M2 12.5a10 10 0 0 0 18.8 4.3"/></svg>
+                        <span>Refresh</span>
+                    </button>
+                </div>
+
+                <!-- Compact 4-Card KPI Strip -->
+                <div class="agov-kpi-grid">
+                    <div class="agov-kpi-card">
+                        <span class="agov-kpi-label">Total Today</span>
+                        <span class="agov-kpi-val" id="apptKpiToday">0</span>
+                    </div>
+                    <div class="agov-kpi-card">
+                        <span class="agov-kpi-label">Pending Approval</span>
+                        <span class="agov-kpi-val is-amber" id="apptKpiPending">0</span>
+                    </div>
+                    <div class="agov-kpi-card">
+                        <span class="agov-kpi-label">In Clinic / Active Queue</span>
+                        <span class="agov-kpi-val is-teal" id="apptKpiActive">0</span>
+                    </div>
+                    <div class="agov-kpi-card">
+                        <span class="agov-kpi-label">Completed Today</span>
+                        <span class="agov-kpi-val is-emerald" id="apptKpiCompleted">0</span>
+                    </div>
+                </div>
+
+                <!-- Unified Filter Toolbar -->
+                <div class="agov-table-card">
+                    <div class="agov-toolbar">
+                        <div class="agov-search-wrap">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                            <input type="search" id="apptSearchInput" class="agov-input agov-search-input" placeholder="Search patient, APT ref ID, or doctor..." oninput="debouncedFilterAllAppointments()" autocomplete="off" data-no-retain="1" data-lpignore="true" spellcheck="false" readonly onfocus="this.removeAttribute('readonly')">
+                        </div>
+                        <select id="apptDeptFilter" class="agov-select" onchange="filterAllAppointments()" aria-label="Filter by department">
+                            <option value="all">All Departments</option>
+                            <option value="general">General Medical</option>
+                            <option value="neurology">Neurology</option>
+                            <option value="psychiatry">Psychiatry</option>
+                        </select>
+                        <select id="apptStatusFilter" class="agov-select" onchange="filterAllAppointments()" aria-label="Filter by status">
+                            <option value="all">All Statuses</option>
+                            <option value="for_approval">For Approval</option>
+                            <option value="confirmed">Confirmed</option>
+                            <option value="in_consultation">In Consultation</option>
+                            <option value="completed">Completed</option>
+                            <option value="cancelled">Cancelled</option>
+                        </select>
+                        <input type="date" id="apptDateFilter" class="agov-date" onchange="filterAllAppointments()" aria-label="Filter by schedule date">
+                        <button type="button" class="agov-btn-outline" onclick="resetAppointmentFilters()">Reset</button>
+                    </div>
+
+                    <div class="agov-table-scroll">
+                        <table class="agov-table">
+                            <thead>
+                                <tr>
+                                    <th>Appointment ID &amp; Patient</th>
+                                    <th>Department &amp; Complaint</th>
+                                    <th>Assigned Physician</th>
+                                    <th>Schedule Date / Time</th>
+                                    <th>Type / Mode</th>
+                                    <th>Status</th>
+                                    <th class="agov-col-actions">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="appointments-tbody">
+                                <tr><td colspan="7" class="agov-empty">Loading appointments...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="agov-table-footer">
+                        <span id="apptTableCount">Showing 0 appointments</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
         <!-- User Management (Svelte Staff & Patient Accounts) -->
         <section id="view-rbac" class="view-section">
             <div id="admin-users-app" data-api-base="/sdn/api/admin-users-router.php"></div>
@@ -459,7 +557,7 @@ $csrfToken = $_SESSION['csrf_token'];
                     <div class="modern-table-controls doc-controls">
                         <div class="modern-search-box doc-search-box">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-                            <input type="search" id="docSearchInput" placeholder="Search doctor or specialization..." oninput="filterDoctorsTable()" autocomplete="off" data-no-retain="1" data-lpignore="true" spellcheck="false" readonly onfocus="this.removeAttribute('readonly')">
+                            <input type="search" id="docSearchInput" placeholder="Search doctor or specialization..." oninput="debouncedFilterDoctorsTable()" autocomplete="off" data-no-retain="1" data-lpignore="true" spellcheck="false" readonly onfocus="this.removeAttribute('readonly')">
                         </div>
                         <select id="docStatusFilter" class="modern-select doc-status-select" onchange="filterDoctorsTable()" aria-label="Filter by status">
                             <option value="all">All Statuses</option>
@@ -538,7 +636,7 @@ $csrfToken = $_SESSION['csrf_token'];
             <div class="pmi-action-toolbar">
                 <div class="pmi-search-wrap">
                     <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-                    <input type="search" id="pmiSearchInput" class="form-control pmi-search-input" placeholder="Search name, Patient ID, or phone..." oninput="filterPMITable()" autocomplete="off" data-no-retain="1" data-lpignore="true" spellcheck="false" readonly onfocus="this.removeAttribute('readonly')">
+                    <input type="search" id="pmiSearchInput" class="form-control pmi-search-input" placeholder="Search name, Patient ID, or phone..." oninput="debouncedFilterPMITable()" autocomplete="off" data-no-retain="1" data-lpignore="true" spellcheck="false" readonly onfocus="this.removeAttribute('readonly')">
                 </div>
                 <div class="pmi-filters-wrap">
                     <div class="filter-item">
@@ -613,6 +711,61 @@ $csrfToken = $_SESSION['csrf_token'];
                             <tr><td colspan="5" style="text-align: center; padding: 30px;">Loading...</td></tr>
                         </tbody>
                     </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- Hospital Formulary / Medicine Masterlist -->
+        <section id="view-formulary" class="view-section">
+            <div class="agov-shell">
+                <div class="agov-header">
+                    <div>
+                        <h1>Hospital Formulary</h1>
+                        <p>Manage approved outpatient medications, standard dosages, and availability.</p>
+                    </div>
+                    <button type="button" class="agov-btn-primary" onclick="openFormularyModal()">+ Add Medicine</button>
+                </div>
+
+                <div class="agov-table-card">
+                    <div class="agov-toolbar">
+                        <div class="agov-search-wrap">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                            <input type="search" id="formSearchInput" class="agov-input agov-search-input" placeholder="Search generic or brand name..." oninput="debouncedFilterFormularyTable()" autocomplete="off" data-no-retain="1" data-lpignore="true" spellcheck="false" readonly onfocus="this.removeAttribute('readonly')">
+                        </div>
+                        <select id="formDeptFilter" class="agov-select" onchange="filterFormularyTable()" aria-label="Filter by department">
+                            <option value="all">All Departments</option>
+                            <option value="General Medical">General Medical</option>
+                            <option value="Neurology">Neurology</option>
+                            <option value="Psychiatry">Psychiatry</option>
+                        </select>
+                        <select id="formAvailFilter" class="agov-select" onchange="filterFormularyTable()" aria-label="Filter by availability">
+                            <option value="all">All Availability</option>
+                            <option value="available">Available</option>
+                            <option value="out_of_stock">Out of Stock</option>
+                        </select>
+                        <button type="button" class="agov-btn-outline" onclick="resetFormularyFilters()">Reset</button>
+                    </div>
+
+                    <div class="agov-table-scroll">
+                        <table class="agov-table">
+                            <thead>
+                                <tr>
+                                    <th>Generic &amp; Brand Name</th>
+                                    <th>Dosage &amp; Form</th>
+                                    <th>Department</th>
+                                    <th>Default Sig / Instructions</th>
+                                    <th>Availability</th>
+                                    <th class="agov-col-actions">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="formulary-tbody">
+                                <tr><td colspan="6" class="agov-empty">Loading hospital formulary...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="agov-table-footer">
+                        <span id="formularyTableCount">Showing 0 medicines</span>
+                    </div>
                 </div>
             </div>
         </section>
@@ -732,7 +885,7 @@ $csrfToken = $_SESSION['csrf_token'];
             <div class="audit-toolbar">
                 <div class="audit-search-wrap">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-                    <input type="search" id="auditSearchInput" class="audit-search-input" placeholder="Search action, user, or details..." aria-label="Search audit logs" oninput="filterAndSortAuditTable(true)" autocomplete="off" data-no-retain="1" data-lpignore="true" spellcheck="false" readonly onfocus="this.removeAttribute('readonly')">
+                    <input type="search" id="auditSearchInput" class="audit-search-input" placeholder="Search action, user, or details..." aria-label="Search audit logs" oninput="debouncedFilterAuditTable()" autocomplete="off" data-no-retain="1" data-lpignore="true" spellcheck="false" readonly onfocus="this.removeAttribute('readonly')">
                 </div>
                 <div class="audit-controls-wrap">
                     <select id="auditCategoryFilter" class="audit-select" aria-label="Filter by category" onchange="filterAndSortAuditTable(true)">
@@ -1120,6 +1273,118 @@ $csrfToken = $_SESSION['csrf_token'];
                     <button class="btn btn-outline" type="button" onclick="closeDoctorModal()">Cancel</button>
                     <button class="staff-btn-save" type="button" onclick="submitDoctorForm()">Save Doctor</button>
                 </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Admin Appointment Override Modal -->
+    <div id="apptOverrideModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="apptOverrideModalTitle">
+        <div class="modal-content agov-modal-card">
+            <div class="agov-modal-head">
+                <div>
+                    <h2 id="apptOverrideModalTitle">Manage Appointment Override</h2>
+                    <p id="apptOverrideSubtitle">Reassign department, physician, or override status.</p>
+                </div>
+                <button type="button" class="agov-modal-close" onclick="closeApptOverrideModal()" aria-label="Close modal">&times;</button>
+            </div>
+            <input type="hidden" id="ovApptRecordId">
+            <input type="hidden" id="ovApptPatientId">
+            <div class="agov-modal-body">
+                <div class="agov-summary-strip" id="ovApptSummary"></div>
+                <div class="agov-form-stack">
+                    <div class="agov-field">
+                        <label for="ovApptDept">Reassign Department (Inter-department Transfer)</label>
+                        <select id="ovApptDept" class="agov-select agov-full" onchange="syncOverrideDoctorOptions()">
+                            <option value="General Medical">General Medical</option>
+                            <option value="Neurology">Neurology</option>
+                            <option value="Psychiatry">Psychiatry</option>
+                        </select>
+                    </div>
+                    <div class="agov-field">
+                        <label for="ovApptDoctor">Reassign Physician</label>
+                        <select id="ovApptDoctor" class="agov-select agov-full">
+                            <option value="__keep__">Keep Current Physician</option>
+                        </select>
+                    </div>
+                    <div class="agov-field">
+                        <label for="ovApptStatus">Override Status</label>
+                        <select id="ovApptStatus" class="agov-select agov-full">
+                            <option value="__keep__">Keep Current Status</option>
+                            <option value="approved">Approve &amp; Confirm</option>
+                            <option value="for_approval">Return to For Approval</option>
+                            <option value="ongoing">Mark In Consultation</option>
+                            <option value="completed">Mark Completed</option>
+                            <option value="cancelled">Cancel Appointment</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+            <div class="agov-modal-foot">
+                <button type="button" class="agov-btn-outline" onclick="closeApptOverrideModal()">Cancel</button>
+                <button type="button" class="agov-btn-primary" id="btnSubmitApptOverride" onclick="submitApptOverride()">Apply Override</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add / Edit Formulary Medicine Modal -->
+    <div id="formularyModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="formularyModalTitle">
+        <div class="modal-content agov-modal-card">
+            <div class="agov-modal-head">
+                <div>
+                    <h2 id="formularyModalTitle">Add Medicine</h2>
+                    <p>Saved items sync directly to the Staff Consultation prescription selector.</p>
+                </div>
+                <button type="button" class="agov-modal-close" onclick="closeFormularyModal()" aria-label="Close modal">&times;</button>
+            </div>
+            <input type="hidden" id="formMedId">
+            <div class="agov-modal-body">
+                <div class="agov-form-stack">
+                    <div class="agov-form-row-2">
+                        <div class="agov-field">
+                            <label for="formGenericName">Generic Name <span class="required">*</span></label>
+                            <input type="text" id="formGenericName" class="agov-input agov-full" placeholder="e.g. Losartan" maxlength="180" autocomplete="off">
+                        </div>
+                        <div class="agov-field">
+                            <label for="formBrandName">Brand Name (Optional)</label>
+                            <input type="text" id="formBrandName" class="agov-input agov-full" placeholder="e.g. Lifezar" maxlength="150" autocomplete="off">
+                        </div>
+                    </div>
+                    <div class="agov-form-row-2">
+                        <div class="agov-field">
+                            <label for="formDosageForm">Dosage &amp; Form <span class="required">*</span></label>
+                            <input type="text" id="formDosageForm" class="agov-input agov-full" placeholder="e.g. 50 mg Tablet" maxlength="120" autocomplete="off">
+                        </div>
+                        <div class="agov-field">
+                            <label for="formDepartment">Department <span class="required">*</span></label>
+                            <select id="formDepartment" class="agov-select agov-full">
+                                <option value="General Medical">General Medical</option>
+                                <option value="Neurology">Neurology</option>
+                                <option value="Psychiatry">Psychiatry</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="agov-field">
+                        <label for="formDefaultSig">Default Sig / Instructions</label>
+                        <input type="text" id="formDefaultSig" class="agov-input agov-full" placeholder="e.g. 1 tab OD in the morning" maxlength="255" autocomplete="off">
+                    </div>
+                    <div class="agov-form-row-2">
+                        <div class="agov-field">
+                            <label for="formDefaultQty">Default Quantity (Optional)</label>
+                            <input type="text" id="formDefaultQty" class="agov-input agov-full" placeholder="e.g. 30 tabs" maxlength="60" autocomplete="off">
+                        </div>
+                        <div class="agov-field">
+                            <label for="formAvailability">Availability Status</label>
+                            <select id="formAvailability" class="agov-select agov-full">
+                                <option value="available">Available</option>
+                                <option value="out_of_stock">Out of Stock</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="agov-modal-foot">
+                <button type="button" class="agov-btn-outline" onclick="closeFormularyModal()">Cancel</button>
+                <button type="button" class="agov-btn-primary" id="btnSubmitFormulary" onclick="submitFormularyForm()">Save Medicine</button>
             </div>
         </div>
     </div>

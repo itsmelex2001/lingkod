@@ -42,6 +42,13 @@ function defaultRuntimeSettings(): array {
         'auto_backup_frequency'           => 'daily',
         'booking_status'                  => 1,
         'about_gallery_images'            => defaultAboutGalleryImages(),
+        'email_confirm_enabled'           => true,
+        'email_reminder_enabled'          => true,
+        'email_inquiry_reply_enabled'     => true,
+        'email_sender_name'               => 'MMWGH LINGKOD Outpatient Services',
+        'email_reminder_lead_time'        => '24h',
+        'email_template_subject'          => 'Appointment Reminder ({appointment_id}) — MMWGH LINGKOD',
+        'email_template_body'             => "Hello {patient_name},\n\nThis is a reminder for your outpatient appointment ({appointment_id}) scheduled on {schedule_date}.\n\nDepartment: {department}\nAttending Physician: {doctor_name}\n\nPlease arrive 15 minutes early at Mariveles Mental Wellness and General Hospital with your QR slip and a valid ID.\n\nMMWGH LINGKOD Outpatient Services",
     ];
 }
 

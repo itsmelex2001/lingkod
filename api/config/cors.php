@@ -61,6 +61,39 @@ function respondOk(array $data = []): void {
     exit;
 }
 
+/**
+ * Flush JSON success response immediately to client, then keep PHP executing
+ * for non-blocking post-response tasks (e.g., PHPMailer SMTP, SMS).
+ * On serverless (Vercel/Lambda), writes output and returns so runtime doesn't
+ * terminate before background mail completes.
+ */
+function respondOkAndContinue(array $data = []): void {
+    @ignore_user_abort(true);
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        session_write_close();
+    }
+    $body = json_encode(array_merge(['success' => true], $data));
+    while (ob_get_level() > 0) {
+        @ob_end_clean();
+    }
+    header('Content-Type: application/json; charset=utf-8');
+    $isServerless = getenv('VERCEL') !== false
+        || getenv('VERCEL_ENV') !== false
+        || getenv('VERCEL_URL') !== false
+        || getenv('AWS_LAMBDA_FUNCTION_NAME') !== false;
+    if ($isServerless) {
+        echo $body;
+        return;
+    }
+    header('Connection: close');
+    header('Content-Length: ' . strlen((string)$body));
+    echo $body;
+    @flush();
+    if (function_exists('fastcgi_finish_request')) {
+        @fastcgi_finish_request();
+    }
+}
+
 /** Send a JSON error response and exit. */
 function respondErr(string $message, int $code = 400): void {
     http_response_code($code);

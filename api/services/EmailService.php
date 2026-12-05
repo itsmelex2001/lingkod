@@ -21,7 +21,7 @@ class EmailService
     /**
      * Build configured PHPMailer instance using SMTP credentials
      */
-    private static function getMailer(): PHPMailer
+    private static function getMailer(?string $senderNameOverride = null): PHPMailer
     {
         $mail = new PHPMailer(true);
         $mail->isSMTP();
@@ -54,11 +54,14 @@ class EmailService
             ? PHPMailer::ENCRYPTION_SMTPS
             : PHPMailer::ENCRYPTION_STARTTLS;
         $mail->Port       = (int)$envGet('SMTP_PORT', '587');
-        $mail->Timeout    = 8;
+        $mail->Timeout    = 5;
+        $mail->Timelimit  = 5;
         $mail->CharSet    = 'UTF-8';
 
         $fromEmail = $envGet('SMTP_FROM_EMAIL', $mail->Username ?: 'no-reply@mmwgh.gov.ph');
-        $fromName  = $envGet('SMTP_FROM_NAME', 'MMWGH LINGKOD Hospital Portal');
+        $fromName  = ($senderNameOverride !== null && trim($senderNameOverride) !== '')
+            ? trim($senderNameOverride)
+            : $envGet('SMTP_FROM_NAME', 'MMWGH LINGKOD Hospital Portal');
         $mail->setFrom($fromEmail, $fromName);
 
         // Enforce strict TLS peer verification by default (opt-in SMTP_ALLOW_SELF_SIGNED=true only for local dev)
@@ -93,11 +96,24 @@ class EmailService
         string $time,
         string $referenceId,
         string $type = 'confirmed',
-        string $consultationMode = 'Face-to-Face'
+        string $consultationMode = 'Face-to-Face',
+        ?\PDO $pdo = null,
+        array $context = []
     ): bool {
         if (!filter_var($toEmail, FILTER_VALIDATE_EMAIL)) {
             error_log("[EmailService] Invalid recipient email address: {$toEmail}");
             return false;
+        }
+
+        $senderOverride = null;
+        if ($pdo !== null) {
+            try {
+                require_once __DIR__ . '/../config/settings_helper.php';
+                $cfgName = trim((string)getSettingValue($pdo, 'email_sender_name', ''));
+                if ($cfgName !== '') {
+                    $senderOverride = $cfgName;
+                }
+            } catch (\Throwable $ignore) {}
         }
 
         $isTeleconsult = strcasecmp(trim($consultationMode), 'Teleconsultation') === 0;
@@ -157,7 +173,7 @@ class EmailService
             . "P. Monroe St., Brgy. Poblacion, Mariveles, Bataan | OPU-Medical: (047) 935-4645";
 
         try {
-            $mail = self::getMailer();
+            $mail = self::getMailer($senderOverride);
             $mail->addAddress($toEmail, $patientName);
             $mail->Subject = $config['subject'];
             $mail->isHTML(false);
@@ -168,6 +184,120 @@ class EmailService
         } catch (\Throwable $e) {
             error_log("[EmailService] Failed to send email to {$toEmail}: " . $e->getMessage());
             return false;
+        }
+    }
+
+    /**
+     * Replace template placeholders safely.
+     */
+    public static function renderTemplate(string $template, array $vars): string
+    {
+        $map = [
+            '{patient_name}'   => (string)($vars['patient_name'] ?? 'Patient'),
+            '{appointment_id}' => (string)($vars['appointment_id'] ?? 'APT-2026-001'),
+            '{department}'     => (string)($vars['department'] ?? 'Outpatient Department'),
+            '{schedule_date}'  => (string)($vars['schedule_date'] ?? 'Scheduled Clinic Day'),
+            '{doctor_name}'    => (string)($vars['doctor_name'] ?? 'Attending Physician'),
+        ];
+        return strtr($template, $map);
+    }
+
+    /**
+     * Send Inquiry Reply Alert email using existing PHPMailer SMTP setup.
+     */
+    public static function sendInquiryReplyEmail(
+        string $toEmail,
+        string $patientName,
+        string $referenceNo,
+        string $inquirySubject,
+        string $replyPreview,
+        ?\PDO $pdo = null
+    ): bool {
+        if (!filter_var($toEmail, FILTER_VALIDATE_EMAIL)) {
+            return false;
+        }
+        $senderOverride = null;
+        if ($pdo !== null) {
+            try {
+                require_once __DIR__ . '/../config/settings_helper.php';
+                $cfgName = trim((string)getSettingValue($pdo, 'email_sender_name', ''));
+                if ($cfgName !== '') {
+                    $senderOverride = $cfgName;
+                }
+            } catch (\Throwable $ignore) {}
+        }
+
+        $safeSubject = trim($inquirySubject) !== '' ? $inquirySubject : 'Outpatient Inquiry';
+        $plainBody = "MMWGH LINGKOD Outpatient Portal\n"
+            . "New Reply to Your Inquiry ({$referenceNo})\n\n"
+            . "Hello {$patientName},\n\n"
+            . "Clinic staff have posted a reply to your inquiry: \"{$safeSubject}\".\n\n"
+            . "Preview:\n{$replyPreview}\n\n"
+            . "Please sign in to your MMWGH LINGKOD Patient Portal to view the full message or reply.\n\n"
+            . "Mariveles Mental Wellness and General Hospital\n"
+            . "P. Monroe St., Brgy. Poblacion, Mariveles, Bataan | OPU-Medical: (047) 935-4645";
+
+        try {
+            $mail = self::getMailer($senderOverride);
+            $mail->addAddress($toEmail, $patientName);
+            $mail->Subject = "Inquiry Reply ({$referenceNo}) — MMWGH LINGKOD";
+            $mail->isHTML(false);
+            $mail->Body = $plainBody;
+            $mail->send();
+            return true;
+        } catch (\Throwable $e) {
+            error_log("[EmailService] Inquiry reply alert failed for {$toEmail}: " . $e->getMessage());
+            return false;
+        }
+    }
+
+    /**
+     * Send a live sample reminder email using the exact configured PHPMailer helper.
+     *
+     * @return array{ok: bool, error: ?string}
+     */
+    public static function sendTestReminderEmail(string $toEmail, array $overrides = [], ?\PDO $pdo = null): array
+    {
+        if (!filter_var($toEmail, FILTER_VALIDATE_EMAIL)) {
+            return ['ok' => false, 'error' => 'Please enter a valid recipient email address.'];
+        }
+
+        $senderName = trim((string)($overrides['email_sender_name'] ?? ''));
+        $subjectTpl = trim((string)($overrides['email_template_subject'] ?? ''));
+        $bodyTpl    = trim((string)($overrides['email_template_body'] ?? ''));
+
+        if ($pdo !== null) {
+            try {
+                require_once __DIR__ . '/../config/settings_helper.php';
+                if ($senderName === '') $senderName = (string)getSettingValue($pdo, 'email_sender_name', 'MMWGH LINGKOD Outpatient Services');
+                if ($subjectTpl === '') $subjectTpl = (string)getSettingValue($pdo, 'email_template_subject', 'Appointment Reminder ({appointment_id}) — MMWGH LINGKOD');
+                if ($bodyTpl === '')    $bodyTpl    = (string)getSettingValue($pdo, 'email_template_body', "Hello {patient_name},\n\nThis is a sample reminder for {appointment_id} on {schedule_date}.");
+            } catch (\Throwable $ignore) {}
+        }
+
+        $sampleVars = [
+            'patient_name'   => 'Juan Dela Cruz (Test)',
+            'appointment_id' => 'APT-' . date('Y') . '-001',
+            'department'     => 'General Medical',
+            'schedule_date'  => date('M j, Y', strtotime('+1 day')) . ' at 9:00 AM',
+            'doctor_name'    => 'Dr. Maria Santos',
+        ];
+
+        $subject = '[TEST] ' . self::renderTemplate($subjectTpl ?: 'Appointment Reminder ({appointment_id})', $sampleVars);
+        $body    = self::renderTemplate($bodyTpl ?: 'Sample reminder for {patient_name}.', $sampleVars)
+            . "\n\n---\nSent as a live test from MMWGH LINGKOD System Settings (" . date('M j, Y g:i A') . ").";
+
+        try {
+            $mail = self::getMailer($senderName !== '' ? $senderName : null);
+            $mail->addAddress($toEmail);
+            $mail->Subject = $subject;
+            $mail->isHTML(false);
+            $mail->Body = $body;
+            $mail->send();
+            return ['ok' => true, 'error' => null];
+        } catch (\Throwable $e) {
+            error_log("[EmailService] Test reminder failed for {$toEmail}: " . $e->getMessage());
+            return ['ok' => false, 'error' => $e->getMessage()];
         }
     }
 }

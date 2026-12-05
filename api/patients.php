@@ -119,8 +119,8 @@ if ($method === 'GET') {
                     $allRecords = [$target];
                 }
             } else {
-                $allStmt = $pdo->query("SELECT {$histCols} FROM patients ORDER BY id ASC");
-                $allRecords = $allStmt ? $allStmt->fetchAll(PDO::FETCH_ASSOC) : [];
+                $allStmt = $pdo->query("SELECT {$histCols} FROM patients ORDER BY id DESC LIMIT 1500");
+                $allRecords = $allStmt ? array_reverse($allStmt->fetchAll(PDO::FETCH_ASSOC)) : [];
             }
         } catch (Throwable $e) {
             $allRecords = [];
@@ -567,6 +567,9 @@ if ($method === 'GET') {
         }
 
         $opt = $buildOptionalSelects($pdo);
+        $listLimit = isset($_GET['limit']) && is_numeric($_GET['limit'])
+            ? max(1, min(1000, (int)$_GET['limit']))
+            : (!empty($_GET['deduplicate']) ? 1000 : 500);
         try {
             $stmt = $pdo->prepare(
                 "SELECT p.id, p.user_id, p.patient_id, {$opt['ref']} {$opt['img']} p.department, p.full_name, p.first_name, p.last_name, p.middle_initial,
@@ -587,7 +590,8 @@ if ($method === 'GET') {
                  FROM patients p
                  LEFT JOIN doctors d ON (p.assigned_doctor = d.name OR p.assigned_doctor = CONCAT('Dr. ', d.name) OR REPLACE(p.assigned_doctor, 'Dr. ', '') = REPLACE(d.name, 'Dr. ', ''))
                  WHERE 1=1 $filterSql
-                 ORDER BY p.created_at DESC"
+                 ORDER BY p.created_at DESC
+                 LIMIT {$listLimit}"
             );
             $stmt->execute();
             $rows = $stmt->fetchAll();
@@ -760,7 +764,8 @@ if ($method === 'GET') {
              FROM patients p
              LEFT JOIN doctors d ON (p.assigned_doctor = d.name OR p.assigned_doctor = CONCAT('Dr. ', d.name) OR REPLACE(p.assigned_doctor, 'Dr. ', '') = REPLACE(d.name, 'Dr. ', ''))
              $whereSql
-             ORDER BY p.created_at DESC"
+             ORDER BY p.created_at DESC
+             LIMIT 500"
         );
         $stmt->execute($params);
         $rows = $stmt->fetchAll();
@@ -997,6 +1002,9 @@ if (!in_array($action, $unrestrictedStaffActions, true)) {
             ]);
         }
 
+        // Flush success JSON immediately before non-blocking Email & SMS dispatch
+        respondOkAndContinue(['message' => "$name has been approved and scheduled."]);
+
         // Dispatch Confirmation Email & SMS (Compliant with Healthcare Privacy Laws)
         $dateFormatted = !empty($patient['appointment_date'])
             ? date('M j, Y', strtotime($patient['appointment_date']))
@@ -1008,16 +1016,20 @@ if (!in_array($action, $unrestrictedStaffActions, true)) {
 
         if (!empty($patient['email'])) {
             try {
-                require_once __DIR__ . '/services/EmailService.php';
-                EmailService::sendAppointmentEmail(
-                    $patient['email'],
-                    $name,
-                    $dateFormatted,
-                    $timeFormatted,
-                    $patientId,
-                    'confirmed',
-                    $consultMode
-                );
+                require_once __DIR__ . '/config/settings_helper.php';
+                if ((bool)getSettingValue($pdo, 'email_confirm_enabled', true)) {
+                    require_once __DIR__ . '/services/EmailService.php';
+                    EmailService::sendAppointmentEmail(
+                        $patient['email'],
+                        $name,
+                        $dateFormatted,
+                        $timeFormatted,
+                        $patientId,
+                        'confirmed',
+                        $consultMode,
+                        $pdo
+                    );
+                }
             } catch (\Throwable $e) {
                 error_log("[patients.php approve] Email error: " . $e->getMessage());
             }
@@ -1038,7 +1050,7 @@ if (!in_array($action, $unrestrictedStaffActions, true)) {
             }
         }
 
-        respondOk(['message' => "$name has been approved and scheduled."]);
+        exit;
     }
 
     // ── 1B. Deferred Approval Confirmation Email & SMS ────────────────────
@@ -1059,16 +1071,20 @@ if (!in_array($action, $unrestrictedStaffActions, true)) {
 
         if (!empty($patient['email'])) {
             try {
-                require_once __DIR__ . '/services/EmailService.php';
-                $emailSent = EmailService::sendAppointmentEmail(
-                    $patient['email'],
-                    $name,
-                    $dateFormatted,
-                    $timeFormatted,
-                    $patientId,
-                    'confirmed',
-                    $consultMode
-                );
+                require_once __DIR__ . '/config/settings_helper.php';
+                if ((bool)getSettingValue($pdo, 'email_confirm_enabled', true)) {
+                    require_once __DIR__ . '/services/EmailService.php';
+                    $emailSent = EmailService::sendAppointmentEmail(
+                        $patient['email'],
+                        $name,
+                        $dateFormatted,
+                        $timeFormatted,
+                        $patientId,
+                        'confirmed',
+                        $consultMode,
+                        $pdo
+                    );
+                }
             } catch (\Throwable $e) {
                 error_log("[patients.php send_approval_notice] Email error: " . $e->getMessage());
             }
@@ -1307,14 +1323,29 @@ if (!in_array($action, $unrestrictedStaffActions, true)) {
         addLog($pdo, 'info', $logTitle, $actor,
                "Staff coordinated new schedule for $patientId ($name): $newDate ($slotLabel) with $canonicalDoc" . ($willApprove ? ' [Approved]' : '') . '.');
 
+        respondOkAndContinue([
+            'message' => $willApprove
+                ? "Schedule updated to $newDate ($slotLabel), assigned $canonicalDoc, and appointment approved."
+                : "Schedule updated to $newDate ($slotLabel) with $canonicalDoc.",
+            'assigned_doctor'      => $canonicalDoc,
+            'appointment_date'     => $newDate,
+            'preferred_time_slot'  => $slotLabel,
+            'teleconsult_platform' => $tc['provided'] ? $tc['platform'] : ($patient['teleconsult_platform'] ?? null),
+            'teleconsult_link'     => $tc['provided'] ? $tc['link'] : ($patient['teleconsult_link'] ?? null),
+            'teleconsult_notes'    => $tc['provided'] ? $tc['notes'] : ($patient['teleconsult_notes'] ?? null),
+        ]);
+
         if ($willApprove) {
             $dateFormatted = date('M j, Y', strtotime($newDate));
             $timeFormatted = date('g:i A', strtotime($scheduledTime));
             $consultMode = trim((string)($patient['consultation_mode'] ?? 'Face-to-Face')) ?: 'Face-to-Face';
             if (!empty($patient['email'])) {
                 try {
-                    require_once __DIR__ . '/services/EmailService.php';
-                    EmailService::sendAppointmentEmail($patient['email'], $name, $dateFormatted, $timeFormatted, $patientId, 'confirmed', $consultMode);
+                    require_once __DIR__ . '/config/settings_helper.php';
+                    if ((bool)getSettingValue($pdo, 'email_confirm_enabled', true)) {
+                        require_once __DIR__ . '/services/EmailService.php';
+                        EmailService::sendAppointmentEmail($patient['email'], $name, $dateFormatted, $timeFormatted, $patientId, 'confirmed', $consultMode, $pdo);
+                    }
                 } catch (\Throwable $e) {
                     error_log("[patients.php reschedule_assign] Email error: " . $e->getMessage());
                 }
@@ -1329,17 +1360,7 @@ if (!in_array($action, $unrestrictedStaffActions, true)) {
             }
         }
 
-        respondOk([
-            'message' => $willApprove
-                ? "Schedule updated to $newDate ($slotLabel), assigned $canonicalDoc, and appointment approved."
-                : "Schedule updated to $newDate ($slotLabel) with $canonicalDoc.",
-            'assigned_doctor'      => $canonicalDoc,
-            'appointment_date'     => $newDate,
-            'preferred_time_slot'  => $slotLabel,
-            'teleconsult_platform' => $tc['provided'] ? $tc['platform'] : ($patient['teleconsult_platform'] ?? null),
-            'teleconsult_link'     => $tc['provided'] ? $tc['link'] : ($patient['teleconsult_link'] ?? null),
-            'teleconsult_notes'    => $tc['provided'] ? $tc['notes'] : ($patient['teleconsult_notes'] ?? null),
-        ]);
+        exit;
     }
 
     // ── 6. No-Show ────────────────────────────────────────────────────────
@@ -2048,6 +2069,169 @@ if (!in_array($action, $unrestrictedStaffActions, true)) {
             'new_patient_id' => $newPatientId,
             'status'         => $targetStatus,
         ]);
+    }
+
+    // ── Admin Master Override (Department Transfer, Doctor Reassignment, Status Override) ──
+    if ($action === 'admin_override') {
+        if (!in_array(strtolower((string)$role), ['admin', 'superadmin'], true)) {
+            respondErr('Forbidden. Administrator access required.', 403);
+        }
+
+        $recordId = isset($body['record_id']) && is_numeric($body['record_id']) ? (int)$body['record_id'] : 0;
+        if ($recordId > 0 && (int)($patient['id'] ?? 0) !== $recordId) {
+            $recStmt = $pdo->prepare("SELECT * FROM patients WHERE id = ? LIMIT 1");
+            $recStmt->execute([$recordId]);
+            $exactRec = $recStmt->fetch();
+            if ($exactRec) {
+                $patient   = $exactRec;
+                $patientId = (string)($exactRec['patient_id'] ?? $patientId);
+                $name      = (string)($exactRec['full_name'] ?? $name);
+                $dept      = (string)($exactRec['department'] ?? $dept);
+            }
+        }
+        $targetRowId = (int)($patient['id'] ?? 0);
+
+        $newDeptRaw   = trim((string)($body['department'] ?? ''));
+        $newDoctorRaw = array_key_exists('assigned_doctor', $body) ? trim((string)$body['assigned_doctor']) : null;
+        $newStatusRaw = strtolower(trim((string)($body['status'] ?? '')));
+
+        $setClauses = [];
+        $setParams  = [];
+        $changes    = [];
+
+        $effectiveDept = (string)($patient['department'] ?? '');
+        if ($newDeptRaw !== '') {
+            $dl = strtolower($newDeptRaw);
+            if (str_contains($dl, 'general') || str_contains($dl, 'medical')) {
+                $cleanDept = 'General Medical';
+            } elseif (str_contains($dl, 'neuro')) {
+                $cleanDept = 'Neurology';
+            } elseif (str_contains($dl, 'psych') || str_contains($dl, 'opu')) {
+                $cleanDept = 'Psychiatry';
+            } else {
+                respondErr('Invalid department. Choose General Medical, Neurology, or Psychiatry.', 422);
+            }
+            if (strcasecmp($cleanDept, $effectiveDept) !== 0) {
+                $setClauses[] = 'department = ?';
+                $setParams[]  = $cleanDept;
+                $setClauses[] = 'specialty = ?';
+                $setParams[]  = $cleanDept . ' Consultation';
+                $changes[]    = "Department: '" . ($effectiveDept ?: 'Unassigned') . "' -> '{$cleanDept}'";
+                $effectiveDept = $cleanDept;
+            }
+        }
+
+        $effectiveDoctor = trim((string)($patient['assigned_doctor'] ?? ''));
+        if ($newDoctorRaw !== null && $newDoctorRaw !== '__keep__') {
+            if ($newDoctorRaw === '' || strcasecmp($newDoctorRaw, 'None') === 0) {
+                if ($effectiveDoctor !== '' && strcasecmp($effectiveDoctor, 'None') !== 0) {
+                    $setClauses[] = 'assigned_doctor = NULL';
+                    $changes[]    = "Doctor: '{$effectiveDoctor}' -> Unassigned";
+                    $effectiveDoctor = '';
+                }
+            } else {
+                $docRow = findDoctorByName($pdo, $newDoctorRaw);
+                if (!$docRow) {
+                    respondErr("Doctor '{$newDoctorRaw}' not found.", 422);
+                }
+                $canonicalDoc = (string)$docRow['name'];
+                if (strcasecmp($canonicalDoc, $effectiveDoctor) !== 0) {
+                    $setClauses[] = 'assigned_doctor = ?';
+                    $setParams[]  = $canonicalDoc;
+                    $setClauses[] = 'assigned_date = CURRENT_DATE';
+                    $changes[]    = "Doctor: '" . ($effectiveDoctor ?: 'Unassigned') . "' -> '{$canonicalDoc}'";
+                    $effectiveDoctor = $canonicalDoc;
+                }
+            }
+        }
+
+        $oldStatus = strtolower(trim((string)($patient['status'] ?? '')));
+        $transitionedToApproved = false;
+        if ($newStatusRaw !== '' && $newStatusRaw !== '__keep__') {
+            $statusMap = [
+                'for_approval' => 'for_approval',
+                'pending'      => 'for_approval',
+                'approved'     => 'approved',
+                'confirmed'    => 'approved',
+                'ongoing'      => 'ongoing',
+                'completed'    => 'completed',
+                'cancelled'    => 'cancelled',
+                'canceled'     => 'cancelled',
+            ];
+            if (!isset($statusMap[$newStatusRaw])) {
+                respondErr('Invalid override status.', 422);
+            }
+            $mappedStatus = $statusMap[$newStatusRaw];
+            if ($mappedStatus !== $oldStatus) {
+                $setClauses[] = 'status = ?';
+                $setParams[]  = $mappedStatus;
+                $changes[]    = "Status: '{$oldStatus}' -> '{$mappedStatus}'";
+                if ($mappedStatus === 'approved' && !in_array($oldStatus, ['approved', 'confirmed'], true)) {
+                    $transitionedToApproved = true;
+                }
+            }
+        }
+
+        if (empty($setClauses)) {
+            respondOk(['message' => 'No changes were applied.']);
+        }
+
+        $setClauses[] = 'updated_at = CURRENT_TIMESTAMP';
+        if ($targetRowId > 0) {
+            $setParams[] = $targetRowId;
+            $pdo->prepare('UPDATE patients SET ' . implode(', ', $setClauses) . ' WHERE id = ?')->execute($setParams);
+        } else {
+            $setParams[] = $patientId;
+            $pdo->prepare('UPDATE patients SET ' . implode(', ', $setClauses) . ' WHERE patient_id = ?')->execute($setParams);
+        }
+
+        $refLabel = trim((string)($patient['reference_no'] ?? '')) ?: $patientId;
+        addLog(
+            $pdo,
+            'info',
+            'Admin Appointment Override',
+            $actor,
+            "Admin updated appointment {$refLabel} ({$name}): " . implode('; ', $changes) . '.'
+        );
+
+        respondOkAndContinue([
+            'message'         => "Appointment {$refLabel} updated successfully.",
+            'department'      => $effectiveDept,
+            'assigned_doctor' => $effectiveDoctor,
+            'changes'         => $changes,
+        ]);
+
+        if ($transitionedToApproved && !empty($patient['email'])) {
+            try {
+                require_once __DIR__ . '/config/settings_helper.php';
+                $confirmEnabled = (bool)getSettingValue($pdo, 'email_confirm_enabled', true);
+                if ($confirmEnabled) {
+                    require_once __DIR__ . '/services/EmailService.php';
+                    $dateFormatted = !empty($patient['appointment_date'])
+                        ? date('M j, Y', strtotime((string)$patient['appointment_date']))
+                        : 'Scheduled Clinic Day';
+                    $timeFormatted = !empty($patient['scheduled_time'])
+                        ? date('g:i A', strtotime((string)$patient['scheduled_time']))
+                        : '8:00 AM';
+                    $consultMode = trim((string)($patient['consultation_mode'] ?? 'Face-to-Face')) ?: 'Face-to-Face';
+                    EmailService::sendAppointmentEmail(
+                        (string)$patient['email'],
+                        $name,
+                        $dateFormatted,
+                        $timeFormatted,
+                        $refLabel,
+                        'confirmed',
+                        $consultMode,
+                        $pdo,
+                        ['department' => $effectiveDept, 'doctor_name' => $effectiveDoctor ?: 'Attending Physician']
+                    );
+                }
+            } catch (\Throwable $e) {
+                error_log('[patients.php admin_override] Email error: ' . $e->getMessage());
+            }
+        }
+
+        exit;
     }
 
     // ── Hard deletion disabled per clinical data retention requirement ──

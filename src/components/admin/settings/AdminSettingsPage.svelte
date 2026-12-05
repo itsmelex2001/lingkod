@@ -11,6 +11,7 @@
   import SchedulingRulesForm from './SchedulingRulesForm.svelte';
   import ChatbotFaqManager from './ChatbotFaqManager.svelte';
   import AboutGalleryManager from './AboutGalleryManager.svelte';
+  import EmailRemindersForm from './EmailRemindersForm.svelte';
 
   export let apiBase = '/sdn/api';
 
@@ -23,6 +24,7 @@
     { id: 'scheduling', label: 'Scheduling Rules', icon: 'calendar' },
     { id: 'content', label: 'FAQ Management', icon: 'chat' },
     { id: 'about', label: 'About Us Gallery', icon: 'image' },
+    { id: 'email_reminders', label: 'Email Reminders', icon: 'mail' },
   ];
 
   let activeTab = 'general';
@@ -91,6 +93,7 @@
       let res;
       if (activeTab === 'general') res = await service.saveGeneral($draft.general);
       else if (activeTab === 'scheduling') res = await service.saveScheduling($draft.scheduling);
+      else if (activeTab === 'email_reminders') res = await service.saveEmailReminders($draft.email_reminders);
 
       store.commitSection(activeTab, res.data);
       toastStore.add(res.message || 'Settings saved.', 'success');
@@ -229,6 +232,16 @@
     }
   }
 
+  async function handleSendTestEmail(payload) {
+    try {
+      const res = await service.sendTestEmail(payload);
+      toastStore.add(res.message || 'Test reminder email sent.', 'success');
+    } catch (e) {
+      toastStore.add(e?.message || 'Failed to send test email.', 'error');
+      throw e;
+    }
+  }
+
   onMount(loadAll);
 </script>
 
@@ -295,6 +308,8 @@
                       <rect x="3" y="4" width="18" height="18" rx="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" />
                     {:else if tab.icon === 'image'}
                       <rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="8.5" cy="8.5" r="1.5" /><path d="m21 15-5-5L5 21" />
+                    {:else if tab.icon === 'mail'}
+                      <rect x="2" y="4" width="20" height="16" rx="2" /><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
                     {:else}
                       <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
                     {/if}
@@ -349,6 +364,14 @@
                   uploading={aboutUploading}
                   onUpload={handleUploadAboutImage}
                   onDelete={requestDeleteAboutImage}
+                />
+              {:else if activeTab === 'email_reminders'}
+                <EmailRemindersForm
+                  bind:data={$draft.email_reminders}
+                  errors={$fieldErrors}
+                  saving={$saving}
+                  onSave={saveCurrentSection}
+                  onSendTest={handleSendTestEmail}
                 />
               {/if}
             </div>

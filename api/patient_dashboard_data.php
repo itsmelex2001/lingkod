@@ -486,32 +486,30 @@ try {
             }
         } catch (Throwable $ignoreAvatarLookup) {}
     }
-    if ($resolvedAvatar === null && $userId) {
-        try {
-            if (in_array('profile_image', dbTableColumns($pdo, 'users'), true)) {
-                $uImgStmt = $pdo->prepare("SELECT profile_image FROM users WHERE id = ? LIMIT 1");
-                $uImgStmt->execute([$userId]);
-                $uImg = $uImgStmt->fetchColumn();
-                if (is_string($uImg) && trim($uImg) !== '') {
-                    $resolvedAvatar = trim($uImg);
-                }
-            }
-        } catch (Throwable $ignoreUserAvatar) {}
-    }
-    $profile['profile_image'] = $resolvedAvatar;
-    $_SESSION['patient_profile_image'] = $resolvedAvatar;
-
-    // Resolve permanent account_patient_id from users table so header ID never changes across bookings
+    // Single users lookup for both profile_image and permanent account_patient_id (eliminates duplicate query)
     $accountPatientId = '';
     if ($userId) {
         try {
-            if (in_array('account_patient_id', dbTableColumns($pdo, 'users'), true)) {
-                $apStmt = $pdo->prepare("SELECT account_patient_id FROM users WHERE id = ? LIMIT 1");
-                $apStmt->execute([$userId]);
-                $accountPatientId = trim((string)($apStmt->fetchColumn() ?: ''));
+            $uCols = dbTableColumns($pdo, 'users');
+            $hasUImg = in_array('profile_image', $uCols, true);
+            $hasUAcct = in_array('account_patient_id', $uCols, true);
+            if ($hasUImg || $hasUAcct) {
+                $sel = ($hasUImg ? 'profile_image' : 'NULL AS profile_image') . ', '
+                     . ($hasUAcct ? 'account_patient_id' : 'NULL AS account_patient_id');
+                $uStmt = $pdo->prepare("SELECT {$sel} FROM users WHERE id = ? LIMIT 1");
+                $uStmt->execute([$userId]);
+                $uMeta = $uStmt->fetch(PDO::FETCH_ASSOC) ?: [];
+                if ($resolvedAvatar === null && !empty($uMeta['profile_image']) && is_string($uMeta['profile_image']) && trim($uMeta['profile_image']) !== '') {
+                    $resolvedAvatar = trim($uMeta['profile_image']);
+                }
+                if (!empty($uMeta['account_patient_id'])) {
+                    $accountPatientId = trim((string)$uMeta['account_patient_id']);
+                }
             }
-        } catch (Throwable $ignoreAcct) {}
+        } catch (Throwable $ignoreUserMeta) {}
     }
+    $profile['profile_image'] = $resolvedAvatar;
+    $_SESSION['patient_profile_image'] = $resolvedAvatar;
 
     if ($accountPatientId !== '') {
         $profile['patient_id'] = $accountPatientId;
@@ -521,6 +519,9 @@ try {
     }
     if (!empty($profile['full_name'])) {
         $_SESSION['patient_name'] = $profile['full_name'];
+    }
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        session_write_close();
     }
 
     // 2. Appointments query - fetch all bookings linked to this patient

@@ -167,7 +167,8 @@ try {
         try {
             $mail = new PHPMailer(true);
             $mail->isSMTP();
-            $mail->Timeout    = 8;
+            $mail->Timeout    = 5;
+            $mail->Timelimit  = 5;
             $mail->Host       = (string) envValue('SMTP_HOST', 'smtp.gmail.com');
             $mail->SMTPAuth   = true;
             $mail->Username   = $smtpUser;

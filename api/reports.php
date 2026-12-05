@@ -12,12 +12,12 @@
  * Morning vs Afternoon time-block distribution, physician readiness checks, and CSV export.
  */
 
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
 date_default_timezone_set('Asia/Manila');
 require_once __DIR__ . '/config/cors.php';
 require_once __DIR__ . '/config/db.php';
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 
 requireAuth();
 if (session_status() === PHP_SESSION_ACTIVE) {
