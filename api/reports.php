@@ -98,14 +98,12 @@ if ($category !== '') {
 
     $validDate = static function (string $d): bool {
         if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $d, $m)) return false;
-        return checkdate((int)$m[2], (int)$m[3], (int)$m[1]);
+        $yr = (int)$m[1];
+        if ($yr < 1900 || $yr > 2100) return false;
+        return checkdate((int)$m[2], (int)$m[3], $yr);
     };
-    $allowFuture = ($category === 'appointments');
     if (($from !== '' && !$validDate($from)) || ($to !== '' && !$validDate($to)) || ($from !== '' && $to !== '' && $from > $to)) {
         respondErr('Select a valid date range (From date cannot be later than To date).', 422);
-    }
-    if (!$allowFuture && (($from !== '' && $from > $today) || ($to !== '' && $to > $today))) {
-        respondErr('Select a valid past or current date range.', 422);
     }
 
     $buildDateClause = static function (string $expr) use ($from, $to): array {

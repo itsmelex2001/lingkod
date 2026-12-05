@@ -793,11 +793,11 @@ $csrfToken = $_SESSION['csrf_token'];
                 <form id="repGenForm" class="repgen-filter-bar" autocomplete="off" onsubmit="generateCategoryReport(event)">
                     <div class="repgen-field">
                         <label for="repGenFrom">From</label>
-                        <input type="date" id="repGenFrom" autocomplete="off" onchange="generateCategoryReport()">
+                        <input type="date" id="repGenFrom" min="1900-01-01" max="2100-12-31" autocomplete="off" onchange="onReportDateChange()">
                     </div>
                     <div class="repgen-field">
                         <label for="repGenTo">To</label>
-                        <input type="date" id="repGenTo" autocomplete="off" onchange="generateCategoryReport()">
+                        <input type="date" id="repGenTo" min="1900-01-01" max="2100-12-31" autocomplete="off" onchange="onReportDateChange()">
                     </div>
                     <div class="repgen-field repgen-field-select">
                         <label for="repGenDept">Department (Optional)</label>

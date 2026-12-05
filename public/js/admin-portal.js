@@ -165,11 +165,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 loadDoctors();
             } else if (activeSection.id === 'view-rbac') {
                 loadRBAC(true);
-            } else if (activeSection.id === 'view-reports') {
-                if (!repGenInFlight && (Date.now() - repGenLastAutoRefresh) >= 30000) {
-                    repGenLastAutoRefresh = Date.now();
-                    loadReports(true, true);
-                }
             } else if (activeSection.id === 'view-appointments') {
                 loadAllAppointments(true);
             } else if (activeSection.id === 'view-audit') {
@@ -4292,23 +4287,7 @@ function formatReportDateRangeLabel(fromVal, toVal) {
 }
 
 function initReportGenDates() {
-    const fromEl = document.getElementById('repGenFrom');
-    const toEl = document.getElementById('repGenTo');
-    if (!fromEl || !toEl) return;
-    const today = getLocalIsoDate(0);
-    const allowFuture = repGenActiveTab === 'appointments';
-    if (allowFuture) {
-        fromEl.removeAttribute('max');
-        toEl.removeAttribute('max');
-    } else {
-        fromEl.max = today;
-        toEl.max = today;
-        if (fromEl.value && fromEl.value > today) fromEl.value = today;
-        if (toEl.value && toEl.value > today) toEl.value = today;
-    }
-    if (fromEl.value && toEl.value && fromEl.value > toEl.value) {
-        fromEl.value = toEl.value;
-    }
+    // Keep user-selected From/To values untouched; min/max bounds live on the HTML inputs.
 }
 
 function renderReportGenHeaders() {
@@ -4377,10 +4356,35 @@ function selectReportCategory(tab) {
 
 function reportDateState(el) {
     if (!el) return { value: '', incomplete: false };
-    return {
-        value: (el.value || '').trim(),
-        incomplete: Boolean(el.validity && el.validity.badInput)
-    };
+    const raw = (el.value || '').trim();
+    if (el.validity && el.validity.badInput) {
+        return { value: '', incomplete: true };
+    }
+    if (raw === '') {
+        return { value: '', incomplete: false };
+    }
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+    if (!m) return { value: '', incomplete: true };
+    const yr = parseInt(m[1], 10);
+    if (yr < 1900 || yr > 2100) {
+        return { value: '', incomplete: true };
+    }
+    return { value: raw, incomplete: false };
+}
+
+function onReportDateChange() {
+    const fromState = reportDateState(document.getElementById('repGenFrom'));
+    const toState = reportDateState(document.getElementById('repGenTo'));
+    // Wait quietly while the user is still typing a date (e.g., partial year 0026)
+    if (fromState.incomplete || toState.incomplete) {
+        return;
+    }
+    if (fromState.value && toState.value && fromState.value > toState.value) {
+        setReportGenError('From date cannot be later than To date.');
+        return;
+    }
+    setReportGenError('');
+    generateCategoryReport();
 }
 
 async function generateCategoryReport(e, silent = false, forceRefresh = false) {
@@ -4389,7 +4393,6 @@ async function generateCategoryReport(e, silent = false, forceRefresh = false) {
         e.preventDefault();
         forceRefresh = true;
     }
-    initReportGenDates();
 
     const fromEl = document.getElementById('repGenFrom');
     const toEl = document.getElementById('repGenTo');
@@ -4400,25 +4403,16 @@ async function generateCategoryReport(e, silent = false, forceRefresh = false) {
     const deptVal = (document.getElementById('repGenDept')?.value || '').trim();
     const genBtn = document.getElementById('btnGenerateReport');
     const refreshBtn = document.getElementById('btnRefreshReport');
-    const today = getLocalIsoDate(0);
-    const allowFuture = repGenActiveTab === 'appointments';
 
     if (fromState.incomplete || toState.incomplete) {
         if (!silent) {
-            setReportGenError('Enter the full From and To dates, including the year. A partial date is not applied.');
-            repGenRows = [];
-            repGenLastQuery = { category: repGenActiveTab, from: '', to: '', department: deptVal };
-            renderReportGenRows(false);
+            setReportGenError('Enter a complete 4-digit year date (YYYY) for From and To before generating.');
         }
         return;
     }
 
     if (fromVal && toVal && fromVal > toVal) {
         if (!silent) setReportGenError('From date cannot be later than To date.');
-        return;
-    }
-    if (!allowFuture && ((fromVal && fromVal > today) || (toVal && toVal > today))) {
-        if (!silent) setReportGenError('Select a valid past or current date range.');
         return;
     }
 
@@ -4436,8 +4430,7 @@ async function generateCategoryReport(e, silent = false, forceRefresh = false) {
         silent = true;
     }
 
-    const hasFutureDate = Boolean((fromVal && fromVal > today) || (toVal && toVal > today));
-    const useBundle = !hasFutureDate;
+    const useBundle = true;
     const bundleKey = `${fromVal || ''}|${toVal || ''}|${deptVal || ''}`;
 
     // Reuse an already in-flight bundle for the exact same filters instead of aborting & restarting it
@@ -4446,6 +4439,12 @@ async function generateCategoryReport(e, silent = false, forceRefresh = false) {
         if (!silent) renderReportGenRows(true);
         try {
             await repGenPendingBundle.promise;
+            const curFrom = reportDateState(document.getElementById('repGenFrom'));
+            const curTo = reportDateState(document.getElementById('repGenTo'));
+            const curDept = (document.getElementById('repGenDept')?.value || '').trim();
+            if (curFrom.incomplete || curTo.incomplete || curFrom.value !== fromVal || curTo.value !== toVal || curDept !== deptVal) {
+                return;
+            }
             const hit = getCachedReportEntry(repGenActiveTab, fromVal, toVal, deptVal);
             if (hit) {
                 if (!silent) setReportGenError('');
@@ -4532,6 +4531,15 @@ async function generateCategoryReport(e, silent = false, forceRefresh = false) {
 
     try {
         const result = await fetchPromise;
+        // Ignore stale response if a newer query started or the user changed filters mid-flight
+        if (repGenAbortCtrl !== myCtrl) return;
+        const curFrom = reportDateState(document.getElementById('repGenFrom'));
+        const curTo = reportDateState(document.getElementById('repGenTo'));
+        const curDept = (document.getElementById('repGenDept')?.value || '').trim();
+        if (curFrom.incomplete || curTo.incomplete || curFrom.value !== fromVal || curTo.value !== toVal || curDept !== deptVal) {
+            return;
+        }
+
         // Render whichever tab is currently active (user may have clicked another tab while loading)
         if (result.bundled) {
             const activeHit = getCachedReportEntry(repGenActiveTab, fromVal, toVal, deptVal);
@@ -4550,6 +4558,7 @@ async function generateCategoryReport(e, silent = false, forceRefresh = false) {
         renderReportGenRows(false);
     } catch (err) {
         if (err && err.name === 'AbortError') return;
+        if (repGenAbortCtrl !== myCtrl) return;
         if (!silent) {
             repGenRows = [];
             renderReportGenRows(false);
@@ -4561,8 +4570,6 @@ async function generateCategoryReport(e, silent = false, forceRefresh = false) {
         }
         if (repGenAbortCtrl === myCtrl) {
             repGenInFlight = false;
-        }
-        if (!silent) {
             if (genBtn) {
                 genBtn.disabled = false;
                 genBtn.removeAttribute('aria-busy');
@@ -4662,6 +4669,7 @@ async function loadReports(silent = false, forceRefresh = false) {
 }
 
 window.selectReportCategory = selectReportCategory;
+window.onReportDateChange = onReportDateChange;
 window.generateCategoryReport = generateCategoryReport;
 window.exportCategoryExcel = exportCategoryExcel;
 window.printCategoryReport = printCategoryReport;

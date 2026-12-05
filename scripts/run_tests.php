@@ -546,6 +546,20 @@ check(
         && str_contains($staffJsSrc, 'window.submitStaffBatchSchedule =')
 );
 
+$reportsApiSrc = file_get_contents($root . '/api/reports.php') ?: '';
+check(
+    'Admin Report Generation preserves date filters without auto-reset, clamping, or partial-year queries',
+    str_contains($reportsApiSrc, '$yr < 1900 || $yr > 2100')
+        && !str_contains($reportsApiSrc, 'Select a valid past or current date range.')
+        && str_contains($adminDashSrc, 'id="repGenFrom" min="1900-01-01" max="2100-12-31" autocomplete="off" onchange="onReportDateChange()"')
+        && str_contains($adminDashSrc, 'id="repGenTo" min="1900-01-01" max="2100-12-31" autocomplete="off" onchange="onReportDateChange()"')
+        && str_contains($adminJsSrc, 'function onReportDateChange()')
+        && str_contains($adminJsSrc, 'if (yr < 1900 || yr > 2100)')
+        && str_contains($adminJsSrc, 'if (repGenAbortCtrl !== myCtrl) return;')
+        && !str_contains($adminJsSrc, "activeSection.id === 'view-reports'")
+        && !str_contains($adminJsSrc, 'if (fromEl.value && toEl.value && fromEl.value > toEl.value)')
+);
+
 if (!empty($failed)) {
     fwrite(STDERR, "TESTS FAILED (" . count($failed) . " of " . ($passed + count($failed)) . "):\n");
     foreach ($failed as $f) {
