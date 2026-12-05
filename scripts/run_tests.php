@@ -183,6 +183,95 @@ check(
     preg_match('/UPDATE\s+login_history\s+SET[\s\S]{0,250}\bLIMIT\b/i', $authSrc) === 0
 );
 
+// 3. Follow-up tab & backend invariants
+$staffDashSrc = file_get_contents($root . '/pages/staff-dashboard.php') ?: '';
+check(
+    'staff-dashboard.php adds Follow-up tab under SCHEDULING below Calendar',
+    preg_match('/<div class="staff-nav-label">SCHEDULING<\/div>(?:(?!<\/div>)[\s\S])*data-view="schedules"(?:(?!<\/div>)[\s\S])*data-view="followups"/', $staffDashSrc) === 1
+);
+check(
+    'staff-dashboard.php renders Follow-up section, KPIs, filters, and table',
+    str_contains($staffDashSrc, 'id="view-followups"')
+        && str_contains($staffDashSrc, 'id="navFollowupsBadge"')
+        && str_contains($staffDashSrc, 'id="fuKpiDueToday"')
+        && str_contains($staffDashSrc, 'id="fuKpiUpcomingWeek"')
+        && str_contains($staffDashSrc, 'id="fuKpiOverdue"')
+        && str_contains($staffDashSrc, 'id="followupsTableBody"')
+);
+$patientsApiSrc = file_get_contents($root . '/api/patients.php') ?: '';
+check(
+    'patients.php exposes schedule_followup and check_in_followup under department guard',
+    str_contains($patientsApiSrc, "action === 'schedule_followup'")
+        && str_contains($patientsApiSrc, "action === 'check_in_followup'")
+        && !str_contains(substr($patientsApiSrc, (int)strpos($patientsApiSrc, '$unrestrictedStaffActions'), 350), 'schedule_followup')
+        && !str_contains(substr($patientsApiSrc, (int)strpos($patientsApiSrc, '$unrestrictedStaffActions'), 350), 'check_in_followup')
+);
+
+// 4. Unified Inquiry Only pipeline checks (in-memory SQLite + endpoint wiring)
+require_once $root . '/api/config/inquiry_helper.php';
+$builtInq = inqBuildBookingInquirySubjectAndMessage(
+    'Do I need a referral slip for neurology consult?',
+    'Neurology',
+    true,
+    'Juan Dela Cruz',
+    'Child',
+    '+639171234567',
+    'Male',
+    '2012-05-04',
+    'Migraine',
+    'None',
+    ''
+);
+check(
+    'inqBuildBookingInquirySubjectAndMessage includes Other Patient details cleanly',
+    str_contains($builtInq['subject'], 'Juan Dela Cruz')
+        && str_contains($builtInq['message'], 'Inquiring for: Juan Dela Cruz (Child)')
+        && str_contains($builtInq['message'], 'Existing Conditions: Migraine')
+);
+
+if (isset($mem) && $mem instanceof PDO) {
+    $mem->exec("CREATE TABLE IF NOT EXISTS appointments (id INTEGER PRIMARY KEY AUTOINCREMENT, patient_id TEXT)");
+    ensureOnlineInquiryTables($mem);
+    $ctx = [
+        'user_id'     => 42,
+        'patient_id'  => 'PT-2026-042',
+        'email'       => 'owner@example.com',
+        'name'        => 'Owner Patient',
+        'contact'     => '+639171234567',
+        'patient_key' => 'uid:42',
+    ];
+    $c1 = inqInsertOnlineInquiry($mem, $ctx, 'Neurology', $builtInq['subject'], $builtInq['message'], $builtInq['preview']);
+    $c2 = inqInsertOnlineInquiry($mem, $ctx, 'General Medical', 'Clinic hours?', 'What time does OPD open?');
+    $yr = date('Y');
+    check('inqInsertOnlineInquiry generates sequential INQ-YYYY-XXXX refs', $c1['reference_no'] === "INQ-{$yr}-0001" && $c2['reference_no'] === "INQ-{$yr}-0002");
+    $inqCount = (int)$mem->query("SELECT COUNT(*) FROM online_inquiries WHERE status = 'open' AND patient_key = 'uid:42'")->fetchColumn();
+    $msgCount = (int)$mem->query("SELECT COUNT(*) FROM online_inquiry_messages")->fetchColumn();
+    $apptCount = (int)$mem->query("SELECT COUNT(*) FROM appointments")->fetchColumn();
+    check('Unified inquiry writes to online_inquiries + messages without touching appointments', $inqCount === 2 && $msgCount === 2 && $apptCount === 0);
+}
+
+$bookApiSrc = file_get_contents($root . '/api/patient_book_appointment.php') ?: '';
+check(
+    'patient_book_appointment.php routes inquiry_only to inqInsertOnlineInquiry and redirects to ?tab=inquiry',
+    str_contains($bookApiSrc, 'inqInsertOnlineInquiry(')
+        && str_contains($bookApiSrc, '/sdn/pages/patient-dashboard.php?tab=inquiry')
+);
+check(
+    'patient-dashboard.php supports ?tab=inquiry and passes inquiry_id to booking page',
+    str_contains($patientDashSrc, "inquiry: 'inquiries'")
+        && str_contains($patientDashSrc, 'inquiry_id=')
+);
+
+// 5. Staff session bootstrap invariants (db.php before session_start for DB/cloud sessions)
+foreach (['api/staff.php', 'pages/staff-dashboard.php', 'pages/portal@admin$staff_2026.php'] as $sessFile) {
+    $src = file_get_contents($root . '/' . $sessFile) ?: '';
+    $pDb = strpos($src, 'config/db.php');
+    $pSs = strpos($src, 'session_start(');
+    check("{$sessFile} loads config/db.php before session_start()", $pDb !== false && $pSs !== false && $pDb < $pSs);
+}
+$staffLoginSrc = file_get_contents($root . '/pages/portal@admin$staff_2026.php') ?: '';
+check('portal@admin$staff_2026.php initializes last_activity on login', str_contains($staffLoginSrc, "\$_SESSION['last_activity'] = time();"));
+
 if (!empty($failed)) {
     fwrite(STDERR, "TESTS FAILED (" . count($failed) . " of " . ($passed + count($failed)) . "):\n");
     foreach ($failed as $f) {

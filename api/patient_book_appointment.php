@@ -9,6 +9,7 @@
  * - Records initial audit note into `progress_notes` and `system_logs`
  */
 
+date_default_timezone_set('Asia/Manila');
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
@@ -17,6 +18,8 @@ header('Content-Type: application/json; charset=utf-8');
 require_once __DIR__ . '/config/cors.php';
 require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/config/settings_helper.php';
+require_once __DIR__ . '/config/patient_remember.php';
+require_once __DIR__ . '/config/inquiry_helper.php';
 
 function normalizeBookingDeptBucket(string $dept): string {
     $d = strtolower(trim($dept));
@@ -231,6 +234,7 @@ $currentMedications       = trim((string)($b['current_medications'] ?? ''));
 $consultationNature       = trim((string)($b['consultation_nature'] ?? ($inquiryOnly ? 'General Inquiry' : 'Routine Consultation')));
 $illnessDescriptionInput  = trim((string)($b['illness_description'] ?? ''));
 $referralSource           = trim((string)($b['referral_source'] ?? ''));
+$originatingInquiryId     = substr(trim(strip_tags((string)($b['originating_inquiry_id'] ?? $b['inquiry_id'] ?? ''))), 0, 40);
 
 $illnessParts = [];
 if ($existingConditions !== '') {
@@ -437,6 +441,118 @@ if (str_contains($rawDept, 'general') || str_contains($rawDept, 'medical')) {
     $deptName = $department;
 }
 
+// ── Unified Inquiry Only Pipeline (routes to online_inquiries + online_inquiry_messages) ──
+if ($inquiryOnly) {
+    try {
+        ensureOnlineInquiryTables($pdo);
+
+        $inqDept = inqNormalizeDept($deptName, true) ?: 'General Inquiry';
+        $patientCtx = inqResolvePatientContext($pdo);
+        if ($patientCtx) {
+            if ($patientCtx['contact'] === '' && $contactNumber !== '') {
+                $patientCtx['contact'] = $contactNumber;
+            }
+        } else {
+            $guestUserId = $_SESSION['user_id'] ?? $_SESSION['patient_user_id'] ?? ($existingAccount['user_id'] ?? null);
+            $guestUserId = ($guestUserId !== null && $guestUserId !== '') ? (int)$guestUserId : null;
+            if (!$guestUserId && $email !== '') {
+                try {
+                    $uStmt = $pdo->prepare("SELECT id FROM users WHERE LOWER(email) = LOWER(?) LIMIT 1");
+                    $uStmt->execute([$email]);
+                    $foundUid = $uStmt->fetchColumn();
+                    if ($foundUid) $guestUserId = (int)$foundUid;
+                } catch (Throwable $ignoreUid) {}
+            }
+            $guestPid = $originalPatientId ?: $sessionPatientId;
+            $patientKey = $guestUserId
+                ? "uid:{$guestUserId}"
+                : ($email !== '' ? "email:" . strtolower($email) : "pid:" . strtolower($guestPid ?: 'guest'));
+            $patientCtx = [
+                'user_id'     => $guestUserId,
+                'patient_id'  => $guestPid,
+                'email'       => strtolower($email),
+                'name'        => $fullName !== '' ? $fullName : 'Patient',
+                'contact'     => $contactNumber,
+                'patient_key' => $patientKey,
+            ];
+        }
+
+        // Enforce same anti-spam guard as My Inquiries (max 2 active Open inquiries)
+        [$ownWhere, $ownParams] = inqBuildPatientOwnershipWhere($patientCtx);
+        $cntStmt = $pdo->prepare("SELECT COUNT(*) FROM online_inquiries WHERE {$ownWhere} AND status = 'open'");
+        $cntStmt->execute($ownParams);
+        if ((int)$cntStmt->fetchColumn() >= INQ_MAX_ACTIVE_OPEN) {
+            http_response_code(429);
+            echo json_encode([
+                'success' => false,
+                'message' => 'You already have 2 active (Open) inquiries. Please wait for clinic staff to answer or close an existing inquiry before submitting another.'
+            ]);
+            exit;
+        }
+
+        $built = inqBuildBookingInquirySubjectAndMessage(
+            $chiefComplaints,
+            $inqDept,
+            $isOtherPatient,
+            $fullName,
+            $relationshipToPatient,
+            $contactNumber,
+            $gender,
+            $birthdate,
+            $existingConditions,
+            $currentMedications,
+            $referralSource
+        );
+
+        $pdo->beginTransaction();
+        $created = inqInsertOnlineInquiry(
+            $pdo,
+            $patientCtx,
+            $inqDept,
+            $built['subject'],
+            $built['message'],
+            $built['preview']
+        );
+
+        try {
+            $uCol = dbQuoteIdent('user');
+            $pdo->prepare("
+                INSERT INTO system_logs (level, action, {$uCol}, details, created_at)
+                VALUES ('info', ?, ?, ?, CURRENT_TIMESTAMP)
+            ")->execute([
+                'PATIENT_INQUIRY_SUBMITTED',
+                substr($patientCtx['email'] ?: $email, 0, 60),
+                "Patient {$patientCtx['name']} submitted online inquiry {$created['reference_no']} to {$inqDept} via booking form."
+            ]);
+        } catch (Throwable $ignoreInqLog) {}
+
+        $pdo->commit();
+
+        echo json_encode([
+            'success'      => true,
+            'inquiry_only' => true,
+            'inquiry_id'   => $created['id'],
+            'reference_no' => $created['reference_no'],
+            'department'   => $inqDept,
+            'status'       => 'Open',
+            'message'      => "Inquiry {$created['reference_no']} submitted. Standard response time is within 24–48 business hours.",
+            'redirect'     => $isSignedInPatient ? '/sdn/pages/patient-dashboard.php?tab=inquiry' : '/sdn/index.php',
+        ]);
+        exit;
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        http_response_code(500);
+        error_log("Patient inquiry submission DB error: " . $e->getMessage());
+        echo json_encode([
+            'success' => false,
+            'message' => 'Failed to submit inquiry. Please try again.'
+        ]);
+        exit;
+    }
+}
+
 function resolveBookingPeriod(?string $preferredSlot, ?string $scheduledTime): string {
     $slot = trim((string)$preferredSlot);
     if ($slot !== '') {
@@ -599,9 +715,10 @@ try {
 
     // Initial Progress Note
     $slotNoteLabel = $preferredTimeSlot ?: date('h:i A', strtotime($scheduledTime));
+    $inqOriginNote = $originatingInquiryId !== '' ? " (From Inquiry: {$originatingInquiryId})" : '';
     $noteText = $inquiryOnly
         ? "Online Department Inquiry submitted (Ref: {$referenceNo}). Status: For Approval."
-        : "Online Appointment Booked ({$deptName} on {$appointmentDate} • {$slotNoteLabel}, Mode: {$consultationMode}, Recipient: {$appointmentRecipient}, Ref: {$referenceNo}). Status: For Approval.";
+        : "Online Appointment Booked ({$deptName} on {$appointmentDate} • {$slotNoteLabel}, Mode: {$consultationMode}, Recipient: {$appointmentRecipient}, Ref: {$referenceNo}){$inqOriginNote}. Status: For Approval.";
 
     try {
         $stmtNote = $pdo->prepare("

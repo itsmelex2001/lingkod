@@ -1669,6 +1669,148 @@ if (!in_array($action, $unrestrictedStaffActions, true)) {
         }
     }
 
+    // ── Schedule / Reschedule Post-Consultation Follow-Up ───────────────
+    if ($action === 'schedule_followup') {
+        $nextVisit = trim((string)($body['next_visit_date'] ?? ''));
+        $followUpMode = trim((string)($body['follow_up_mode'] ?? 'Face-to-Face'));
+        $followUpNote = substr(trim((string)($body['follow_up_notes'] ?? '')), 0, 500);
+        $assignedDoc  = trim((string)($body['assigned_doctor'] ?? ''));
+
+        if ($nextVisit === '' || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $nextVisit)) {
+            respondErr('A valid follow-up date (YYYY-MM-DD) is required.', 422);
+        }
+        if ($nextVisit < date('Y-m-d')) {
+            respondErr('Follow-up date cannot be in the past.', 422);
+        }
+        if ((int)date('w', strtotime($nextVisit)) === 0) {
+            respondErr('Hospital clinics are closed on Sundays. Please pick a Monday to Saturday follow-up date.', 422);
+        }
+
+        if (strcasecmp($followUpMode, 'Teleconsultation') === 0) {
+            $cleanMode = 'Teleconsultation';
+        } elseif ($followUpMode === '' || strcasecmp($followUpMode, 'Face-to-Face') === 0 || strcasecmp($followUpMode, 'In-Person') === 0) {
+            $cleanMode = 'Face-to-Face';
+        } else {
+            respondErr('Follow-up mode must be Face-to-Face or Teleconsultation.', 422);
+        }
+
+        $canonicalDoc = null;
+        if ($assignedDoc !== '' && strcasecmp($assignedDoc, 'None') !== 0) {
+            $docRow = findDoctorByName($pdo, $assignedDoc);
+            $canonicalDoc = $docRow ? $docRow['name'] : $assignedDoc;
+        }
+
+        try {
+            $pCols = dbTableColumns($pdo, 'patients');
+            if (!in_array('follow_up_mode', $pCols, true)) {
+                $sqlAlter = dbIsPgsql()
+                    ? "ALTER TABLE patients ADD COLUMN IF NOT EXISTS follow_up_mode VARCHAR(40) NULL"
+                    : "ALTER TABLE patients ADD COLUMN follow_up_mode VARCHAR(40) NULL";
+                @$pdo->exec($sqlAlter);
+            }
+            if (!in_array('follow_up_notes', $pCols, true)) {
+                $sqlAlterNotes = dbIsPgsql()
+                    ? "ALTER TABLE patients ADD COLUMN IF NOT EXISTS follow_up_notes TEXT NULL"
+                    : "ALTER TABLE patients ADD COLUMN follow_up_notes TEXT NULL";
+                @$pdo->exec($sqlAlterNotes);
+            }
+        } catch (Throwable $ignoreFuCol) {}
+
+        $upd = $pdo->prepare(
+            "UPDATE patients
+             SET next_visit_date = ?,
+                 follow_up_mode = ?,
+                 follow_up_notes = ?,
+                 assigned_doctor = COALESCE(?, assigned_doctor),
+                 updated_at = CURRENT_TIMESTAMP
+             WHERE patient_id = ?"
+        );
+        $upd->execute([$nextVisit, $cleanMode, $followUpNote !== '' ? $followUpNote : null, $canonicalDoc, $patientId]);
+
+        addLog($pdo, 'info', 'Follow-up Scheduled', $actor,
+               "Follow-up for $patientId ($name) set to $nextVisit ($cleanMode)" . ($canonicalDoc ? " with $canonicalDoc." : "."));
+
+        respondOk([
+            'message'         => "Follow-up for $name scheduled for $nextVisit ($cleanMode).",
+            'patient_id'      => $patientId,
+            'next_visit_date' => $nextVisit,
+            'follow_up_mode'  => $cleanMode,
+            'follow_up_notes' => $followUpNote !== '' ? $followUpNote : null,
+            'assigned_doctor' => $canonicalDoc ?: ($patient['assigned_doctor'] ?? null),
+        ]);
+    }
+
+    // ── Check-in / Move Post-Consultation Follow-Up to Active Queue ──────
+    if ($action === 'check_in_followup') {
+        $targetMode = strtolower(trim((string)($body['mode'] ?? 'checkin')));
+        $targetStatus = ($targetMode === 'queue') ? 'approved' : 'ongoing';
+        $todayYmd = date('Y-m-d');
+        $rawSlot = trim((string)($body['preferred_time_slot'] ?? ''));
+        $isPm = $rawSlot !== ''
+            ? (stripos($rawSlot, 'afternoon') !== false || stripos($rawSlot, '1:00') !== false || stripos($rawSlot, 'pm') !== false)
+            : ((int)date('G') >= 12);
+        $slotLabel = $isPm ? 'Afternoon (1:00 PM - 5:00 PM)' : 'Morning (8:00 AM - 12:00 PM)';
+        $schedTime = $isPm ? '13:00:00' : '08:00:00';
+
+        $fuMode = trim((string)($patient['follow_up_mode'] ?? ''));
+        if ($fuMode === '') {
+            $fuMode = trim((string)($patient['consultation_mode'] ?? 'Face-to-Face')) ?: 'Face-to-Face';
+        }
+        $fuReason = trim((string)($patient['follow_up_notes'] ?? ''))
+            ?: trim((string)($patient['medical_history_diagnosis'] ?? ''))
+            ?: trim((string)($patient['chief_complaints'] ?? 'Post-consultation follow-up'));
+        $complaintText = stripos($fuReason, 'follow-up') === 0 ? $fuReason : ('Follow-up: ' . $fuReason);
+
+        $newPatientId = dbNextPatientId($pdo);
+        $pCols = dbTableColumns($pdo, 'patients');
+        $hasProfileImg = in_array('profile_image', $pCols, true);
+        $imgCol = $hasProfileImg ? ', profile_image' : '';
+
+        $ins = $pdo->prepare(
+            "INSERT INTO patients (
+                patient_id, user_id, department, full_name, first_name, last_name, middle_initial,
+                gender, birthdate, age, contact_number, email, address,
+                with_companion, relationship_to_patient, appointment_recipient,
+                chief_complaints, consultation_nature, illness_description,
+                existing_medical_conditions, current_medications,
+                patient_type, appointment_type, consultation_mode, appointment_date,
+                referral_source, status, assigned_doctor, assigned_date, receiver, unscheduled_walkin, inquiry_only,
+                hrn, specialty, scheduled_time, preferred_time_slot, active_medications{$imgCol}
+            ) SELECT
+                ?, user_id, department, full_name, first_name, last_name, middle_initial,
+                gender, birthdate, age, contact_number, email, address,
+                with_companion, relationship_to_patient, appointment_recipient,
+                ?, 'Follow-up Consultation', illness_description,
+                existing_medical_conditions, current_medications,
+                'returning', 'online', ?, ?,
+                referral_source, ?, assigned_doctor, CURRENT_DATE, ?, 0, 0,
+                hrn, specialty, ?, ?, active_medications{$imgCol}
+            FROM patients WHERE patient_id = ?"
+        );
+        $ins->execute([
+            $newPatientId,
+            $complaintText,
+            $fuMode,
+            $todayYmd,
+            $targetStatus,
+            $actor,
+            $schedTime,
+            $slotLabel,
+            $patientId,
+        ]);
+
+        addLog($pdo, 'info', $targetStatus === 'ongoing' ? 'Follow-up Checked In' : 'Follow-up Queued', $actor,
+               "Follow-up visit $newPatientId created from $patientId ($name) with status '$targetStatus' ($fuMode).");
+
+        respondOk([
+            'message'        => $targetStatus === 'ongoing'
+                ? "$name checked in for follow-up ($newPatientId) and opened in Consultation."
+                : "$name moved to Appointment Queue ($newPatientId).",
+            'new_patient_id' => $newPatientId,
+            'status'         => $targetStatus,
+        ]);
+    }
+
     // ── Hard deletion disabled per clinical data retention requirement ──
     if ($action === 'delete') {
         respondErr("Hard deletion of patient records is disabled to preserve patient clinical history.", 400);

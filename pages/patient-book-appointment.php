@@ -10,6 +10,7 @@ if (session_status() === PHP_SESSION_NONE) {
 require_once __DIR__ . '/../api/config/db.php';
 require_once __DIR__ . '/../api/config/settings_helper.php';
 require_once __DIR__ . '/../api/config/assets.php';
+require_once __DIR__ . '/../api/config/inquiry_helper.php';
 
 $bookingEnabled = isBookingEnabled($pdo ?? null);
 
@@ -95,6 +96,36 @@ if ($selectedDept === 'General Management' || strtolower($selectedDept) === 'gen
     $selectedDept = 'Psychiatry';
 }
 
+$originatingInquiryId = substr(trim(strip_tags((string)($_GET['inquiry_id'] ?? ''))), 0, 40);
+$originatingInquiryRef = '';
+if ($originatingInquiryId !== '' && $isLoggedIn && isset($pdo)) {
+    try {
+        ensureOnlineInquiryTables($pdo);
+        $pInqCtx = inqResolvePatientContext($pdo);
+        if ($pInqCtx) {
+            [$ownWhere, $ownParams] = inqBuildPatientOwnershipWhere($pInqCtx);
+            $isNumId = ctype_digit($originatingInquiryId);
+            $sqlInq = $isNumId
+                ? "SELECT reference_no, department, recommended_department FROM online_inquiries WHERE (id = ? OR reference_no = ?) AND {$ownWhere} LIMIT 1"
+                : "SELECT reference_no, department, recommended_department FROM online_inquiries WHERE reference_no = ? AND {$ownWhere} LIMIT 1";
+            $stmtInq = $pdo->prepare($sqlInq);
+            $stmtInq->execute($isNumId
+                ? array_merge([(int)$originatingInquiryId, $originatingInquiryId], $ownParams)
+                : array_merge([$originatingInquiryId], $ownParams));
+            $inqRow = $stmtInq->fetch(PDO::FETCH_ASSOC);
+            if ($inqRow) {
+                $originatingInquiryRef = trim((string)($inqRow['reference_no'] ?? ''));
+                if ($selectedDept === '') {
+                    $candDept = trim((string)($inqRow['recommended_department'] ?: $inqRow['department'] ?? ''));
+                    if (in_array($candDept, INQ_CLINICAL_DEPTS, true)) {
+                        $selectedDept = $candDept;
+                    }
+                }
+            }
+        }
+    } catch (Throwable $ignoreInqLookup) {}
+}
+
 $tomorrow       = date('Y-m-d', strtotime('+1 day'));
 $maxAdvanceDate = date('Y-m-d', strtotime('+1 year'));
 
@@ -161,6 +192,7 @@ $profileBootstrap = [
     'address'             => $address,
     'hrn'                 => $hrn,
     'withCompanion'       => $withCompanion === 1 ? 'yes' : 'no',
+    'originatingInquiryId'=> $originatingInquiryRef !== '' ? $originatingInquiryRef : $originatingInquiryId,
 ];
 ?>
 <!doctype html>
@@ -889,9 +921,11 @@ $profileBootstrap = [
             <polyline points="20 6 9 17 4 12"></polyline>
           </svg>
         </div>
-        <h2 class="ba-success-title" id="successTitle">Appointment Submitted</h2>
+                <h2 class="ba-success-title" id="successTitle">Appointment Submitted</h2>
+        <div id="successRefBadge" class="ba-success-ref" style="display:none;"></div>
+        <p id="successMessage" class="ba-success-desc" style="display:none;"></p>
         <div class="ba-success-actions" style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
-          <a href="<?= $isLoggedIn ? '/sdn/pages/patient-dashboard.php' : '/sdn/index.php' ?>" class="ba-btn ba-btn-next"><?= $isLoggedIn ? 'Go to Dashboard' : 'Back to Home' ?></a>
+          <a id="successActionLink" href="<?= $isLoggedIn ? '/sdn/pages/patient-dashboard.php' : '/sdn/index.php' ?>" class="ba-btn ba-btn-next"><?= $isLoggedIn ? 'Go to Dashboard' : 'Back to Home' ?></a>
         </div>
       </div>
     </div>

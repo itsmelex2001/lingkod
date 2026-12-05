@@ -960,7 +960,8 @@ document.addEventListener('DOMContentLoaded', () => {
         consultation_mode: modeVal,
         appointment_date: isInquiryMode() ? '' : inputAppointmentDate.value,
         preferred_time_slot: isInquiryMode() ? '' : slotVal,
-        scheduled_time: isInquiryMode() ? '08:00:00' : scheduledTime
+        scheduled_time: isInquiryMode() ? '08:00:00' : scheduledTime,
+        originating_inquiry_id: profile.originatingInquiryId || ''
       };
 
       try {
@@ -979,11 +980,44 @@ document.addEventListener('DOMContentLoaded', () => {
 
         bookingSubmitted = true;
         clearBookingDraft();
+        const isInqResult = isInquiryMode() || Boolean(result.inquiry_only);
         const successTitle = document.getElementById('successTitle');
-        if (successTitle) successTitle.textContent = isInquiryMode() ? 'Inquiry Submitted' : 'Appointment Submitted';
+        const successRefBadge = document.getElementById('successRefBadge');
+        const successMessage = document.getElementById('successMessage');
+        const successActionLink = document.getElementById('successActionLink');
+
+        if (successTitle) successTitle.textContent = isInqResult ? 'Inquiry Submitted' : 'Appointment Submitted';
+        if (successRefBadge) {
+          if (result.reference_no) {
+            successRefBadge.textContent = result.reference_no;
+            successRefBadge.style.display = 'inline-flex';
+          } else {
+            successRefBadge.style.display = 'none';
+          }
+        }
+        if (successMessage) {
+          if (isInqResult) {
+            successMessage.textContent = profile.isLoggedIn
+              ? 'Your inquiry is now in My Inquiries. Redirecting you there now...'
+              : (result.message || 'Your inquiry has been submitted. Clinic staff will review it within 24–48 business hours.');
+            successMessage.style.display = 'block';
+          } else {
+            successMessage.style.display = 'none';
+          }
+        }
+        if (successActionLink && isInqResult) {
+          const targetHref = result.redirect || (profile.isLoggedIn ? '/sdn/pages/patient-dashboard.php?tab=inquiry' : '/sdn/index.php');
+          successActionLink.href = targetHref;
+          successActionLink.textContent = profile.isLoggedIn ? 'Go to My Inquiries' : 'Back to Home';
+        }
         if (btnNextSpinner) btnNextSpinner.style.display = 'none';
         if (btnNextLabel) btnNextLabel.textContent = 'Submitted';
         if (successModal) successModal.classList.remove('hidden-overlay');
+        if (isInqResult && profile.isLoggedIn && result.redirect) {
+          setTimeout(() => {
+            window.location.href = result.redirect;
+          }, 1600);
+        }
 
         for (let i = 1; i <= totalSteps; i++) {
           const indEl = document.getElementById(`stepIndicator${i}`);
@@ -1186,8 +1220,9 @@ document.addEventListener('DOMContentLoaded', () => {
       if (inputAddress && d.address) inputAddress.value = d.address;
       if (d.with_companion === 'no' && radioCompanionNo) radioCompanionNo.checked = true;
       else if (d.with_companion === 'yes' && radioCompanionYes) radioCompanionYes.checked = true;
-      if (inquiryOnlyCheckbox && typeof d.inquiry_only === 'boolean') inquiryOnlyCheckbox.checked = d.inquiry_only;
-      if (departmentSelect && d.department) { departmentSelect.value = d.department; syncSelectPlaceholder(departmentSelect); }
+      const hasUrlDept = Boolean(new URLSearchParams(window.location.search).get('dept') || profile.originatingInquiryId);
+      if (inquiryOnlyCheckbox && typeof d.inquiry_only === 'boolean' && !profile.originatingInquiryId) inquiryOnlyCheckbox.checked = d.inquiry_only;
+      if (departmentSelect && d.department && !hasUrlDept) { departmentSelect.value = d.department; syncSelectPlaceholder(departmentSelect); }
       if (inputChiefComplaints && d.chief_complaints) inputChiefComplaints.value = d.chief_complaints;
       if (inputExistingConditions && d.existing_medical_conditions) inputExistingConditions.value = d.existing_medical_conditions;
       if (inputCurrentMedications && d.current_medications) inputCurrentMedications.value = d.current_medications;

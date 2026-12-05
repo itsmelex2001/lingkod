@@ -12,9 +12,11 @@
  * DELETE ?user_id=1                                    (admin only - remove staff)
  */
 
-session_start();
-require_once __DIR__ . '/config/cors.php';
 require_once __DIR__ . '/config/db.php';
+require_once __DIR__ . '/config/cors.php';
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 
 requireAuth();
 
@@ -174,10 +176,26 @@ if ($method === 'POST') {
         $currentPassword = $b['current_password'] ?? '';
 
         if ($role === 'staff' || $action === 'update_profile') {
-            // Staff self-update: find by current session username
-            $check = $pdo->prepare("SELECT id, username, full_name, department, password, profile_image FROM users WHERE username = ?");
+            // Ensure profile_image column exists on older local MySQL schemas
+            try {
+                $uCols = dbTableColumns($pdo, 'users');
+                if (!empty($uCols) && !in_array('profile_image', $uCols, true)) {
+                    $sqlAlter = dbIsPgsql()
+                        ? "ALTER TABLE users ADD COLUMN IF NOT EXISTS profile_image VARCHAR(255) NULL"
+                        : "ALTER TABLE users ADD COLUMN profile_image VARCHAR(255) NULL";
+                    @$pdo->exec($sqlAlter);
+                }
+            } catch (Throwable $ignoreCol) {}
+
+            // Staff self-update: match case-insensitively by session username (or user_id fallback)
+            $check = $pdo->prepare("SELECT id, username, full_name, department, password, profile_image FROM users WHERE LOWER(username) = LOWER(?) LIMIT 1");
             $check->execute([$actor]);
             $staffUser = $check->fetch();
+            if (!$staffUser && !empty($_SESSION['user_id'])) {
+                $checkById = $pdo->prepare("SELECT id, username, full_name, department, password, profile_image FROM users WHERE id = ? LIMIT 1");
+                $checkById->execute([(int)$_SESSION['user_id']]);
+                $staffUser = $checkById->fetch();
+            }
             if (!$staffUser) respondErr('Staff user profile not found.', 404);
             $userId = $staffUser['id'];
 

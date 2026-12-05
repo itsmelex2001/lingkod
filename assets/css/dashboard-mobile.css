@@ -3,10 +3,15 @@
  * Aligned with Staff & Admin mobile tokens across all phone widths (320px–768px).
  */
 
-@media (min-width: 769px) {
+@media (min-width: 1025px) {
   .mobile-menu-btn,
   .mobile-sidebar-backdrop,
-  .mobile-topbar-brand,
+  .mobile-topbar-brand {
+    display: none !important;
+  }
+}
+
+@media (min-width: 769px) {
   .mobile-hero-id-chip,
   .mobile-next-appt-status,
   .mobile-triage-card,
@@ -1390,3 +1395,281 @@
     transition: none;
   }
 }
+
+/* ============================================================================
+   UNIFIED RESPONSIVE LAYER — PATIENT PORTAL (Mobile < 768px & Tablet 768–1024px)
+   Desktop (> 1024px) remains untouched.
+   ============================================================================ */
+
+@media (max-width: 1024px) {
+  html,
+  body,
+  .app-layout,
+  .main-content {
+    max-width: 100%;
+    overflow-x: hidden !important;
+  }
+
+  .app-layout {
+    flex-direction: column;
+  }
+
+  .main-content,
+  .dashboard-canvas,
+  .view-section,
+  .section-card,
+  .visit-card {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  /* Off-canvas slide-over sidebar drawer on mobile & tablet (< 1024px) */
+  .sidebar {
+    display: flex !important;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: stretch;
+    position: fixed !important;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: 276px !important;
+    max-width: 84vw !important;
+    height: 100dvh;
+    padding: calc(16px + env(safe-area-inset-top, 0px)) 14px calc(20px + env(safe-area-inset-bottom, 0px)) !important;
+    z-index: 90;
+    transform: translateX(-100%);
+    transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+    overflow-y: auto;
+    box-shadow: 0 18px 40px rgba(15, 23, 42, 0.28);
+  }
+
+  body.mobile-sidebar-open .sidebar {
+    transform: translateX(0);
+  }
+
+  .sidebar .sidebar-toggle-btn {
+    display: none !important;
+  }
+
+  .sidebar .brand-text-block {
+    display: flex !important;
+    flex-direction: column;
+  }
+
+  .sidebar .sidebar-section-lbl {
+    display: block !important;
+  }
+
+  .sidebar .sidebar-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    overflow: visible;
+  }
+
+  .sidebar .sidebar-footer {
+    display: flex !important;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .sidebar .nav-link {
+    width: 100%;
+    min-height: 44px;
+    justify-content: space-between;
+  }
+
+  .mobile-sidebar-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.4);
+    backdrop-filter: blur(1px);
+    -webkit-backdrop-filter: blur(1px);
+    z-index: 85;
+  }
+
+  body.mobile-sidebar-open .mobile-sidebar-backdrop {
+    display: block;
+  }
+
+  /* Sticky compact topbar with 44x44 hamburger button */
+  .topbar {
+    position: sticky !important;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 30;
+    height: 56px;
+    min-height: 56px;
+    padding: 0 14px;
+    background: #ffffff;
+    border-bottom: 1px solid #e2e8f0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: nowrap;
+    gap: 10px;
+  }
+
+  .topbar-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .mobile-menu-btn {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    width: 44px !important;
+    height: 44px !important;
+    min-width: 44px !important;
+    min-height: 44px !important;
+    border: 1px solid #e2e8f0;
+    background: #ffffff;
+    color: #0f172a;
+    border-radius: 10px;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .mobile-topbar-brand {
+    display: inline-flex !important;
+    align-items: center;
+    min-width: 0;
+  }
+
+  .mobile-topbar-logo {
+    height: 28px;
+    width: auto;
+    object-fit: contain;
+    display: block;
+  }
+
+  .topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .topbar .user-avatar-name {
+    max-width: 130px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Tables: clean horizontal scroll without stretching page */
+  .visit-table-scroll {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .visit-table .status-pill,
+  .visit-table .appt-code-tag {
+    white-space: nowrap;
+  }
+
+  /* Modals: 95vw, 90dvh, sticky header & footer, scrollable body */
+  .modal-backdrop {
+    padding: 12px !important;
+  }
+
+  .modal-dialog {
+    width: min(95vw, 680px) !important;
+    max-width: 95vw !important;
+    max-height: 90dvh !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+  }
+
+  .modal-top {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    flex-shrink: 0;
+    background: #ffffff;
+  }
+
+  .modal-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .modal-actions,
+  .modal-footer {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    flex-shrink: 0;
+    display: flex;
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+  }
+}
+
+/* Tablet (769–1024px): keep topbar in normal sticky flow instead of fixed offset */
+@media (min-width: 769px) and (max-width: 1024px) {
+  .topbar-id-chip {
+    display: none;
+  }
+
+  .metrics-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  .dashboard-canvas {
+    padding: 1.25rem 1.5rem 2.25rem !important;
+  }
+}
+
+/* Small mobile (< 640px): single-column KPI & full-width filter inputs/buttons */
+@media (max-width: 639px) {
+  .metrics-row,
+  .detail-grid,
+  .settings-grid,
+  .med-specs-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  .appt-controls,
+  .inquiry-toolbar,
+  .filter-bar,
+  .search-filter-row {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 8px;
+  }
+
+  .appt-controls input,
+  .appt-controls select,
+  .inquiry-toolbar input,
+  .inquiry-toolbar select,
+  .filter-bar input,
+  .filter-bar select {
+    width: 100% !important;
+    min-height: 44px;
+  }
+
+  .modal-actions > button,
+  .modal-actions > a,
+  .modal-footer > button,
+  .modal-footer > a {
+    flex: 1 1 auto;
+    min-height: 44px;
+    justify-content: center;
+  }
+}
+

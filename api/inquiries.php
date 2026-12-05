@@ -28,220 +28,7 @@ header('Content-Type: application/json; charset=utf-8');
 require_once __DIR__ . '/config/cors.php';
 require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/config/patient_remember.php';
-
-const INQ_ALLOWED_DEPTS = ['General Medical', 'Psychiatry', 'Neurology', 'General Inquiry'];
-const INQ_CLINICAL_DEPTS = ['General Medical', 'Psychiatry', 'Neurology'];
-const INQ_MAX_ACTIVE_OPEN = 2;
-
-function inqNormalizeDept(string $raw, bool $allowGeneralInquiry = true): ?string
-{
-    $d = strtolower(trim($raw));
-    if ($d === '') return null;
-    if (str_contains($d, 'psych') || str_contains($d, 'opu')) return 'Psychiatry';
-    if (str_contains($d, 'neuro')) return 'Neurology';
-    if (str_contains($d, 'general inquiry') || $d === 'inquiry') {
-        return $allowGeneralInquiry ? 'General Inquiry' : null;
-    }
-    if (str_contains($d, 'general') || str_contains($d, 'medical')) return 'General Medical';
-    return null;
-}
-
-function inqDeptBucket(string $dept): string
-{
-    $d = strtolower(trim($dept));
-    if (str_contains($d, 'psych') || str_contains($d, 'opu')) return 'psychiatry';
-    if (str_contains($d, 'neuro')) return 'neurology';
-    if (str_contains($d, 'general inquiry')) return 'general_inquiry';
-    if (str_contains($d, 'general') || str_contains($d, 'medical')) return 'general';
-    return $d;
-}
-
-function ensureOnlineInquiryTables(PDO $pdo): void
-{
-    static $ensured = false;
-    if ($ensured) return;
-
-    if (dbIsPgsql()) {
-        $pdo->exec("
-            CREATE TABLE IF NOT EXISTS online_inquiries (
-                id SERIAL PRIMARY KEY,
-                reference_no VARCHAR(32) NOT NULL UNIQUE,
-                patient_key VARCHAR(191) NOT NULL,
-                user_id INTEGER NULL,
-                patient_id VARCHAR(64) NULL,
-                patient_name VARCHAR(180) NOT NULL,
-                patient_email VARCHAR(191) NULL,
-                patient_contact VARCHAR(40) NULL,
-                department VARCHAR(64) NOT NULL DEFAULT 'General Inquiry',
-                recommended_department VARCHAR(64) NULL,
-                subject VARCHAR(180) NOT NULL,
-                status VARCHAR(24) NOT NULL DEFAULT 'open',
-                patient_unread SMALLINT NOT NULL DEFAULT 0,
-                staff_unread SMALLINT NOT NULL DEFAULT 1,
-                last_message_preview VARCHAR(260) NULL,
-                last_message_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-            )
-        ");
-        $pdo->exec("CREATE INDEX IF NOT EXISTS idx_oi_patient_key ON online_inquiries (patient_key)");
-        $pdo->exec("CREATE INDEX IF NOT EXISTS idx_oi_dept_status ON online_inquiries (department, status)");
-        $pdo->exec("
-            CREATE TABLE IF NOT EXISTS online_inquiry_messages (
-                id SERIAL PRIMARY KEY,
-                inquiry_id INTEGER NOT NULL REFERENCES online_inquiries(id) ON DELETE CASCADE,
-                sender_role VARCHAR(20) NOT NULL,
-                sender_name VARCHAR(160) NOT NULL,
-                message TEXT NOT NULL,
-                created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-            )
-        ");
-        $pdo->exec("CREATE INDEX IF NOT EXISTS idx_oim_inquiry_id ON online_inquiry_messages (inquiry_id)");
-    } else {
-        $pdo->exec("
-            CREATE TABLE IF NOT EXISTS online_inquiries (
-                id INT AUTO_INCREMENT PRIMARY KEY,
-                reference_no VARCHAR(32) NOT NULL UNIQUE,
-                patient_key VARCHAR(191) NOT NULL,
-                user_id INT NULL,
-                patient_id VARCHAR(64) NULL,
-                patient_name VARCHAR(180) NOT NULL,
-                patient_email VARCHAR(191) NULL,
-                patient_contact VARCHAR(40) NULL,
-                department VARCHAR(64) NOT NULL DEFAULT 'General Inquiry',
-                recommended_department VARCHAR(64) NULL,
-                subject VARCHAR(180) NOT NULL,
-                status VARCHAR(24) NOT NULL DEFAULT 'open',
-                patient_unread TINYINT(1) NOT NULL DEFAULT 0,
-                staff_unread TINYINT(1) NOT NULL DEFAULT 1,
-                last_message_preview VARCHAR(260) NULL,
-                last_message_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                INDEX idx_oi_patient_key (patient_key),
-                INDEX idx_oi_dept_status (department, status)
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
-        ");
-        $pdo->exec("
-            CREATE TABLE IF NOT EXISTS online_inquiry_messages (
-                id INT AUTO_INCREMENT PRIMARY KEY,
-                inquiry_id INT NOT NULL,
-                sender_role VARCHAR(20) NOT NULL,
-                sender_name VARCHAR(160) NOT NULL,
-                message TEXT NOT NULL,
-                created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                INDEX idx_oim_inquiry_id (inquiry_id),
-                CONSTRAINT fk_oim_inquiry FOREIGN KEY (inquiry_id) REFERENCES online_inquiries(id) ON DELETE CASCADE
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
-        ");
-    }
-
-    $ensured = true;
-}
-
-function inqGenerateReference(PDO $pdo): string
-{
-    $year = date('Y');
-    $prefix = "INQ-{$year}-";
-    $maxNum = 0;
-
-    foreach (['online_inquiries', 'patients'] as $tbl) {
-        try {
-            $stmt = $pdo->prepare("SELECT reference_no FROM {$tbl} WHERE reference_no LIKE ? ORDER BY id DESC LIMIT 40");
-            $stmt->execute([$prefix . '%']);
-            foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) ?: [] as $ref) {
-                if (preg_match('/^INQ-' . preg_quote($year, '/') . '-(\d+)$/', (string)$ref, $m)) {
-                    $n = (int)$m[1];
-                    if ($n > $maxNum) $maxNum = $n;
-                }
-            }
-        } catch (Throwable $ignore) {}
-    }
-
-    for ($attempt = 1; $attempt <= 25; $attempt++) {
-        $candidate = $prefix . str_pad((string)($maxNum + $attempt), 4, '0', STR_PAD_LEFT);
-        $chk = $pdo->prepare("SELECT 1 FROM online_inquiries WHERE reference_no = ? LIMIT 1");
-        $chk->execute([$candidate]);
-        if (!$chk->fetchColumn()) {
-            return $candidate;
-        }
-    }
-    return $prefix . strtoupper(substr(bin2hex(random_bytes(3)), 0, 6));
-}
-
-function inqResolvePatientContext(PDO $pdo): ?array
-{
-    if (empty($_SESSION['patient_logged_in']) && !empty($_COOKIE['lingkod_patient_remember'])) {
-        tryAutoLoginPatientFromCookie($pdo);
-    }
-    if (empty($_SESSION['patient_logged_in']) || (empty($_SESSION['patient_id']) && empty($_SESSION['patient_email']))) {
-        return null;
-    }
-
-    $patientId    = trim((string)($_SESSION['patient_id'] ?? ''));
-    $patientEmail = strtolower(trim((string)($_SESSION['patient_email'] ?? '')));
-    $hasStaffSess = !empty($_SESSION['user']) && in_array(strtolower(trim((string)($_SESSION['role'] ?? ''))), ['admin', 'superadmin', 'staff'], true);
-    $userId       = $_SESSION['patient_user_id'] ?? ($hasStaffSess ? null : ($_SESSION['user_id'] ?? null));
-    $userId       = ($userId !== null && $userId !== '') ? (int)$userId : null;
-    $patientName  = trim((string)($_SESSION['patient_name'] ?? 'Patient'));
-    $patientPhone = '';
-
-    // Enrich name/contact from canonical patient profile if available
-    try {
-        $clauses = [];
-        $params  = [];
-        if ($userId) { $clauses[] = 'user_id = ?'; $params[] = $userId; }
-        if ($patientId !== '') { $clauses[] = 'patient_id = ?'; $params[] = $patientId; }
-        if ($patientEmail !== '') { $clauses[] = 'LOWER(TRIM(email)) = ?'; $params[] = $patientEmail; }
-        if ($clauses) {
-            $stmt = $pdo->prepare("
-                SELECT full_name, contact_number, email, patient_id
-                FROM patients
-                WHERE (" . implode(' OR ', $clauses) . ")
-                  AND COALESCE(appointment_recipient, 'Patient (Me)') NOT IN ('Other Patient', 'Someone Else / Dependent')
-                ORDER BY id ASC LIMIT 1
-            ");
-            $stmt->execute($params);
-            $row = $stmt->fetch(PDO::FETCH_ASSOC);
-            if ($row) {
-                if (!empty($row['full_name'])) $patientName = trim((string)$row['full_name']);
-                if (!empty($row['contact_number'])) $patientPhone = trim((string)$row['contact_number']);
-                if ($patientEmail === '' && !empty($row['email'])) $patientEmail = strtolower(trim((string)$row['email']));
-                if ($patientId === '' && !empty($row['patient_id'])) $patientId = trim((string)$row['patient_id']);
-            }
-        }
-    } catch (Throwable $ignore) {}
-
-    $patientKey = $userId ? "uid:{$userId}" : ($patientEmail !== '' ? "email:{$patientEmail}" : "pid:" . strtolower($patientId));
-
-    return [
-        'user_id'     => $userId,
-        'patient_id'  => $patientId,
-        'email'       => $patientEmail,
-        'name'        => $patientName !== '' ? $patientName : 'Patient',
-        'contact'     => $patientPhone,
-        'patient_key' => $patientKey,
-    ];
-}
-
-function inqBuildPatientOwnershipWhere(array $pCtx): array
-{
-    $clauses = ['patient_key = ?'];
-    $params  = [$pCtx['patient_key']];
-    if (!empty($pCtx['user_id'])) {
-        $clauses[] = 'user_id = ?';
-        $params[]  = $pCtx['user_id'];
-    }
-    if (!empty($pCtx['patient_id'])) {
-        $clauses[] = 'patient_id = ?';
-        $params[]  = $pCtx['patient_id'];
-    }
-    if (!empty($pCtx['email'])) {
-        $clauses[] = 'LOWER(TRIM(patient_email)) = ?';
-        $params[]  = $pCtx['email'];
-    }
-    return ['(' . implode(' OR ', $clauses) . ')', $params];
-}
+require_once __DIR__ . '/config/inquiry_helper.php';
 
 function inqResolveStaffContext(PDO $pdo): ?array
 {
@@ -324,12 +111,6 @@ function inqFormatMessage(array $m): array
         'created_at'  => (string)($m['created_at'] ?? ''),
         'date_label'  => date('M j, Y · g:i A', $ts),
     ];
-}
-
-function inqPreview(string $text): string
-{
-    $clean = trim(preg_replace('/\s+/', ' ', $text) ?? $text);
-    return mb_strlen($clean) > 180 ? mb_substr($clean, 0, 177) . '...' : $clean;
 }
 
 function inqFetchPatientSnapshot(PDO $pdo, array $inqRow): ?array
@@ -589,7 +370,7 @@ try {
 
             $pdo->commit();
 
-            $rowStmt = $pdo->prepare("SELECT * FROM online_inquiries WHERE id = ? LIMIT 1");
+            $rowStmt = $pdo->prepare("SELECT * FROM online_inquiries WHERE id = ?");
             $rowStmt->execute([$inqId]);
             $createdRow = $rowStmt->fetch(PDO::FETCH_ASSOC);
 
@@ -651,7 +432,7 @@ try {
             ")->execute([inqPreview($message), $nowStr, $nowStr, $inqId]);
             $pdo->commit();
 
-            $rowStmt = $pdo->prepare("SELECT * FROM online_inquiries WHERE id = ? LIMIT 1");
+            $rowStmt = $pdo->prepare("SELECT * FROM online_inquiries WHERE id = ?");
             $rowStmt->execute([$inqId]);
             $mStmt = $pdo->prepare("SELECT * FROM online_inquiry_messages WHERE inquiry_id = ? ORDER BY id ASC");
             $mStmt->execute([$inqId]);
@@ -733,7 +514,7 @@ try {
                 ")->execute([$nextStatus, $recDept, inqPreview($message), $nowStr, $nowStr, $inqId]);
                 $pdo->commit();
 
-                $rowStmt = $pdo->prepare("SELECT * FROM online_inquiries WHERE id = ? LIMIT 1");
+                $rowStmt = $pdo->prepare("SELECT * FROM online_inquiries WHERE id = ?");
                 $rowStmt->execute([$inqId]);
                 $mStmt = $pdo->prepare("SELECT * FROM online_inquiry_messages WHERE inquiry_id = ? ORDER BY id ASC");
                 $mStmt->execute([$inqId]);
@@ -777,7 +558,7 @@ try {
                 ")->execute([$targetDept, $targetDept, $nowStr, $inqId]);
                 $pdo->commit();
 
-                $rowStmt = $pdo->prepare("SELECT * FROM online_inquiries WHERE id = ? LIMIT 1");
+                $rowStmt = $pdo->prepare("SELECT * FROM online_inquiries WHERE id = ?");
                 $rowStmt->execute([$inqId]);
                 $mStmt = $pdo->prepare("SELECT * FROM online_inquiry_messages WHERE inquiry_id = ? ORDER BY id ASC");
                 $mStmt->execute([$inqId]);
@@ -817,7 +598,7 @@ try {
                 ")->execute([$nextStatus, $nextStatus, $nowStr, $inqId]);
                 $pdo->commit();
 
-                $rowStmt = $pdo->prepare("SELECT * FROM online_inquiries WHERE id = ? LIMIT 1");
+                $rowStmt = $pdo->prepare("SELECT * FROM online_inquiries WHERE id = ?");
                 $rowStmt->execute([$inqId]);
                 $mStmt = $pdo->prepare("SELECT * FROM online_inquiry_messages WHERE inquiry_id = ? ORDER BY id ASC");
                 $mStmt->execute([$inqId]);

@@ -198,7 +198,7 @@ body {
   user-select: none;
 }
 
-@media (min-width: 961px) and (max-height: 700px) {
+@media (min-width: 1025px) and (max-height: 700px) {
   .ba-sidebar {
     padding-top: 24px;
     padding-bottom: 20px;
@@ -1411,11 +1411,33 @@ body {
 }
 
 .ba-success-title {
-  margin: 0 0 20px;
+  margin: 0 0 12px;
   font-family: 'Outfit', 'Inter', sans-serif;
   font-size: 1.35rem;
   font-weight: 800;
   color: #111827;
+}
+
+.ba-success-ref {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 12px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  color: #065f46;
+  font-size: 0.84rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+.ba-success-desc {
+  margin: 0 0 20px;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  color: #475569;
 }
 
 .ba-success-actions {
@@ -1425,17 +1447,20 @@ body {
   gap: 12px;
 }
 
-/* ── Responsive Breakpoints ── */
-@media (max-width: 960px) {
+/* ── Responsive Breakpoints (Mobile < 640px & Tablet <= 1024px) ── */
+@media (max-width: 1024px) {
   html {
     height: auto;
     overflow-x: hidden;
     overflow-y: auto;
+    max-width: 100%;
   }
 
   body {
     height: auto;
-    overflow: visible;
+    overflow-x: hidden;
+    overflow-y: visible;
+    max-width: 100%;
   }
 
   .book-navbar {
@@ -1565,13 +1590,68 @@ body {
   .ba-recipient-grid,
   .ba-slots-grid,
   .ba-review-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 14px;
   }
 
   .ba-dept-field,
   .ba-referral-field {
     max-width: 100%;
+  }
+
+  .ba-dpa-card,
+  .ba-submit-modal-card {
+    width: min(95vw, 640px);
+    max-width: 95vw;
+    max-height: 90dvh;
+  }
+}
+
+@media (max-width: 639px) {
+  .ba-content {
+    padding: 20px 14px 32px;
+  }
+
+  .ba-row-3,
+  .ba-row-name,
+  .ba-row-contact,
+  .ba-row-2-med,
+  .ba-recipient-grid,
+  .ba-slots-grid,
+  .ba-mode-row,
+  .ba-review-grid,
+  .ba-identity-grid {
+    grid-template-columns: 1fr !important;
+    gap: 12px;
+  }
+
+  .ba-input,
+  .ba-select {
+    min-height: 44px;
+  }
+
+  .ba-actions-footer {
+    flex-direction: column-reverse;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .ba-actions-footer .ba-btn {
+    width: 100%;
+    min-height: 44px;
+    justify-content: center;
+  }
+
+  .ba-dpa-actions {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .ba-dpa-actions > a,
+  .ba-dpa-actions > button {
+    flex: 1 1 100%;
+    min-height: 44px;
+    justify-content: center;
   }
 }
 

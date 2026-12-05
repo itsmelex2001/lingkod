@@ -33,6 +33,12 @@ document.addEventListener('DOMContentLoaded', () => {
   let schedStatus = 'all';
   let schedSort = 'dept_name';
 
+  let fuSearch = '';
+  let fuStatus = 'all';
+  let fuMode = 'all';
+  let fuDateRange = 'all';
+  let fuDoctor = 'all';
+
   // DOM References
   const viewOverview = document.getElementById('view-overview');
   const viewConsultation = document.getElementById('view-consultation');
@@ -41,16 +47,17 @@ document.addEventListener('DOMContentLoaded', () => {
   const viewClinicalConsult = document.getElementById('view-clinical-consult');
   const viewRecords = document.getElementById('view-records');
   const viewSchedules = document.getElementById('view-schedules');
+  const viewFollowups = document.getElementById('view-followups');
   const viewSettings = document.getElementById('view-settings');
   const toastEl = document.getElementById('cleanToast');
 
   // Clear browser-autofilled credentials (e.g. "admin") from search inputs
-  ['globalStaffSearchInput', 'consultSearchInput', 'walkinsSearchInput', 'inquiriesSearchInput', 'ccPatientSearch', 'recordsSearchInput', 'schedSearchInput', 'manualQrPatientId'].forEach(id => {
+  ['globalStaffSearchInput', 'consultSearchInput', 'walkinsSearchInput', 'inquiriesSearchInput', 'ccPatientSearch', 'recordsSearchInput', 'schedSearchInput', 'fuSearchInput', 'manualQrPatientId'].forEach(id => {
     const el = document.getElementById(id);
     if (el && el.value) el.value = '';
   });
   setTimeout(() => {
-    ['globalStaffSearchInput', 'consultSearchInput', 'walkinsSearchInput', 'inquiriesSearchInput', 'recordsSearchInput', 'schedSearchInput'].forEach(id => {
+    ['globalStaffSearchInput', 'consultSearchInput', 'walkinsSearchInput', 'inquiriesSearchInput', 'recordsSearchInput', 'schedSearchInput', 'fuSearchInput'].forEach(id => {
       const el = document.getElementById(id);
       if (el && el.value && el.value.toLowerCase() === (window.STAFF_USERNAME || 'admin').toLowerCase()) {
         el.value = '';
@@ -438,6 +445,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (viewClinicalConsult) viewClinicalConsult.classList.toggle('active', viewName === 'clinical-consult');
     if (viewRecords) viewRecords.classList.toggle('active', viewName === 'records');
     if (viewSchedules) viewSchedules.classList.toggle('active', viewName === 'schedules');
+    if (viewFollowups) viewFollowups.classList.toggle('active', viewName === 'followups');
     if (viewSettings) viewSettings.classList.toggle('active', viewName === 'settings');
 
     closeStaffNotif();
@@ -454,6 +462,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (viewName === 'clinical-consult') renderConsultationWorkspace();
     if (viewName === 'records') renderRecords();
     if (viewName === 'schedules') renderDoctorSchedules();
+    if (viewName === 'followups') renderFollowUps();
     if (viewName !== 'settings' && typeof stopStaffQrScanner === 'function') stopStaffQrScanner();
   }
   window.switchView = switchView;
@@ -525,6 +534,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (currentView === 'clinical-consult') renderConsultationWorkspace();
     if (currentView === 'records') renderRecords();
     if (currentView === 'schedules') renderDoctorSchedules();
+    if (currentView === 'followups') renderFollowUps();
   }
 
   let patientsSyncTimer = null;
@@ -727,6 +737,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const walkinsBadgeEl = document.getElementById('navWalkinsBadge');
     const inquiriesBadgeEl = document.getElementById('navInquiriesBadge');
     const consultBadgeEl = document.getElementById('navConsultBadge');
+    const followupsBadgeEl = document.getElementById('navFollowupsBadge');
     const listEl = document.getElementById('staffNotifList');
 
     if (dotEl) dotEl.style.display = pendingAll.length > 0 ? 'block' : 'none';
@@ -745,6 +756,11 @@ document.addEventListener('DOMContentLoaded', () => {
     if (consultBadgeEl) {
       consultBadgeEl.style.display = inClinicCount > 0 ? 'inline-flex' : 'none';
       consultBadgeEl.textContent = inClinicCount;
+    }
+    if (followupsBadgeEl) {
+      const fuSummary = computeFollowUpSummary();
+      followupsBadgeEl.style.display = fuSummary.activeCount > 0 ? 'inline-flex' : 'none';
+      followupsBadgeEl.textContent = fuSummary.activeCount;
     }
 
     if (!listEl) return;
@@ -7499,6 +7515,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const resp = await fetch('/sdn/api/staff.php', {
           method: 'POST',
+          credentials: 'same-origin',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             action: 'update_profile',
@@ -7507,6 +7524,12 @@ document.addEventListener('DOMContentLoaded', () => {
           })
         });
         const res = await resp.json().catch(() => ({}));
+        if (resp.status === 401) {
+          syncStaffAvatarUI(prevUrl);
+          showToast('Your staff session has expired. Redirecting to sign in...', 2600, 'error');
+          setTimeout(() => { window.location.href = '/sdn/pages/portal@admin$staff_2026.php'; }, 1400);
+          return;
+        }
         if (resp.ok && res.success) {
           const imgUrl = res.profile_image || res.data?.profile_image || dataUrl;
           syncStaffAvatarUI(imgUrl);
@@ -7534,6 +7557,7 @@ document.addEventListener('DOMContentLoaded', () => {
       try {
         const resp = await fetch('/sdn/api/staff.php', {
           method: 'POST',
+          credentials: 'same-origin',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             action: 'update_profile',
@@ -7542,6 +7566,12 @@ document.addEventListener('DOMContentLoaded', () => {
           })
         });
         const res = await resp.json().catch(() => ({}));
+        if (resp.status === 401) {
+          syncStaffAvatarUI(prevUrl);
+          showToast('Your staff session has expired. Redirecting to sign in...', 2600, 'error');
+          setTimeout(() => { window.location.href = '/sdn/pages/portal@admin$staff_2026.php'; }, 1400);
+          return;
+        }
         if (resp.ok && res.success) {
           if (staffAvatarInput) staffAvatarInput.value = '';
           syncStaffAvatarUI('');
@@ -8291,6 +8321,680 @@ document.addEventListener('DOMContentLoaded', () => {
       renderDoctorSchedules();
     });
   }
+
+  // ── 7B. Follow-up Appointments View & Modal Controller ──
+  function parseCleanIsoDate(raw) {
+    const s = String(raw || '').trim().split(' ')[0];
+    return /^\d{4}-\d{2}-\d{2}$/.test(s) && s !== '0000-00-00' ? s : '';
+  }
+
+  function diffDaysFromToday(isoDate, todayStr) {
+    if (!isoDate || !todayStr) return null;
+    const a = Date.parse(isoDate + 'T00:00:00Z');
+    const b = Date.parse(todayStr + 'T00:00:00Z');
+    if (isNaN(a) || isNaN(b)) return null;
+    return Math.round((a - b) / 86400000);
+  }
+
+  function formatFollowUpAgeSex(p) {
+    let age = p.age ? Number(p.age) : null;
+    if (!age && p.birthdate && p.birthdate !== '0000-00-00') {
+      const dob = new Date(String(p.birthdate).split(' ')[0] + 'T00:00:00');
+      if (!isNaN(dob.getTime())) {
+        const now = new Date();
+        let yrs = now.getFullYear() - dob.getFullYear();
+        const m = now.getMonth() - dob.getMonth();
+        if (m < 0 || (m === 0 && now.getDate() < dob.getDate())) yrs--;
+        if (yrs >= 0 && yrs <= 125) age = yrs;
+      }
+    }
+    const sexRaw = String(p.gender || '').trim();
+    const sexShort = sexRaw ? (sexRaw[0].toUpperCase() === 'M' ? 'M' : (sexRaw[0].toUpperCase() === 'F' ? 'F' : sexRaw)) : '';
+    const bits = [];
+    if (age !== null && !isNaN(age)) bits.push(`${age}y`);
+    if (sexShort) bits.push(sexShort);
+    return bits.join('/');
+  }
+
+  function normalizeFollowUpMode(raw) {
+    return String(raw || '').toLowerCase().includes('tele') ? 'Teleconsultation' : 'Face-to-Face';
+  }
+
+  function formatFollowUpDoctor(raw) {
+    const d = String(raw || '').trim();
+    if (!d || d.toLowerCase() === 'none') return 'Unassigned';
+    return /^dr\.?\s/i.test(d) ? d : `Dr. ${d}`;
+  }
+
+  function collectFollowUpItems() {
+    const todayStr = getManilaTodayStr();
+    const validRows = (allPatients || []).filter(p => {
+      if (!p || isInquiryRecord(p)) return false;
+      const st = String(p.status || '').toLowerCase().trim();
+      return st !== 'registered' && st !== 'transferred' && !isCancelledStatus(st);
+    });
+
+    // Group encounters per person in chronological order to link post-consult follow-ups with return visits
+    const byPerson = new Map();
+    for (const row of validRows) {
+      const key = buildLookupPersonKey(row);
+      if (!byPerson.has(key)) byPerson.set(key, []);
+      byPerson.get(key).push(row);
+    }
+    byPerson.forEach(list => list.sort((a, b) => (Number(a.id) || 0) - (Number(b.id) || 0)));
+
+    const items = [];
+    const claimedSourceIds = new Set();
+
+    // Pass 1: Explicit follow-up bookings (consultation_nature or appointment_type mentions "follow")
+    for (const [, list] of byPerson) {
+      for (let i = 0; i < list.length; i++) {
+        const row = list[i];
+        const nature = String(row.consultation_nature || '').toLowerCase();
+        const apptType = String(row.appointment_type || '').toLowerCase();
+        if (!nature.includes('follow') && !apptType.includes('follow')) continue;
+
+        let prior = null;
+        for (let j = i - 1; j >= 0; j--) {
+          if (String(list[j].status || '').toLowerCase() === 'completed') {
+            prior = list[j];
+            break;
+          }
+        }
+        if (prior && (parseCleanIsoDate(prior.next_visit_date) || String(prior.follow_up_notes || '').trim())) {
+          claimedSourceIds.add(prior.patient_id);
+        }
+
+        const targetDate = parseCleanIsoDate(row.appointment_date) || parseCleanIsoDate(row.created_at);
+        const delta = diffDaysFromToday(targetDate, todayStr);
+        const st = String(row.status || '').toLowerCase().trim();
+        let statusKey = 'upcoming';
+        if (st === 'completed') statusKey = 'completed';
+        else if (isInClinicStatus(st)) statusKey = 'in_clinic';
+        else if (delta !== null && delta < 0) statusKey = 'overdue';
+        else if (delta === 0) statusKey = 'due_today';
+
+        const rawReason = String(row.chief_complaints || '').replace(/^follow-?up\s*:\s*/i, '').trim();
+        const priorDiag = prior ? String(prior.medical_history_diagnosis || '').trim() : '';
+        const priorNotes = prior ? String(prior.follow_up_notes || '').trim() : '';
+        const reason = rawReason || priorNotes || priorDiag || 'Scheduled Follow-up Consultation';
+
+        items.push({
+          key: `booked:${row.patient_id}`,
+          kind: 'booked',
+          patient: row,
+          actionPatientId: row.patient_id,
+          recordPatientId: prior ? prior.patient_id : row.patient_id,
+          displayId: row.canonical_patient_id || row.reference_no || row.patient_id,
+          targetDate,
+          diffDays: delta,
+          timeSlot: row.preferred_time_slot || formatTime12(row.scheduled_time) || 'Clinic Hours',
+          prevVisitDate: prior ? (parseCleanIsoDate(prior.appointment_date) || parseCleanIsoDate(prior.medical_history_date) || parseCleanIsoDate(prior.created_at)) : (row.previous_appointment_raw || ''),
+          prevVisitLabel: prior ? formatDateBadge(prior.appointment_date || prior.medical_history_date || prior.created_at).full : (row.previous_appointment_date || ''),
+          diagnosis: priorDiag || String(row.medical_history_diagnosis || '').trim(),
+          reason,
+          doctor: formatFollowUpDoctor(row.assigned_doctor || (prior && prior.assigned_doctor) || ''),
+          mode: normalizeFollowUpMode(row.consultation_mode || (prior && prior.follow_up_mode)),
+          statusKey,
+          rawStatus: st
+        });
+      }
+    }
+
+    // Pass 2: Post-consultation follow-ups recorded via next_visit_date / follow_up_notes on completed visits
+    for (const [, list] of byPerson) {
+      for (let i = 0; i < list.length; i++) {
+        const row = list[i];
+        const st = String(row.status || '').toLowerCase().trim();
+        if (st !== 'completed') continue;
+        if (claimedSourceIds.has(row.patient_id)) continue;
+
+        const targetDate = parseCleanIsoDate(row.next_visit_date);
+        const fuNotes = String(row.follow_up_notes || '').trim();
+        if (!targetDate && !fuNotes) continue;
+
+        // Check if this patient already had a subsequent non-follow-up-tagged visit after this completed consult
+        let laterVisit = null;
+        for (let j = i + 1; j < list.length; j++) {
+          laterVisit = list[j];
+          break;
+        }
+
+        const delta = diffDaysFromToday(targetDate, todayStr);
+        let statusKey = 'upcoming';
+        let kind = 'scheduled';
+        let actionPid = row.patient_id;
+        let rawSt = st;
+        let effectiveDate = targetDate;
+        let effectiveDelta = delta;
+        let timeSlot = 'Clinic Hours (AM / PM)';
+
+        if (laterVisit) {
+          const lSt = String(laterVisit.status || '').toLowerCase().trim();
+          const lDate = parseCleanIsoDate(laterVisit.appointment_date) || parseCleanIsoDate(laterVisit.created_at);
+          if (lSt === 'completed') {
+            statusKey = 'completed';
+            actionPid = laterVisit.patient_id;
+            rawSt = lSt;
+            if (lDate) {
+              effectiveDate = lDate;
+              effectiveDelta = diffDaysFromToday(lDate, todayStr);
+            }
+            timeSlot = laterVisit.preferred_time_slot || formatTime12(laterVisit.scheduled_time) || 'Completed';
+          } else if (isInClinicStatus(lSt)) {
+            statusKey = 'in_clinic';
+            kind = 'booked';
+            actionPid = laterVisit.patient_id;
+            rawSt = lSt;
+            effectiveDate = lDate || targetDate;
+            effectiveDelta = diffDaysFromToday(effectiveDate, todayStr);
+            timeSlot = laterVisit.preferred_time_slot || formatTime12(laterVisit.scheduled_time) || 'In Clinic';
+          } else {
+            kind = 'booked';
+            actionPid = laterVisit.patient_id;
+            rawSt = lSt;
+            effectiveDate = lDate || targetDate;
+            effectiveDelta = diffDaysFromToday(effectiveDate, todayStr);
+            timeSlot = laterVisit.preferred_time_slot || formatTime12(laterVisit.scheduled_time) || 'Clinic Hours';
+            if (effectiveDelta !== null && effectiveDelta < 0) statusKey = 'overdue';
+            else if (effectiveDelta === 0) statusKey = 'due_today';
+            else statusKey = 'upcoming';
+          }
+        } else {
+          if (delta !== null && delta < 0) statusKey = 'overdue';
+          else if (delta === 0) statusKey = 'due_today';
+          else statusKey = 'upcoming';
+        }
+
+        const diag = String(row.medical_history_diagnosis || '').trim();
+        const reason = fuNotes || diag || String(row.chief_complaints || '').trim() || 'Post-consultation follow-up';
+
+        items.push({
+          key: `sched:${row.patient_id}`,
+          kind,
+          patient: row,
+          actionPatientId: actionPid,
+          recordPatientId: row.patient_id,
+          displayId: row.canonical_patient_id || row.reference_no || row.patient_id,
+          targetDate: effectiveDate,
+          diffDays: effectiveDelta,
+          timeSlot,
+          prevVisitDate: parseCleanIsoDate(row.appointment_date) || parseCleanIsoDate(row.medical_history_date) || parseCleanIsoDate(row.created_at),
+          prevVisitLabel: formatDateBadge(row.appointment_date || row.medical_history_date || row.created_at).full,
+          diagnosis: diag,
+          reason,
+          doctor: formatFollowUpDoctor(row.assigned_doctor || ''),
+          mode: normalizeFollowUpMode(row.follow_up_mode || row.consultation_mode),
+          statusKey,
+          rawStatus: rawSt
+        });
+      }
+    }
+
+    const orderRank = { due_today: 0, overdue: 1, in_clinic: 2, upcoming: 3, completed: 4 };
+    items.sort((a, b) => {
+      const ra = orderRank[a.statusKey] ?? 9;
+      const rb = orderRank[b.statusKey] ?? 9;
+      if (ra !== rb) return ra - rb;
+      if (a.statusKey === 'completed') {
+        return String(b.targetDate || '').localeCompare(String(a.targetDate || ''));
+      }
+      return String(a.targetDate || '9999-12-31').localeCompare(String(b.targetDate || '9999-12-31'));
+    });
+
+    return items;
+  }
+
+  function computeFollowUpSummary(items) {
+    const list = Array.isArray(items) ? items : collectFollowUpItems();
+    let dueToday = 0;
+    let upcomingWeek = 0;
+    let overdue = 0;
+    let activeCount = 0;
+    for (const it of list) {
+      if (it.statusKey === 'due_today') {
+        dueToday++;
+        activeCount++;
+      } else if (it.statusKey === 'overdue') {
+        overdue++;
+        activeCount++;
+      } else if (it.statusKey === 'upcoming') {
+        activeCount++;
+        if (it.diffDays !== null && it.diffDays >= 1 && it.diffDays <= 7) {
+          upcomingWeek++;
+        }
+      }
+    }
+    return { dueToday, upcomingWeek, overdue, activeCount };
+  }
+
+  function formatFollowUpRelative(item) {
+    if (item.statusKey === 'completed') return { text: 'Visit completed', cls: 'is-done' };
+    if (item.statusKey === 'in_clinic') return { text: 'Checked in today', cls: 'is-upcoming' };
+    const d = item.diffDays;
+    if (d === null) return { text: 'Date TBD', cls: 'is-done' };
+    if (d === 0) return { text: 'Due Today', cls: 'is-due' };
+    if (d === 1) return { text: 'Tomorrow', cls: 'is-upcoming' };
+    if (d > 1) return { text: `In ${d} days`, cls: 'is-upcoming' };
+    const abs = Math.abs(d);
+    return { text: abs === 1 ? '1 day overdue' : `${abs} days overdue`, cls: 'is-overdue' };
+  }
+
+  function renderFollowUpStatusBadge(statusKey) {
+    const map = {
+      upcoming: ['Upcoming', 'is-upcoming'],
+      due_today: ['Due Today', 'is-due_today'],
+      overdue: ['Overdue', 'is-overdue'],
+      in_clinic: ['In Clinic', 'is-in_clinic'],
+      completed: ['Completed', 'is-completed']
+    };
+    const [label, cls] = map[statusKey] || ['Upcoming', 'is-upcoming'];
+    return `<span class="fu-status-pill ${cls}">${label}</span>`;
+  }
+
+  function syncFollowUpDoctorOptions(items) {
+    const sel = document.getElementById('fuDoctorFilter');
+    if (!sel) return;
+    const prev = fuDoctor || 'all';
+    const docMap = new Map();
+    getStaffDeptDoctors().forEach(d => {
+      const label = formatFollowUpDoctor(d.name);
+      const norm = normalizeDoctorName(label);
+      if (norm) docMap.set(norm, label);
+    });
+    items.forEach(it => {
+      if (it.doctor && it.doctor !== 'Unassigned') {
+        const norm = normalizeDoctorName(it.doctor);
+        if (norm && !docMap.has(norm)) docMap.set(norm, it.doctor);
+      }
+    });
+    const sorted = Array.from(docMap.entries()).sort((a, b) => a[1].localeCompare(b[1]));
+    sel.innerHTML = '<option value="all">All Physicians</option>'
+      + sorted.map(([val, lbl]) => `<option value="${escapeHtml(val)}">${escapeHtml(lbl)}</option>`).join('');
+    sel.value = sorted.some(([v]) => v === prev) ? prev : 'all';
+    fuDoctor = sel.value;
+  }
+
+  function updateFollowUpKpiCardHighlight() {
+    const cDue = document.getElementById('fuKpiCardDueToday');
+    const cUp = document.getElementById('fuKpiCardUpcoming');
+    const cOver = document.getElementById('fuKpiCardOverdue');
+    if (cDue) cDue.classList.toggle('is-active-filter', fuStatus === 'due_today' && fuDateRange === 'all');
+    if (cUp) cUp.classList.toggle('is-active-filter', fuStatus === 'upcoming' && fuDateRange === 'next_7');
+    if (cOver) cOver.classList.toggle('is-active-filter', fuStatus === 'overdue' && fuDateRange === 'all');
+  }
+
+  window.quickFilterFollowUps = function (preset) {
+    const stSel = document.getElementById('fuStatusFilter');
+    const drSel = document.getElementById('fuDateRangeFilter');
+    if (preset === 'due_today') {
+      const toggleOff = fuStatus === 'due_today' && fuDateRange === 'all';
+      fuStatus = toggleOff ? 'all' : 'due_today';
+      fuDateRange = 'all';
+    } else if (preset === 'upcoming_7d') {
+      const toggleOff = fuStatus === 'upcoming' && fuDateRange === 'next_7';
+      fuStatus = toggleOff ? 'all' : 'upcoming';
+      fuDateRange = toggleOff ? 'all' : 'next_7';
+    } else if (preset === 'overdue') {
+      const toggleOff = fuStatus === 'overdue' && fuDateRange === 'all';
+      fuStatus = toggleOff ? 'all' : 'overdue';
+      fuDateRange = 'all';
+    }
+    if (stSel) stSel.value = fuStatus;
+    if (drSel) drSel.value = fuDateRange;
+    renderFollowUps();
+  };
+
+  window.resetFollowUpFilters = function () {
+    fuSearch = '';
+    fuStatus = 'all';
+    fuMode = 'all';
+    fuDateRange = 'all';
+    fuDoctor = 'all';
+    const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+    setVal('fuSearchInput', '');
+    setVal('fuStatusFilter', 'all');
+    setVal('fuModeFilter', 'all');
+    setVal('fuDateRangeFilter', 'all');
+    setVal('fuDoctorFilter', 'all');
+    renderFollowUps();
+  };
+
+  function renderFollowUps() {
+    const tbody = document.getElementById('followupsTableBody');
+    const allItems = collectFollowUpItems();
+    const summary = computeFollowUpSummary(allItems);
+
+    const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+    setTxt('fuKpiDueToday', summary.dueToday);
+    setTxt('fuKpiUpcomingWeek', summary.upcomingWeek);
+    setTxt('fuKpiOverdue', summary.overdue);
+    syncFollowUpDoctorOptions(allItems);
+    updateFollowUpKpiCardHighlight();
+
+    if (!tbody) return;
+
+    const q = fuSearch.toLowerCase();
+    const filtered = allItems.filter(it => {
+      if (q) {
+        const hay = [
+          it.patient.full_name,
+          it.displayId,
+          it.patient.patient_id,
+          it.patient.reference_no,
+          it.patient.hrn,
+          it.diagnosis,
+          it.reason,
+          it.doctor
+        ].filter(Boolean).join(' ').toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      if (fuStatus !== 'all' && it.statusKey !== fuStatus) return false;
+      if (fuMode !== 'all' && it.mode !== fuMode) return false;
+      if (fuDoctor !== 'all' && normalizeDoctorName(it.doctor) !== fuDoctor) return false;
+      if (fuDateRange !== 'all') {
+        const d = it.diffDays;
+        if (fuDateRange === 'today' && d !== 0) return false;
+        if (fuDateRange === 'next_7' && (d === null || d < 0 || d > 7)) return false;
+        if (fuDateRange === 'next_30' && (d === null || d < 0 || d > 30)) return false;
+        if (fuDateRange === 'overdue' && (d === null || d >= 0 || it.statusKey === 'completed')) return false;
+      }
+      return true;
+    });
+
+    if (!filtered.length) {
+      const hasFilters = Boolean(fuSearch || fuStatus !== 'all' || fuMode !== 'all' || fuDateRange !== 'all' || fuDoctor !== 'all');
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="6" class="modern-table-empty">
+            ${hasFilters
+              ? 'No follow-up appointments match the active filters right now. <button type="button" class="link-action-btn" style="margin-left:6px;" onclick="resetFollowUpFilters()">Reset filters</button>'
+              : 'No scheduled follow-up appointments right now.'}
+          </td>
+        </tr>
+      `;
+      return;
+    }
+
+    tbody.innerHTML = filtered.map(it => {
+      const p = it.patient;
+      const ageSex = formatFollowUpAgeSex(p);
+      const subMeta = [it.displayId, ageSex].filter(Boolean).join(' · ');
+      const dateStr = it.targetDate ? formatDateBadge(it.targetDate).full : 'Date not set';
+      const rel = formatFollowUpRelative(it);
+      const prevMetaBits = [];
+      if (it.prevVisitLabel) prevMetaBits.push(`Prev: ${it.prevVisitLabel}`);
+      if (it.doctor) prevMetaBits.push(it.doctor);
+      const diagTitle = it.diagnosis && it.reason && it.diagnosis.toLowerCase() !== it.reason.toLowerCase()
+        ? `${it.diagnosis} — ${it.reason}`
+        : (it.reason || it.diagnosis || 'Follow-up consultation');
+
+      const modeCls = it.mode === 'Teleconsultation' ? 'is-tele' : 'is-f2f';
+      const recPid = escapeHtml(it.recordPatientId);
+      const actPid = escapeHtml(it.actionPatientId);
+
+      let primaryActions = `<button type="button" class="fu-action-btn" onclick="openPatientDetailsModal('${recPid}')">View Record</button>`;
+      if (it.statusKey === 'in_clinic') {
+        primaryActions += `<button type="button" class="fu-action-btn is-primary" onclick="openConsultationWorkspace('${actPid}')">Open Consult</button>`;
+      } else if (it.statusKey !== 'completed') {
+        const checkLabel = it.kind === 'booked' && inApprovalStatus(it.rawStatus) ? 'Review &amp; Queue' : 'Check-in';
+        primaryActions += `<button type="button" class="fu-action-btn is-primary" onclick="handleFollowUpCheckIn('${actPid}', '${it.kind}', this)">${checkLabel}</button>`;
+        primaryActions += `<button type="button" class="fu-action-btn" onclick="handleFollowUpReschedule('${actPid}', '${it.kind}')">Reschedule</button>`;
+      }
+
+      return `
+        <tr>
+          <td>
+            <div class="staff-patient-cell">
+              ${renderPatientMiniAvatar(p, 36)}
+              <div class="staff-patient-cell-text">
+                <div class="fu-patient-name">${escapeHtml(p.full_name || 'Patient')}</div>
+                <div class="fu-patient-meta">${escapeHtml(subMeta)}</div>
+              </div>
+            </div>
+          </td>
+          <td>
+            <div class="fu-sched-date">${escapeHtml(dateStr)}</div>
+            <div class="fu-sched-slot">${escapeHtml(it.timeSlot)}</div>
+            <span class="fu-rel-tag ${rel.cls}">${escapeHtml(rel.text)}</span>
+          </td>
+          <td>
+            <div class="fu-reason-title" title="${escapeHtml(diagTitle)}">${escapeHtml(diagTitle)}</div>
+            <div class="fu-reason-meta">${escapeHtml(prevMetaBits.join(' · ') || 'Post-consultation follow-up')}</div>
+          </td>
+          <td>
+            <span class="fu-mode-pill ${modeCls}">${escapeHtml(it.mode)}</span>
+          </td>
+          <td>
+            ${renderFollowUpStatusBadge(it.statusKey)}
+          </td>
+          <td class="fu-actions-cell">
+            <div class="fu-actions-row">${primaryActions}</div>
+          </td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  window.handleFollowUpCheckIn = async function (patientId, kind, btnEl) {
+    if (!patientId) return;
+    if (kind === 'booked') {
+      const existing = (allPatients || []).find(p => p.patient_id === patientId);
+      if (existing && inApprovalStatus(existing.status)) {
+        openScheduleAssistModal(patientId);
+        return;
+      }
+      await handleCheckIn(patientId, btnEl);
+      return;
+    }
+
+    if (inFlightPatientActions.has(patientId)) return;
+    inFlightPatientActions.add(patientId);
+    const origText = btnEl ? btnEl.textContent : '';
+    if (btnEl) {
+      btnEl.disabled = true;
+      btnEl.textContent = 'Checking in...';
+    }
+
+    try {
+      const res = await fetch('/sdn/api/patients.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'check_in_followup', patient_id: patientId, mode: 'checkin' })
+      }).then(r => r.json());
+
+      if (res && res.success) {
+        showToast(res.message || 'Follow-up patient checked in.');
+        await loadData();
+        if (res.new_patient_id) {
+          openConsultationWorkspace(res.new_patient_id);
+        }
+      } else {
+        showToast((res && res.message) || 'Could not check in follow-up patient.', 3200, 'error');
+      }
+    } catch (err) {
+      showToast('Network error while checking in follow-up patient.', 3000, 'error');
+    } finally {
+      inFlightPatientActions.delete(patientId);
+      if (btnEl && btnEl.isConnected) {
+        btnEl.disabled = false;
+        btnEl.textContent = origText;
+      }
+    }
+  };
+
+  window.handleFollowUpReschedule = function (patientId, kind) {
+    if (!patientId) return;
+    if (kind === 'booked') {
+      openScheduleAssistModal(patientId);
+      return;
+    }
+    openFollowUpScheduleModal(patientId);
+  };
+
+  const followUpScheduleModal = document.getElementById('followUpScheduleModal');
+
+  window.openFollowUpScheduleModal = function (patientId) {
+    if (!followUpScheduleModal) return;
+    const titleEl = document.getElementById('fuModalTitle');
+    const subEl = document.getElementById('fuModalSubtitle');
+    const hiddenPid = document.getElementById('fuModalPatientId');
+    const selectWrap = document.getElementById('fuModalPatientSelectWrap');
+    const patSelect = document.getElementById('fuModalPatientSelect');
+    const summaryEl = document.getElementById('fuModalPatientSummary');
+    const dateInput = document.getElementById('fuModalDate');
+    const modeSelect = document.getElementById('fuModalMode');
+    const docSelect = document.getElementById('fuModalDoctor');
+    const notesInput = document.getElementById('fuModalNotes');
+
+    const todayStr = getManilaTodayStr();
+    if (dateInput) dateInput.min = todayStr;
+
+    // Populate department doctors
+    if (docSelect) {
+      const docs = getStaffDeptDoctors();
+      docSelect.innerHTML = '<option value="">Keep current physician</option>'
+        + docs.map(d => `<option value="${escapeHtml(d.name)}">${escapeHtml(formatFollowUpDoctor(d.name))}</option>`).join('');
+    }
+
+    const target = patientId ? (allPatients || []).find(p => p.patient_id === patientId) : null;
+    if (target) {
+      if (titleEl) titleEl.textContent = 'Reschedule Follow-up';
+      if (subEl) subEl.textContent = 'Update the return visit date, consultation mode, or instructions.';
+      if (hiddenPid) hiddenPid.value = target.patient_id;
+      if (selectWrap) selectWrap.style.display = 'none';
+      if (summaryEl) {
+        summaryEl.style.display = 'block';
+        const prevDate = target.appointment_date ? formatDateBadge(target.appointment_date).full : '';
+        summaryEl.innerHTML = `<strong>${escapeHtml(target.full_name || 'Patient')}</strong><span>${escapeHtml(target.canonical_patient_id || target.patient_id)}${prevDate ? ' · Prior visit ' + escapeHtml(prevDate) : ''}</span>`;
+      }
+      const existingNext = parseCleanIsoDate(target.next_visit_date);
+      if (dateInput) dateInput.value = existingNext && existingNext >= todayStr ? existingNext : getNextClinicDateStr('');
+      if (modeSelect) modeSelect.value = normalizeFollowUpMode(target.follow_up_mode || target.consultation_mode);
+      if (notesInput) notesInput.value = String(target.follow_up_notes || '').trim();
+      if (docSelect && target.assigned_doctor) {
+        const matchOpt = Array.from(docSelect.options).find(o => normalizeDoctorName(o.value) === normalizeDoctorName(target.assigned_doctor));
+        if (matchOpt) docSelect.value = matchOpt.value;
+      }
+    } else {
+      if (titleEl) titleEl.textContent = 'Schedule Follow-up';
+      if (subEl) subEl.textContent = 'Assign a return visit date for a completed department patient.';
+      if (hiddenPid) hiddenPid.value = '';
+      if (selectWrap) selectWrap.style.display = '';
+      if (summaryEl) summaryEl.style.display = 'none';
+      if (patSelect) {
+        // Latest completed visit per unique patient
+        const latestCompletedByPerson = new Map();
+        (allPatients || []).filter(p => String(p.status || '').toLowerCase() === 'completed' && !isInquiryRecord(p)).forEach(p => {
+          const k = buildLookupPersonKey(p);
+          const cur = latestCompletedByPerson.get(k);
+          if (!cur || (Number(p.id) || 0) > (Number(cur.id) || 0)) {
+            latestCompletedByPerson.set(k, p);
+          }
+        });
+        const candidates = Array.from(latestCompletedByPerson.values())
+          .sort((a, b) => String(a.full_name || '').localeCompare(String(b.full_name || '')));
+        patSelect.innerHTML = candidates.length
+          ? '<option value="">Select completed patient visit...</option>' + candidates.map(p => {
+              const dt = formatDateBadge(p.appointment_date || p.created_at).full;
+              return `<option value="${escapeHtml(p.patient_id)}">${escapeHtml(p.full_name || 'Patient')} (${escapeHtml(p.canonical_patient_id || p.patient_id)} · ${escapeHtml(dt)})</option>`;
+            }).join('')
+          : '<option value="">No completed visits available yet</option>';
+      }
+      if (dateInput) dateInput.value = getNextClinicDateStr('');
+      if (modeSelect) modeSelect.value = 'Face-to-Face';
+      if (notesInput) notesInput.value = '';
+    }
+
+    followUpScheduleModal.classList.add('open');
+  };
+
+  window.closeFollowUpScheduleModal = function () {
+    followUpScheduleModal?.classList.remove('open');
+  };
+
+  followUpScheduleModal?.addEventListener('click', (e) => {
+    if (e.target === followUpScheduleModal) closeFollowUpScheduleModal();
+  });
+
+  window.submitFollowUpSchedule = async function () {
+    const pid = (document.getElementById('fuModalPatientId')?.value || '').trim()
+      || (document.getElementById('fuModalPatientSelect')?.value || '').trim();
+    const nextDate = (document.getElementById('fuModalDate')?.value || '').trim();
+    const mode = (document.getElementById('fuModalMode')?.value || 'Face-to-Face').trim();
+    const doctor = (document.getElementById('fuModalDoctor')?.value || '').trim();
+    const notes = (document.getElementById('fuModalNotes')?.value || '').trim();
+
+    if (!pid) {
+      showToast('Please select a patient record.', 2800, 'error');
+      return;
+    }
+    if (!nextDate) {
+      showToast('Please select a follow-up date.', 2800, 'error');
+      return;
+    }
+    const parsed = new Date(nextDate + 'T00:00:00');
+    if (!isNaN(parsed.getTime()) && parsed.getDay() === 0) {
+      showToast('Clinics are closed on Sundays. Please pick a Monday to Saturday date.', 3200, 'error');
+      return;
+    }
+
+    const btn = document.getElementById('btnSubmitFollowUpModal');
+    if (btn) btn.disabled = true;
+
+    try {
+      const res = await fetch('/sdn/api/patients.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'schedule_followup',
+          patient_id: pid,
+          next_visit_date: nextDate,
+          follow_up_mode: mode,
+          assigned_doctor: doctor,
+          follow_up_notes: notes
+        })
+      }).then(r => r.json());
+
+      if (res && res.success) {
+        showToast(res.message || 'Follow-up schedule saved.');
+        closeFollowUpScheduleModal();
+        await loadData();
+      } else {
+        showToast((res && res.message) || 'Could not save follow-up schedule.', 3200, 'error');
+      }
+    } catch (err) {
+      showToast('Network error while saving follow-up.', 3000, 'error');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  };
+
+  document.getElementById('fuSearchInput')?.addEventListener('input', (e) => {
+    fuSearch = e.target.value.trim();
+    renderFollowUps();
+  });
+  document.getElementById('fuStatusFilter')?.addEventListener('change', (e) => {
+    fuStatus = e.target.value;
+    renderFollowUps();
+  });
+  document.getElementById('fuModeFilter')?.addEventListener('change', (e) => {
+    fuMode = e.target.value;
+    renderFollowUps();
+  });
+  document.getElementById('fuDateRangeFilter')?.addEventListener('change', (e) => {
+    fuDateRange = e.target.value;
+    renderFollowUps();
+  });
+  document.getElementById('fuDoctorFilter')?.addEventListener('change', (e) => {
+    fuDoctor = e.target.value;
+    renderFollowUps();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && followUpScheduleModal?.classList.contains('open')) {
+      closeFollowUpScheduleModal();
+    }
+  });
 
   function escapeHtml(str) {
     if (!str) return '';

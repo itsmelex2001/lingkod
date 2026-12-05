@@ -6070,3 +6070,414 @@ body {
     animation: none;
   }
 }
+
+/* ── Follow-up Appointments View (Refined Clinical Emerald & Slate) ── */
+#view-followups .view-header h1 {
+  font-size: 24px;
+  font-weight: 700;
+  color: #0f172a;
+  letter-spacing: -0.02em;
+}
+
+#view-followups .view-header p {
+  font-size: 14px;
+  color: #64748b;
+  margin-top: 3px;
+}
+
+.fu-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.fu-kpi-card {
+  appearance: none;
+  width: 100%;
+  text-align: left;
+  font-family: inherit;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+.fu-kpi-card:hover {
+  border-color: #cbd5e1;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+}
+
+.fu-kpi-card:focus-visible {
+  outline: 2px solid #0f766e;
+  outline-offset: 2px;
+}
+
+.fu-kpi-card.is-active-filter {
+  border-color: #0f766e;
+  box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.1);
+}
+
+.fu-kpi-card.is-overdue {
+  background: #fffbeb;
+  border-color: #fde68a;
+}
+
+.fu-kpi-card.is-overdue:hover {
+  border-color: #fcd34d;
+}
+
+.fu-kpi-card.is-overdue.is-active-filter {
+  border-color: #b45309;
+  box-shadow: 0 0 0 3px rgba(180, 83, 9, 0.12);
+}
+
+.fu-kpi-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.fu-kpi-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #64748b;
+}
+
+.fu-kpi-card.is-overdue .fu-kpi-label {
+  color: #b45309;
+}
+
+.fu-kpi-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.fu-kpi-dot.is-due {
+  background: #0284c7;
+}
+
+.fu-kpi-dot.is-upcoming {
+  background: #15803d;
+}
+
+.fu-kpi-dot.is-overdue {
+  background: #b45309;
+}
+
+.fu-kpi-value {
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1.1;
+  color: #0f172a;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.fu-kpi-card.is-overdue .fu-kpi-value {
+  color: #b45309;
+}
+
+.fu-kpi-sub {
+  font-size: 12px;
+  color: #64748b;
+}
+
+.fu-kpi-card.is-overdue .fu-kpi-sub {
+  color: #92400e;
+}
+
+.fu-filter-bar {
+  margin-bottom: 16px;
+}
+
+.fu-search-wrap {
+  flex: 1 1 250px;
+  min-width: 210px;
+}
+
+.fu-filter-select {
+  min-width: 142px;
+}
+
+.fu-table-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.fu-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.fu-table thead.fu-thead th {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #94a3b8;
+  background: #f8fafc;
+  padding: 12px 16px;
+  border-bottom: 1px solid #e2e8f0;
+  white-space: nowrap;
+  text-align: left;
+}
+
+.fu-table thead.fu-thead th.col-actions {
+  text-align: right;
+}
+
+.fu-table tbody td {
+  padding: 15px 16px;
+  border-bottom: 1px solid #f1f5f9;
+  vertical-align: middle;
+  font-size: 13px;
+  color: #334155;
+}
+
+.fu-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.fu-table tbody tr:hover td {
+  background: #f8fafc;
+}
+
+.fu-patient-name {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #0f172a;
+  line-height: 1.3;
+}
+
+.fu-patient-meta {
+  font-size: 12px;
+  color: #64748b;
+  margin-top: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.fu-sched-date {
+  font-size: 13px;
+  font-weight: 600;
+  color: #0f172a;
+  line-height: 1.3;
+}
+
+.fu-sched-slot {
+  font-size: 12px;
+  color: #64748b;
+  margin-top: 2px;
+}
+
+.fu-rel-tag {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.fu-rel-tag.is-due {
+  color: #0369a1;
+}
+
+.fu-rel-tag.is-upcoming {
+  color: #0f766e;
+}
+
+.fu-rel-tag.is-overdue {
+  color: #b45309;
+}
+
+.fu-rel-tag.is-done {
+  color: #64748b;
+}
+
+.fu-reason-title {
+  font-size: 13px;
+  font-weight: 500;
+  color: #0f172a;
+  line-height: 1.35;
+  max-width: 280px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.fu-reason-meta {
+  font-size: 12px;
+  color: #64748b;
+  margin-top: 3px;
+  line-height: 1.35;
+}
+
+.fu-mode-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #475569;
+}
+
+.fu-mode-pill.is-tele {
+  background: #f0fdfa;
+  border-color: #ccfbf1;
+  color: #0f766e;
+}
+
+.fu-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.fu-status-pill::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.fu-status-pill.is-upcoming {
+  background: #ecfdf5;
+  color: #065f46;
+  border: 1px solid #a7f3d0;
+}
+
+.fu-status-pill.is-due_today {
+  background: #eff6ff;
+  color: #1d4ed8;
+  border: 1px solid #bfdbfe;
+}
+
+.fu-status-pill.is-overdue {
+  background: #fffbeb;
+  color: #b45309;
+  border: 1px solid #fde68a;
+}
+
+.fu-status-pill.is-completed {
+  background: #f1f5f9;
+  color: #475569;
+  border: 1px solid #e2e8f0;
+}
+
+.fu-status-pill.is-in_clinic {
+  background: #f0fdf4;
+  color: #15803d;
+  border: 1px solid #bbf7d0;
+}
+
+.fu-actions-cell {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.fu-actions-row {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+
+.fu-action-btn {
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 7px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #334155;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.fu-action-btn:hover {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+.fu-action-btn.is-primary {
+  background: #15803d;
+  border-color: #15803d;
+  color: #ffffff;
+}
+
+.fu-action-btn.is-primary:hover {
+  background: #166534;
+  border-color: #166534;
+  color: #ffffff;
+}
+
+.fu-action-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.fu-modal-patient-chip {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-size: 13px;
+  color: #0f172a;
+}
+
+.fu-modal-patient-chip strong {
+  display: block;
+  font-weight: 700;
+}
+
+.fu-modal-patient-chip span {
+  font-size: 12px;
+  color: #64748b;
+}
+
+@media (max-width: 960px) {
+  .fu-kpi-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .fu-filter-select {
+    flex: 1 1 150px;
+  }
+}

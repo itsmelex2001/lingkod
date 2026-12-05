@@ -1,5 +1,9 @@
 <?php
-session_start();
+require_once __DIR__ . '/../api/config/db.php';
+require_once __DIR__ . '/../api/config/assets.php';
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 header('Pragma: no-cache');
 header('Expires: 0');
@@ -8,9 +12,6 @@ if (empty($_SESSION['user']) || $_SESSION['role'] !== 'staff') {
     header('Location: /sdn/pages/portal@admin$staff_2026.php');
     exit;
 }
-
-require_once __DIR__ . '/../api/config/db.php';
-require_once __DIR__ . '/../api/config/assets.php';
 
 $userFullName     = 'Medical Staff';
 $deptLabel        = !empty($_SESSION['department']) ? (preg_replace('/\bOPU\s+/i', '', (string)$_SESSION['department']) ?: $_SESSION['department']) : 'Medical Staff';
@@ -78,6 +79,9 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
           const method = String(opts.method || 'GET').toUpperCase();
           const url = typeof input === 'string' ? input : (input && input.url ? input.url : '');
           const isSameOrigin = !/^https?:\/\//i.test(url) || url.startsWith(window.location.origin);
+          if (isSameOrigin && !opts.credentials) {
+            opts.credentials = 'same-origin';
+          }
           if (token && isSameOrigin && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
             const headers = new Headers(opts.headers || {});
             if (!headers.has('X-CSRF-Token')) headers.set('X-CSRF-Token', token);
@@ -173,6 +177,11 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4"></path><path d="M16 2v4"></path><rect width="18" height="18" x="3" y="4" rx="2"></rect><path d="M3 10h18"></path><path d="M8 14h.01"></path><path d="M12 14h.01"></path><path d="M16 14h.01"></path><path d="M8 18h.01"></path><path d="M12 18h.01"></path><path d="M16 18h.01"></path></svg>
                             <span>Calendar</span>
                         </button>
+                        <button type="button" class="sidebar-nav-item" data-view="followups" data-tooltip="Follow-up" aria-label="Follow-up">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h6"></path><path d="M16 2v4"></path><path d="M8 2v4"></path><path d="M3 10h18"></path><path d="M21 14v4h-4"></path><path d="M16 14a5 5 0 0 1 5 4"></path><path d="M13 20v-4h4"></path><path d="M18 20a5 5 0 0 1-5-4"></path></svg>
+                            <span>Follow-up</span>
+                            <span class="nav-badge" id="navFollowupsBadge" style="display:none;">0</span>
+                        </button>
                     </div>
                 </nav>
             </div>
@@ -225,7 +234,7 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                 setMobileDrawer(false);
                 return;
               }
-              if (e.target.closest('#staffSidebar .sidebar-nav-item') && window.innerWidth <= 768) {
+              if (e.target.closest('#staffSidebar .sidebar-nav-item') && window.innerWidth <= 1024) {
                 setMobileDrawer(false);
               }
             });
@@ -237,7 +246,7 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
               }
             });
             window.addEventListener('resize', () => {
-              if (window.innerWidth > 768 && sidebar.classList.contains('is-mobile-open')) {
+              if (window.innerWidth > 1024 && sidebar.classList.contains('is-mobile-open')) {
                 setMobileDrawer(false);
               }
             });
@@ -907,6 +916,102 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                     <div id="doctorSchedulesContainer" class="dept-schedules-stack">
                         <div class="dept-schedule-card">
                             <div class="modern-table-empty">Loading doctor schedules...</div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ═════════ VIEW 4B: FOLLOW-UP APPOINTMENTS ═════════ -->
+                <section id="view-followups" class="view-panel">
+                    <div class="view-header">
+                        <div>
+                            <h1>Follow-up Appointments</h1>
+                            <p>Track and manage scheduled return visits and post-consultation follow-ups.</p>
+                        </div>
+                        <div class="view-header-actions">
+                            <button type="button" class="btn-clean outline" onclick="loadData()">Refresh</button>
+                            <button type="button" class="btn-clean primary" onclick="openFollowUpScheduleModal()">+ Schedule Follow-up</button>
+                        </div>
+                    </div>
+
+                    <!-- Summary KPI Strip (3 Compact Cards) -->
+                    <div class="fu-kpi-grid" role="region" aria-label="Follow-up appointment summary">
+                        <button type="button" class="fu-kpi-card" id="fuKpiCardDueToday" onclick="quickFilterFollowUps('due_today')">
+                            <div class="fu-kpi-top">
+                                <span class="fu-kpi-label">DUE TODAY</span>
+                                <span class="fu-kpi-dot is-due" aria-hidden="true"></span>
+                            </div>
+                            <div class="fu-kpi-value" id="fuKpiDueToday">0</div>
+                            <div class="fu-kpi-sub">Scheduled return visits today</div>
+                        </button>
+
+                        <button type="button" class="fu-kpi-card" id="fuKpiCardUpcoming" onclick="quickFilterFollowUps('upcoming_7d')">
+                            <div class="fu-kpi-top">
+                                <span class="fu-kpi-label">UPCOMING (NEXT 7 DAYS)</span>
+                                <span class="fu-kpi-dot is-upcoming" aria-hidden="true"></span>
+                            </div>
+                            <div class="fu-kpi-value" id="fuKpiUpcomingWeek">0</div>
+                            <div class="fu-kpi-sub">Return visits due this week</div>
+                        </button>
+
+                        <button type="button" class="fu-kpi-card is-overdue" id="fuKpiCardOverdue" onclick="quickFilterFollowUps('overdue')">
+                            <div class="fu-kpi-top">
+                                <span class="fu-kpi-label">MISSED / OVERDUE</span>
+                                <span class="fu-kpi-dot is-overdue" aria-hidden="true"></span>
+                            </div>
+                            <div class="fu-kpi-value" id="fuKpiOverdue">0</div>
+                            <div class="fu-kpi-sub">Past due without check-in</div>
+                        </button>
+                    </div>
+
+                    <!-- Unified Filter & Search Bar -->
+                    <div class="sched-filter-bar fu-filter-bar" role="search" aria-label="Filter follow-up appointments">
+                        <div class="sched-search-wrap fu-search-wrap">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                            <input type="search" id="fuSearchInput" class="sched-filter-input" placeholder="Search by patient name, ID, or diagnosis..." aria-label="Search follow-up appointments" autocomplete="off" data-no-retain="1" data-lpignore="true" spellcheck="false" readonly onfocus="this.removeAttribute('readonly')">
+                        </div>
+                        <select id="fuStatusFilter" class="sched-filter-select fu-filter-select" aria-label="Filter by follow-up status">
+                            <option value="all">All Statuses</option>
+                            <option value="upcoming">Upcoming</option>
+                            <option value="due_today">Due Today</option>
+                            <option value="completed">Completed</option>
+                            <option value="overdue">Overdue</option>
+                        </select>
+                        <select id="fuModeFilter" class="sched-filter-select fu-filter-select" aria-label="Filter by consultation mode">
+                            <option value="all">All Modes</option>
+                            <option value="Face-to-Face">Face-to-Face</option>
+                            <option value="Teleconsultation">Teleconsultation</option>
+                        </select>
+                        <select id="fuDateRangeFilter" class="sched-filter-select fu-filter-select" aria-label="Filter by date range">
+                            <option value="all">All Dates</option>
+                            <option value="today">Today</option>
+                            <option value="next_7">Next 7 Days</option>
+                            <option value="next_30">Next 30 Days</option>
+                            <option value="overdue">Past Due</option>
+                        </select>
+                        <select id="fuDoctorFilter" class="sched-filter-select fu-filter-select" aria-label="Filter by attending physician">
+                            <option value="all">All Physicians</option>
+                        </select>
+                        <button type="button" class="sched-reset-btn" onclick="resetFollowUpFilters()">Reset</button>
+                    </div>
+
+                    <!-- Follow-up Appointments Data Table -->
+                    <div class="fu-table-card">
+                        <div class="modern-table-scroll">
+                            <table class="modern-table fu-table">
+                                <thead class="modern-thead fu-thead">
+                                    <tr>
+                                        <th scope="col">PATIENT INFO</th>
+                                        <th scope="col">FOLLOW-UP SCHEDULE</th>
+                                        <th scope="col">PREVIOUS VISIT &amp; REASON</th>
+                                        <th scope="col">MODE</th>
+                                        <th scope="col">STATUS</th>
+                                        <th scope="col" class="col-actions">ACTIONS</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="followupsTableBody">
+                                    <tr><td colspan="6" class="modern-table-empty">Loading follow-up appointments...</td></tr>
+                                </tbody>
+                            </table>
                         </div>
                     </div>
                 </section>
@@ -1703,6 +1808,58 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                 <button type="button" class="btn-clean outline" id="staffConfirmCancel">Keep visit</button>
                 <button type="button" class="btn-clean danger-outline" id="staffConfirmOk">Confirm</button>
             </div>
+        </div>
+    </div>
+
+    <!-- Follow-up Schedule / Reschedule Modal -->
+    <div id="followUpScheduleModal" class="clean-modal-backdrop" role="presentation">
+        <div class="clean-modal-box" role="dialog" aria-modal="true" aria-labelledby="fuModalTitle" style="max-width: 500px;">
+            <div class="clean-modal-header">
+                <div>
+                    <h3 id="fuModalTitle">Schedule Follow-up</h3>
+                    <p id="fuModalSubtitle" style="font-size:0.78rem; color:#64748b; margin-top:2px;">Set or update a patient's return consultation date and instructions.</p>
+                </div>
+                <button type="button" class="clean-modal-close" onclick="closeFollowUpScheduleModal()" aria-label="Close follow-up modal">&times;</button>
+            </div>
+            <form id="followUpScheduleForm" onsubmit="event.preventDefault(); submitFollowUpSchedule();">
+                <div class="clean-modal-body" style="display:flex; flex-direction:column; gap:14px;">
+                    <input type="hidden" id="fuModalPatientId">
+                    <div class="form-group-clean" id="fuModalPatientSelectWrap">
+                        <label for="fuModalPatientSelect">Patient Record <span style="color:#e11d48;">*</span></label>
+                        <select id="fuModalPatientSelect" class="form-control-clean">
+                            <option value="">Select completed patient visit...</option>
+                        </select>
+                    </div>
+                    <div id="fuModalPatientSummary" class="fu-modal-patient-chip" style="display:none;"></div>
+                    <div class="settings-grid-2col">
+                        <div class="form-group-clean">
+                            <label for="fuModalDate">Follow-up Date <span style="color:#e11d48;">*</span></label>
+                            <input type="date" id="fuModalDate" class="form-control-clean" min="<?= date('Y-m-d') ?>" required>
+                        </div>
+                        <div class="form-group-clean">
+                            <label for="fuModalMode">Consultation Mode <span style="color:#e11d48;">*</span></label>
+                            <select id="fuModalMode" class="form-control-clean" required>
+                                <option value="Face-to-Face">Face-to-Face</option>
+                                <option value="Teleconsultation">Teleconsultation</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-group-clean">
+                        <label for="fuModalDoctor">Attending Physician</label>
+                        <select id="fuModalDoctor" class="form-control-clean">
+                            <option value="">Keep current physician</option>
+                        </select>
+                    </div>
+                    <div class="form-group-clean">
+                        <label for="fuModalNotes">Follow-up Reason / Instructions</label>
+                        <input type="text" id="fuModalNotes" class="form-control-clean" maxlength="500" placeholder="e.g. BP recheck, lab review, medication adjustment">
+                    </div>
+                </div>
+                <div class="clean-modal-footer">
+                    <button type="button" class="btn-clean outline" onclick="closeFollowUpScheduleModal()">Cancel</button>
+                    <button type="submit" class="btn-clean primary" id="btnSubmitFollowUpModal">Save Follow-up</button>
+                </div>
+            </form>
         </div>
     </div>
 

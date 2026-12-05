@@ -1,5 +1,8 @@
 <?php
-session_start();
+require_once __DIR__ . '/../api/config/db.php';
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 
 /**
  * pages/portal@admin$staff_2026.php
@@ -92,6 +95,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $_SESSION['role']        = $user['role'];
                     $_SESSION['department']  = $user['department'] ?? '';
                     $_SESSION['staff_auth']  = true;
+                    $_SESSION['last_activity'] = time();
 
                     $dest = strtolower(trim($user['role'] ?? '')) === 'admin'
                         ? '/sdn/pages/admin-dashboard.php'
