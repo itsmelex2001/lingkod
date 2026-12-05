@@ -262,8 +262,8 @@ check(
         && str_contains($patientDashSrc, 'inquiry_id=')
 );
 
-// 5. Staff session bootstrap invariants (db.php before session_start for DB/cloud sessions)
-foreach (['api/staff.php', 'pages/staff-dashboard.php', 'pages/portal@admin$staff_2026.php'] as $sessFile) {
+// 5. Staff & Admin session bootstrap and password change invariants
+foreach (['api/staff.php', 'pages/staff-dashboard.php', 'pages/admin-dashboard.php', 'pages/portal@admin$staff_2026.php'] as $sessFile) {
     $src = file_get_contents($root . '/' . $sessFile) ?: '';
     $pDb = strpos($src, 'config/db.php');
     $pSs = strpos($src, 'session_start(');
@@ -271,6 +271,13 @@ foreach (['api/staff.php', 'pages/staff-dashboard.php', 'pages/portal@admin$staf
 }
 $staffLoginSrc = file_get_contents($root . '/pages/portal@admin$staff_2026.php') ?: '';
 check('portal@admin$staff_2026.php initializes last_activity on login', str_contains($staffLoginSrc, "\$_SESSION['last_activity'] = time();"));
+check('patient-dashboard.php starts with clean <?php opening tag', preg_match('/^<\?php\r?\n/', $patientDashSrc) === 1);
+check(
+    'auth.php sets user_id on login and updates password transactionally by id + username',
+    str_contains($authSrc, "\$_SESSION['user_id'] = (int)\$user['id'];")
+        && str_contains($authSrc, 'WHERE id = ? OR (LOWER(username) = LOWER(?) AND LOWER(role) = LOWER(?))')
+        && str_contains($authSrc, '!password_verify($newPass, $persistedHash) || password_verify($currentPass, $persistedHash)')
+);
 
 if (!empty($failed)) {
     fwrite(STDERR, "TESTS FAILED (" . count($failed) . " of " . ($passed + count($failed)) . "):\n");

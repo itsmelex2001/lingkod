@@ -74,7 +74,7 @@ if ($method === 'POST' && $action === 'change_password') {
     requireCsrfToken($parsedBody);
 
     $role = strtolower(trim((string)($_SESSION['role'] ?? '')));
-    if (!in_array($role, ['admin', 'staff'], true)) {
+    if (!in_array($role, ['admin', 'superadmin', 'staff'], true)) {
         respondErr('Access denied. Staff or Administrator privileges required.', 403);
     }
 
@@ -97,16 +97,24 @@ if ($method === 'POST' && $action === 'change_password') {
         respondErr('New password and confirmation do not match.', 422);
     }
 
-    $username = (string)($_SESSION['user'] ?? '');
+    $username = trim((string)($_SESSION['user'] ?? ''));
     $sessionUserId = isset($_SESSION['user_id']) && is_numeric($_SESSION['user_id']) ? (int)$_SESSION['user_id'] : 0;
-    if ($sessionUserId > 0) {
-        $stmt = $pdo->prepare("SELECT id, username, password FROM users WHERE id = ? LIMIT 1");
-        $stmt->execute([$sessionUserId]);
-    } else {
-        $stmt = $pdo->prepare("SELECT id, username, password FROM users WHERE LOWER(username) = LOWER(?) LIMIT 1");
-        $stmt->execute([$username]);
+    $userRow = null;
+    if ($sessionUserId > 0 && $username !== '') {
+        $stmt = $pdo->prepare("SELECT id, username, role, password FROM users WHERE id = ? AND LOWER(username) = LOWER(?) LIMIT 1");
+        $stmt->execute([$sessionUserId, $username]);
+        $userRow = $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
     }
-    $userRow = $stmt->fetch(PDO::FETCH_ASSOC);
+    if (!$userRow && $username !== '') {
+        $stmt = $pdo->prepare("SELECT id, username, role, password FROM users WHERE LOWER(username) = LOWER(?) ORDER BY id ASC LIMIT 1");
+        $stmt->execute([$username]);
+        $userRow = $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
+    }
+    if (!$userRow && $sessionUserId > 0) {
+        $stmt = $pdo->prepare("SELECT id, username, role, password FROM users WHERE id = ? LIMIT 1");
+        $stmt->execute([$sessionUserId]);
+        $userRow = $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
+    }
 
     $storedHash = (string)($userRow['password'] ?? '');
     $isHashed = $storedHash !== '' && password_get_info($storedHash)['algo'] !== null;
@@ -126,23 +134,41 @@ if ($method === 'POST' && $action === 'change_password') {
     }
 
     $hashed = password_hash($newPass, PASSWORD_BCRYPT);
-    $upd = $pdo->prepare("UPDATE users SET password = ? WHERE id = ?");
-    $upd->execute([$hashed, (int)$userRow['id']]);
+    $targetId = (int)$userRow['id'];
+    $targetUsername = (string)($userRow['username'] ?? $username);
+    $targetRole = strtolower(trim((string)($userRow['role'] ?? $role)));
 
-    // Confirm the new hash persisted and the previous password is no longer accepted
-    $verifyStmt = $pdo->prepare("SELECT password FROM users WHERE id = ?");
-    $verifyStmt->execute([(int)$userRow['id']]);
-    $persistedHash = (string)($verifyStmt->fetchColumn() ?: '');
-    if ($persistedHash === '' || !password_verify($newPass, $persistedHash) || password_verify($currentPass, $persistedHash)) {
-        respondErr('Could not confirm password update. Please try again.', 500);
+    $pdo->beginTransaction();
+    try {
+        $upd = $pdo->prepare("UPDATE users SET password = ? WHERE id = ? OR (LOWER(username) = LOWER(?) AND LOWER(role) = LOWER(?))");
+        $upd->execute([$hashed, $targetId, $targetUsername, $targetRole]);
+
+        // Confirm the new hash persisted and the previous password is no longer accepted
+        $verifyStmt = $pdo->prepare("SELECT password FROM users WHERE id = ?");
+        $verifyStmt->execute([$targetId]);
+        $persistedHash = (string)($verifyStmt->fetchColumn() ?: '');
+        if ($persistedHash === '' || !password_verify($newPass, $persistedHash) || password_verify($currentPass, $persistedHash)) {
+            $pdo->rollBack();
+            respondErr('Could not confirm password update. Please try again.', 500);
+        }
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        error_log('[auth.php change_password] DB update failed: ' . $e->getMessage());
+        respondErr('Could not update password. Please try again.', 500);
     }
 
     session_regenerate_id(true);
-    $_SESSION['user_id'] = (int)$userRow['id'];
-    $roleLabel = $role === 'admin' ? 'Administrator' : 'Medical Staff';
-    addLog($pdo, 'info', "{$roleLabel} Password Changed", $username, "{$roleLabel} '{$username}' updated their account password.");
+    $_SESSION['user_id'] = $targetId;
+    $_SESSION['user'] = $targetUsername;
+    $_SESSION['last_activity'] = time();
+    $roleLabel = in_array($role, ['admin', 'superadmin'], true) ? 'Administrator' : 'Medical Staff';
+    addLog($pdo, 'info', "{$roleLabel} Password Changed", $targetUsername, "{$roleLabel} '{$targetUsername}' updated their account password.");
+    $freshCsrf = getCsrfToken();
     session_write_close();
-    respondOk(['message' => 'Password updated successfully.']);
+    respondOk(['message' => 'Password updated successfully.', 'csrf_token' => $freshCsrf]);
 }
 
 // ── LOGIN ────────────────────────────────────────────────────────────────────
@@ -176,7 +202,7 @@ if ($method === 'POST') {
         // If table query fails, continue gracefully
     }
 
-    $stmt = $pdo->prepare("SELECT id, username, password, role, status, full_name, department, profile_image FROM users WHERE LOWER(username) = LOWER(?) LIMIT 1");
+    $stmt = $pdo->prepare("SELECT id, username, password, role, status, full_name, department, profile_image FROM users WHERE LOWER(username) = LOWER(?) ORDER BY id ASC LIMIT 1");
     $stmt->execute([$username]);
     $user = $stmt->fetch();
 
@@ -196,6 +222,7 @@ if ($method === 'POST') {
         
         // Regenerate session ID to prevent fixation
         session_regenerate_id(true);
+        $_SESSION['user_id'] = (int)$user['id'];
         $_SESSION['user'] = $user['username'];
         $_SESSION['role'] = $user['role'];
         $_SESSION['full_name'] = $user['full_name'];

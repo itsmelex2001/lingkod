@@ -1,6 +1,9 @@
 <?php
-session_start();
+require_once __DIR__ . '/../api/config/db.php';
 require_once __DIR__ . '/../api/config/assets.php';
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 header('Pragma: no-cache');
 header('Expires: 0');
@@ -9,7 +12,6 @@ if (empty($_SESSION['user']) || $_SESSION['role'] !== 'admin') {
     exit;
 }
 try {
-    require_once __DIR__ . '/../api/config/db.php';
     require_once __DIR__ . '/../api/config/settings_helper.php';
     if (enforcePortalSessionTimeout($pdo ?? null, 'admin')) {
         header('Location: /sdn/pages/portal@admin$staff_2026.php?timeout=1');
@@ -45,6 +47,9 @@ $csrfToken = $_SESSION['csrf_token'];
           const method = String(opts.method || 'GET').toUpperCase();
           const url = typeof input === 'string' ? input : (input && input.url ? input.url : '');
           const isSameOrigin = !/^https?:\/\//i.test(url) || url.startsWith(window.location.origin);
+          if (isSameOrigin && !opts.credentials) {
+            opts.credentials = 'same-origin';
+          }
           if (token && isSameOrigin && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
             const headers = new Headers(opts.headers || {});
             if (!headers.has('X-CSRF-Token')) headers.set('X-CSRF-Token', token);

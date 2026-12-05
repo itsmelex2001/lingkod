@@ -4861,6 +4861,7 @@ window.printCategoryReport = printCategoryReport;
         try {
             const resp = await fetch('/sdn/api/auth.php', {
                 method: 'POST',
+                credentials: 'same-origin',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     action: 'change_password',
@@ -4871,6 +4872,10 @@ window.printCategoryReport = printCategoryReport;
             });
             const data = await resp.json().catch(() => ({}));
             if (resp.ok && data.success) {
+                if (data.csrf_token) {
+                    const meta = document.querySelector('meta[name="csrf-token"]');
+                    if (meta) meta.setAttribute('content', data.csrf_token);
+                }
                 closeAdminChangePasswordModal();
                 showToast(data.message || 'Password updated successfully.', 'success', 'Password Updated');
             } else {

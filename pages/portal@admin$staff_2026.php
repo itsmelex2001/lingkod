@@ -50,6 +50,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 SELECT id, username, password, role, status, full_name, department
                 FROM users
                 WHERE LOWER(username) = LOWER(:input)
+                ORDER BY id ASC
                 LIMIT 1
             ");
             $stmt->execute([':input' => $input]);
