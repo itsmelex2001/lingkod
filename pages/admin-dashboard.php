@@ -450,7 +450,7 @@ $csrfToken = $_SESSION['csrf_token'];
                         <button type="button" class="agov-btn-outline" onclick="resetAppointmentFilters()">Reset</button>
                     </div>
 
-                    <div class="agov-table-scroll">
+                    <div class="agov-table-scroll mobile-scroll-x">
                         <table class="agov-table">
                             <thead>
                                 <tr>
@@ -543,7 +543,7 @@ $csrfToken = $_SESSION['csrf_token'];
 
             <div class="modern-table-shell doc-directory-shell">
                 <div class="modern-table-toolbar doc-toolbar">
-                    <div class="dept-category-tabs" role="tablist" aria-label="Filter doctors by department">
+                    <div class="dept-category-tabs mobile-scroll-x" role="tablist" aria-label="Filter doctors by department">
                         <button type="button" class="dept-tab active" data-dept="all" onclick="setDocDeptCategory('all')">
                             All <span class="dept-tab-count" id="docCountAll">0</span>
                         </button>
@@ -576,7 +576,7 @@ $csrfToken = $_SESSION['csrf_token'];
                         <button type="button" class="modern-reset-btn doc-reset-btn" onclick="resetDoctorFilters()">Reset</button>
                     </div>
                 </div>
-                <div class="modern-table-scroll">
+                <div class="modern-table-scroll mobile-scroll-x">
                     <table class="modern-table doc-directory-table">
                         <thead class="modern-thead">
                             <tr>
@@ -686,7 +686,7 @@ $csrfToken = $_SESSION['csrf_token'];
                 </div>
             </div>
 
-            <div class="custom-table-card">
+            <div class="custom-table-card mobile-scroll-x">
                 <div class="custom-table-header">
                     <table class="data-table">
                         <colgroup>
@@ -755,7 +755,7 @@ $csrfToken = $_SESSION['csrf_token'];
                         <button type="button" class="agov-btn-outline" onclick="resetFormularyFilters()">Reset</button>
                     </div>
 
-                    <div class="agov-table-scroll">
+                    <div class="agov-table-scroll mobile-scroll-x">
                         <table class="agov-table">
                             <thead>
                                 <tr>
@@ -790,7 +790,7 @@ $csrfToken = $_SESSION['csrf_token'];
                 </div>
 
                 <!-- Inline Horizontal Category Tabs -->
-                <nav class="repgen-tabs" id="repGenTabs" role="tablist" aria-label="Report categories">
+                <nav class="repgen-tabs mobile-scroll-x" id="repGenTabs" role="tablist" aria-label="Report categories">
                     <button type="button" role="tab" aria-selected="true" class="repgen-tab active" data-category="appointments" onclick="selectReportCategory('appointments')">Appointments</button>
                     <button type="button" role="tab" aria-selected="false" class="repgen-tab" data-category="patients" onclick="selectReportCategory('patients')">Patients</button>
                     <button type="button" role="tab" aria-selected="false" class="repgen-tab" data-category="doctors" onclick="selectReportCategory('doctors')">Doctors</button>
@@ -859,7 +859,7 @@ $csrfToken = $_SESSION['csrf_token'];
                         </div>
                     </div>
 
-                    <div class="repgen-table-scroll">
+                    <div class="repgen-table-scroll mobile-scroll-x">
                         <table class="repgen-table" id="repGenTable">
                             <thead id="repGenThead">
                                 <tr>
@@ -920,7 +920,7 @@ $csrfToken = $_SESSION['csrf_token'];
             </div>
 
             <div class="custom-table-card audit-table-card">
-                <div class="audit-table-scroll" id="audit-scroll-body">
+                <div class="audit-table-scroll mobile-scroll-x" id="audit-scroll-body">
                     <table class="data-table audit-data-table">
                         <thead>
                             <tr>

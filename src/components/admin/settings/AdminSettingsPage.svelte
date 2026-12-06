@@ -287,7 +287,7 @@
 
       <div class="settings-shell">
         <nav aria-label="Settings sections" class="settings-rail">
-          <div class="settings-tabs" role="tablist">
+          <div class="settings-tabs mobile-scroll-x" role="tablist">
             {#each tabs as tab (tab.id)}
               {@const isSelected = activeTab === tab.id}
               {@const hasUnsaved = tab.id !== 'content' && tab.id !== 'about' && Boolean($dirtySections[tab.id])}

@@ -365,8 +365,8 @@
     </div>
   </header>
 
-  <div class="border-b border-gray-200" role="tablist" aria-label="User account types">
-    <div class="flex gap-6">
+  <div class="border-b border-gray-200 mobile-scroll-x" role="tablist" aria-label="User account types">
+    <div class="flex gap-6 whitespace-nowrap">
       <button
         type="button"
         role="tab"

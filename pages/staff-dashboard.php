@@ -411,7 +411,7 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                                 <p>Online requests awaiting staff confirmation.</p>
                             </div>
                         </div>
-                        <div class="modern-table-scroll ov-table-scroll">
+                        <div class="modern-table-scroll ov-table-scroll mobile-scroll-x">
                             <table class="modern-table">
                                 <thead class="modern-thead">
                                     <tr>
@@ -464,7 +464,7 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                     <div class="content-card">
                         <div class="card-toolbar">
                             <div class="toolbar-left">
-                                <div class="filter-pills-group" role="group" aria-label="Filter queue by status">
+                                <div class="filter-pills-group mobile-scroll-x" role="group" aria-label="Filter queue by status">
                                     <button type="button" class="filter-pill-btn consult-pill-filter active" data-status="all">
                                         All <span id="pillCountAll" aria-live="polite" aria-atomic="true">0</span>
                                     </button>
@@ -508,7 +508,7 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                             </div>
                         </div>
 
-                        <div class="table-wrap">
+                        <div class="table-wrap mobile-scroll-x">
                             <table class="clean-table consult-table">
                                 <thead>
                                     <tr>
@@ -544,7 +544,7 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                     <div class="content-card">
                         <div class="card-toolbar">
                             <div class="toolbar-left">
-                                <div class="filter-pills-group" role="group" aria-label="Filter walk-in patients by status">
+                                <div class="filter-pills-group mobile-scroll-x" role="group" aria-label="Filter walk-in patients by status">
                                     <button type="button" class="filter-pill-btn walkin-pill-filter active" data-walkin-status="all">
                                         All <span id="walkinCountAll" aria-live="polite" aria-atomic="true">0</span>
                                     </button>
@@ -573,7 +573,7 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                             </div>
                         </div>
 
-                        <div class="table-wrap">
+                        <div class="table-wrap mobile-scroll-x">
                             <table class="clean-table consult-table walkins-table">
                                 <thead>
                                     <tr>
@@ -613,7 +613,7 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                                 <input type="search" id="inquiriesSearchInput" placeholder="Search patient, subject, or INQ ID..." aria-label="Search patient, subject, or INQ ID" autocomplete="off" data-no-retain="1" data-lpignore="true" spellcheck="false" readonly onfocus="this.removeAttribute('readonly')">
                             </div>
 
-                            <div class="inq-split-tabs" role="tablist" aria-label="Filter inquiries by status">
+                            <div class="inq-split-tabs mobile-scroll-x" role="tablist" aria-label="Filter inquiries by status">
                                 <button type="button" class="inq-tab-btn inquiry-pill-filter active" data-inquiry-status="all">
                                     All <span id="inqCountAll" aria-live="polite" aria-atomic="true">0</span>
                                 </button>
@@ -930,7 +930,7 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                                 </div>
                             </div>
 
-                            <div class="table-wrap records-table-wrap">
+                            <div class="table-wrap records-table-wrap mobile-scroll-x">
                                 <table class="clean-table records-table">
                                     <thead>
                                         <tr>
@@ -1105,7 +1105,7 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
 
                     <!-- Follow-up Appointments Data Table -->
                     <div class="fu-table-card">
-                        <div class="modern-table-scroll">
+                        <div class="modern-table-scroll mobile-scroll-x">
                             <table class="modern-table fu-table">
                                 <thead class="modern-thead fu-thead">
                                     <tr>

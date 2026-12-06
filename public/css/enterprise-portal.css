@@ -12476,6 +12476,553 @@ body.portal-layout.admin-portal-v2 .repgen-field > label,
   }
 }
 
+/* ============================================================================
+   ADMIN & STAFF MOBILE RESPONSIVE OVERHAUL (< 768px) & HORIZONTAL SCROLLBAR
+   Strictly scoped to Admin (admin-portal-v2) and Staff (.staff-app-container).
+   Desktop (>= 1024px) and Patient/Login portals are untouched.
+   ============================================================================ */
+
+/* 1. Custom Visible Horizontal Scrollbar Utility */
+.mobile-scroll-x {
+  overflow-x: auto !important;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin !important;
+  scrollbar-color: #94a3b8 #f1f5f9 !important;
+}
+
+.mobile-scroll-x::-webkit-scrollbar {
+  display: block !important;
+  height: 6px !important;
+}
+
+.mobile-scroll-x::-webkit-scrollbar-track {
+  background: #f1f5f9 !important;
+  border-radius: 9999px !important;
+}
+
+.mobile-scroll-x::-webkit-scrollbar-thumb {
+  background: #94a3b8 !important;
+  border-radius: 9999px !important;
+}
+
+.mobile-scroll-x::-webkit-scrollbar-thumb:hover {
+  background: #64748b !important;
+}
+
+/* 2. Proportionate Mobile Layout & Clipping Fixes (< 768px) */
+@media (max-width: 767.98px) {
+  html,
+  body.portal-layout.admin-portal-v2,
+  body.portal-layout.admin-portal-v2 .main-content,
+  body.portal-layout.admin-portal-v2 .admin-canvas,
+  .staff-app-container,
+  .staff-main-wrap,
+  .staff-main-wrap .dashboard-canvas {
+    overflow-x: hidden !important;
+    max-width: 100% !important;
+  }
+
+  /* Compact Canvas & View Spacing */
+  body.portal-layout.admin-portal-v2 .admin-canvas,
+  .staff-main-wrap .dashboard-canvas {
+    padding: 12px 12px 24px !important;
+  }
+
+  body.portal-layout.admin-portal-v2 .admin-ov-header,
+  body.portal-layout.admin-portal-v2 .view-section > .header-flex,
+  body.portal-layout.admin-portal-v2 .repgen-head,
+  body.portal-layout.admin-portal-v2 .agov-header,
+  .staff-app-container .view-header {
+    margin-bottom: 12px !important;
+    gap: 8px !important;
+  }
+
+  /* Proportionate Mobile Typography Scale */
+  body.portal-layout.admin-portal-v2 .admin-ov-header h1,
+  body.portal-layout.admin-portal-v2 .view-section > .header-flex h1,
+  body.portal-layout.admin-portal-v2 .repgen-head h1,
+  body.portal-layout.admin-portal-v2 .agov-header h1,
+  body.portal-layout.admin-portal-v2 #admin-users-app header h1,
+  body.portal-layout.admin-portal-v2 #admin-settings-app .settings-header h1,
+  .staff-app-container .view-header h1 {
+    font-size: 17px !important;
+    line-height: 1.25 !important;
+  }
+
+  body.portal-layout.admin-portal-v2 .admin-ov-header p,
+  body.portal-layout.admin-portal-v2 .view-section > .header-flex p,
+  body.portal-layout.admin-portal-v2 .repgen-head p,
+  body.portal-layout.admin-portal-v2 .agov-header p,
+  body.portal-layout.admin-portal-v2 #admin-users-app header p,
+  body.portal-layout.admin-portal-v2 #admin-settings-app .settings-header p,
+  .staff-app-container .view-header p {
+    font-size: 12px !important;
+    line-height: 1.4 !important;
+  }
+
+  body.portal-layout.admin-portal-v2 .adm-exec-card-head h2,
+  body.portal-layout.admin-portal-v2 .repgen-table-head h2,
+  .staff-app-container .ov-card-header h2,
+  .staff-app-container .cc-section-title,
+  .staff-app-container .settings-card-header h2,
+  .staff-app-container .settings-card-header h3 {
+    font-size: 14px !important;
+    line-height: 1.3 !important;
+  }
+
+  /* Compact 2-Column KPI Grids Across Admin & Staff */
+  body.portal-layout.admin-portal-v2 .admin-ov-kpi-grid,
+  body.portal-layout.admin-portal-v2 .agov-kpi-grid,
+  body.portal-layout.admin-portal-v2 .doc-stats-grid,
+  body.portal-layout.admin-portal-v2 #view-pmi .pmi-stats-grid,
+  .staff-app-container .overview-kpi-grid,
+  .staff-app-container .fu-kpi-grid {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+    margin-bottom: 12px !important;
+  }
+
+  /* 3-card KPI strips: balance the 3rd card cleanly across 2 columns */
+  body.portal-layout.admin-portal-v2 #view-pmi .pmi-stats-grid > :last-child,
+  .staff-app-container .overview-kpi-grid > :last-child,
+  .staff-app-container .fu-kpi-grid > :last-child {
+    grid-column: 1 / -1 !important;
+  }
+
+  body.portal-layout.admin-portal-v2 .admin-ov-kpi-card,
+  body.portal-layout.admin-portal-v2 .agov-kpi-card,
+  body.portal-layout.admin-portal-v2 .doc-kpi-card,
+  .staff-app-container .ov-kpi-card,
+  .staff-app-container .fu-kpi-card {
+    padding: 12px !important;
+    border-radius: 10px !important;
+    min-height: 0 !important;
+    gap: 4px !important;
+  }
+
+  body.portal-layout.admin-portal-v2 .admin-ov-kpi-label,
+  body.portal-layout.admin-portal-v2 .agov-kpi-label,
+  body.portal-layout.admin-portal-v2 .doc-kpi-label,
+  .staff-app-container .ov-kpi-label,
+  .staff-app-container .fu-kpi-label {
+    font-size: 10.5px !important;
+    line-height: 1.25 !important;
+    letter-spacing: 0.03em !important;
+  }
+
+  body.portal-layout.admin-portal-v2 .admin-ov-kpi-value,
+  body.portal-layout.admin-portal-v2 .agov-kpi-val,
+  body.portal-layout.admin-portal-v2 .doc-kpi-value,
+  .staff-app-container .ov-kpi-value,
+  .staff-app-container .fu-kpi-value {
+    font-size: 18px !important;
+    font-weight: 700 !important;
+    line-height: 1.2 !important;
+  }
+
+  body.portal-layout.admin-portal-v2 .adm-ov-kpi-sub,
+  body.portal-layout.admin-portal-v2 .doc-kpi-sub,
+  .staff-app-container .fu-kpi-sub {
+    font-size: 11px !important;
+    line-height: 1.3 !important;
+  }
+
+  /* Compact Card Padding & Gaps */
+  body.portal-layout.admin-portal-v2 .adm-exec-card,
+  .staff-app-container .settings-card,
+  .staff-app-container .cc-section-card,
+  .staff-app-container .dept-schedule-card {
+    padding: 14px !important;
+    border-radius: 10px !important;
+  }
+
+  .staff-app-container .ov-card-header,
+  .staff-app-container .card-toolbar {
+    padding: 12px 14px !important;
+    gap: 10px !important;
+  }
+
+  body.portal-layout.admin-portal-v2 .agov-header {
+    flex-direction: column !important;
+    align-items: stretch !important;
+  }
+
+  body.portal-layout.admin-portal-v2 .agov-header > button,
+  body.portal-layout.admin-portal-v2 .agov-header > .agov-btn-outline,
+  body.portal-layout.admin-portal-v2 .agov-header > .agov-btn-primary {
+    align-self: flex-start;
+    height: 36px !important;
+    font-size: 12px !important;
+  }
+
+  /* Admin All Appointments & Formulary Filter Toolbars */
+  body.portal-layout.admin-portal-v2 .agov-toolbar {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 8px !important;
+    padding: 12px !important;
+  }
+
+  body.portal-layout.admin-portal-v2 .agov-search-wrap,
+  body.portal-layout.admin-portal-v2 .agov-toolbar .agov-select,
+  body.portal-layout.admin-portal-v2 .agov-toolbar .agov-date,
+  body.portal-layout.admin-portal-v2 .agov-toolbar .agov-btn-outline {
+    width: 100% !important;
+    min-width: 0 !important;
+    height: 36px !important;
+    font-size: 12px !important;
+    box-sizing: border-box !important;
+  }
+
+  /* Admin Patient Master Index: Fix Cramped "Period:" Dropdown */
+  body.portal-layout.admin-portal-v2 .pmi-action-toolbar {
+    padding: 12px !important;
+    gap: 10px !important;
+  }
+
+  body.portal-layout.admin-portal-v2 .pmi-filters-wrap {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    align-items: end !important;
+    gap: 8px !important;
+    width: 100% !important;
+  }
+
+  body.portal-layout.admin-portal-v2 .pmi-filters-wrap .filter-item {
+    min-width: 0 !important;
+    width: 100% !important;
+  }
+
+  body.portal-layout.admin-portal-v2 .pmi-select {
+    height: 36px !important;
+    line-height: 34px !important;
+    font-size: 12px !important;
+    padding: 0 24px 0 10px !important;
+  }
+
+  body.portal-layout.admin-portal-v2 .pmi-filters-wrap .btn-reset-filters {
+    width: 100% !important;
+    min-width: 0 !important;
+    height: 36px !important;
+    min-height: 36px !important;
+    padding: 0 12px !important;
+    gap: 6px !important;
+    font-size: 12px !important;
+    justify-content: center !important;
+  }
+
+  body.portal-layout.admin-portal-v2 .pmi-filters-wrap .btn-reset-filters span {
+    display: inline !important;
+  }
+
+  /* Admin PMI Split Header/Body Horizontal Scroll Sync */
+  body.portal-layout.admin-portal-v2 #view-pmi .custom-table-card.mobile-scroll-x .custom-table-header,
+  body.portal-layout.admin-portal-v2 #view-pmi .custom-table-card.mobile-scroll-x .custom-table-body {
+    min-width: 660px !important;
+  }
+
+  /* Admin Doctor Management Toolbar & Department Tabs */
+  body.portal-layout.admin-portal-v2 .doc-toolbar {
+    padding: 12px !important;
+    gap: 10px !important;
+  }
+
+  body.portal-layout.admin-portal-v2 .dept-category-tabs.mobile-scroll-x {
+    flex-wrap: nowrap !important;
+    padding-bottom: 8px !important;
+    gap: 6px !important;
+  }
+
+  body.portal-layout.admin-portal-v2 .dept-category-tabs .dept-tab {
+    white-space: nowrap !important;
+    flex-shrink: 0 !important;
+    font-size: 12px !important;
+    padding: 6px 10px !important;
+  }
+
+  body.portal-layout.admin-portal-v2 .doc-controls {
+    width: 100% !important;
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+  }
+
+  body.portal-layout.admin-portal-v2 .doc-search-box {
+    width: 100% !important;
+    flex: 1 1 100% !important;
+  }
+
+  body.portal-layout.admin-portal-v2 .doc-status-select,
+  body.portal-layout.admin-portal-v2 .doc-reset-btn {
+    height: 36px !important;
+    font-size: 12px !important;
+  }
+
+  body.portal-layout.admin-portal-v2 .doc-status-select {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+  }
+
+  /* Admin Report Generation Tabs & Compact Filter Bar */
+  body.portal-layout.admin-portal-v2 .repgen-tabs.mobile-scroll-x {
+    flex-wrap: nowrap !important;
+    gap: 14px !important;
+    padding-bottom: 8px !important;
+  }
+
+  body.portal-layout.admin-portal-v2 .repgen-tab {
+    white-space: nowrap !important;
+    flex-shrink: 0 !important;
+    font-size: 12.5px !important;
+    padding: 8px 2px !important;
+  }
+
+  body.portal-layout.admin-portal-v2 .repgen-filter-bar {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+    padding: 12px !important;
+  }
+
+  body.portal-layout.admin-portal-v2 .repgen-field label {
+    font-size: 11px !important;
+    margin-bottom: 4px !important;
+  }
+
+  body.portal-layout.admin-portal-v2 .repgen-field input[type="date"],
+  body.portal-layout.admin-portal-v2 .repgen-field select {
+    height: 36px !important;
+    font-size: 12px !important;
+    padding: 0 8px !important;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  body.portal-layout.admin-portal-v2 .repgen-btn-refresh,
+  body.portal-layout.admin-portal-v2 .repgen-btn-primary,
+  body.portal-layout.admin-portal-v2 .repgen-btn-outline {
+    height: 36px !important;
+    font-size: 12px !important;
+    padding: 0 12px !important;
+    white-space: nowrap !important;
+  }
+
+  /* Admin Svelte System Settings & User Management Mobile Polish */
+  body.portal-layout.admin-portal-v2 #admin-settings-app .settings-header {
+    padding: 14px !important;
+  }
+
+  body.portal-layout.admin-portal-v2 #admin-settings-app .settings-body {
+    padding: 12px 12px 0 !important;
+  }
+
+  body.portal-layout.admin-portal-v2 #admin-settings-app .settings-tabs.mobile-scroll-x {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    gap: 6px !important;
+    padding-bottom: 8px !important;
+  }
+
+  body.portal-layout.admin-portal-v2 #admin-settings-app .settings-tabs button[role="tab"] {
+    white-space: nowrap !important;
+    flex-shrink: 0 !important;
+    padding: 7px 11px !important;
+    font-size: 12.5px !important;
+  }
+
+  body.portal-layout.admin-portal-v2 #admin-users-app .um-toolbar {
+    padding: 12px !important;
+    gap: 8px !important;
+  }
+
+  body.portal-layout.admin-portal-v2 #admin-users-app .um-dept-tabs.mobile-scroll-x {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    padding: 4px 4px 8px !important;
+  }
+
+  body.portal-layout.admin-portal-v2 #admin-users-app table {
+    min-width: 640px !important;
+  }
+
+  body.portal-layout.admin-portal-v2 #admin-users-app table th,
+  body.portal-layout.admin-portal-v2 #admin-users-app table td {
+    padding: 9px 12px !important;
+    font-size: 12.5px !important;
+  }
+
+  /* Data Table Protection Inside .mobile-scroll-x (Zero Clipping) */
+  body.portal-layout.admin-portal-v2 .mobile-scroll-x .agov-table,
+  body.portal-layout.admin-portal-v2 .mobile-scroll-x .modern-table,
+  body.portal-layout.admin-portal-v2 .mobile-scroll-x .repgen-table,
+  .staff-app-container .mobile-scroll-x .modern-table,
+  .staff-app-container .mobile-scroll-x .clean-table {
+    min-width: 660px !important;
+    width: 100%;
+  }
+
+  body.portal-layout.admin-portal-v2 .mobile-scroll-x table th,
+  .staff-app-container .mobile-scroll-x table th {
+    white-space: nowrap !important;
+    padding: 9px 10px !important;
+    font-size: 11px !important;
+  }
+
+  body.portal-layout.admin-portal-v2 .mobile-scroll-x table td,
+  .staff-app-container .mobile-scroll-x table td {
+    padding: 9px 10px !important;
+    font-size: 12.5px !important;
+    vertical-align: middle;
+  }
+
+  body.portal-layout.admin-portal-v2 .mobile-scroll-x table td:last-child,
+  .staff-app-container .mobile-scroll-x table td:last-child,
+  body.portal-layout.admin-portal-v2 .mobile-scroll-x .badge,
+  body.portal-layout.admin-portal-v2 .mobile-scroll-x .status-pill,
+  body.portal-layout.admin-portal-v2 .mobile-scroll-x .agov-badge,
+  body.portal-layout.admin-portal-v2 .mobile-scroll-x .agov-btn,
+  body.portal-layout.admin-portal-v2 .mobile-scroll-x .btn-table-action,
+  body.portal-layout.admin-portal-v2 .mobile-scroll-x button,
+  .staff-app-container .mobile-scroll-x .badge,
+  .staff-app-container .mobile-scroll-x .status-pill,
+  .staff-app-container .mobile-scroll-x .btn-table-action,
+  .staff-app-container .mobile-scroll-x .btn-clean,
+  .staff-app-container .mobile-scroll-x button {
+    white-space: nowrap !important;
+  }
+
+  /* Staff Portal: Horizontal Filter Strips with Visible Scrollbar */
+  .staff-app-container .filter-pills-group.mobile-scroll-x,
+  .staff-app-container .inq-split-tabs.mobile-scroll-x {
+    flex-wrap: nowrap !important;
+    padding-bottom: 6px !important;
+  }
+
+  .staff-app-container .filter-pill-btn,
+  .staff-app-container .inq-tab-btn {
+    white-space: nowrap !important;
+    flex-shrink: 0 !important;
+    font-size: 12px !important;
+    padding: 8px 10px !important;
+  }
+
+  /* Staff Portal: Compact Controls & Filter Bars */
+  .staff-main-wrap .view-header-actions {
+    gap: 8px !important;
+  }
+
+  .staff-main-wrap .view-header-actions .btn-clean {
+    min-height: 36px !important;
+    height: 36px !important;
+    padding: 0 12px !important;
+    font-size: 12px !important;
+  }
+
+  .staff-app-container .sched-filter-bar,
+  .staff-app-container .fu-filter-bar {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 8px !important;
+    padding: 12px !important;
+  }
+
+  .staff-app-container .sched-filter-input,
+  .staff-app-container .sched-filter-select,
+  .staff-app-container .sched-reset-btn,
+  .staff-app-container .fu-filter-select,
+  .staff-app-container .card-toolbar .search-input-box,
+  .staff-app-container .card-toolbar .select-filter,
+  .staff-app-container .records-toolbar .search-input-box,
+  .staff-app-container .records-toolbar .select-filter,
+  .staff-app-container .records-toolbar .records-export-btn {
+    width: 100% !important;
+    min-height: 36px !important;
+    height: 36px !important;
+    font-size: 12.5px !important;
+  }
+
+  .staff-app-container .records-toolbar-actions {
+    width: 100% !important;
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+  }
+
+  .staff-app-container .records-date-range {
+    width: 100% !important;
+    height: auto !important;
+    min-height: 36px !important;
+    flex-wrap: wrap !important;
+    padding: 6px 8px !important;
+    gap: 6px !important;
+  }
+
+  .staff-app-container .records-date-input {
+    flex: 1 1 110px !important;
+    min-width: 0 !important;
+    font-size: 12px !important;
+  }
+
+  /* Staff Calendar Card & Consultation / Inquiries Split Views */
+  #staffQueueCalendarCard {
+    padding: 12px !important;
+  }
+
+  #staffCalGrid {
+    gap: 3px !important;
+  }
+
+  .staff-app-container .cc-workspace {
+    grid-template-columns: 1fr !important;
+    gap: 12px !important;
+  }
+
+  .staff-app-container .cc-vitals-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+  }
+
+  .staff-app-container .cc-patient-banner {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 10px !important;
+    padding: 12px !important;
+  }
+
+  .staff-app-container .cc-form-footer {
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+  }
+
+  .staff-app-container .cc-form-footer .btn-clean {
+    flex: 1 1 130px !important;
+    justify-content: center !important;
+    height: 38px !important;
+  }
+
+  .staff-app-container .inq-thread-head,
+  .staff-app-container .inq-thread-subbar {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 8px !important;
+  }
+
+  .staff-app-container .inq-thread-head-actions {
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+  }
+
+  .staff-app-container .staff-slideover-drawer {
+    width: 100vw !important;
+    max-width: 100vw !important;
+  }
+}
+
+
 
 
 

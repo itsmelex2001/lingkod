@@ -66,7 +66,7 @@
 
 <div class="overflow-hidden rounded-xl border border-gray-200 bg-white">
   <div class="um-toolbar">
-    <div class="um-dept-tabs" role="tablist" aria-label="Filter staff by department">
+    <div class="um-dept-tabs mobile-scroll-x" role="tablist" aria-label="Filter staff by department">
       {#each deptTabs as tab (tab.key)}
         {@const active = deptFilter === tab.key}
         <button
@@ -119,7 +119,7 @@
     </div>
   </div>
 
-  <div class="overflow-x-auto">
+  <div class="overflow-x-auto mobile-scroll-x">
     <table class="w-full border-collapse text-left text-sm">
       <thead class="border-b border-gray-200 bg-gray-50/90 text-[11px] font-semibold uppercase tracking-wider text-gray-500">
         <tr>

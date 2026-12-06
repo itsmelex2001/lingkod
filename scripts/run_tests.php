@@ -704,6 +704,30 @@ check(
         && str_contains($dashMobCssSrc, '#fullApptsList .appt-actions-cell')
 );
 
+// 13. Admin & Staff mobile responsive overhaul (< 768px) + .mobile-scroll-x visible horizontal scrollbar
+$epCssSrc       = file_get_contents($root . '/public/css/enterprise-portal.css') ?: '';
+$umPageSrc      = file_get_contents($root . '/src/components/admin/users/UserManagementPage.svelte') ?: '';
+$umStaffTabSrc  = file_get_contents($root . '/src/components/admin/users/StaffTab.svelte') ?: '';
+$umPatTabSrc    = file_get_contents($root . '/src/components/admin/users/PatientsTab.svelte') ?: '';
+check(
+    'enterprise-portal.css defines .mobile-scroll-x visible scrollbar and <768px Admin/Staff KPI & PMI filter rules',
+    str_contains($epCssSrc, '.mobile-scroll-x {')
+        && str_contains($epCssSrc, 'scrollbar-color: #94a3b8 #f1f5f9 !important;')
+        && str_contains($epCssSrc, '.mobile-scroll-x::-webkit-scrollbar-thumb')
+        && str_contains($epCssSrc, '@media (max-width: 767.98px)')
+        && str_contains($epCssSrc, 'body.portal-layout.admin-portal-v2 .pmi-filters-wrap')
+        && !str_contains($patientDashSrc, 'enterprise-portal.css')
+);
+check(
+    'Admin, Staff, and Svelte tables and horizontal tab strips use .mobile-scroll-x',
+    substr_count($adminDashSrc, 'mobile-scroll-x') >= 8
+        && substr_count($staffDashSrc, 'mobile-scroll-x') >= 8
+        && str_contains($settingsPageSrc, 'settings-tabs mobile-scroll-x')
+        && str_contains($umPageSrc, 'mobile-scroll-x')
+        && substr_count($umStaffTabSrc, 'mobile-scroll-x') >= 2
+        && str_contains($umPatTabSrc, 'overflow-x-auto mobile-scroll-x')
+);
+
 if (!empty($failed)) {
     fwrite(STDERR, "TESTS FAILED (" . count($failed) . " of " . ($passed + count($failed)) . "):\n");
     foreach ($failed as $f) {

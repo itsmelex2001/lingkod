@@ -80,7 +80,7 @@
     </div>
   </div>
 
-  <div class="overflow-x-auto">
+  <div class="overflow-x-auto mobile-scroll-x">
     <table class="w-full border-collapse text-left text-sm">
       <thead class="border-b border-gray-200 bg-gray-50/90 text-[11px] font-semibold uppercase tracking-wider text-gray-500">
         <tr>
