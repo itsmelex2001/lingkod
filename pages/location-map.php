@@ -233,13 +233,13 @@
                 </div>
             </div>
 
-            <button id="btn-reopen-route" type="button" class="absolute top-4 left-4 items-center gap-2 bg-white/95 backdrop-blur-md rounded-full pl-2 pr-3.5 py-1.5 shadow-lg border border-blue-200 text-xs font-semibold text-blue-700 hover:bg-blue-50 transition-all cursor-pointer pointer-events-auto z-[500]" style="display: none;" aria-label="Show walking route details">
+            <button id="btn-reopen-route" type="button" class="absolute top-3 left-[56px] max-w-[calc(100%-68px)] items-center gap-2 bg-white/95 backdrop-blur-md rounded-full pl-2 pr-3.5 py-1.5 shadow-lg border border-blue-200 text-xs font-semibold text-blue-700 hover:bg-blue-50 transition-all cursor-pointer pointer-events-auto z-[500]" style="display: none;" aria-label="Show walking route details">
                 <span class="w-6 h-6 rounded-full bg-blue-600 text-white inline-flex items-center justify-center shrink-0">
                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M13 7a2 2 0 11-4 0 2 2 0 014 0zM9 13a4 4 0 00-4 4v4h3v-3.5l1.5-1.5 2 3H15v-4.5l-2-2.5 1-2.5 2 1.5V11h2V9l-3-2.5-2.5 1.5L9.5 9A4 4 0 009 13z" />
                     </svg>
                 </span>
-                <span id="reopen-route-label" class="max-w-[190px] truncate">Show Walking Route</span>
+                <span id="reopen-route-label" class="min-w-0 truncate">Show Walking Route</span>
             </button>
 
             <div id="map-container"></div>

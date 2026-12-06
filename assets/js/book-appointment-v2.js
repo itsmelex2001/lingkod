@@ -1094,6 +1094,9 @@ document.addEventListener('DOMContentLoaded', () => {
         if (successModal) successModal.classList.remove('hidden-overlay');
         if (isInqResult && profile.isLoggedIn && result.redirect) {
           setTimeout(() => {
+            if (typeof window.markInternalNavigation === 'function') {
+              window.markInternalNavigation(10000);
+            }
             window.location.href = result.redirect;
           }, 1600);
         }
@@ -1172,35 +1175,27 @@ document.addEventListener('DOMContentLoaded', () => {
   const modalPrivacyScrollBox = document.getElementById('baDpaScrollBox');
   const modalPrivacyConsentCheck = document.getElementById('baDpaAckCheck');
   const modalPrivacyLabel = document.getElementById('baDpaCheckLabel');
-  const privacyHintText = document.getElementById('baDpaHintText');
-  const privacyScrollPill = document.getElementById('baDpaScrollPill');
   const btnProceedBooking = document.getElementById('btnProceedBooking');
-
-  let privacyModalScrolled = false;
-
-  function unlockPrivacyConsent() {
-    if (privacyModalScrolled) return;
-    privacyModalScrolled = true;
-    if (modalPrivacyConsentCheck) modalPrivacyConsentCheck.disabled = false;
-    if (modalPrivacyLabel) modalPrivacyLabel.classList.add('unlocked');
-    if (privacyHintText) privacyHintText.classList.add('hidden');
-    if (privacyScrollPill) {
-      privacyScrollPill.className = 'ba-dpa-status-pill ready';
-      privacyScrollPill.innerHTML = '<svg width="12" height="12" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414 0z" clip-rule="evenodd"/></svg> Ready to Consent';
-    }
-  }
-
   const privacyReadProgress = document.getElementById('baDpaReadProgress');
 
   function updatePrivacyScrollState() {
-    if (!modalPrivacyScrollBox) return;
+    if (!modalPrivacyScrollBox || !privacyReadProgress) return;
     const maxScroll = modalPrivacyScrollBox.scrollHeight - modalPrivacyScrollBox.clientHeight;
     const pct = maxScroll <= 0 ? 100 : Math.min(100, Math.round((modalPrivacyScrollBox.scrollTop / maxScroll) * 100));
-    if (privacyReadProgress) privacyReadProgress.style.width = `${pct}%`;
-    if (maxScroll <= 8 || modalPrivacyScrollBox.scrollTop + modalPrivacyScrollBox.clientHeight >= modalPrivacyScrollBox.scrollHeight - 8) {
-      unlockPrivacyConsent();
-    }
+    privacyReadProgress.style.width = `${pct}%`;
   }
+
+  // Always enforce the Data Privacy Consent modal on every visit (never bypassed via localStorage)
+  if (privacyOverlay) {
+    privacyOverlay.classList.remove('hidden-overlay');
+    document.body.classList.add('ba-dpa-locked');
+  }
+  if (modalPrivacyLabel) modalPrivacyLabel.classList.add('unlocked');
+  if (modalPrivacyConsentCheck) {
+    modalPrivacyConsentCheck.disabled = false;
+    modalPrivacyConsentCheck.checked = false;
+  }
+  if (btnProceedBooking) btnProceedBooking.disabled = true;
 
   if (modalPrivacyScrollBox) {
     modalPrivacyScrollBox.addEventListener('scroll', updatePrivacyScrollState);
@@ -1217,7 +1212,6 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   const BOOKING_DRAFT_KEY = `sdn_booking_draft_v1_${String(profile.patientId || profile.email || 'guest').toLowerCase()}`;
-  let privacyAcceptedFlag = Boolean(!privacyOverlay || privacyOverlay.classList.contains('hidden-overlay'));
   let bookingSubmitted = false;
 
   function saveBookingDraft() {
@@ -1231,7 +1225,6 @@ document.addEventListener('DOMContentLoaded', () => {
         booking_for: recipient,
         relationship: selectRelationshipToPatient?.value || '',
         relationship_other: inputRelationshipOther?.value || '',
-        inquiry_only: Boolean(inquiryOnlyCheckbox?.checked),
         first_name: inputFirstName?.value || '',
         last_name: inputLastName?.value || '',
         middle_initial: inputMiddleInitial?.value || '',
@@ -1251,7 +1244,6 @@ document.addEventListener('DOMContentLoaded', () => {
         appointment_date: inputAppointmentDate?.value || '',
         preferred_time_slot: slotVal,
         currentStep,
-        privacyAccepted: privacyAcceptedFlag,
         savedAt: Date.now()
       };
       localStorage.setItem(BOOKING_DRAFT_KEY, JSON.stringify(draft));
@@ -1300,7 +1292,6 @@ document.addEventListener('DOMContentLoaded', () => {
       if (d.with_companion === 'no' && radioCompanionNo) radioCompanionNo.checked = true;
       else if (d.with_companion === 'yes' && radioCompanionYes) radioCompanionYes.checked = true;
       const hasUrlDept = Boolean(new URLSearchParams(window.location.search).get('dept') || profile.originatingInquiryId);
-      if (inquiryOnlyCheckbox && typeof d.inquiry_only === 'boolean' && !profile.originatingInquiryId && !profile.inquiryLimitReached) inquiryOnlyCheckbox.checked = d.inquiry_only;
       if (departmentSelect && d.department && !hasUrlDept) { departmentSelect.value = d.department; syncSelectPlaceholder(departmentSelect); }
       if (inputChiefComplaints && d.chief_complaints) inputChiefComplaints.value = d.chief_complaints;
       if (inputExistingConditions && d.existing_medical_conditions) inputExistingConditions.value = d.existing_medical_conditions;
@@ -1313,11 +1304,6 @@ document.addEventListener('DOMContentLoaded', () => {
       if (d.preferred_time_slot) {
         timeSlotRadios.forEach((r) => { r.checked = (r.value === d.preferred_time_slot); });
       }
-      if (d.privacyAccepted && privacyOverlay) {
-        privacyAcceptedFlag = true;
-        privacyOverlay.classList.add('hidden-overlay');
-        document.body.classList.remove('ba-dpa-locked');
-      }
       const restoredStep = Number(d.currentStep);
       if (restoredStep >= 1 && restoredStep <= totalSteps) {
         currentStep = (restoredStep === 3 && isInquiryMode()) ? 2 : restoredStep;
@@ -1329,8 +1315,6 @@ document.addEventListener('DOMContentLoaded', () => {
   if (btnProceedBooking) {
     btnProceedBooking.addEventListener('click', () => {
       if (!modalPrivacyConsentCheck?.checked) return;
-      privacyAcceptedFlag = true;
-      saveBookingDraft();
       if (privacyOverlay) privacyOverlay.classList.add('hidden-overlay');
       document.body.classList.remove('ba-dpa-locked');
       if (identityInputsWrap && !identityInputsWrap.hidden && inputFirstName) {
@@ -1351,10 +1335,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
   updateRecipientState();
   restoreBookingDraft();
-  if (new URLSearchParams(window.location.search).get('inquiry') === '1' && inquiryOnlyCheckbox && !profile.inquiryLimitReached) {
-    inquiryOnlyCheckbox.checked = true;
-    if (currentStep === 3) currentStep = 2;
+  // Explicitly default Inquiry-only to UNCHECKED unless ?mode=inquiry is present in URL
+  const initialModeParam = new URLSearchParams(window.location.search).get('mode');
+  if (inquiryOnlyCheckbox) {
+    inquiryOnlyCheckbox.checked = (initialModeParam === 'inquiry') && !profile.inquiryLimitReached;
+    if (inquiryOnlyCheckbox.checked && currentStep === 3) currentStep = 2;
   }
+  applyInquiryModeUI();
   applyPatientTypeModeLock();
   updateSlotCards();
   updateStepUI();

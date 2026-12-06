@@ -488,11 +488,35 @@ function clearPortalSessionData(?PDO $pdo, string $portal = 'staff'): void {
 }
 
 /**
- * Evaluate tab-close beacon grace window on page load.
- * - Arriving within $graceSeconds (e.g. F5/Ctrl+R refresh) clears pending_close_at and keeps session alive.
- * - Arriving after $graceSeconds (genuine tab close & later reopen) clears the portal session and returns true.
+ * True when HTTP_REFERER comes from the same host and an internal portal page
+ * (e.g. patient-dashboard.php <-> patient-book-appointment.php), so internal navigation
+ * or Back/Forward transitions never expire a pending tab-close marker.
  */
-function enforceTabCloseGraceWindow(?PDO $pdo, string $portal = 'staff', int $graceSeconds = 3): bool {
+function isSameHostInternalPortalReferer(?string $referer = null, ?string $host = null): bool {
+    $ref  = trim((string)($referer ?? ($_SERVER['HTTP_REFERER'] ?? '')));
+    $curr = strtolower(trim((string)($host ?? ($_SERVER['HTTP_HOST'] ?? ''))));
+    if ($ref === '' || $curr === '') {
+        return false;
+    }
+    $parts = @parse_url($ref);
+    if (!is_array($parts) || empty($parts['host'])) {
+        return false;
+    }
+    $refHost = strtolower((string)$parts['host']);
+    $currHost = strtolower((string)preg_replace('/:\d+$/', '', $curr));
+    if ($refHost !== $currHost) {
+        return false;
+    }
+    $path = strtolower((string)($parts['path'] ?? ''));
+    return (bool)preg_match('#/(patient-dashboard|patient-book-appointment|staff-dashboard|admin-dashboard)\.php$#', $path);
+}
+
+/**
+ * Evaluate tab-close beacon grace window on page load.
+ * - Same-host internal portal navigation or arrival within $graceSeconds (5s) clears pending_close_at and stays logged in.
+ * - Arriving after $graceSeconds without an internal portal Referer (genuine tab close & reopen) clears the portal session.
+ */
+function enforceTabCloseGraceWindow(?PDO $pdo, string $portal = 'staff', int $graceSeconds = 5): bool {
     if (session_status() === PHP_SESSION_NONE) {
         session_start();
     }
@@ -501,17 +525,18 @@ function enforceTabCloseGraceWindow(?PDO $pdo, string $portal = 'staff', int $gr
     $pendingAt = isset($_SESSION[$key]) ? (int)$_SESSION[$key] : (isset($_SESSION['pending_close_at']) ? (int)$_SESSION['pending_close_at'] : null);
 
     if ($pendingAt === null || $pendingAt <= 0) {
+        $_SESSION['portal_page_loaded_at_' . $p] = time();
         return false;
     }
 
-    if (tabCloseGraceExpired($pendingAt, time(), $graceSeconds)) {
-        clearPortalSessionData($pdo, $p);
-        return true;
+    if (isSameHostInternalPortalReferer() || !tabCloseGraceExpired($pendingAt, time(), $graceSeconds)) {
+        unset($_SESSION[$key], $_SESSION['pending_close_at']);
+        $_SESSION['portal_page_loaded_at_' . $p] = time();
+        return false;
     }
 
-    // Request arrived within the 3-second refresh grace window: cancel pending close
-    unset($_SESSION[$key], $_SESSION['pending_close_at']);
-    return false;
+    clearPortalSessionData($pdo, $p);
+    return true;
 }
 
 function bookingFormatPeriod(?string $preferredSlot, ?string $scheduledTime): string {

@@ -442,7 +442,7 @@ check(
         && array_key_exists('email_inquiry_reply_enabled', $emailDefaults)
         && $renderedTpl === 'Hi Ana Reyes (APT-2026-009) - Neurology'
         && str_contains($settingsApiSrc, "/admin/settings/email-reminders/test")
-        && str_contains($settingsPageSrc, "id: 'email_reminders'")
+        && (str_contains($settingsPageSrc, "id: 'email_reminders'") || str_contains($settingsPageSrc, 'id: "email_reminders"'))
         && str_contains($inquiriesApiSrc, 'sendInquiryReplyEmail(')
         && str_contains($patientsApiSrc, "getSettingValue(\$pdo, 'email_confirm_enabled'")
 );
@@ -726,6 +726,53 @@ check(
         && str_contains($umPageSrc, 'mobile-scroll-x')
         && substr_count($umStaffTabSrc, 'mobile-scroll-x') >= 2
         && str_contains($umPatTabSrc, 'overflow-x-auto mobile-scroll-x')
+);
+
+// 14. Hospital map floating destination pill offset clears Leaflet zoom (+/-) controls
+$locSvelteSrc = file_get_contents($root . '/src/components/landing/Location.svelte') ?: '';
+$locMapPhpSrc = file_get_contents($root . '/pages/location-map.php') ?: '';
+check(
+    'Hospital map destination pill offsets cleanly past zoom controls with responsive truncation',
+    str_contains($locSvelteSrc, 'left: 56px;')
+        && str_contains($locSvelteSrc, 'max-width: calc(100% - 68px);')
+        && str_contains($locMapPhpSrc, 'left-[56px] max-w-[calc(100%-68px)]')
+        && str_contains($locMapPhpSrc, 'id="reopen-route-label" class="min-w-0 truncate"')
+);
+
+// 15. Internal navigation, Back/Forward (popstate/bfcache), and same-host Referer auto-logout guards
+$settingsHelperSrc = file_get_contents($root . '/api/config/settings_helper.php') ?: '';
+check(
+    'isSameHostInternalPortalReferer allows internal portal transitions and rejects empty/external referers',
+    isSameHostInternalPortalReferer('https://example.com/sdn/pages/patient-dashboard.php', 'example.com') === true
+        && isSameHostInternalPortalReferer('https://example.com/sdn/pages/patient-book-appointment.php?dept=Neurology', 'example.com:443') === true
+        && isSameHostInternalPortalReferer('https://evil.example/sdn/pages/patient-dashboard.php', 'example.com') === false
+        && isSameHostInternalPortalReferer('', 'example.com') === false
+        && isSameHostInternalPortalReferer('https://example.com/sdn/index.php', 'example.com') === false
+);
+check(
+    'session-guard.js & auto-logout.php guard popstate, activeElement, bfcache, and raced beacons',
+    str_contains($sessGuardSrc, "addEventListener('popstate'")
+        && str_contains($sessGuardSrc, 'document.activeElement')
+        && str_contains($sessGuardSrc, 'isInternalNavButtonEl')
+        && str_contains($sessGuardSrc, "sendLogoutBeacon('cancel')")
+        && str_contains($sessGuardSrc, 'CLOSE_STORAGE_KEY')
+        && str_contains($autoLogoutSrc, 'portal_page_loaded_at_')
+        && str_contains($settingsHelperSrc, 'int $graceSeconds = 5')
+);
+
+// 16. Booking inquiry default (unchecked unless ?mode=inquiry) and always-enforced DPA consent modal
+$bookJsFresh = file_get_contents($root . '/assets/js/book-appointment-v2.js') ?: '';
+check(
+    'Booking flow defaults Inquiry-only to unchecked unless ?mode=inquiry and always enforces DPA consent modal',
+    str_contains($bookJsFresh, "new URLSearchParams(window.location.search).get('mode')")
+        && str_contains($bookJsFresh, "inquiryOnlyCheckbox.checked = (initialModeParam === 'inquiry')")
+        && !str_contains($bookJsFresh, 'd.inquiry_only')
+        && !str_contains($bookJsFresh, 'd.privacyAccepted')
+        && !str_contains($patientDashSrc, 'mode=inquiry')
+        && str_contains($bookPageSrc, 'I Agree &amp; Proceed')
+        && str_contains($bookPageSrc, 'I have read and understood the Data Privacy Notice and consent to the processing of my personal and health information.')
+        && !str_contains($bookPageSrc, 'id="baDpaAckCheck" disabled')
+        && !str_contains($bookPageSrc, 'id="inquiryOnlyCheckbox" name="inquiry_only" checked')
 );
 
 if (!empty($failed)) {

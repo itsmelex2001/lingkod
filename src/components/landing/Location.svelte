@@ -470,12 +470,13 @@
 <style>
   .nav-reopen-btn {
     position: absolute;
-    top: 14px;
-    left: 14px;
+    top: 12px;
+    left: 56px;
     z-index: 500;
     display: inline-flex;
     align-items: center;
     gap: 8px;
+    max-width: calc(100% - 68px);
     padding: 6px 14px 6px 8px;
     border-radius: 999px;
     border: 1px solid #bfdbfe;
@@ -505,7 +506,8 @@
   }
 
   .nav-reopen-label {
-    max-width: 190px;
+    min-width: 0;
+    max-width: 100%;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;

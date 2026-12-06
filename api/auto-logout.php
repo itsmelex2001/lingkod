@@ -32,6 +32,7 @@ if (is_string($rawBody) && $rawBody !== '') {
 
 $portal = strtolower(trim((string)($_POST['portal'] ?? $parsed['portal'] ?? $_GET['portal'] ?? '')));
 $mode   = strtolower(trim((string)($_POST['mode'] ?? $parsed['mode'] ?? $_GET['mode'] ?? 'close')));
+$pageTs = (int)($_POST['page_ts'] ?? $parsed['page_ts'] ?? $_GET['page_ts'] ?? 0);
 
 if (!in_array($portal, ['patient', 'staff', 'admin'], true)) {
     if (!empty($_SESSION['patient_logged_in'])) {
@@ -55,8 +56,13 @@ if ($isPortalActive) {
         clearPortalSessionData($pdo ?? null, $portal);
     } elseif ($mode === 'cancel') {
         unset($_SESSION['pending_close_at_' . $portal], $_SESSION['pending_close_at']);
+        $_SESSION['portal_page_loaded_at_' . $portal] = time();
     } else {
-        $_SESSION['pending_close_at_' . $portal] = time();
+        // Ignore stale raced close beacons from an older page after a newer internal page already loaded
+        $lastLoadedAt = (int)($_SESSION['portal_page_loaded_at_' . $portal] ?? 0);
+        if ($pageTs <= 0 || $lastLoadedAt <= $pageTs) {
+            $_SESSION['pending_close_at_' . $portal] = time();
+        }
     }
 }
 

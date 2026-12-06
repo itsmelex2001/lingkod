@@ -265,9 +265,9 @@ $profileBootstrap = [
               <p class="ba-dpa-subtitle">Republic Act No. 10173 &middot; Data Privacy Act of 2012</p>
             </div>
           </div>
-          <span id="baDpaScrollPill" class="ba-dpa-status-pill pending">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M19 14l-7 7m0 0l-7-7m7 7V3"></path></svg>
-            <span>Scroll to read</span>
+          <span id="baDpaScrollPill" class="ba-dpa-status-pill ready">
+            <svg width="12" height="12" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
+            <span>RA 10173 Notice</span>
           </span>
         </div>
 
@@ -321,20 +321,16 @@ $profileBootstrap = [
 
         <div class="ba-dpa-footer">
           <div class="ba-dpa-ack-row">
-            <label class="ba-dpa-checkbox-label" id="baDpaCheckLabel">
-              <input type="checkbox" id="baDpaAckCheck" disabled />
-              <span>I have read and agree to the <strong>Data Privacy Policy</strong> and consent to the processing of my information.</span>
+            <label class="ba-dpa-checkbox-label unlocked" id="baDpaCheckLabel">
+              <input type="checkbox" id="baDpaAckCheck" autocomplete="off" />
+              <span>I have read and understood the Data Privacy Notice and consent to the processing of my personal and health information.</span>
             </label>
-            <p id="baDpaHintText" class="ba-dpa-hint-text">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
-              <span>Please scroll to the bottom of the notice to enable consent.</span>
-            </p>
           </div>
 
           <div class="ba-dpa-actions">
-            <a href="<?= $isLoggedIn ? '/sdn/pages/patient-dashboard.php' : '/sdn/index.php' ?>" class="btn-ba-dpa-cancel"><?= $isLoggedIn ? 'Back to Portal' : 'Back to Home' ?></a>
+            <a href="<?= $isLoggedIn ? '/sdn/pages/patient-dashboard.php' : '/sdn/index.php' ?>" class="btn-ba-dpa-cancel" onclick="if(window.markInternalNavigation)window.markInternalNavigation(10000);">Cancel</a>
             <button type="button" id="btnProceedBooking" class="btn-ba-dpa-proceed" disabled>
-              <span>Agree &amp; Proceed</span>
+              <span>I Agree &amp; Proceed</span>
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
             </button>
           </div>
@@ -472,7 +468,7 @@ $profileBootstrap = [
 
               <!-- Inquiry Only Box -->
               <label class="ba-inquiry-box<?= $inquiryLimitReached ? ' is-disabled' : '' ?>" id="inquiryBadgeBtn" for="inquiryOnlyCheckbox"<?= $inquiryLimitReached ? ' aria-disabled="true"' : '' ?>>
-                <input type="checkbox" id="inquiryOnlyCheckbox" name="inquiry_only"<?= $inquiryLimitReached ? ' disabled' : '' ?> />
+                <input type="checkbox" id="inquiryOnlyCheckbox" name="inquiry_only" autocomplete="off"<?= $inquiryLimitReached ? ' disabled' : '' ?> />
                 <span class="ba-inquiry-copy">
                   <span class="ba-inquiry-title">Inquiry only</span>
                   <span class="ba-inquiry-desc">Check this box if you are only making an inquiry and not booking a consultation.</span>
