@@ -775,6 +775,22 @@ check(
         && !str_contains($bookPageSrc, 'id="inquiryOnlyCheckbox" name="inquiry_only" checked')
 );
 
+// 17. Hospital Schedule dynamic Back button (?from=home | ?from=portal + Referer fallback)
+$heroInlineSrc   = file_get_contents($root . '/hero-inline.php') ?: '';
+$footerInlineSrc = file_get_contents($root . '/footer-inline.php') ?: '';
+$schedulesSrc    = file_get_contents($root . '/pages/schedules.php') ?: '';
+check(
+    'Hospital Schedule links pass ?from=home / ?from=portal and schedules.php resolves Back dynamically',
+    str_contains($heroInlineSrc, '/sdn/pages/schedules.php?from=home')
+        && str_contains($footerInlineSrc, '/sdn/pages/schedules.php?from=home')
+        && substr_count($patientDashSrc, '/sdn/pages/schedules.php?from=portal') >= 2
+        && str_contains($schedulesSrc, '<span>Back</span>')
+        && !str_contains($schedulesSrc, 'Back<span class="btn-back-portal-ext"> to Portal</span>')
+        && str_contains($schedulesSrc, "\$fromParam === 'portal'")
+        && str_contains($schedulesSrc, "\$fromParam === 'home'")
+        && isSameHostInternalPortalReferer('https://example.com/sdn/pages/schedules.php?from=portal', 'example.com') === true
+);
+
 if (!empty($failed)) {
     fwrite(STDERR, "TESTS FAILED (" . count($failed) . " of " . ($passed + count($failed)) . "):\n");
     foreach ($failed as $f) {

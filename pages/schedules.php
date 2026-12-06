@@ -2,8 +2,23 @@
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
-$isPatientLoggedIn = !empty($_SESSION['patient_logged_in']) && (!empty($_SESSION['patient_id']) || !empty($_SESSION['patient_email']));
 require_once __DIR__ . '/../api/config/assets.php';
+
+$fromParam = strtolower(trim((string)($_GET['from'] ?? '')));
+$referer   = (string)($_SERVER['HTTP_REFERER'] ?? '');
+if ($fromParam === 'portal') {
+    $backUrl  = '/sdn/pages/patient-dashboard.php';
+    $backAria = 'Back to Patient Dashboard';
+} elseif ($fromParam === 'home') {
+    $backUrl  = '/sdn/index.php';
+    $backAria = 'Back to Homepage';
+} elseif (stripos($referer, 'patient-dashboard.php') !== false) {
+    $backUrl  = '/sdn/pages/patient-dashboard.php';
+    $backAria = 'Back to Patient Dashboard';
+} else {
+    $backUrl  = '/sdn/index.php';
+    $backAria = 'Back to Homepage';
+}
 ?>
 <!doctype html>
 <html lang="en">
@@ -1073,22 +1088,13 @@ require_once __DIR__ . '/../api/config/assets.php';
       <div class="sched-header-top">
         <div class="sched-header-top-inner">
           <div class="sched-header-left">
-            <?php if ($isPatientLoggedIn): ?>
-            <a href="/sdn/pages/patient-dashboard.php" class="btn-back-portal" aria-label="Back to Patient Portal">
+            <a href="<?= htmlspecialchars($backUrl, ENT_QUOTES, 'UTF-8') ?>" class="btn-back-portal" aria-label="<?= htmlspecialchars($backAria, ENT_QUOTES, 'UTF-8') ?>">
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <line x1="19" y1="12" x2="5" y2="12"></line>
                 <polyline points="12 19 5 12 12 5"></polyline>
               </svg>
-              <span>Back<span class="btn-back-portal-ext"> to Portal</span></span>
+              <span>Back</span>
             </a>
-            <?php else: ?>
-            <a href="/sdn/index.php" class="btn-home" aria-label="Back to Homepage" title="Home">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
-                <polyline points="9 22 9 12 15 12 15 22"></polyline>
-              </svg>
-            </a>
-            <?php endif; ?>
             <div>
               <h1 class="sched-title">Hospital Schedule</h1>
               <p class="sched-subtitle">Monthly calendar of hospital departments, specializations, and consultation hours.</p>

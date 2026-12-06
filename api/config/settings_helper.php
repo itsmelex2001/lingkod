@@ -508,7 +508,7 @@ function isSameHostInternalPortalReferer(?string $referer = null, ?string $host 
         return false;
     }
     $path = strtolower((string)($parts['path'] ?? ''));
-    return (bool)preg_match('#/(patient-dashboard|patient-book-appointment|staff-dashboard|admin-dashboard)\.php$#', $path);
+    return (bool)preg_match('#/(patient-dashboard|patient-book-appointment|schedules|staff-dashboard|admin-dashboard)\.php$#', $path);
 }
 
 /**

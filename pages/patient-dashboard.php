@@ -3954,7 +3954,7 @@ $initials  = count($nameParts) >= 2
                   </p>
                   <?php endif; ?>
                 </div>
-                <a href="/sdn/pages/schedules.php" class="btn-hero-outline">
+                <a href="/sdn/pages/schedules.php?from=portal" class="btn-hero-outline" onclick="if(window.markInternalNavigation)window.markInternalNavigation(10000);">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
                   <span data-i18n="view_schedule">Hospital Schedule</span>
                 </a>
@@ -6083,7 +6083,7 @@ $initials  = count($nameParts) >= 2
               <div class="empty-state-title">No Upcoming Appointments</div>
               <p class="empty-state-desc">You do not have any upcoming clinic visits scheduled.</p>
               <div class="empty-state-actions">
-                <a href="/sdn/pages/schedules.php" class="btn-outline-sm">
+                <a href="/sdn/pages/schedules.php?from=portal" class="btn-outline-sm" onclick="if(window.markInternalNavigation)window.markInternalNavigation(10000);">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
                   <span data-i18n="view_schedule">Hospital Schedule</span>
                 </a>

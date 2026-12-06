@@ -53,7 +53,7 @@ $ftTelDigits = preg_replace('/[^0-9+]/', '', $ftHotline) ?: '0479354138';
           <li><a href="#about-new" data-i18n="footer_about">About Us</a></li>
           <li><a href="#services-new" data-i18n="footer_services">Services</a></li>
           <li><a href="#location-new" data-i18n="footer_location">Location</a></li>
-          <li><a href="/sdn/pages/schedules.php" target="_blank" rel="noopener noreferrer" data-i18n="footer_schedules">Schedules</a></li>
+          <li><a href="/sdn/pages/schedules.php?from=home" target="_blank" rel="noopener noreferrer" data-i18n="footer_schedules">Schedules</a></li>
           <li><a href="/sdn/pages/department-select.php" class="highlight-link-inline" data-i18n="footer_book">Book Appointment</a></li>
         </ul>
       </div>
