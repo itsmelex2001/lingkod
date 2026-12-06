@@ -208,6 +208,7 @@ $displayBirthdate = ($birthdate !== '' && strtotime($birthdate) !== false)
 
 $profileBootstrap = [
     'isLoggedIn'           => $isLoggedIn,
+    'patientId'            => $sessionPatientId,
     'hasCompleteIdentity'  => $hasCompleteIdentity,
     'isFirstTime'          => $isFirstTimePatient,
     'completedDepartments' => $completedDeptBuckets,
@@ -328,7 +329,7 @@ $profileBootstrap = [
           </div>
 
           <div class="ba-dpa-actions">
-            <a href="<?= $isLoggedIn ? '/sdn/pages/patient-dashboard.php' : '/sdn/index.php' ?>" class="btn-ba-dpa-cancel" onclick="if(window.markInternalNavigation)window.markInternalNavigation(10000);">Cancel</a>
+            <a href="<?= $isLoggedIn ? '/sdn/pages/patient-dashboard.php' : '/sdn/index.php' ?>" class="btn-ba-dpa-cancel" onclick="if(window.markInternalNavigation)window.markInternalNavigation(15000);">Cancel</a>
             <button type="button" id="btnProceedBooking" class="btn-ba-dpa-proceed" disabled>
               <span>I Agree &amp; Proceed</span>
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
@@ -341,7 +342,7 @@ $profileBootstrap = [
 
     <!-- Top Green Gradient Navbar -->
     <header class="book-navbar">
-      <a href="<?= $isLoggedIn ? '/sdn/pages/patient-dashboard.php' : '/sdn/index.php' ?>" class="nav-left-brand" title="<?= $isLoggedIn ? 'Back to Patient Portal' : 'Back to Home' ?>">
+      <a href="<?= $isLoggedIn ? '/sdn/pages/patient-dashboard.php' : '/sdn/index.php' ?>" class="nav-left-brand" title="<?= $isLoggedIn ? 'Back to Patient Portal' : 'Back to Home' ?>" onclick="if(window.markInternalNavigation)window.markInternalNavigation(15000);">
         <img src="/sdn/public/assets/v3_lingkod_logo.png" alt="Lingkod Logo" class="nav-logo-img" />
         <div class="nav-brand-text">
           <span class="brand-title-top">Mariveles Mental Wellness and General Hospital</span>
@@ -349,7 +350,7 @@ $profileBootstrap = [
       </a>
 
       <div class="nav-actions">
-        <a href="<?= $isLoggedIn ? '/sdn/pages/patient-dashboard.php' : '/sdn/index.php' ?>" class="nav-back-link" aria-label="<?= $isLoggedIn ? 'Back to Patient Portal' : 'Back to Home' ?>">
+        <a href="<?= $isLoggedIn ? '/sdn/pages/patient-dashboard.php' : '/sdn/index.php' ?>" class="nav-back-link" aria-label="<?= $isLoggedIn ? 'Back to Patient Portal' : 'Back to Home' ?>" onclick="if(window.markInternalNavigation)window.markInternalNavigation(15000);">
           <svg class="nav-back-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <line x1="19" y1="12" x2="5" y2="12"></line>
             <polyline points="12 19 5 12 12 5"></polyline>
@@ -481,7 +482,7 @@ $profileBootstrap = [
                   <line x1="12" y1="8" x2="12" y2="12"></line>
                   <line x1="12" y1="16" x2="12.01" y2="16"></line>
                 </svg>
-                <span>You already have <?= $activeOpenInquiries ?> active (Open) inquiries. Please wait for clinic staff to answer or close an existing ticket in <a href="/sdn/pages/patient-dashboard.php?tab=inquiry">My Inquiries</a> before submitting another.</span>
+                <span>You already have <?= $activeOpenInquiries ?> active (Open) inquiries. Please wait for clinic staff to answer or close an existing ticket in <a href="/sdn/pages/patient-dashboard.php?tab=inquiry" onclick="if(window.markInternalNavigation)window.markInternalNavigation(15000);">My Inquiries</a> before submitting another.</span>
               </div>
               <?php endif; ?>
 
@@ -970,7 +971,7 @@ $profileBootstrap = [
         <div id="successRefBadge" class="ba-success-ref" style="display:none;"></div>
         <p id="successMessage" class="ba-success-desc" style="display:none;"></p>
         <div class="ba-success-actions" style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
-          <a id="successActionLink" href="<?= $isLoggedIn ? '/sdn/pages/patient-dashboard.php' : '/sdn/index.php' ?>" class="ba-btn ba-btn-next"><?= $isLoggedIn ? 'Go to Dashboard' : 'Back to Home' ?></a>
+          <a id="successActionLink" href="<?= $isLoggedIn ? '/sdn/pages/patient-dashboard.php' : '/sdn/index.php' ?>" class="ba-btn ba-btn-next" onclick="if(window.markInternalNavigation)window.markInternalNavigation(15000);"><?= $isLoggedIn ? 'Go to Dashboard' : 'Back to Home' ?></a>
         </div>
       </div>
     </div>

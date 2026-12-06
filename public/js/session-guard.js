@@ -36,9 +36,15 @@
     return /logout\.php/i.test(String(urlStr || ''));
   }
 
+  function resolveElementNode(el) {
+    if (!el) return null;
+    return el.nodeType === 3 ? el.parentElement : el;
+  }
+
   function isInternalLinkEl(el) {
-    if (!el || !el.closest) return false;
-    const link = el.closest('a[href]');
+    const node = resolveElementNode(el);
+    if (!node || !node.closest) return false;
+    const link = node.closest('a[href]');
     if (!link) return false;
     if (link.hasAttribute('download')) return true;
     const target = (link.getAttribute('target') || '').trim().toLowerCase();
@@ -66,8 +72,9 @@
   document.addEventListener('DOMContentLoaded', resetNavigationFlags);
 
   function isInternalNavButtonEl(el) {
-    if (!el || !el.closest) return false;
-    const btn = el.closest('button, [role="button"], [onclick]');
+    const node = resolveElementNode(el);
+    if (!node || !node.closest) return false;
+    const btn = node.closest('button, [role="button"], [onclick]');
     if (!btn) return false;
     const onclickAttr = String(btn.getAttribute('onclick') || '');
     if (onclickAttr && !isLogoutUrl(onclickAttr) && /(?:window\.)?location(?:\.href|\.assign|\.replace)?\s*[=(]|history\.(?:back|forward|go)\s*\(|patient-book-appointment|patient-dashboard|schedules\.php|staff-dashboard|admin-dashboard/i.test(onclickAttr)) {
@@ -156,13 +163,14 @@
     } catch (_) {}
   }
 
-  // Guard 4: Keyboard refresh & browser Back/Forward shortcuts
+  // Guard 4: Keyboard refresh, browser Back/Forward shortcuts, and Enter on internal links
   document.addEventListener('keydown', function (e) {
     const key = (e.key || '').toLowerCase();
     if (
       e.key === 'F5'
       || ((e.ctrlKey || e.metaKey) && key === 'r')
       || (e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight'))
+      || (e.key === 'Enter' && (isInternalLinkEl(e.target) || isInternalNavButtonEl(e.target)))
     ) {
       markInternalNavigation(10000);
     }

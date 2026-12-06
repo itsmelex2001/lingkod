@@ -10,13 +10,13 @@
  */
 
 date_default_timezone_set('Asia/Manila');
+require_once __DIR__ . '/config/db.php';
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 header('Content-Type: application/json; charset=utf-8');
 
 require_once __DIR__ . '/config/cors.php';
-require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/config/settings_helper.php';
 require_once __DIR__ . '/config/patient_remember.php';
 require_once __DIR__ . '/config/inquiry_helper.php';
@@ -173,7 +173,11 @@ $withCompanion         = (!empty($b['with_companion']) && in_array(strtolower((s
 
 // Server-side identity guard: for signed-in Patient (Me) bookings, enforce verified owner identity
 // so client-side edits cannot decouple email or attach another person's name/DOB to the owner's HRN.
+// Never alter, overwrite, or clear the signed-in patient's $_SESSION (including for Other Patient bookings).
 $isSignedInPatient = !empty($_SESSION['patient_logged_in']) && ($sessionPatientId !== '' || $sessionEmail !== '');
+if ($isSignedInPatient) {
+    $_SESSION['patient_last_activity'] = time();
+}
 if ($isSignedInPatient && !$isOtherPatient) {
     $ownerProfile = null;
     try {
@@ -597,7 +601,20 @@ try {
     }
 
     $userId = $patientSessionUserId ?: ($existingAccount['user_id'] ?? null);
-    if (!$userId && $email !== '') {
+    if (!$userId && $isSignedInPatient) {
+        // Always link signed-in bookings (including Other Patient) to the authenticated owner's account, never the dependent's email
+        if ($sessionEmail !== '') {
+            $uStmt = $pdo->prepare("SELECT id FROM users WHERE LOWER(email) = LOWER(?) LIMIT 1");
+            $uStmt->execute([$sessionEmail]);
+            $userId = $uStmt->fetchColumn() ?: null;
+        }
+        if (!$userId && ($sessionPatientId !== '' || $sessionEmail !== '')) {
+            [$ownerSql, $ownerParams] = buildIdentityCondition($sessionPatientId, $sessionEmail);
+            $pUidStmt = $pdo->prepare("SELECT user_id FROM patients WHERE ($ownerSql) AND user_id IS NOT NULL ORDER BY id ASC LIMIT 1");
+            $pUidStmt->execute($ownerParams);
+            $userId = $pUidStmt->fetchColumn() ?: null;
+        }
+    } elseif (!$userId && !$isOtherPatient && $email !== '') {
         $uStmt = $pdo->prepare("SELECT id FROM users WHERE LOWER(email) = LOWER(?) LIMIT 1");
         $uStmt->execute([$email]);
         $userId = $uStmt->fetchColumn() ?: null;

@@ -1084,10 +1084,15 @@ document.addEventListener('DOMContentLoaded', () => {
             successMessage.style.display = 'none';
           }
         }
-        if (successActionLink && isInqResult) {
-          const targetHref = result.redirect || (profile.isLoggedIn ? '/sdn/pages/patient-dashboard.php?tab=inquiry' : '/sdn/index.php');
-          successActionLink.href = targetHref;
-          successActionLink.textContent = profile.isLoggedIn ? 'Go to My Inquiries' : 'Back to Home';
+        if (successActionLink) {
+          if (isInqResult) {
+            const targetHref = result.redirect || (profile.isLoggedIn ? '/sdn/pages/patient-dashboard.php?tab=inquiry' : '/sdn/index.php');
+            successActionLink.href = targetHref;
+            successActionLink.textContent = profile.isLoggedIn ? 'Go to My Inquiries' : 'Back to Home';
+          } else {
+            successActionLink.href = profile.isLoggedIn ? '/sdn/pages/patient-dashboard.php' : '/sdn/index.php';
+            successActionLink.textContent = profile.isLoggedIn ? 'Go to Dashboard' : 'Back to Home';
+          }
         }
         if (btnNextSpinner) btnNextSpinner.style.display = 'none';
         if (btnNextLabel) btnNextLabel.textContent = 'Submitted';
@@ -1096,7 +1101,7 @@ document.addEventListener('DOMContentLoaded', () => {
           setTimeout(() => {
             clearBookingDraft();
             if (typeof window.markInternalNavigation === 'function') {
-              window.markInternalNavigation(10000);
+              window.markInternalNavigation(15000);
             }
             window.location.href = result.redirect;
           }, 1600);
@@ -1389,11 +1394,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const successActionLinkEl = document.getElementById('successActionLink');
   if (successActionLinkEl) {
-    successActionLinkEl.addEventListener('click', () => {
+    const prepareReturnToPortal = () => {
       clearBookingDraft();
       if (typeof window.markInternalNavigation === 'function') {
-        window.markInternalNavigation(10000);
+        window.markInternalNavigation(15000);
       }
+    };
+    successActionLinkEl.addEventListener('click', prepareReturnToPortal);
+    successActionLinkEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') prepareReturnToPortal();
     });
   }
 
