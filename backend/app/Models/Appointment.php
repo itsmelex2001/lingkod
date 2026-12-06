@@ -81,6 +81,21 @@ class Appointment extends Model
     }
 
     /**
+     * Scope for confirmed/scheduled upcoming appointments (excludes pending / for approval).
+     */
+    public function scopeScheduled(Builder $query, ?string $patientId, ?string $email = null, $userId = null): Builder
+    {
+        $now = Carbon::now('Asia/Manila');
+
+        return $query->forPatient($patientId, $email, $userId)
+            ->whereNotNull('appointment_date')
+            ->whereIn(\DB::raw('LOWER(TRIM(COALESCE(status, "")))'), ['scheduled', 'confirmed', 'approved', 'arrived', 'ongoing', 'in_consultation'])
+            ->whereRaw("TIMESTAMP(CONCAT(appointment_date, ' ', COALESCE(scheduled_time, '08:00:00'))) >= ?", [$now->format('Y-m-d H:i:s')])
+            ->orderBy('appointment_date', 'asc')
+            ->orderBy('scheduled_time', 'asc');
+    }
+
+    /**
      * Scope for past/completed appointments:
      * - Completed visits OR past appointments that were not completed (missed)
      * - Excludes cancelled

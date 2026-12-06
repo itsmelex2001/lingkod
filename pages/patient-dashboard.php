@@ -4039,7 +4039,7 @@ $initials  = count($nameParts) >= 2
                 <div>
                   <div class="metric-lbl">Scheduled Visits</div>
                   <div class="metric-value" id="upcomingVisitsVal">0</div>
-                  <div class="metric-sub">Active bookings</div>
+                  <div class="metric-sub" id="upcomingVisitsSub">Confirmed bookings</div>
                 </div>
                 <div class="metric-icon-box blue">
                   <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
@@ -5023,19 +5023,25 @@ $initials  = count($nameParts) >= 2
 
         // KPI metrics
         const upcoming = getDashboardUpcomingList();
+        const scheduledVisits = upcoming.filter(item => !isPendingApproval(item));
+        const pendingCount = upcoming.length - scheduledVisits.length;
         const past = portalData.past || [];
 
-        const next = upcoming[0];
+        const next = scheduledVisits[0];
         const nextDate = document.getElementById('nextApptDate');
         const nextTime = document.getElementById('nextApptTime');
-        if (nextDate) nextDate.textContent = next ? next.date : 'No Visit';
+        if (nextDate) nextDate.textContent = next ? next.date : 'None';
         if (nextTime) {
           const nextFor = (next && next.is_other_patient && next.patient_name) ? ` \u00B7 For ${next.patient_name}` : '';
-          nextTime.textContent = next ? `${next.time_label} \u00B7 ${next.department}${nextFor}` : 'Book a consultation below';
+          nextTime.textContent = next
+            ? `${next.time_label} \u00B7 ${next.department}${nextFor}`
+            : (pendingCount > 0 ? `${pendingCount} awaiting approval` : 'Book a consultation below');
         }
 
         const upVal = document.getElementById('upcomingVisitsVal');
-        if (upVal) upVal.textContent = upcoming.length;
+        if (upVal) upVal.textContent = scheduledVisits.length;
+        const upSub = document.getElementById('upcomingVisitsSub');
+        if (upSub) upSub.textContent = pendingCount > 0 ? `${pendingCount} pending approval` : 'Confirmed bookings';
 
         const lists = splitVisitLists();
         const pastVal = document.getElementById('pastVisitsVal');
@@ -5063,6 +5069,12 @@ $initials  = count($nameParts) >= 2
       function openCompletedAppointments() {
         switchView('appointments');
         filterApptTab('completed', document.getElementById('btnApptPast'));
+      }
+
+      function isPendingApproval(item) {
+        const raw = String(item?.status_raw || '').toLowerCase().trim();
+        const display = String(item?.status || '').toLowerCase().trim();
+        return display === 'for approval' || ['pending', 'for_approval', 'for approval', 'for_processing'].includes(raw);
       }
 
       function isFollowUpAppointment(item) {

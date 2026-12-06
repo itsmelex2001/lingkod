@@ -92,16 +92,19 @@ class PatientDashboardController extends Controller
 
             // 2. Exact Query Scopes for Counts
             $upcomingQuery  = Appointment::upcoming($patientId, $email, $userId);
+            $scheduledQuery = Appointment::scheduled($patientId, $email, $userId);
             $pastQuery      = Appointment::past($patientId, $email, $userId);
             $cancelledQuery = Appointment::cancelled($patientId, $email, $userId);
 
             $upcomingCount  = (clone $upcomingQuery)->count();
+            $scheduledCount = (clone $scheduledQuery)->count();
+            $pendingCount   = max(0, $upcomingCount - $scheduledCount);
             $pastCount      = (clone $pastQuery)->count();
             $cancelledCount = (clone $cancelledQuery)->count();
             $totalCount     = $upcomingCount + $pastCount + $cancelledCount;
 
-            // 3. Next Appointment (Chronologically first upcoming appointment)
-            $nextApptModel = (clone $upcomingQuery)->first();
+            // 3. Next Appointment (Chronologically first confirmed/scheduled appointment)
+            $nextApptModel = (clone $scheduledQuery)->first();
 
             // 4. Upcoming list (top 5)
             $upcomingList = (clone $upcomingQuery)->take(5)->get();
@@ -111,14 +114,16 @@ class PatientDashboardController extends Controller
                 'profile' => $profile,
                 'counts'  => [
                     'upcoming'  => $upcomingCount,
-                    'scheduled' => $upcomingCount, // same count
+                    'scheduled' => $scheduledCount,
+                    'pending'   => $pendingCount,
                     'past'      => $pastCount,
                     'completed' => $pastCount,
                     'cancelled' => $cancelledCount,
                     'total'     => $totalCount
                 ],
                 'stats'   => [
-                    'scheduled_visits' => $upcomingCount,
+                    'scheduled_visits' => $scheduledCount,
+                    'pending_visits'   => $pendingCount,
                     'completed_visits' => $pastCount,
                     'cancelled_visits' => $cancelledCount,
                     'total_visits'     => $totalCount

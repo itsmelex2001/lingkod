@@ -1182,6 +1182,8 @@ try {
     }
 
     $openInquiriesCount = count(array_filter($inquiries, static fn($i) => ($i['status_key'] ?? '') === 'open'));
+    $scheduledCount = count(array_filter($upcoming, static fn($u) => ($u['status'] ?? '') !== 'For approval'));
+    $pendingCount   = count($upcoming) - $scheduledCount;
 
     echo json_encode([
         'success'       => true,
@@ -1200,6 +1202,8 @@ try {
         ],
         'stats'         => [
             'upcoming_count'       => count($upcoming),
+            'scheduled_count'      => $scheduledCount,
+            'pending_count'        => $pendingCount,
             'past_count'           => count($past),
             'cancelled_count'      => count($cancelled),
             'rescheduled_count'    => count($rescheduled),

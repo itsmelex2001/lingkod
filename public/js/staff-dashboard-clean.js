@@ -5290,22 +5290,56 @@ document.addEventListener('DOMContentLoaded', () => {
     if (window.currentDetailsPatientId) printPrescriptionSlip(window.currentDetailsPatientId);
   };
 
+  function getRecordPrintVisibility(p) {
+    const statusNorm = String(p?.status || '').trim().toLowerCase();
+    const isInquiry = isInquiryRecord(p);
+    const isCompleted = statusNorm === 'completed' || statusNorm === 'done';
+    const isCancelled = isCancelledStatus(statusNorm) || statusNorm === 'cancelled_by_patient' || statusNorm === 'declined';
+    const isTransferred = statusNorm === 'transferred';
+    const isNoShow = statusNorm === 'no-show' || statusNorm === 'no_show' || statusNorm === 'no show' || statusNorm === 'missed';
+    const isInConsultation = [
+      'arrived', 'checked_in', 'checked in', 'in_clinic', 'in clinic',
+      'ongoing', 'in_consultation', 'in consultation'
+    ].includes(statusNorm);
+    const isPreCompleteActive = !isCompleted && !isCancelled && !isTransferred && !isNoShow
+      && (inApprovalStatus(statusNorm) || statusNorm === 'for_processing' || isConfirmedStatus(statusNorm) || isInConsultation || statusNorm === 'rescheduled');
+    const isTele = !isInquiry && String(p?.consultation_mode || '').trim().toLowerCase() === 'teleconsultation';
+
+    // Strict visibility matrix:
+    // - For Approval / Confirmed / In Clinic / In Consultation: Appointment Slip ONLY
+    // - Completed: Consultation Form + Follow-Up Slip + Medical Certificate + Prescription (Rx)
+    // - Inquiry / Cancelled / No Show / Transferred: hide all print buttons
+    const showConsultForm = !isInquiry && isCompleted;
+    const showSlip = !isInquiry && (isPreCompleteActive || isCompleted);
+    const showMedCert = !isInquiry && isCompleted;
+    const showRx = !isInquiry && isCompleted;
+    const isResched = statusNorm === 'rescheduled' || Boolean(p?.rescheduled_by_staff);
+    const slipType = isCompleted ? 'followUp' : (isResched ? 'rescheduled' : 'appointment');
+    const slipLabel = isCompleted
+      ? 'Follow-Up Slip'
+      : (isResched
+        ? (isTele ? 'Rescheduled Teleconsult' : 'Rescheduled Slip')
+        : (isTele ? 'Teleconsult Slip' : 'Appointment Slip'));
+
+    return {
+      statusNorm, isInquiry, isCompleted, isCancelled, isTransferred, isNoShow,
+      isInConsultation, isPreCompleteActive, isTele,
+      showConsultForm, showSlip, showMedCert, showRx, slipType, slipLabel
+    };
+  }
+
   window.openPatientSlipFromDetails = async function () {
     if (!window.currentDetailsPatientId || !window.PatientSlip) return;
     const p = await fetchFreshPatientForPrint(window.currentDetailsPatientId);
     if (!p) { showToast('Patient record not found.'); return; }
-    const stNorm = String(p.status || '').trim().toLowerCase();
-    const canOpenSlip = Boolean(
-      window.PatientSlip.canGenerateSlip(p)
-      || (!isInquiryRecord(p) && !isCancelledStatus(stNorm) && stNorm !== 'transferred' && stNorm !== 'no-show' && stNorm !== 'no_show')
-    );
-    if (!canOpenSlip) {
+    const vis = getRecordPrintVisibility(p);
+    if (!vis.showSlip) {
       showToast('Slip is not available for this record.');
       return;
     }
     const doc = resolveDoctorPrintBlock(p);
     window.PatientSlip.openModal({
-      slipType: window.PatientSlip.resolveSlipType(p),
+      slipType: vis.slipType,
       patientId: p.patient_id || p.reference_no || '',
       patientName: p.full_name || '',
       patientAge: p.age || '',
@@ -5685,6 +5719,113 @@ document.addEventListener('DOMContentLoaded', () => {
     return `<div class="pdr-rx-list">${cards}</div>`;
   }
 
+  function parsePrescriptionRows(rawRx, activeMedsRaw) {
+    const normalized = String(rawRx || '').replace(/\r\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+    const rows = [];
+
+    if (normalized) {
+      const numberedSplit = normalized.split(/\n(?=\s*\d+[\.\)]\s+)/).map(s => s.trim()).filter(Boolean);
+      const blocks = numberedSplit.length > 1
+        ? numberedSplit
+        : normalized.split(/\n\s*\n+/).map(s => s.trim()).filter(Boolean);
+
+      blocks.forEach(block => {
+        const lines = block.split('\n').map(l => l.trim()).filter(Boolean);
+        let head = (lines[0] || '').replace(/^\d+[\.\)]\s+/, '').replace(/^Rx:\s*/i, '').trim();
+        const restLines = lines.slice(1);
+        let qty = '';
+        const sigLines = [];
+
+        const dispInline = head.match(/(?:[-–—|•]\s*)?(Dispense\s*:\s*[^;\n]+|\((?:Qty:\s*|#\s*\d+)[^)]*\)|#\s*\d+[^;\n]*)$/i);
+        if (dispInline) {
+          qty = dispInline[1].replace(/^\(|\)$/g, '').trim();
+          head = head.slice(0, dispInline.index).replace(/[-–—|•,\s]+$/, '').trim();
+        }
+
+        const sigInline = head.match(/\b(Sig\s*:.*)$/i);
+        if (sigInline) {
+          sigLines.push(sigInline[1].trim());
+          head = head.slice(0, sigInline.index).replace(/[-–—|•,\s]+$/, '').trim();
+        }
+
+        for (const ln of restLines) {
+          if (!qty && /^(?:Dispense\s*:|Qty\s*:|#\s*\d+)/i.test(ln)) {
+            qty = ln.trim();
+          } else {
+            const mInlineDisp = ln.match(/(?:[-–—|•]\s*)?(Dispense\s*:\s*[^;\n]+|\((?:Qty:\s*|#\s*\d+)[^)]*\)|#\s*\d+[^;\n]*)$/i);
+            if (!qty && mInlineDisp) {
+              qty = mInlineDisp[1].replace(/^\(|\)$/g, '').trim();
+              const before = ln.slice(0, mInlineDisp.index).replace(/[-–—|•,\s]+$/, '').trim();
+              if (before) sigLines.push(before);
+            } else {
+              sigLines.push(ln);
+            }
+          }
+        }
+
+        const cleanQty = qty.replace(/^(?:Dispense|Qty)\s*:\s*/i, '').trim();
+        const cleanSig = sigLines.join(' ').replace(/^Sig\s*:\s*/i, '').replace(/\s+/g, ' ').trim();
+        rows.push({
+          med: head || block,
+          sig: cleanSig || 'As directed by physician',
+          qty: cleanQty || '—'
+        });
+      });
+    } else if (activeMedsRaw) {
+      try {
+        const parsed = typeof activeMedsRaw === 'string' && /^[\[{]/.test(activeMedsRaw.trim())
+          ? JSON.parse(activeMedsRaw)
+          : activeMedsRaw;
+        const arr = Array.isArray(parsed) ? parsed : (parsed && typeof parsed === 'object' ? [parsed] : []);
+        arr.forEach(m => {
+          if (typeof m === 'string' && m.trim()) {
+            rows.push({ med: m.trim(), sig: 'As directed by physician', qty: '—' });
+          } else if (m && typeof m === 'object') {
+            const medName = String(m.medicine_name || m.name || m.medicine || '').trim();
+            if (medName && medName.toLowerCase() !== 'none') {
+              rows.push({
+                med: medName,
+                sig: String(m.dosage || m.sig || '').trim() || 'As directed by physician',
+                qty: String(m.quantity || m.qty || '').trim() || '—'
+              });
+            }
+          }
+        });
+      } catch (e) { }
+    }
+
+    return rows;
+  }
+
+  function renderStructuredPrescriptionTableHtml(rawRx, activeMedsRaw) {
+    const rows = parsePrescriptionRows(rawRx, activeMedsRaw);
+    if (!rows.length) {
+      return '<div class="rec-ehr-muted-note">No medications prescribed.</div>';
+    }
+    return `
+      <div class="mobile-scroll-x rec-ehr-rx-table-wrap">
+        <table class="rec-ehr-rx-table">
+          <thead>
+            <tr>
+              <th scope="col"><span class="rec-ehr-rx-sym" aria-hidden="true">&#8478;</span> Medication &amp; Strength</th>
+              <th scope="col">Sig / Dosage Instructions</th>
+              <th scope="col" class="is-qty">Dispense Qty</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rows.map(r => `
+              <tr>
+                <td class="rec-ehr-rx-med">${escapeHtml(r.med)}</td>
+                <td class="rec-ehr-rx-sig">${escapeHtml(r.sig)}</td>
+                <td class="rec-ehr-rx-qty">${escapeHtml(r.qty)}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
+  }
+
   function renderPatientDetailsView(p, isHydrating) {
     currentDetailsRecord = p;
     const prePrimaryBtn = document.getElementById('staffDetailsPrimaryBtn');
@@ -5696,29 +5837,16 @@ document.addEventListener('DOMContentLoaded', () => {
     const bodyEl = document.getElementById('patientDetailsContent');
     if (!bodyEl) return;
 
-    const statusNorm = (p.status || '').trim().toLowerCase();
-    const isInquiry = isInquiryRecord(p);
-    const isCompleted = statusNorm === 'completed' || statusNorm === 'done';
-    const isCancelled = isCancelledStatus(statusNorm);
-    const isTransferred = statusNorm === 'transferred';
-    const isNoShow = statusNorm === 'no-show' || statusNorm === 'no_show' || statusNorm === 'no show';
+    const vis = getRecordPrintVisibility(p);
+    const {
+      statusNorm, isInquiry, isCompleted, isCancelled, isTransferred, isNoShow,
+      isInConsultation, isTele, showConsultForm, showSlip, showMedCert, showRx
+    } = vis;
     const isLocked = isCompleted || isCancelled || isTransferred || isNoShow;
-    const isInConsultation = statusNorm === 'arrived' || statusNorm === 'checked_in' || statusNorm === 'checked in' || statusNorm === 'ongoing' || statusNorm === 'in_consultation' || statusNorm === 'in consultation';
-    const isPreCompleteActive = inApprovalStatus(statusNorm) || isConfirmedStatus(statusNorm) || isInConsultation || statusNorm === 'rescheduled';
-    const isTele = !isInquiry && String(p.consultation_mode || '').trim().toLowerCase() === 'teleconsultation';
 
     if (statusBadgeEl) {
       statusBadgeEl.innerHTML = renderOverviewStatusPill(statusNorm);
     }
-
-    // Status-based print visibility:
-    // - In Consultation / Confirmed / For Approval: Consultation Form + Appointment Slip only
-    // - Completed: Consultation Form + Medical Certificate + Prescription (Rx) (hide Appointment Slip)
-    // - Inquiry / Cancelled / Transferred / No-Show: hide all print buttons
-    const showConsultForm = !isInquiry && (isCompleted || isPreCompleteActive);
-    const showSlip = !isInquiry && isPreCompleteActive;
-    const showMedCert = !isInquiry && isCompleted;
-    const showRx = !isInquiry && isCompleted;
 
     const setElVisible = (el, visible) => {
       if (!el) return;
@@ -5729,14 +5857,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const slipLabelEl = document.getElementById('staffDetailsSlipBtnLabel');
     setElVisible(preSlipBtn, showSlip);
     if (showSlip && slipLabelEl) {
-      const st = window.PatientSlip ? window.PatientSlip.resolveSlipType(p) : 'appointment';
-      if (st === 'followUp') {
-        slipLabelEl.textContent = 'Follow-Up Slip';
-      } else if (st === 'rescheduled') {
-        slipLabelEl.textContent = isTele ? 'Rescheduled Teleconsult' : 'Rescheduled Slip';
-      } else {
-        slipLabelEl.textContent = isTele ? 'Teleconsult Slip' : 'Appointment Slip';
-      }
+      slipLabelEl.textContent = vis.slipLabel;
     }
 
     setElVisible(preConsultFormBtn, showConsultForm);
@@ -6191,26 +6312,19 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (crumbName) crumbName.textContent = p.full_name || 'Patient Record';
 
-    const statusNorm = (p.status || '').toLowerCase();
-    const isInquiry = isInquiryRecord(p);
-    const isCompleted = statusNorm === 'completed';
-    const isTele = !isInquiry && String(p.consultation_mode || '').trim().toLowerCase() === 'teleconsultation';
-    const hasDiagnosis = Boolean((p.medical_history_diagnosis || '').trim());
-    const hasPrescription = Boolean((p.medical_history_prescription || '').trim() || formatMedicationsReadable(p.active_medications));
+    const vis = getRecordPrintVisibility(p);
+    const setInlineVisible = (el, visible) => {
+      if (!el) return;
+      el.hidden = !visible;
+      el.style.display = visible ? '' : 'none';
+    };
 
-    if (consultBtn) consultBtn.style.display = (!isInquiry && isCompleted) ? '' : 'none';
-    if (medCertBtn) medCertBtn.style.display = (!isInquiry && (isCompleted || hasDiagnosis)) ? '' : 'none';
-    if (rxBtn) rxBtn.style.display = (!isInquiry && hasPrescription) ? '' : 'none';
-
-    const allowSlip = Boolean(window.PatientSlip && window.PatientSlip.canGenerateSlip(p));
-    if (slipBtn) slipBtn.style.display = allowSlip ? '' : 'none';
-    if (allowSlip && slipLabel) {
-      const st = window.PatientSlip.resolveSlipType(p);
-      slipLabel.textContent = st === 'followUp'
-        ? 'Follow-Up Slip'
-        : (st === 'rescheduled'
-          ? (isTele ? 'Rescheduled Teleconsult' : 'Rescheduled Slip')
-          : (isTele ? 'Teleconsult Slip' : 'Appointment Slip'));
+    setInlineVisible(consultBtn, vis.showConsultForm);
+    setInlineVisible(medCertBtn, vis.showMedCert);
+    setInlineVisible(rxBtn, vis.showRx);
+    setInlineVisible(slipBtn, vis.showSlip);
+    if (vis.showSlip && slipLabel) {
+      slipLabel.textContent = vis.slipLabel;
     }
 
     const entries = getVisitHistoryEntries(p);
@@ -6267,12 +6381,23 @@ document.addEventListener('DOMContentLoaded', () => {
     const initials = (nameParts.slice(0, 2).map(w => w[0]).join('') || 'PT').toUpperCase();
     const displayPtId = p.canonical_patient_id || p.patient_id;
     const apptRef = p.reference_no || p.patient_id;
+    const patientTypeLabel = p.patient_type
+      ? `${String(p.patient_type).charAt(0).toUpperCase()}${String(p.patient_type).slice(1)} Patient`
+      : 'Outpatient';
+    const recipientSuffix = (p.relationship_to_patient && String(p.relationship_to_patient).trim())
+      ? `${recipientLabel} (${p.relationship_to_patient})`
+      : (recipientLabel !== 'Patient (Me)' ? recipientLabel : '');
 
-    const demoParts = [
-      p.gender || null,
+    const ageSex = [
       p.age != null && p.age !== '' ? `${p.age} yrs` : null,
-      p.birthdate && p.birthdate !== '0000-00-00' ? p.birthdate : null,
-      recipientLabel + (p.relationship_to_patient ? ` (${p.relationship_to_patient})` : '')
+      p.gender || null
+    ].filter(Boolean).join(' · ');
+    const bdayClean = (p.birthdate && p.birthdate !== '0000-00-00') ? p.birthdate : null;
+    const demoTokens = [
+      ageSex || null,
+      bdayClean ? `DOB ${bdayClean}` : null,
+      patientTypeLabel,
+      recipientSuffix || null
     ].filter(Boolean);
 
     const avatarHtml = p.profile_image
@@ -6281,6 +6406,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const existingCond = String(p.existing_medical_conditions || '').trim();
     const currentMeds = formatMedicationsReadable(p.current_medications) || formatMedicationsReadable(p.active_medications) || '';
+    const allergiesText = String(p.allergies || p.known_allergies || '').trim();
     const referralSrc = String(p.referral_source || '').trim();
 
     const rawTeleLink = String(p.teleconsult_link || '').trim();
@@ -6292,22 +6418,27 @@ document.addEventListener('DOMContentLoaded', () => {
     if (p.vitals_json) {
       try { vitals = typeof p.vitals_json === 'string' ? JSON.parse(p.vitals_json) : p.vitals_json; } catch (e) { }
     }
-    const fmtVitalUnit = (raw, unit) => {
+    const cleanVitalNum = (raw, stripRe) => {
       const s = String(raw || '').trim();
-      if (!s) return '—';
-      return s.toLowerCase().includes(unit.trim().toLowerCase()) ? s : `${s}${unit}`;
+      if (!s) return { val: '—', empty: true };
+      const cleaned = stripRe ? s.replace(stripRe, '').trim() : s;
+      return { val: cleaned || s, empty: false };
     };
     const hasAnyVital = Boolean(vitals && (vitals.bp || vitals.temp || vitals.pulse || vitals.rr || vitals.spo2 || vitals.weight));
-    const vitalTiles = hasAnyVital ? [
-      { label: 'BP', val: String(vitals.bp || '').trim() || '—' },
-      { label: 'TEMP', val: fmtVitalUnit(vitals.temp, ' °C') },
-      { label: 'PULSE', val: fmtVitalUnit(vitals.pulse, ' bpm') },
-      { label: 'RR', val: fmtVitalUnit(vitals.rr, '/min') },
-      { label: 'SPO2', val: fmtVitalUnit(vitals.spo2, '%') },
-      { label: 'WEIGHT', val: fmtVitalUnit(vitals.weight, ' kg') }
+    const showVitalsBar = !isInquiry && (hasAnyVital || statusNorm === 'completed');
+    const vitalCells = showVitalsBar ? [
+      Object.assign({ label: 'BP (mmHg)' }, cleanVitalNum(vitals?.bp, /\s*mmhg$/i)),
+      Object.assign({ label: 'TEMP (°C)' }, cleanVitalNum(vitals?.temp, /\s*°?\s*c$/i)),
+      Object.assign({ label: 'PULSE (bpm)' }, cleanVitalNum(vitals?.pulse, /\s*bpm$/i)),
+      Object.assign({ label: 'RR (/min)' }, cleanVitalNum(vitals?.rr, /\s*(?:\/min|cpm|breaths\/min)$/i)),
+      Object.assign({ label: 'SPO2 (%)' }, cleanVitalNum(vitals?.spo2, /\s*%$/i)),
+      Object.assign({ label: 'WEIGHT (kg)' }, cleanVitalNum(vitals?.weight, /\s*kg$/i))
     ] : [];
 
-    const hasClinical = Boolean(p.medical_history_diagnosis || p.medical_history_treatment || p.medical_history_prescription);
+    const hasDiagnosis = Boolean((p.medical_history_diagnosis || '').trim());
+    const hasTreatment = Boolean((p.medical_history_treatment || '').trim());
+    const hasPrescription = Boolean((p.medical_history_prescription || '').trim());
+    const hasClinical = hasDiagnosis || hasTreatment || hasPrescription;
     const hasFollowUp = Boolean(p.next_visit_date || p.follow_up_notes);
 
     const rawNote = String(p.latest_progress_note?.note || '').trim();
@@ -6340,7 +6471,7 @@ document.addEventListener('DOMContentLoaded', () => {
               ${item.diagnosis ? `<div class="rec-ehr-hist-line"><strong>Dx:</strong> ${escapeHtml(item.diagnosis)}</div>` : (item.chief_complaints ? `<div class="rec-ehr-hist-line"><strong>Complaint:</strong> ${escapeHtml(item.chief_complaints)}</div>` : '')}
             </div>
             <div class="rec-ehr-hist-side">
-              <span class="pdr-mode-chip${item._modeKey === 'teleconsultation' ? ' is-tele' : ''}">${escapeHtml(item._modeLabel)}</span>
+              <span class="rec-ehr-mode-tag${item._modeKey === 'teleconsultation' ? ' is-tele' : ''}">${escapeHtml(item._modeLabel)}</span>
               ${renderOverviewStatusPill(item.status || 'completed')}
             </div>
           </div>
@@ -6349,71 +6480,85 @@ document.addEventListener('DOMContentLoaded', () => {
       : '<div class="rec-ehr-hist-empty">No prior consultations recorded for this patient.</div>';
 
     bodyEl.innerHTML = `
-      <!-- Patient Identity Banner Card -->
-      <div class="rec-ehr-banner">
+      <!-- 1. Unified Clinical Chart Header Strip -->
+      <header class="rec-ehr-banner">
         <div class="rec-ehr-banner-left">
           <div class="rec-ehr-avatar${p.profile_image ? ' has-photo' : ''}" aria-hidden="true">${avatarHtml}</div>
           <div class="rec-ehr-identity">
-            <div class="rec-ehr-name-row">
-              <h2 class="rec-ehr-name">${escapeHtml(p.full_name || 'Patient')}</h2>
-              <span class="rec-ehr-pid-chip">${escapeHtml(displayPtId)}</span>
+            <h2 class="rec-ehr-name">${escapeHtml(p.full_name || 'Patient')}</h2>
+            <div class="rec-ehr-demo">
+              <span class="rec-ehr-pid-mono">${escapeHtml(displayPtId)}</span>${demoTokens.length ? `<span class="rec-ehr-demo-sep" aria-hidden="true">&middot;</span><span>${escapeHtml(demoTokens.join(' · '))}</span>` : ''}
             </div>
-            <div class="rec-ehr-demo">${escapeHtml(demoParts.join(' · '))}</div>
           </div>
         </div>
         <div class="rec-ehr-banner-right">
           <div class="rec-ehr-badge-row">
             ${renderOverviewStatusPill(statusNorm)}
-            <span class="pdr-mode-chip${isTele ? ' is-tele' : ''}">${escapeHtml(consultModeDisplay)}</span>
-            <span class="pdr-ref-chip">${escapeHtml(apptRef)}</span>
+            <span class="rec-ehr-dept-label">${escapeHtml(deptDisplay)}</span>
           </div>
-          <span class="rec-ehr-dept-label">${escapeHtml(deptDisplay)}</span>
+          <div class="rec-ehr-route-meta">
+            <span>${escapeHtml(consultModeDisplay)}</span>
+            <span class="rec-ehr-demo-sep" aria-hidden="true">&middot;</span>
+            <span class="rec-ehr-ref-mono">Ref: ${escapeHtml(apptRef)}</span>
+          </div>
         </div>
-      </div>
+      </header>
 
-      <!-- Balanced 2-Column Clinical Workspace Grid (4 / 8) -->
+      <!-- 2. Cohesive 6-Column Triage Vitals Strip -->
+      ${showVitalsBar ? `
+      <section class="rec-ehr-vitals-bar" aria-label="Triage Vital Signs">
+        ${vitalCells.map(v => `
+          <div class="rec-ehr-vital-cell">
+            <span class="rec-ehr-vital-lbl">${escapeHtml(v.label)}</span>
+            <span class="rec-ehr-vital-val${v.empty ? ' is-empty' : ''}">${escapeHtml(v.val)}</span>
+          </div>
+        `).join('')}
+      </section>` : ''}
+
+      <!-- 3. Asymmetric 2-Column Clinical Chart Body (4 / 8) -->
       <div class="rec-ehr-grid">
-        <!-- Left Column (4 cols): Administrative & Patient Context -->
+        <!-- Left Column (32%): Patient & Visit Dossier -->
         <aside class="rec-ehr-col-left">
-          <div class="rec-ehr-card">
-            <div class="rec-ehr-card-title">Visit Details</div>
-            <div class="rec-ehr-kv-grid">
-              <div class="rec-ehr-kv is-full">
-                <span class="rec-ehr-kv-label">Schedule</span>
-                <span class="rec-ehr-kv-val">${isInquiry ? '<span class="is-muted">No clinic slot (Inquiry Only)</span>' : `${escapeHtml(dateParts.full)}<span class="rec-ehr-kv-sub">${escapeHtml(timeLabel)}</span>`}</span>
+          <section class="rec-ehr-section">
+            <h3 class="rec-ehr-section-title">Visit Details</h3>
+            <div class="rec-ehr-kv-list">
+              <div class="rec-ehr-kv">
+                <span class="rec-ehr-kv-label">Schedule Date &amp; Time</span>
+                <span class="rec-ehr-kv-val rec-ehr-tabular">${isInquiry ? '<span class="is-muted">No clinic slot (Inquiry Only)</span>' : `${escapeHtml(dateParts.full)} &middot; ${escapeHtml(timeLabel)}`}</span>
               </div>
-              <div class="rec-ehr-kv is-full">
+              <div class="rec-ehr-kv">
                 <span class="rec-ehr-kv-label">Attending Physician</span>
                 <span class="rec-ehr-kv-val${docDisplay === 'Unassigned' ? ' is-muted' : ''}">${escapeHtml(docDisplay)}</span>
               </div>
-              <div class="rec-ehr-kv">
-                <span class="rec-ehr-kv-label">Mode</span>
-                <span class="rec-ehr-kv-val">${escapeHtml(consultModeDisplay)}</span>
+              <div class="rec-ehr-kv-pair">
+                <div class="rec-ehr-kv">
+                  <span class="rec-ehr-kv-label">Consultation Mode</span>
+                  <span class="rec-ehr-kv-val">${escapeHtml(consultModeDisplay)}</span>
+                </div>
+                ${isTele ? '' : `
+                <div class="rec-ehr-kv">
+                  <span class="rec-ehr-kv-label">Companion</span>
+                  <span class="rec-ehr-kv-val">${companionLabel}</span>
+                </div>`}
               </div>
-              ${isTele ? '' : `
-              <div class="rec-ehr-kv">
-                <span class="rec-ehr-kv-label">Companion</span>
-                <span class="rec-ehr-kv-val">${companionLabel}</span>
-              </div>`}
+              ${isTele && (telePlatform || safeTeleLink || teleNotes) ? `
+              <div class="rec-ehr-tele-block">
+                ${telePlatform ? `<div class="rec-ehr-kv"><span class="rec-ehr-kv-label">Teleconsult Channel</span><span class="rec-ehr-kv-val">${escapeHtml(telePlatform)}</span></div>` : ''}
+                ${safeTeleLink ? `<div class="rec-ehr-kv"><span class="rec-ehr-kv-label">Meeting Link</span><span class="rec-ehr-kv-val"><a href="${escapeHtml(safeTeleLink)}" target="_blank" rel="noopener noreferrer">${escapeHtml(safeTeleLink)}</a></span></div>` : ''}
+                ${teleNotes ? `<div class="rec-ehr-kv"><span class="rec-ehr-kv-label">Teleconsult Notes</span><span class="rec-ehr-kv-val">${escapeHtml(teleNotes)}</span></div>` : ''}
+              </div>` : ''}
             </div>
-            ${isTele && (telePlatform || safeTeleLink || teleNotes) ? `
-            <div class="rec-ehr-divider"></div>
-            <div class="rec-ehr-kv-list">
-              ${telePlatform ? `<div class="rec-ehr-kv"><span class="rec-ehr-kv-label">Teleconsult Channel</span><span class="rec-ehr-kv-val">${escapeHtml(telePlatform)}</span></div>` : ''}
-              ${safeTeleLink ? `<div class="rec-ehr-kv"><span class="rec-ehr-kv-label">Meeting Link</span><span class="rec-ehr-kv-val"><a href="${escapeHtml(safeTeleLink)}" target="_blank" rel="noopener noreferrer">${escapeHtml(safeTeleLink)}</a></span></div>` : ''}
-              ${teleNotes ? `<div class="rec-ehr-kv"><span class="rec-ehr-kv-label">Teleconsult Notes</span><span class="rec-ehr-kv-val">${escapeHtml(teleNotes)}</span></div>` : ''}
-            </div>` : ''}
-          </div>
+          </section>
 
-          <div class="rec-ehr-card">
-            <div class="rec-ehr-card-title">Contact &amp; Address</div>
+          <section class="rec-ehr-section">
+            <h3 class="rec-ehr-section-title">Contact &amp; Residence</h3>
             <div class="rec-ehr-kv-list">
               <div class="rec-ehr-kv">
-                <span class="rec-ehr-kv-label">Phone</span>
-                <span class="rec-ehr-kv-val${p.contact_number ? '' : ' is-muted'}">${escapeHtml(p.contact_number || 'Not provided')}</span>
+                <span class="rec-ehr-kv-label">Mobile Number</span>
+                <span class="rec-ehr-kv-val rec-ehr-tabular${p.contact_number ? '' : ' is-muted'}">${escapeHtml(p.contact_number || 'Not provided')}</span>
               </div>
               <div class="rec-ehr-kv">
-                <span class="rec-ehr-kv-label">Email</span>
+                <span class="rec-ehr-kv-label">Email Address</span>
                 <span class="rec-ehr-kv-val${p.email ? '' : ' is-muted'}">${escapeHtml(p.email || 'Not provided')}</span>
               </div>
               <div class="rec-ehr-kv">
@@ -6422,96 +6567,88 @@ document.addEventListener('DOMContentLoaded', () => {
               </div>
               ${referralSrc && referralSrc.toLowerCase() !== 'none' ? `
               <div class="rec-ehr-kv">
-                <span class="rec-ehr-kv-label">Referral</span>
+                <span class="rec-ehr-kv-label">Referral Source</span>
                 <span class="rec-ehr-kv-val">${escapeHtml(referralSrc)}</span>
               </div>` : ''}
             </div>
-          </div>
+          </section>
 
-          <div class="rec-ehr-card">
-            <div class="rec-ehr-card-title">Medical Background</div>
+          <section class="rec-ehr-section">
+            <h3 class="rec-ehr-section-title">Medical Background</h3>
             <div class="rec-ehr-kv-list">
               <div class="rec-ehr-kv">
                 <span class="rec-ehr-kv-label">Existing Conditions</span>
-                <span class="rec-ehr-kv-val${!existingCond || /^none$/i.test(existingCond) ? ' is-muted' : ''}">${escapeHtml(existingCond || 'None reported')}</span>
+                <span class="rec-ehr-kv-val${!existingCond || /^none$/i.test(existingCond) ? ' is-muted' : ''}">${escapeHtml(!existingCond || /^none$/i.test(existingCond) ? 'None reported' : existingCond)}</span>
               </div>
               <div class="rec-ehr-kv">
                 <span class="rec-ehr-kv-label">Current Medications</span>
-                <span class="rec-ehr-kv-val${!currentMeds || /^none$/i.test(currentMeds) ? ' is-muted' : ''}">${escapeHtml(currentMeds || 'None reported')}</span>
+                <span class="rec-ehr-kv-val${!currentMeds || /^none$/i.test(currentMeds) ? ' is-muted' : ''}">${escapeHtml(!currentMeds || /^none$/i.test(currentMeds) ? 'None reported' : currentMeds)}</span>
+              </div>
+              <div class="rec-ehr-kv">
+                <span class="rec-ehr-kv-label">Allergies</span>
+                <span class="rec-ehr-kv-val${!allergiesText || /^none$/i.test(allergiesText) ? ' is-muted' : ''}">${escapeHtml(!allergiesText || /^none$/i.test(allergiesText) ? 'None reported' : allergiesText)}</span>
               </div>
             </div>
-          </div>
+          </section>
         </aside>
 
-        <!-- Right Column (8 cols): Clinical Encounter & Documentation -->
+        <!-- Right Column (68%): Clinical Encounter & Prescription Record -->
         <div class="rec-ehr-col-right">
-          <div class="rec-ehr-complaint-strip">
-            <div class="rec-ehr-strip-label">${isInquiry ? 'Inquiry Question / Concern' : 'Chief Complaint / Reason for Consultation'}</div>
-            <div class="rec-ehr-complaint-val">${escapeHtml(p.chief_complaints || 'General consultation')}</div>
+          <div class="rec-ehr-encounter-sheet">
+            <section class="rec-ehr-section">
+              <h3 class="rec-ehr-section-title">${isInquiry ? 'Inquiry Question / Concern' : 'Chief Complaint / Reason for Consultation'}</h3>
+              <div class="rec-ehr-complaint-val">${escapeHtml(p.chief_complaints || 'General consultation')}</div>
+            </section>
+
+            ${(hasClinical || statusNorm === 'completed') ? `
+            <section class="rec-ehr-section">
+              <h3 class="rec-ehr-section-title">Clinical Assessment &amp; Management</h3>
+              <div class="rec-ehr-assess-grid${(hasDiagnosis && hasTreatment) ? '' : ' is-single'}">
+                <div class="rec-ehr-assess-col">
+                  <div class="rec-ehr-micro-lbl">Diagnosis / Impression</div>
+                  <div class="rec-ehr-dx-val${hasDiagnosis ? ' is-dx' : ' is-muted'}">${escapeHtml(hasDiagnosis ? p.medical_history_diagnosis : 'No diagnosis recorded.')}</div>
+                </div>
+                <div class="rec-ehr-assess-col">
+                  <div class="rec-ehr-micro-lbl">Treatment Plan / Clinical Management</div>
+                  <div class="rec-ehr-dx-val${hasTreatment ? '' : ' is-muted'}">${escapeHtml(hasTreatment ? p.medical_history_treatment : 'No treatment plan recorded.')}</div>
+                </div>
+              </div>
+            </section>` : ''}
+
+            ${(hasPrescription || statusNorm === 'completed') ? `
+            <section class="rec-ehr-section">
+              <h3 class="rec-ehr-section-title">Prescribed Medications (Rx)</h3>
+              ${renderStructuredPrescriptionTableHtml(p.medical_history_prescription, p.active_medications)}
+            </section>` : ''}
+
+            ${!isInquiry ? `
+            <footer class="rec-ehr-followup-strip">
+              <span class="rec-ehr-followup-lbl">Follow-Up Disposition</span>
+              <div class="rec-ehr-followup-body">
+                ${hasFollowUp
+                  ? `${p.next_visit_date ? `<strong class="rec-ehr-followup-date rec-ehr-tabular">${escapeHtml(formatDateBadge(p.next_visit_date).full)}</strong>` : ''}${p.follow_up_mode ? `<span class="rec-ehr-mode-tag">${escapeHtml(p.follow_up_mode)}</span>` : ''}${p.follow_up_notes ? `<span class="rec-ehr-followup-note">${escapeHtml(p.follow_up_notes)}</span>` : ''}`
+                  : '<span class="rec-ehr-muted-note">No follow-up scheduled</span>'}
+              </div>
+            </footer>` : ''}
           </div>
 
-          ${vitalTiles.length ? `
-          <div class="rec-ehr-card">
-            <div class="rec-ehr-card-title">Recorded Vital Signs</div>
-            <div class="rec-ehr-vitals-grid">
-              ${vitalTiles.map(v => `
-                <div class="rec-ehr-vital-tile">
-                  <span class="rec-ehr-vital-lbl">${escapeHtml(v.label)}</span>
-                  <span class="rec-ehr-vital-val">${escapeHtml(v.val)}</span>
-                </div>
-              `).join('')}
-            </div>
-          </div>` : ''}
-
-          ${hasClinical ? `
-          <div class="rec-ehr-card is-clinical">
-            <div class="rec-ehr-card-title"><span class="pdr-emerald-dot" aria-hidden="true"></span>Clinical Assessment &amp; Prescription (Rx)</div>
-            ${(p.medical_history_diagnosis || p.medical_history_treatment) ? `
-            <div class="rec-ehr-dx-grid${(p.medical_history_diagnosis && p.medical_history_treatment) ? '' : ' is-single'}">
-              ${p.medical_history_diagnosis ? `
-              <div class="rec-ehr-dx-box">
-                <div class="rec-ehr-micro-lbl">Diagnosis</div>
-                <div class="rec-ehr-dx-val is-dx">${escapeHtml(p.medical_history_diagnosis)}</div>
-              </div>` : ''}
-              ${p.medical_history_treatment ? `
-              <div class="rec-ehr-dx-box">
-                <div class="rec-ehr-micro-lbl">Treatment Plan</div>
-                <div class="rec-ehr-dx-val">${escapeHtml(p.medical_history_treatment)}</div>
-              </div>` : ''}
-            </div>` : ''}
-            ${p.medical_history_prescription ? `
-            <div class="rec-ehr-rx-wrap">
-              <div class="rec-ehr-micro-lbl">Prescribed Medications (Rx)</div>
-              ${renderStructuredPrescriptionHtml(p.medical_history_prescription)}
-            </div>` : ''}
-          </div>` : ''}
-
-          ${hasFollowUp ? `
-          <div class="rec-ehr-card is-followup">
-            <div class="rec-ehr-card-title-row">
-              <div class="rec-ehr-card-title"><span class="pdr-emerald-dot" aria-hidden="true"></span>Scheduled Follow-Up</div>
-              ${p.follow_up_mode ? `<span class="pdr-ref-chip">${escapeHtml(p.follow_up_mode)}</span>` : ''}
-            </div>
-            <div class="rec-ehr-prose">
-              ${p.next_visit_date ? `<strong>${escapeHtml(formatDateBadge(p.next_visit_date).full)}</strong>` : ''}${p.next_visit_date && p.follow_up_notes ? ' — ' : ''}${p.follow_up_notes ? escapeHtml(p.follow_up_notes) : ''}
-            </div>
-          </div>` : ''}
-
           ${cleanedNote ? `
-          <div class="rec-ehr-card">
-            <div class="rec-ehr-card-title">${escapeHtml(noteHeading)}</div>
-            <div class="rec-ehr-prose">${escapeHtml(cleanedNote)}</div>
-          </div>` : ''}
+          <section class="rec-ehr-aux-sheet">
+            <div class="rec-ehr-section">
+              <h3 class="rec-ehr-section-title">${escapeHtml(noteHeading)}</h3>
+              <div class="rec-ehr-prose">${escapeHtml(cleanedNote)}</div>
+            </div>
+          </section>` : ''}
 
-          <div class="rec-ehr-card rec-ehr-history-section">
+          <section class="rec-ehr-aux-sheet rec-ehr-history-section">
             <div class="rec-ehr-history-header">
-              <span class="rec-ehr-card-title" style="margin:0;">Prior Visit History</span>
+              <h3 class="rec-ehr-section-title" style="margin:0;">Prior Visit History</h3>
               <span class="rec-ehr-hist-count-pill">${historyEntries.length} visit${historyEntries.length === 1 ? '' : 's'}</span>
             </div>
             <div class="rec-ehr-hist-list">
               ${isHydrating ? '<div class="pdr-hydrating-hint">Loading full visit history&hellip;</div>' : historyTimelineHtml}
             </div>
-          </div>
+          </section>
         </div>
       </div>
     `;
