@@ -220,21 +220,27 @@ document.addEventListener("DOMContentLoaded", () => {
       };
 
       const originalText = btnDownloadPDF.innerHTML;
-      btnDownloadPDF.innerHTML = "⏳ Generating...";
-      btnDownloadPDF.disabled = true;
+      if (typeof window.setButtonLoading === "function") {
+        window.setButtonLoading(btnDownloadPDF, true, "Generating...");
+      } else {
+        btnDownloadPDF.innerHTML = "Generating...";
+        btnDownloadPDF.disabled = true;
+      }
 
       html2pdf()
         .set(opt)
         .from(element)
         .save()
-        .then(() => {
-          btnDownloadPDF.innerHTML = originalText;
-          btnDownloadPDF.disabled = false;
-        })
         .catch((err) => {
           console.error("PDF Generation failed", err);
-          btnDownloadPDF.innerHTML = originalText;
-          btnDownloadPDF.disabled = false;
+        })
+        .finally(() => {
+          if (typeof window.setButtonLoading === "function") {
+            window.setButtonLoading(btnDownloadPDF, false);
+          } else {
+            btnDownloadPDF.innerHTML = originalText;
+            btnDownloadPDF.disabled = false;
+          }
         });
     });
   }

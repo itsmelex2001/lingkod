@@ -102,6 +102,8 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
     <link rel="stylesheet" href="<?= assetUrl('/sdn/public/css/staff-dashboard-clean.css') ?>">
     <link rel="stylesheet" href="<?= assetUrl('/sdn/public/css/enterprise-portal.css') ?>">
     <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
+    <script src="<?= assetUrl('/sdn/public/js/btn-loading.js') ?>"></script>
+    <script src="<?= assetUrl('/sdn/public/js/dialogs.js') ?>"></script>
 </head>
 <body>
     <div class="staff-app-container">
@@ -1311,14 +1313,14 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
             </div>
             <div class="clean-modal-body pdr-modal-body" id="patientDetailsContent"></div>
             <div class="clean-modal-footer pdr-modal-footer">
-                <div class="pdr-footer-docs">
+                <div class="pdr-footer-docs" id="staffDetailsPrintRow" style="display:none;">
                     <button type="button" id="staffDetailsConsultFormBtn" class="btn-clean outline pdr-doc-btn pdr-consult-form-btn" onclick="printPatientSlipFromDetails()" style="display:none;">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
                         <span>Consultation Form</span>
                     </button>
                     <button type="button" id="staffDetailsSlipBtn" class="btn-clean outline pdr-doc-btn" onclick="openPatientSlipFromDetails()" style="display:none;">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
-                        <span id="staffDetailsSlipBtnLabel">Follow-Up Slip</span>
+                        <span id="staffDetailsSlipBtnLabel">Appointment Slip</span>
                     </button>
                     <button type="button" id="staffDetailsMedCertBtn" class="btn-clean outline pdr-doc-btn" onclick="printMedicalCertificateFromDetails()" style="display:none;">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
@@ -1329,7 +1331,7 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                         <span>Prescription (Rx)</span>
                     </button>
                 </div>
-                <div class="pdr-footer-actions">
+                <div class="pdr-footer-actions" id="staffDetailsFooterActions">
                     <button type="button" class="btn-clean outline pdr-close-footer-btn" onclick="closePatientDetailsModal()">Close</button>
                     <button type="button" id="staffDetailsPrimaryBtn" class="btn-clean primary" style="display:none;"></button>
                 </div>
@@ -1439,7 +1441,7 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                                         <p class="walkin-error" id="walkinFirstNameError"></p>
                                     </div>
                                     <div class="form-group-clean walkin-mi">
-                                        <label for="walkinMiddleInitial">M.I. <span class="walkin-optional">opt</span></label>
+                                        <label for="walkinMiddleInitial">M.I. <span class="walkin-optional">(optional)</span></label>
                                         <input type="text" id="walkinMiddleInitial" class="form-control-clean" name="middle_initial" placeholder="A" maxlength="2" autocapitalize="characters">
                                     </div>
                                 </div>
@@ -1688,11 +1690,11 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                     </div>
 
                     <input type="hidden" id="stSchedMode" value="range">
-                    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+                    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
                         <span style="font-size:12px;font-weight:600;color:#334155;">Schedule Pattern</span>
                         <div class="sched-mode-seg" role="tablist" aria-label="Schedule mode">
-                            <button type="button" id="stModeRangeBtn" class="is-active" onclick="setStaffBatchMode('range')">Date Range (Days / Weeks)</button>
-                            <button type="button" id="stModeSingleBtn" onclick="setStaffBatchMode('single')">Single Date</button>
+                            <button type="button" id="stModeRangeBtn" class="sched-mode-btn is-active" onclick="setStaffBatchMode('range')">Date Range (Days / Weeks)</button>
+                            <button type="button" id="stModeSingleBtn" class="sched-mode-btn" onclick="setStaffBatchMode('single')">Single Date</button>
                         </div>
                     </div>
 
@@ -1708,12 +1710,12 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                             </div>
                         </div>
                         <div class="sched-quick-chips">
-                            <button type="button" onclick="applyStaffBatchDuration(7)">+1 Week</button>
-                            <button type="button" onclick="applyStaffBatchDuration(14)">+2 Weeks</button>
-                            <button type="button" onclick="applyStaffBatchDuration(30)">+1 Month</button>
+                            <button type="button" class="sched-quick-chip" onclick="applyStaffBatchDuration(7)">+1 Week</button>
+                            <button type="button" class="sched-quick-chip" onclick="applyStaffBatchDuration(14)">+2 Weeks</button>
+                            <button type="button" class="sched-quick-chip" onclick="applyStaffBatchDuration(30)">+1 Month</button>
                         </div>
                         <div style="margin-top:10px;">
-                            <span style="display:block;font-size:12px;font-weight:600;color:#475569;margin-bottom:6px;">Active Days of Week</span>
+                            <span style="display:block;font-size:12px;font-weight:600;color:#475569;">Active Days of Week</span>
                             <div id="stDowGrid" class="sched-dow-grid">
                                 <label class="sched-dow-pill"><input type="checkbox" value="mon" checked onchange="updateStaffBatchPreview()"><span>Mon</span></label>
                                 <label class="sched-dow-pill"><input type="checkbox" value="tue" checked onchange="updateStaffBatchPreview()"><span>Tue</span></label>
@@ -1733,7 +1735,7 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                         </div>
                     </div>
 
-                    <div class="sched-range-grid" style="margin-top:10px;">
+                    <div class="sched-range-grid">
                         <div class="form-group-clean" style="margin:0;">
                             <label for="stShiftPreset" style="font-size:12px;font-weight:600;color:#475569;">Shift / Time</label>
                             <select id="stShiftPreset" class="form-control-clean" style="height:36px;font-size:13px;">
@@ -1749,15 +1751,11 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                     </div>
 
                     <div id="stSchedPreview" class="sched-preview-strip is-muted">Select Start and End dates to preview scheduled clinic days.</div>
-
-                    <div style="display:flex;justify-content:flex-end;margin-top:10px;">
-                        <button type="button" id="btnSubmitStaffBatch" class="btn-clean primary" style="height:36px;" onclick="submitStaffBatchSchedule()">Save Schedule Batch</button>
-                    </div>
                 </div>
 
                 <div class="sched-dates-panel">
-                    <div class="sched-dates-panel-head">
-                        <span id="stDatesCountLabel">Active Upcoming Schedules</span>
+                    <div class="sched-dates-head">
+                        <span class="sched-dates-head-title" id="stDatesCountLabel">Active Upcoming Schedules</span>
                         <button type="button" class="sched-del-btn" onclick="clearStaffBatchUpcoming()">Clear Upcoming</button>
                     </div>
                     <div class="sched-dates-scroll">
@@ -1778,8 +1776,9 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                     </div>
                 </div>
             </div>
-            <div class="clean-modal-footer">
+            <div class="clean-modal-footer" style="display:flex;align-items:center;justify-content:flex-end;gap:10px;padding:14px 20px;border-top:1px solid #f1f5f9;">
                 <button type="button" class="btn-clean outline" onclick="closeStaffBatchScheduleModal()">Close</button>
+                <button type="button" id="btnSubmitStaffBatch" class="btn-clean primary" style="height:36px;" onclick="submitStaffBatchSchedule()">Save Schedule Batch</button>
             </div>
         </div>
     </div>

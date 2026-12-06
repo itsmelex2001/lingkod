@@ -449,8 +449,8 @@ document.addEventListener("DOMContentLoaded", () => {
       } catch (err) {
         if (typeof showNoticeModal === "function") {
           showNoticeModal(`Registration Notice: ${err.message || "Please check your inputs."}`, "Booking Alert", "error");
-        } else {
-          alert(`Registration Notice: ${err.message || "Please check your inputs."}`);
+        } else if (typeof window.showToast === "function") {
+          window.showToast(`Registration Notice: ${err.message || "Please check your inputs."}`, "error");
         }
       } finally {
         submitBtn.disabled = false;

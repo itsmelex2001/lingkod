@@ -560,6 +560,76 @@ check(
         && !str_contains($adminJsSrc, 'if (fromEl.value && toEl.value && fromEl.value > toEl.value)')
 );
 
+$epCssSrc = file_get_contents($root . '/public/css/enterprise-portal.css') ?: '';
+check(
+    'Patient Consultation Record drawer uses two-row non-overlapping footer and status-based print visibility',
+    str_contains($staffDashSrc, 'id="staffDetailsPrintRow"')
+        && str_contains($staffDashSrc, 'class="btn-clean outline pdr-close-footer-btn"')
+        && str_contains($epCssSrc, '.staff-slideover-drawer .pdr-footer-docs[hidden]')
+        && !str_contains($epCssSrc, ".staff-slideover-drawer .pdr-modal-footer .btn-clean {\n  height: 32px !important;\n  min-height: 32px !important;\n  padding: 0 9px !important;\n  font-size: 11.5px !important;\n  font-weight: 500 !important;\n  line-height: 1 !important;\n  gap: 5px !important;\n  white-space: nowrap !important;\n  border-radius: 7px !important;\n  display: inline-flex !important;")
+        && str_contains($staffJsSrc, 'const showMedCert = !isInquiry && isCompleted;')
+        && str_contains($staffJsSrc, 'const showRx = !isInquiry && isCompleted;')
+        && str_contains($staffJsSrc, 'const showSlip = !isInquiry && isPreCompleteActive;')
+);
+
+$walkinApiSrc = file_get_contents($root . '/api/staff_walkin.php') ?: '';
+$staffCssSrc  = file_get_contents($root . '/public/css/staff-dashboard-clean.css') ?: '';
+check(
+    'Walk-in quota API has no broken requires/helpers, prefetches slots, keeps M.I. (optional) single-line, and uses accurate instant toasts',
+    !str_contains($walkinApiSrc, 'config/csrf.php')
+        && !str_contains($walkinApiSrc, 'verifyCsrfToken(')
+        && !str_contains($walkinApiSrc, 'getDBConnection(')
+        && str_contains($walkinApiSrc, 'requireCsrfToken($body);')
+        && str_contains($walkinApiSrc, 'doctor_schedule_dates')
+        && str_contains($staffDashSrc, 'M.I. <span class="walkin-optional">(optional)</span>')
+        && str_contains($staffCssSrc, '.walkin-mi label')
+        && str_contains($staffJsSrc, 'function prefetchWalkinQuota(')
+        && str_contains($staffJsSrc, 'function applyWalkinBlockToQuota(')
+        && str_contains($staffJsSrc, 'function inferToastTone(')
+        && str_contains($staffJsSrc, "newStatus === 'in' ? 'On Duty' : 'Off Duty'")
+);
+
+check(
+    'Patient Consultation Summary enforces hospital compliance (Visit Summary + Rx, no self-print MedCert, disclaimer & reference footer)',
+    !str_contains($patientDashSrc, 'Print Medical Certificate')
+        && !str_contains($patientDashSrc, "printPatientVisitDocument('medcert')")
+        && str_contains($patientDashSrc, "printPatientVisitDocument('summary')")
+        && str_contains($patientDashSrc, '<span>Print Visit Summary</span>')
+        && str_contains($patientDashSrc, 'MMWGH Medical Records Section if you need a dry-sealed Medical Certificate')
+        && str_contains($patientDashSrc, 'Generated via MMWGH LINGKOD Patient Portal &mdash; For Pharmacy / Patient Reference Only')
+);
+
+$btnLoadSrc   = file_get_contents($root . '/public/js/btn-loading.js') ?: '';
+$portalAuthSrc = file_get_contents($root . '/pages/portal@admin$staff_2026.php') ?: '';
+check(
+    'Shared setButtonLoading() spinner helper is loaded and wired across Patient, Staff, Admin, and Auth portals',
+    str_contains($btnLoadSrc, 'function setButtonLoading(')
+        && str_contains($btnLoadSrc, 'animate-spin')
+        && str_contains($btnLoadSrc, 'dataset.originalHtml')
+        && str_contains($patientDashSrc, '/sdn/public/js/btn-loading.js')
+        && str_contains($patientDashSrc, "setButtonLoading(btn, true, 'Submitting...')")
+        && str_contains($staffDashSrc, '/sdn/public/js/btn-loading.js')
+        && str_contains($staffJsSrc, "setButtonLoading(submitBtn, true, 'Saving...')")
+        && str_contains($adminDashSrc, '/sdn/public/js/btn-loading.js')
+        && str_contains($adminJsSrc, "setButtonLoading(genBtn, true, 'Generating...')")
+        && str_contains($portalAuthSrc, '/sdn/public/js/btn-loading.js')
+        && str_contains($portalAuthSrc, "window.setButtonLoading(btn, true, 'Signing in...')")
+);
+
+$dialogsSrc = file_get_contents($root . '/public/js/dialogs.js') ?: '';
+check(
+    'Shared showConfirmDialog/showPromptDialog/toast helper replaces all native confirm/alert/prompt across portals',
+    str_contains($dialogsSrc, 'function showConfirmDialog(')
+        && str_contains($dialogsSrc, 'function showPromptDialog(')
+        && str_contains($dialogsSrc, 'function showLingkodToast(')
+        && str_contains($adminDashSrc, '/sdn/public/js/dialogs.js')
+        && str_contains($staffDashSrc, '/sdn/public/js/dialogs.js')
+        && str_contains($patientDashSrc, '/sdn/public/js/dialogs.js')
+        && !preg_match('/(^|[^\w.])(window\.)?(confirm|alert|prompt)\s*\(/', $adminJsSrc)
+        && !preg_match('/(^|[^\w.])(window\.)?(confirm|alert|prompt)\s*\(/', $staffJsSrc)
+        && !preg_match('/(^|[^\w.])(window\.)?(confirm|alert|prompt)\s*\(/', $patientDashSrc)
+);
+
 if (!empty($failed)) {
     fwrite(STDERR, "TESTS FAILED (" . count($failed) . " of " . ($passed + count($failed)) . "):\n");
     foreach ($failed as $f) {

@@ -466,6 +466,25 @@ $initials  = count($nameParts) >= 2
         margin-top: 2px;
         font-size: 12px;
       }
+      .pux-compliance-note {
+        background: #f8fafc;
+        border: 1px solid rgba(226, 232, 240, 0.85);
+        border-radius: 8px;
+        padding: 12px;
+        margin-top: 10px;
+        font-size: 12px;
+        color: #475569;
+        line-height: 1.55;
+      }
+      .pux-compliance-note strong {
+        color: #0f172a;
+        font-weight: 600;
+      }
+      .pux-compliance-ref {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-weight: 600;
+        color: #15803d;
+      }
       .pux-modal-actions {
         display: flex;
         flex-wrap: wrap;
@@ -3726,6 +3745,8 @@ $initials  = count($nameParts) >= 2
     </style>
       <link rel="stylesheet" href="<?= assetUrl('/sdn/assets/css/dashboard-mobile.css') ?>" />
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
+    <script src="<?= assetUrl('/sdn/public/js/btn-loading.js') ?>"></script>
+    <script src="<?= assetUrl('/sdn/public/js/dialogs.js') ?>"></script>
   </head>
   <body>
 
@@ -5432,7 +5453,7 @@ $initials  = count($nameParts) >= 2
           return;
         }
 
-        if (btn) { btn.disabled = true; btn.textContent = 'Submitting...'; }
+        setButtonLoading(btn, true, 'Submitting...');
         try {
           const res = await fetch('/sdn/api/inquiries.php', {
             method: 'POST',
@@ -5450,7 +5471,7 @@ $initials  = count($nameParts) >= 2
         } catch (e) {
           if (errEl) { errEl.textContent = 'Network error. Please try again.'; errEl.style.display = 'block'; }
         } finally {
-          if (btn) { btn.disabled = false; btn.textContent = 'Submit Inquiry'; }
+          setButtonLoading(btn, false);
         }
       }
 
@@ -5577,7 +5598,7 @@ $initials  = count($nameParts) >= 2
           if (errEl) { errEl.textContent = 'Please type your follow-up message.'; errEl.style.display = 'block'; }
           return;
         }
-        if (btn) { btn.disabled = true; btn.textContent = 'Sending...'; }
+        setButtonLoading(btn, true, 'Sending...');
         try {
           const res = await fetch('/sdn/api/inquiries.php', {
             method: 'POST',
@@ -5601,7 +5622,7 @@ $initials  = count($nameParts) >= 2
         } catch (e) {
           if (errEl) { errEl.textContent = 'Network error. Please try again.'; errEl.style.display = 'block'; }
         } finally {
-          if (btn) { btn.disabled = false; btn.textContent = 'Send Follow-Up'; }
+          setButtonLoading(btn, false);
         }
       }
 
@@ -6296,7 +6317,7 @@ $initials  = count($nameParts) >= 2
 
         if (isCurrentlyOff) {
           if (!('Notification' in window)) {
-            alert('Web notifications are not supported on this browser or connection.');
+            showPortalToast('Notifications Unavailable', 'Web notifications are not supported on this browser or connection.', 'warning');
             return;
           }
 
@@ -6322,7 +6343,7 @@ $initials  = count($nameParts) >= 2
           } else {
             switchEl.classList.add('off');
             localStorage.setItem('sdn_appt_reminders_enabled', '0');
-            alert('Notifications are not permitted. Please allow notifications in Chrome site settings to receive appointment reminders.');
+            showPortalToast('Permission Required', 'Notifications are not permitted. Please allow notifications in your browser site settings to receive appointment reminders.', 'warning');
           }
         } else {
           switchEl.classList.add('off');
@@ -6950,7 +6971,7 @@ $initials  = count($nameParts) >= 2
         const err = document.getElementById('rescheduleError');
         const btn = document.getElementById('rescheduleSaveBtn');
         err.style.display = 'none';
-        btn.disabled = true;
+        setButtonLoading(btn, true, 'Rescheduling...');
         try {
           const res = await fetch('/sdn/api/patient_reschedule_appointment.php', {
             method: 'POST',
@@ -6979,7 +7000,7 @@ $initials  = count($nameParts) >= 2
           err.textContent = 'Could not reach the server.';
           err.style.display = 'block';
         } finally {
-          btn.disabled = false;
+          setButtonLoading(btn, false);
         }
       }
 
@@ -7005,7 +7026,7 @@ $initials  = count($nameParts) >= 2
         const err = document.getElementById('cancelError');
         const btn = document.getElementById('cancelConfirmBtn');
         err.style.display = 'none';
-        btn.disabled = true;
+        setButtonLoading(btn, true, 'Cancelling...');
         try {
           const res = await fetch('/sdn/api/patient_cancel_appointment.php', {
             method: 'POST',
@@ -7025,7 +7046,7 @@ $initials  = count($nameParts) >= 2
           err.textContent = 'Could not reach the server.';
           err.style.display = 'block';
         } finally {
-          btn.disabled = false;
+          setButtonLoading(btn, false);
         }
       }
 
@@ -7099,7 +7120,7 @@ $initials  = count($nameParts) >= 2
           msg.textContent = 'Password must be at least 8 characters and include uppercase, lowercase, number, and special character.';
           return;
         }
-        btn.disabled = true;
+        setButtonLoading(btn, true, 'Updating...');
         try {
           const res = await fetch('/sdn/api/patient_dashboard_data.php', {
             method: 'POST',
@@ -7123,7 +7144,7 @@ $initials  = count($nameParts) >= 2
           msg.style.color = '#b91c1c';
           msg.textContent = 'Network error while updating password.';
         } finally {
-          btn.disabled = false;
+          setButtonLoading(btn, false);
         }
       }
 
@@ -7316,13 +7337,15 @@ $initials  = count($nameParts) >= 2
           rxHtml = '<div class="pux-clinical-text" style="color:#64748b;">No prescription medications recorded for this visit.</div>';
         }
 
+        const refId = (visit.patient_code || visit.reference_no || '').trim() || 'N/A';
+
         if (body) {
           body.innerHTML = `
             <div class="pux-summary-meta">
               <div><span class="pux-meta-lbl">Department</span><span class="pux-meta-val">${escapeHtml(visit.department || 'Outpatient')}</span></div>
               <div><span class="pux-meta-lbl">Visit Date</span><span class="pux-meta-val">${escapeHtml(visit.attended_date || visit.date || 'Completed')}</span></div>
               <div><span class="pux-meta-lbl">Attending Physician</span><span class="pux-meta-val">${escapeHtml(docName)}</span></div>
-              <div><span class="pux-meta-lbl">Reference ID</span><span class="pux-meta-val" style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:#15803d;">${escapeHtml(visit.patient_code || visit.reference_no || '')}</span></div>
+              <div><span class="pux-meta-lbl">Reference ID</span><span class="pux-meta-val" style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:#15803d;">${escapeHtml(refId)}</span></div>
             </div>
             <div class="pux-clinical-block">
               <div class="pux-clinical-label">Diagnosis</div>
@@ -7336,10 +7359,13 @@ $initials  = count($nameParts) >= 2
               <div class="pux-clinical-label">Prescribed Medications (Rx)</div>
               ${rxHtml}
             </div>
+            <div class="pux-compliance-note" role="note">
+              <strong>Electronic Patient Copy:</strong> Present Reference ID (<span class="pux-compliance-ref">${escapeHtml(refId)}</span>) at the MMWGH Medical Records Section if you need a dry-sealed Medical Certificate. Electronic prescriptions (Rx) are valid for 30 days; regulated/S2 medications require a physical signed prescription at the hospital pharmacy.
+            </div>
             <div class="pux-modal-actions">
-              <button type="button" class="pux-btn-secondary" onclick="printPatientVisitDocument('medcert')">
+              <button type="button" class="pux-btn-secondary" onclick="printPatientVisitDocument('summary')">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
-                <span>Print Medical Certificate</span>
+                <span>Print Visit Summary</span>
               </button>
               <button type="button" class="pux-btn-primary" onclick="printPatientVisitDocument('rx')">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
@@ -7363,58 +7389,76 @@ $initials  = count($nameParts) >= 2
         const dohLogo = `${origin}/sdn/public/assets/logos/doh%20logo.png`;
         const mmwghLogo = `${origin}/sdn/public/assets/mmwgh_logo.png`;
         const patientName = visit.patient_name || prof.full_name || <?= json_encode($patientName) ?>;
-        const pid = visit.patient_code || prof.patient_id || <?= json_encode($patientId) ?>;
+        const refId = (visit.patient_code || visit.reference_no || prof.patient_id || <?= json_encode($patientId) ?> || 'N/A').trim();
         const ageSex = [prof.age ? `${prof.age} yrs` : '', prof.gender || ''].filter(Boolean).join(' / ') || 'Outpatient';
         const visitDate = visit.attended_date || visit.date || new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
         const docName = (visit.doctor && visit.doctor !== 'Pending assignment') ? visit.doctor : 'Attending Physician';
+        const deptName = visit.department || 'Outpatient';
         const diag = (visit.diagnosis || '').trim() || 'Evaluated at Outpatient Department';
         const treat = (visit.treatment || '').trim() || 'Follow outpatient care instructions.';
         const rxText = (visit.prescription || '').trim();
         const meds = getStructuredVisitMeds(visit);
 
+        const medItemsHtml = meds.length
+          ? meds.map((m, idx) => `
+              <div class="rx-row">
+                <div class="rx-med">${idx + 1}. ${escapeHtml(m.name || m.medicine_name || 'Medication')}${m.quantity ? ` <span class="rx-qty">#${escapeHtml(m.quantity)}</span>` : ''}</div>
+                <div class="rx-sig">Sig: ${escapeHtml(m.dosage || m.schedule || 'As directed')}</div>
+              </div>
+            `).join('')
+          : '';
+        const freeRxHtml = rxText ? `<div class="rx-notes">${escapeHtml(rxText)}</div>` : '';
+
         let bodyContent = '';
         let docTitle = '';
-        if (docType === 'medcert') {
-          docTitle = 'Medical Certificate';
+        if (docType === 'summary') {
+          docTitle = 'Visit Summary (Patient Reference Copy)';
           bodyContent = `
-            <h1 class="doc-title">MEDICAL CERTIFICATE</h1>
-            <p class="salutation">To Whom It May Concern:</p>
-            <p class="cert-body">
-              This is to certify that <strong>${escapeHtml(patientName)}</strong> (${escapeHtml(ageSex)}, Patient ID: <span class="mono">${escapeHtml(pid)}</span>) was examined and treated at the <strong>${escapeHtml(visit.department || 'Outpatient')} Department</strong> of Mariveles Mental Wellness and General Hospital on <strong>${escapeHtml(visitDate)}</strong>.
-            </p>
+            <div class="doc-head-row">
+              <h1 class="doc-title-left">OUTPATIENT VISIT SUMMARY</h1>
+              <span class="ref-copy-pill">Patient Reference Copy</span>
+            </div>
+            <div class="rx-meta">
+              <div><strong>Patient:</strong> ${escapeHtml(patientName)} (${escapeHtml(ageSex)})</div>
+              <div><strong>Reference ID:</strong> <span class="mono">${escapeHtml(refId)}</span></div>
+              <div><strong>Department:</strong> ${escapeHtml(deptName)}</div>
+              <div><strong>Consultation Date:</strong> ${escapeHtml(visitDate)}</div>
+              <div style="grid-column:1 / -1;"><strong>Attending Physician:</strong> ${escapeHtml(docName)}</div>
+            </div>
             <div class="box">
-              <div class="lbl">Clinical Impression / Diagnosis</div>
+              <div class="lbl">Diagnosis</div>
               <div class="val">${escapeHtml(diag)}</div>
             </div>
             <div class="box">
-              <div class="lbl">Remarks / Recommendation</div>
+              <div class="lbl">Treatment Plan</div>
               <div class="val">${escapeHtml(treat)}</div>
             </div>
-            <p class="cert-foot">This certificate is issued upon the patient's request for medical documentation purposes.</p>
+            <div class="box">
+              <div class="lbl">Prescribed Medications (Rx)</div>
+              ${medItemsHtml || freeRxHtml || '<div class="val" style="color:#64748b;">No prescription items recorded for this consultation.</div>'}
+              ${medItemsHtml && freeRxHtml ? `<div class="rx-notes" style="margin-top:8px;"><strong>Additional Instructions:</strong> ${escapeHtml(rxText)}</div>` : ''}
+            </div>
+            <p class="cert-foot"><strong>Note:</strong> This electronic summary is for personal patient reference only and is not a dry-sealed Medical Certificate. Present Reference ID <span class="mono">${escapeHtml(refId)}</span> at the MMWGH Medical Records Section to request an official Medical Certificate.</p>
           `;
         } else {
           docTitle = 'Prescription (Rx)';
-          const medItemsHtml = meds.length
-            ? meds.map((m, idx) => `
-                <div class="rx-row">
-                  <div class="rx-med">${idx + 1}. ${escapeHtml(m.name || m.medicine_name || 'Medication')}${m.quantity ? ` <span class="rx-qty">#${escapeHtml(m.quantity)}</span>` : ''}</div>
-                  <div class="rx-sig">Sig: ${escapeHtml(m.dosage || m.schedule || 'As directed')}</div>
-                </div>
-              `).join('')
-            : '';
-          const freeRxHtml = rxText ? `<div class="rx-notes">${escapeHtml(rxText)}</div>` : '';
           bodyContent = `
-            <div class="rx-banner"><span class="rx-symbol">&#8478;</span><span class="doc-title-inline">OUTPATIENT PRESCRIPTION</span></div>
+            <div class="doc-head-row">
+              <div class="rx-banner"><span class="rx-symbol">&#8478;</span><span class="doc-title-inline">OUTPATIENT PRESCRIPTION</span></div>
+              <span class="ref-copy-pill">Patient Reference Copy</span>
+            </div>
             <div class="rx-meta">
               <div><strong>Patient:</strong> ${escapeHtml(patientName)} (${escapeHtml(ageSex)})</div>
-              <div><strong>Patient ID:</strong> <span class="mono">${escapeHtml(pid)}</span></div>
-              <div><strong>Department:</strong> ${escapeHtml(visit.department || 'Outpatient')}</div>
-              <div><strong>Date:</strong> ${escapeHtml(visitDate)}</div>
+              <div><strong>Reference ID:</strong> <span class="mono">${escapeHtml(refId)}</span></div>
+              <div><strong>Department:</strong> ${escapeHtml(deptName)}</div>
+              <div><strong>Consultation Date:</strong> ${escapeHtml(visitDate)}</div>
+              <div style="grid-column:1 / -1;"><strong>Attending Physician:</strong> ${escapeHtml(docName)}</div>
             </div>
             <div class="rx-body">
               ${medItemsHtml || freeRxHtml || '<div class="rx-notes">No prescription items recorded for this consultation.</div>'}
               ${medItemsHtml && freeRxHtml ? `<div class="rx-notes" style="margin-top:12px;"><strong>Additional Instructions:</strong> ${escapeHtml(rxText)}</div>` : ''}
             </div>
+            <p class="cert-foot">Valid for 30 days from consultation date. Regulated / S2 medications require a physical signed prescription at the hospital pharmacy.</p>
           `;
         }
 
@@ -7422,30 +7466,34 @@ $initials  = count($nameParts) >= 2
           <style>
             @page { size: A5 portrait; margin: 14mm; }
             body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; color: #0f172a; margin: 0; padding: 20px; font-size: 13px; line-height: 1.5; }
-            .lh { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 2px solid #15803d; padding-bottom: 10px; margin-bottom: 18px; text-align: center; }
+            .lh { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 2px solid #15803d; padding-bottom: 10px; margin-bottom: 14px; text-align: center; }
             .lh img { width: 52px; height: 52px; object-fit: contain; }
             .lh-mid { flex: 1; }
             .lh-sub { font-size: 10.5px; color: #475569; }
             .lh h2 { margin: 2px 0; font-size: 14px; font-weight: 700; color: #0f172a; }
-            .doc-title { text-align: center; font-size: 16px; letter-spacing: 0.08em; margin: 10px 0 18px; color: #0f172a; }
-            .rx-banner { display: flex; align-items: baseline; gap: 10px; margin-bottom: 12px; }
+            .doc-head-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 6px 0 12px; }
+            .doc-title-left { font-size: 14.5px; font-weight: 700; letter-spacing: 0.05em; margin: 0; color: #0f172a; }
+            .ref-copy-pill { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: #475569; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 999px; padding: 3px 9px; white-space: nowrap; }
+            .rx-banner { display: flex; align-items: baseline; gap: 10px; }
             .rx-symbol { font-size: 28px; font-weight: 700; color: #15803d; line-height: 1; }
             .doc-title-inline { font-size: 14px; font-weight: 700; letter-spacing: 0.06em; color: #0f172a; }
-            .rx-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; padding: 10px 12px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; margin-bottom: 16px; font-size: 12px; }
+            .rx-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; padding: 10px 12px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; margin-bottom: 14px; font-size: 12px; }
             .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 600; color: #15803d; }
-            .box { border: 1px solid #e2e8f0; border-radius: 6px; padding: 10px 12px; margin: 12px 0; }
+            .box { border: 1px solid #e2e8f0; border-radius: 6px; padding: 10px 12px; margin: 10px 0; }
             .lbl { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #64748b; margin-bottom: 3px; }
             .val { font-size: 13px; color: #0f172a; white-space: pre-line; }
-            .rx-body { min-height: 180px; padding: 6px 2px; }
+            .rx-body { min-height: 160px; padding: 6px 2px; }
             .rx-row { padding: 8px 0; border-bottom: 1px dashed #e2e8f0; }
+            .rx-row:last-child { border-bottom: 0; }
             .rx-med { font-weight: 700; font-size: 13.5px; color: #0f172a; }
             .rx-qty { font-weight: 600; color: #15803d; margin-left: 6px; }
             .rx-sig { font-size: 12.5px; color: #334155; margin-top: 2px; padding-left: 14px; }
             .rx-notes { font-size: 12.5px; color: #1e293b; white-space: pre-line; }
-            .sig-block { margin-top: 34px; text-align: right; }
+            .sig-block { margin-top: 26px; text-align: right; }
             .sig-name { display: inline-block; min-width: 210px; border-top: 1px solid #334155; padding-top: 4px; font-weight: 700; text-align: center; }
             .sig-role { font-size: 11px; color: #64748b; text-align: center; }
-            .cert-foot { font-size: 12px; color: #475569; margin-top: 16px; }
+            .cert-foot { font-size: 11.5px; color: #475569; margin-top: 12px; line-height: 1.45; }
+            .portal-footer { margin-top: 22px; padding-top: 8px; border-top: 1px solid #e2e8f0; text-align: center; font-size: 10.5px; color: #64748b; }
           </style></head><body>
           <div class="lh">
             <img src="${escapeHtml(dohLogo)}" alt="DOH" />
@@ -7459,8 +7507,9 @@ $initials  = count($nameParts) >= 2
           ${bodyContent}
           <div class="sig-block">
             <div class="sig-name">${escapeHtml(docName)}</div>
-            <div class="sig-role">Attending Physician &middot; ${escapeHtml(visit.department || 'Outpatient Department')}</div>
+            <div class="sig-role">Attending Physician &middot; ${escapeHtml(deptName)}</div>
           </div>
+          <div class="portal-footer">Generated via MMWGH LINGKOD Patient Portal &mdash; For Pharmacy / Patient Reference Only</div>
         </body></html>`;
 
         const w = window.open('', '_blank', 'width=760,height=880');

@@ -478,9 +478,14 @@
       type="button"
       disabled={deletingFaq}
       on:click={confirmDeleteFaq}
-      class="cursor-pointer rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700 disabled:opacity-50"
+      class="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-80"
     >
-      {deletingFaq ? 'Deleting...' : 'Delete FAQ'}
+      {#if deletingFaq}
+        <svg class="h-3.5 w-3.5 shrink-0 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" opacity="0.25"></circle><path fill="currentColor" opacity="0.9" d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z"></path></svg>
+        <span>Deleting...</span>
+      {:else}
+        Delete FAQ
+      {/if}
     </button>
   </svelte:fragment>
 </SettingsModal>

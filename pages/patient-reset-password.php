@@ -792,6 +792,7 @@ if ($token === '') {
         }
       }
     </style>
+    <script src="<?= assetUrl('/sdn/public/js/dialogs.js') ?>"></script>
   </head>
   <body>
     <div class="portal-layout">
@@ -1087,9 +1088,9 @@ if ($token === '') {
             Protected under the Data Privacy Act of 2012 (RA 10173)
           </p>
           <div class="footer-links">
-            <a href="javascript:void(0)" onclick="alert('All patient data is encrypted and handled in strict accordance with Republic Act 10173.')">Privacy Policy</a>
+            <a href="javascript:void(0)" onclick="showToast('All patient data is encrypted and handled in strict accordance with Republic Act 10173.', 'info')">Privacy Policy</a>
             &middot;
-            <a href="javascript:void(0)" onclick="alert('By accessing this portal, you agree to official MMWGH telehealth and patient consultation terms.')">Terms of Use</a>
+            <a href="javascript:void(0)" onclick="showToast('By accessing this portal, you agree to official MMWGH telehealth and patient consultation terms.', 'info')">Terms of Use</a>
           </div>
           <p class="footer-help" id="footerHelp">
             Need help? Call (047) 935-4138 &middot; Mon&ndash;Fri, 8:00 AM &ndash; 5:00 PM

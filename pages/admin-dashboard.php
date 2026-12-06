@@ -90,6 +90,8 @@ $csrfToken = $_SESSION['csrf_token'];
             cursor: pointer;
         }
     </style>
+    <script src="<?= assetUrl('/sdn/public/js/btn-loading.js') ?>"></script>
+    <script src="<?= assetUrl('/sdn/public/js/dialogs.js') ?>"></script>
 </head>
 <body class="portal-layout admin-portal-v2">
     <div class="admin-sidebar-backdrop" id="adminSidebarBackdrop" aria-hidden="true"></div>
@@ -1413,10 +1415,6 @@ $csrfToken = $_SESSION['csrf_token'];
                     </div>
 
                     <div id="mgrSchedPreview" class="sched-preview-strip is-muted">Select dates to preview scheduled clinic days.</div>
-
-                    <div style="display:flex;justify-content:flex-end;">
-                        <button type="button" class="agov-btn-primary" id="btnSubmitMgrBatch" onclick="submitMgrBatchSchedule()">Save Schedule Batch</button>
-                    </div>
                 </div>
 
                 <div class="sched-dates-panel">
@@ -1442,8 +1440,9 @@ $csrfToken = $_SESSION['csrf_token'];
                     </div>
                 </div>
             </div>
-            <div class="agov-modal-foot">
+            <div class="agov-modal-foot" style="display:flex;align-items:center;justify-content:flex-end;gap:10px;">
                 <button type="button" class="agov-btn-outline" onclick="closeAdminDocSchedModal()">Close</button>
+                <button type="button" class="agov-btn-primary" id="btnSubmitMgrBatch" onclick="submitMgrBatchSchedule()">Save Schedule Batch</button>
             </div>
         </div>
     </div>

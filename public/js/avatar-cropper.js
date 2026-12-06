@@ -423,8 +423,12 @@
       });
 
       saveBtn.addEventListener('click', async () => {
-        saveBtn.disabled = true;
-        saveBtn.textContent = 'Saving...';
+        if (typeof window.setButtonLoading === 'function') {
+          window.setButtonLoading(saveBtn, true, 'Saving...');
+        } else {
+          saveBtn.disabled = true;
+          saveBtn.textContent = 'Saving...';
+        }
         try {
           const m = computeCropMetrics(img.naturalWidth, img.naturalHeight, zoom, offsetX, offsetY, CROP_DIAMETER);
           const out = document.createElement('canvas');

@@ -1,8 +1,16 @@
 // forgot-password-inline.js
+function forgotNotify(msg, type = 'info') {
+    if (typeof window.showToast === 'function') window.showToast(msg, type);
+    else if (typeof window.showLingkodToast === 'function') window.showLingkodToast(msg, type);
+}
+
 async function requestCode() {
     const user = document.getElementById('recUser').value;
     const mobile = document.getElementById('recMobile').value;
-    if (!user || !mobile) return alert('Please enter both username and mobile number.');
+    if (!user || !mobile) {
+        forgotNotify('Please enter both username and mobile number.', 'warning');
+        return;
+    }
 
     try {
         const res = await fetch('/sdn/api/recover.php', {
@@ -12,14 +20,14 @@ async function requestCode() {
         });
         const result = await res.json();
         if (result.success) {
-            alert(result.message);
+            forgotNotify(result.message, 'success');
             document.getElementById('step1').style.display = 'none';
             document.getElementById('step2').style.display = 'block';
         } else {
-            alert(result.message);
+            forgotNotify(result.message || 'Unable to send recovery code.', 'error');
         }
     } catch (e) {
-        alert('Error connecting to server.');
+        forgotNotify('Error connecting to server.', 'error');
     }
 }
 
@@ -27,7 +35,10 @@ async function resetPassword() {
     const user = document.getElementById('recUser').value;
     const code = document.getElementById('recCode').value;
     const pass = document.getElementById('recPass').value;
-    if (!code || !pass) return alert('Please enter the code and your new password.');
+    if (!code || !pass) {
+        forgotNotify('Please enter the code and your new password.', 'warning');
+        return;
+    }
 
     try {
         const res = await fetch('/sdn/api/recover.php', {
@@ -37,12 +48,12 @@ async function resetPassword() {
         });
         const result = await res.json();
         if (result.success) {
-            alert(result.message);
+            forgotNotify(result.message, 'success');
             window.location.href = '/sdn/pages/login.php';
         } else {
-            alert(result.message);
+            forgotNotify(result.message || 'Unable to reset password.', 'error');
         }
     } catch (e) {
-        alert('Error connecting to server.');
+        forgotNotify('Error connecting to server.', 'error');
     }
 }

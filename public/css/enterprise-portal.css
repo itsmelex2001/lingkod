@@ -5418,7 +5418,7 @@ body.portal-layout.admin-portal-v2 .admin-canvas {
 .ep-toast.is-info .ep-toast-progress { background: #94a3b8; }
 
 .ep-toast.is-visible .ep-toast-progress {
-  animation: epToastDrain 3.8s linear forwards;
+  animation: epToastDrain var(--ep-toast-duration, 2.4s) linear forwards;
 }
 
 .ep-toast:hover .ep-toast-progress {
@@ -10213,23 +10213,24 @@ body.portal-layout.admin-portal-v2 input[type="search"]:focus-visible,
   align-items: center;
   gap: 6px;
   height: 34px;
-  padding: 0 10px;
+  padding: 0 12px;
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 600;
   font-family: inherit;
-  color: #475569;
-  background: transparent;
-  border: 1px solid transparent;
+  color: #0f172a;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
   border-radius: 8px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
   cursor: pointer;
   white-space: nowrap;
   transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
 .rec-ehr-back-btn:hover {
-  background: #f1f5f9;
-  color: #0f172a;
-  border-color: #e2e8f0;
+  background: #f0fdf4;
+  color: #15803d;
+  border-color: #86efac;
 }
 
 .rec-ehr-breadcrumb {
@@ -11594,35 +11595,60 @@ body.portal-layout.admin-portal-v2 input[type="search"]:focus-visible,
   box-shadow: none !important;
 }
 
-.staff-slideover-drawer .pdr-modal-footer,
 .staff-slideover-drawer .rev-modal-footer {
   display: flex !important;
   flex-direction: row !important;
   align-items: center !important;
   justify-content: space-between !important;
-  flex-wrap: nowrap !important;
+  flex-wrap: wrap !important;
   gap: 8px !important;
   background: #f8fafc !important;
   border-top: 1px solid #cbd5e1 !important;
   padding: 10px 16px !important;
 }
 
-.staff-slideover-drawer .pdr-footer-docs {
+/* Two-row non-overlapping footer for Patient Consultation Record slide-over drawer */
+.staff-slideover-drawer .pdr-modal-footer {
   display: flex !important;
-  align-items: center !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  justify-content: flex-start !important;
   flex-wrap: nowrap !important;
-  gap: 6px !important;
+  gap: 0 !important;
+  background: #ffffff !important;
+  border-top: 1px solid #e2e8f0 !important;
+  padding: 0 !important;
+}
+
+.staff-slideover-drawer .pdr-footer-docs {
+  display: flex;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  flex-wrap: wrap !important;
+  gap: 8px !important;
   min-width: 0;
-  width: auto !important;
+  width: 100% !important;
+  padding: 10px 20px !important;
+  background: #f8fafc !important;
+  border-bottom: 1px solid #e2e8f0 !important;
+}
+
+.staff-slideover-drawer .pdr-footer-docs[hidden],
+.staff-slideover-drawer .pdr-modal-footer .btn-clean[hidden] {
+  display: none !important;
 }
 
 .staff-slideover-drawer .pdr-footer-actions {
   display: flex !important;
   align-items: center !important;
-  flex-wrap: nowrap !important;
-  gap: 6px !important;
+  justify-content: flex-end !important;
+  flex-wrap: wrap !important;
+  gap: 8px !important;
+  width: 100% !important;
   flex-shrink: 0;
-  margin-left: auto;
+  margin-left: 0 !important;
+  padding: 12px 20px !important;
+  background: #ffffff !important;
 }
 
 .staff-slideover-drawer .pdr-modal-footer .btn-clean {
@@ -11635,7 +11661,7 @@ body.portal-layout.admin-portal-v2 input[type="search"]:focus-visible,
   gap: 5px !important;
   white-space: nowrap !important;
   border-radius: 7px !important;
-  display: inline-flex !important;
+  display: inline-flex;
   align-items: center !important;
   justify-content: center !important;
   flex: 0 0 auto !important;
@@ -11963,8 +11989,9 @@ body.portal-layout.admin-portal-v2 input[type="search"]:focus-visible,
 }
 
 .rec-ehr-col-right .rec-ehr-hist-item.is-current {
-  background: #f0fdf4 !important;
+  background: #ecfdf5 !important;
   border-color: #86efac !important;
+  box-shadow: inset 3px 0 0 #15803d !important;
 }
 
 .rec-ehr-switch-btn {
@@ -12177,30 +12204,43 @@ body.portal-layout.admin-portal-v2 .repgen-field > label,
 
 .sched-mode-seg {
   display: inline-flex;
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
+  align-items: center;
+  background: #f1f5f9;
+  border: 1px solid rgba(226, 232, 240, 0.85);
   border-radius: 8px;
-  padding: 3px;
-  gap: 3px;
+  padding: 4px;
+  gap: 4px;
   width: fit-content;
 }
 
-.sched-mode-btn {
-  height: 30px;
-  padding: 0 12px;
-  border: 0;
+.sched-mode-btn,
+.sched-mode-seg > button {
+  padding: 6px 12px;
+  border: 1px solid transparent;
   border-radius: 6px;
   background: transparent;
-  color: #64748b;
+  color: #475569;
+  font-family: inherit;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
+  line-height: 1.25;
   cursor: pointer;
-  transition: background-color 0.14s ease, color 0.14s ease;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.sched-mode-btn.is-active {
-  background: #15803d;
-  color: #ffffff;
+.sched-mode-btn:hover,
+.sched-mode-seg > button:hover {
+  color: #0f172a;
+}
+
+.sched-mode-btn.is-active,
+.sched-mode-seg > button.is-active {
+  background: #ffffff;
+  color: #047857;
+  font-weight: 600;
+  border-color: rgba(226, 232, 240, 0.6);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
 }
 
 .sched-range-grid {
@@ -12241,31 +12281,36 @@ body.portal-layout.admin-portal-v2 .repgen-field > label,
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
+  margin-top: 8px;
 }
 
-.sched-quick-chip {
-  height: 28px;
-  padding: 0 10px;
-  border-radius: 999px;
+.sched-quick-chip,
+.sched-quick-chips > button {
+  padding: 4px 10px;
+  border-radius: 6px;
   border: 1px solid #e2e8f0;
-  background: #ffffff;
-  color: #334155;
-  font-size: 11.5px;
-  font-weight: 600;
+  background: #f8fafc;
+  color: #475569;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.3;
   cursor: pointer;
-  transition: border-color 0.14s ease, color 0.14s ease, background-color 0.14s ease;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
 }
 
-.sched-quick-chip:hover {
-  border-color: #15803d;
-  color: #15803d;
-  background: #f0fdf4;
+.sched-quick-chip:hover,
+.sched-quick-chips > button:hover {
+  border-color: #a7f3d0;
+  color: #047857;
+  background: #ecfdf5;
 }
 
 .sched-dow-grid {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+  margin-top: 6px;
 }
 
 .sched-dow-pill {
@@ -12283,25 +12328,32 @@ body.portal-layout.admin-portal-v2 .repgen-field > label,
 }
 
 .sched-dow-pill span {
-  height: 30px;
-  min-width: 42px;
-  padding: 0 10px;
-  border-radius: 7px;
+  padding: 6px 12px;
+  min-width: 44px;
+  border-radius: 8px;
   border: 1px solid #e2e8f0;
   background: #ffffff;
-  color: #475569;
+  color: #64748b;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
+  line-height: 1.25;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.sched-dow-pill:hover input:not(:checked) + span {
+  background: #f8fafc;
+  color: #334155;
 }
 
 .sched-dow-pill input:checked + span {
-  background: #f0fdf4;
-  border-color: #15803d;
-  color: #15803d;
+  background: #ecfdf5;
+  border-color: #6ee7b7;
+  color: #065f46;
+  font-weight: 600;
 }
 
 .sched-preview-strip {

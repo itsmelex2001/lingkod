@@ -11,15 +11,25 @@ document.addEventListener("DOMContentLoaded", () => {
     const password = document.getElementById("loginPass").value;
     const submitBtn = loginForm.querySelector('button[type="submit"]');
 
+    const notify = (msg, type = "error") => {
+      if (typeof window.showToast === "function") window.showToast(msg, type);
+      else if (typeof window.showLingkodToast === "function") window.showLingkodToast(msg, type);
+    };
+
     if (!username || !password) {
-      alert("Please enter both username and password.");
+      notify("Please enter both username and password.", "warning");
       return;
     }
 
     // Disable button to prevent double-submit
-    submitBtn.disabled = true;
-    submitBtn.textContent = "Logging in…";
+    if (typeof window.setButtonLoading === "function") {
+      window.setButtonLoading(submitBtn, true, "Logging in...");
+    } else {
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Logging in…";
+    }
 
+    let redirected = false;
     try {
       const res = await fetch(`${API_BASE}/auth.php`, {
         method: "POST",
@@ -27,39 +37,37 @@ document.addEventListener("DOMContentLoaded", () => {
         body: JSON.stringify({ action: "login", username, password }),
       });
 
-      console.log('Response status:', res.status);
-      
       let data;
       try {
         data = await res.json();
       } catch (parseErr) {
         console.error('Failed to parse JSON response:', parseErr);
-        alert(`Server error (${res.status}). Check browser console for details.`);
-        submitBtn.disabled = false;
-        submitBtn.textContent = "Secure Login";
+        notify(`Server error (${res.status}). Check browser console for details.`, "error");
         return;
       }
 
-      console.log('Login response:', data);
-
       if (data.success) {
+        redirected = true;
         if (data.role === "admin") {
           window.location.href = "/sdn/pages/admin-dashboard.php";
         } else {
           window.location.href = "/sdn/pages/staff-dashboard.php";
         }
       } else {
-        alert(`Access Denied: ${data.message || "Invalid credentials."}`);
-        submitBtn.disabled = false;
-        submitBtn.textContent = "Secure Login";
+        notify(`Access Denied: ${data.message || "Invalid credentials."}`, "error");
       }
     } catch (err) {
       console.error('Fetch error:', err);
-      alert(
-        "Network error — make sure XAMPP is running and the database is set up.",
-      );
-      submitBtn.disabled = false;
-      submitBtn.textContent = "Secure Login";
+      notify("Network error — unable to reach the authentication server.", "error");
+    } finally {
+      if (!redirected) {
+        if (typeof window.setButtonLoading === "function") {
+          window.setButtonLoading(submitBtn, false);
+        } else {
+          submitBtn.disabled = false;
+          submitBtn.textContent = "Secure Login";
+        }
+      }
     }
   });
 });

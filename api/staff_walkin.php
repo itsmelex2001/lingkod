@@ -157,7 +157,6 @@ ini_set('log_errors', '1');
 
 require_once __DIR__ . '/config/cors.php';
 require_once __DIR__ . '/config/db.php';
-require_once __DIR__ . '/config/csrf.php';
 require_once __DIR__ . '/config/settings_helper.php';
 
 // ── HTTP Bootstrap & Auth ───────────────────────────────────────────────────
@@ -192,16 +191,15 @@ if ($method === 'POST') {
     $decoded = json_decode((string)$raw, true);
     $body = is_array($decoded) ? $decoded : $_POST;
 
-    $csrfToken = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? ($body['csrf_token'] ?? null);
-    if (!$csrfToken || !verifyCsrfToken((string)$csrfToken)) {
-        walkinJson(['success' => false, 'message' => 'Security check failed: invalid CSRF token. Please refresh the page.'], 403);
-    }
+    requireCsrfToken($body);
 }
 
 session_write_close();
 
 try {
-    $pdo = getDBConnection();
+    if (!isset($pdo) || !($pdo instanceof PDO)) {
+        $pdo = createPdoConnection();
+    }
 } catch (Throwable $e) {
     error_log('[staff_walkin.php] DB connect failed: ' . $e->getMessage());
     walkinJson(['success' => false, 'message' => 'Database connection error.'], 500);
@@ -243,14 +241,59 @@ function fetchWalkinQuotaAndDoctors(PDO $pdo, string $canonicalDept, string $tod
     $amCap = ($rule && $rule['am_slot_limit'] !== null && (int)$rule['am_slot_limit'] > 0) ? (int)$rule['am_slot_limit'] : null;
     $pmCap = ($rule && $rule['pm_slot_limit'] !== null && (int)$rule['pm_slot_limit'] > 0) ? (int)$rule['pm_slot_limit'] : null;
 
-    // Fallback to sum of active department doctors' total_slots if no department rule exists
+    // Fallback to today's explicit doctor_schedule_dates or active department doctors' total_slots if no department rule exists
     if (!$rule) {
+        $schedApplied = false;
         try {
-            $dStmt = $pdo->prepare("SELECT COALESCE(SUM(COALESCE(total_slots, 20)), 0) FROM doctors WHERE LOWER(COALESCE(department, '')) IN ({$placeholders})");
-            $dStmt->execute($aliases);
-            $docSlots = (int)$dStmt->fetchColumn();
-            if ($docSlots > 0) $dailyCap = $docSlots;
+            $sdStmt = $pdo->prepare(
+                "SELECT dsd.shift, COALESCE(dsd.total_slots, 20) AS total_slots
+                 FROM doctor_schedule_dates dsd
+                 INNER JOIN doctors d ON d.id = dsd.doctor_id
+                 WHERE dsd.schedule_date = ?
+                   AND LOWER(COALESCE(d.department, '')) IN ({$placeholders})
+                   AND LOWER(COALESCE(d.status, 'in')) IN ('in', 'available', 'active', 'on duty')"
+            );
+            $sdStmt->execute(array_merge([$today], $aliases));
+            $sdRows = $sdStmt->fetchAll(PDO::FETCH_ASSOC);
+            if (!empty($sdRows)) {
+                $sumDaily = 0;
+                $sumAm = 0;
+                $sumPm = 0;
+                foreach ($sdRows as $sr) {
+                    $slots = max(1, (int)$sr['total_slots']);
+                    $sh = strtolower(trim((string)($sr['shift'] ?? 'whole_day')));
+                    $sumDaily += $slots;
+                    if ($sh === 'morning') {
+                        $sumAm += $slots;
+                    } elseif ($sh === 'afternoon') {
+                        $sumPm += $slots;
+                    } else {
+                        $sumAm += (int)ceil($slots / 2);
+                        $sumPm += (int)floor($slots / 2);
+                    }
+                }
+                if ($sumDaily > 0) {
+                    $dailyCap = $sumDaily;
+                    if ($sumAm > 0) $amCap = $sumAm;
+                    if ($sumPm > 0) $pmCap = $sumPm;
+                    $schedApplied = true;
+                }
+            }
         } catch (Throwable $ignore) {}
+
+        if (!$schedApplied) {
+            try {
+                $dStmt = $pdo->prepare(
+                    "SELECT COALESCE(SUM(COALESCE(total_slots, 20)), 0)
+                     FROM doctors
+                     WHERE LOWER(COALESCE(department, '')) IN ({$placeholders})
+                       AND LOWER(COALESCE(status, 'in')) IN ('in', 'available', 'active', 'on duty')"
+                );
+                $dStmt->execute($aliases);
+                $docSlots = (int)$dStmt->fetchColumn();
+                if ($docSlots > 0) $dailyCap = $docSlots;
+            } catch (Throwable $ignore) {}
+        }
     }
 
     $hourExpr = dbIsPgsql()
@@ -266,7 +309,7 @@ function fetchWalkinQuotaAndDoctors(PDO $pdo, string $canonicalDept, string $tod
             WHERE appointment_date = ?
               AND COALESCE(inquiry_only, 0) = 0
               AND LOWER(COALESCE(department, '')) IN ({$placeholders})
-              AND LOWER(COALESCE(status, '')) NOT IN ('registered', 'cancelled', 'rejected', 'cancelled_by_patient', 'no-show', 'transferred')";
+              AND LOWER(COALESCE(status, '')) NOT IN ('registered', 'cancelled', 'rejected', 'cancelled_by_patient', 'no-show', 'no_show', 'transferred')";
     $stmt = $pdo->prepare($sql);
     $stmt->execute(array_merge([$today], $aliases));
     $row = $stmt->fetch(PDO::FETCH_ASSOC) ?: ['total_cnt' => 0, 'am_cnt' => 0, 'pm_cnt' => 0, 'walkin_cnt' => 0];
@@ -327,9 +370,7 @@ function findActiveDuplicateBooking(PDO $pdo, string $canonicalDept, string $tod
     }
 
     $idFilter = '(' . implode(' OR ', $clauses) . ')';
-    $refSel = in_array('reference_no', dbTableColumns($pdo, 'patients'), true) ? 'reference_no' : 'NULL AS reference_no';
-
-    $sql = "SELECT id, patient_id, {$refSel}, full_name, department, status, preferred_time_slot,
+    $sql = "SELECT id, patient_id, reference_no, full_name, department, status, preferred_time_slot,
                    scheduled_time, assigned_doctor, appointment_type, unscheduled_walkin
             FROM patients
             WHERE appointment_date = ?

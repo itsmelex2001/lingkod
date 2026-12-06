@@ -202,7 +202,8 @@ async function requireLogin(expectedRole = null) {
       window.CSRF_TOKEN = data.csrf_token;
     }
     if (expectedRole && data.role !== expectedRole) {
-      alert('Access denied: insufficient permissions.');
+      if (typeof window.showToast === 'function') window.showToast('Access denied: insufficient permissions.', 'error');
+      else if (typeof window.showLingkodToast === 'function') window.showLingkodToast('Access denied: insufficient permissions.', 'error');
       window.location.href = (expectedRole === 'admin' || expectedRole === 'staff')
         ? '/sdn/pages/portal@admin$staff_2026.php'
         : '/sdn/pages/login.php';

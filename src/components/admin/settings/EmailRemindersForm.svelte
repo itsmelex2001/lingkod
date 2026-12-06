@@ -240,9 +240,14 @@
         type="button"
         disabled={saving}
         on:click={onSave}
-        class="inline-flex h-9 cursor-pointer items-center justify-center rounded-lg bg-[#15803D] px-4 text-[13px] font-semibold text-white transition hover:bg-[#166534] disabled:cursor-not-allowed disabled:opacity-60"
+        class="inline-flex h-9 cursor-pointer items-center justify-center gap-2 rounded-lg bg-[#15803D] px-4 text-[13px] font-semibold text-white transition hover:bg-[#166534] disabled:cursor-not-allowed disabled:opacity-80"
       >
-        {saving ? 'Saving...' : 'Save Email Settings'}
+        {#if saving}
+          <svg class="h-3.5 w-3.5 shrink-0 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" opacity="0.25"></circle><path fill="currentColor" opacity="0.9" d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z"></path></svg>
+          <span>Saving...</span>
+        {:else}
+          Save Email Settings
+        {/if}
       </button>
     </div>
   </section>
@@ -287,9 +292,14 @@
       type="button"
       disabled={sendingTest}
       on:click={submitTestEmail}
-      class="h-9 cursor-pointer rounded-lg bg-[#15803D] px-4 text-[13px] font-semibold text-white hover:bg-[#166534] disabled:opacity-60"
+      class="inline-flex h-9 cursor-pointer items-center justify-center gap-2 rounded-lg bg-[#15803D] px-4 text-[13px] font-semibold text-white hover:bg-[#166534] disabled:cursor-not-allowed disabled:opacity-80"
     >
-      {sendingTest ? 'Sending...' : 'Send Test'}
+      {#if sendingTest}
+        <svg class="h-3.5 w-3.5 shrink-0 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" opacity="0.25"></circle><path fill="currentColor" opacity="0.9" d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z"></path></svg>
+        <span>Sending...</span>
+      {:else}
+        Send Test
+      {/if}
     </button>
   </svelte:fragment>
 </SettingsModal>

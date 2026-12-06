@@ -486,6 +486,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
       }
     </style>
+    <script src="<?= assetUrl('/sdn/public/js/btn-loading.js') ?>"></script>
   </head>
   <body>
     <main class="login-shell">
@@ -629,8 +630,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
       document.getElementById('staffSignInForm').addEventListener('submit', () => {
         const btn = document.getElementById('btnSubmit');
-        btn.disabled = true;
-        btn.textContent = 'Signing in…';
+        if (typeof window.setButtonLoading === 'function') {
+          window.setButtonLoading(btn, true, 'Signing in...');
+        } else {
+          btn.disabled = true;
+          btn.textContent = 'Signing in…';
+        }
       });
     </script>
   </body>

@@ -136,7 +136,9 @@
 
   function handleSubmit() {
     if (!diagnosis.trim()) {
-      alert('Please enter or select a clinical diagnosis.');
+      if (typeof window !== 'undefined' && typeof window.showToast === 'function') {
+        window.showToast('Please enter or select a clinical diagnosis.', 'warning');
+      }
       return;
     }
 

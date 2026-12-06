@@ -952,6 +952,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function setSubmitLoading(loading) {
     isSubmitting = loading;
+    if (btnNext && typeof window.setButtonLoading === 'function') {
+      window.setButtonLoading(btnNext, loading, isInquiryMode() ? 'Submitting...' : 'Booking...');
+      if (!loading) {
+        const lbl = document.getElementById('btnNextLabel');
+        if (lbl) lbl.textContent = currentStep === 4 ? (isInquiryMode() ? 'Submit Inquiry' : 'Confirm') : 'Next';
+      }
+      return;
+    }
     if (btnNextSpinner) btnNextSpinner.style.display = loading ? 'inline-block' : 'none';
     if (btnNextLabel) {
       btnNextLabel.textContent = loading ? 'Submitting...' : (currentStep === 4 ? (isInquiryMode() ? 'Submit Inquiry' : 'Confirm') : 'Next');

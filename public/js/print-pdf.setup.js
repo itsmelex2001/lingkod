@@ -71,9 +71,13 @@ document.addEventListener("DOMContentLoaded", () => {
  * Enhanced print function with better error handling
  */
 window.enhancedPrint = function () {
+  const notifyErr = (msg) => {
+    if (typeof window.showToast === "function") window.showToast(msg, "error");
+    else if (typeof window.showLingkodToast === "function") window.showLingkodToast(msg, "error");
+  };
   const printArea = document.getElementById("printArea");
   if (!printArea) {
-    alert("Error: Print area not found. Please try again.");
+    notifyErr("Print area not found. Please try again.");
     return;
   }
 
@@ -81,9 +85,7 @@ window.enhancedPrint = function () {
     // Ensure modal is visible before printing
     const modal = document.getElementById("summaryModal");
     if (modal && modal.style.display !== "flex") {
-      alert(
-        "Error: Summary modal is not visible. Please confirm your registration first.",
-      );
+      notifyErr("Summary modal is not visible. Please confirm your registration first.");
       return;
     }
 
@@ -91,9 +93,7 @@ window.enhancedPrint = function () {
     window.print();
   } catch (err) {
     console.error("Print error:", err);
-    alert(
-      "Print failed. Please try again or use browser print shortcut (Ctrl+P / Cmd+P).",
-    );
+    notifyErr("Print failed. Please try again or use Ctrl+P / Cmd+P.");
   }
 };
 
@@ -101,14 +101,18 @@ window.enhancedPrint = function () {
  * Enhanced PDF download with better error handling
  */
 window.enhancedPdfDownload = function () {
+  const notifyErr = (msg) => {
+    if (typeof window.showToast === "function") window.showToast(msg, "error");
+    else if (typeof window.showLingkodToast === "function") window.showLingkodToast(msg, "error");
+  };
   const pdfContainer = document.getElementById("pdfContainer");
   if (!pdfContainer) {
-    alert("Error: PDF container not found.");
+    notifyErr("PDF container not found.");
     return;
   }
 
   if (typeof html2pdf === "undefined") {
-    alert("Error: PDF library not loaded. Please refresh the page.");
+    notifyErr("PDF library not loaded. Please refresh the page.");
     return;
   }
 
@@ -143,8 +147,12 @@ window.enhancedPdfDownload = function () {
   const originalHTML = btnDownloadPDF?.innerHTML || "Download PDF";
 
   if (btnDownloadPDF) {
-    btnDownloadPDF.disabled = true;
-    btnDownloadPDF.innerHTML = "⏳ Generating...";
+    if (typeof window.setButtonLoading === "function") {
+      window.setButtonLoading(btnDownloadPDF, true, "Generating...");
+    } else {
+      btnDownloadPDF.disabled = true;
+      btnDownloadPDF.innerHTML = "Generating...";
+    }
   }
 
   // Ensure container is positioned off-screen
@@ -158,17 +166,19 @@ window.enhancedPdfDownload = function () {
     .save()
     .then(() => {
       console.log("✅ PDF downloaded successfully:", fileName);
-      if (btnDownloadPDF) {
-        btnDownloadPDF.innerHTML = originalHTML;
-        btnDownloadPDF.disabled = false;
-      }
     })
     .catch((err) => {
-      console.error("❌ PDF generation failed:", err);
-      alert("PDF generation failed. Please try again.");
+      console.error("PDF generation failed:", err);
+      notifyErr("PDF generation failed. Please try again.");
+    })
+    .finally(() => {
       if (btnDownloadPDF) {
-        btnDownloadPDF.innerHTML = originalHTML;
-        btnDownloadPDF.disabled = false;
+        if (typeof window.setButtonLoading === "function") {
+          window.setButtonLoading(btnDownloadPDF, false);
+        } else {
+          btnDownloadPDF.innerHTML = originalHTML;
+          btnDownloadPDF.disabled = false;
+        }
       }
     });
 };

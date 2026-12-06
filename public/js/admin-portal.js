@@ -260,9 +260,11 @@ function showToast(msg, type = 'success', customTitle = null) {
         }
     });
 
+    const durationMs = normalizedType === 'error' ? 3200 : 2400;
+    toast.style.setProperty('--ep-toast-duration', `${durationMs}ms`);
     container.appendChild(toast);
     toast.classList.add('is-visible');
-    timer = setTimeout(dismiss, 3800);
+    timer = setTimeout(dismiss, durationMs);
 }
 
 // ── SHARED AVATAR UPLOAD & DISPLAY HELPERS ───────────────────────────────────
@@ -3197,8 +3199,7 @@ function promptResolveInquiry(patient_id, patientName) {
     document.getElementById('btnConfirmResolveInquiry').onclick = async () => {
         const btn = document.getElementById('btnConfirmResolveInquiry');
         const note = (document.getElementById('inquiryResolutionNote')?.value || '').trim();
-        btn.disabled = true;
-        btn.textContent = 'Resolving...';
+        setButtonLoading(btn, true, 'Resolving...');
 
         try {
             const res = await fetch('/sdn/api/patients.php', {
@@ -3219,14 +3220,12 @@ function promptResolveInquiry(patient_id, patientName) {
                 if (typeof loadDashboardTable === 'function') loadDashboardTable();
             } else {
                 showToast(res.message || 'Error resolving inquiry.', 'error');
-                btn.disabled = false;
-                btn.textContent = 'Confirm Resolved';
             }
         } catch (e) {
             console.error(e);
             showToast('Server error while resolving inquiry.', 'error');
-            btn.disabled = false;
-            btn.textContent = 'Confirm Resolved';
+        } finally {
+            if (btn && btn.isConnected) setButtonLoading(btn, false);
         }
     };
 }
@@ -4470,11 +4469,7 @@ async function generateCategoryReport(e, silent = false, forceRefresh = false) {
     renderReportGenHeaders();
     if (!silent) {
         renderReportGenRows(true);
-        if (genBtn) {
-            genBtn.disabled = true;
-            genBtn.setAttribute('aria-busy', 'true');
-            genBtn.textContent = 'Generating…';
-        }
+        setButtonLoading(genBtn, true, 'Generating...');
         if (refreshBtn) {
             refreshBtn.disabled = true;
             refreshBtn.classList.add('is-spinning');
@@ -4570,11 +4565,7 @@ async function generateCategoryReport(e, silent = false, forceRefresh = false) {
         }
         if (repGenAbortCtrl === myCtrl) {
             repGenInFlight = false;
-            if (genBtn) {
-                genBtn.disabled = false;
-                genBtn.removeAttribute('aria-busy');
-                genBtn.textContent = 'Generate Report';
-            }
+            setButtonLoading(genBtn, false);
             if (refreshBtn) {
                 refreshBtn.disabled = false;
                 refreshBtn.classList.remove('is-spinning');
@@ -5131,10 +5122,7 @@ window.printCategoryReport = printCategoryReport;
             return;
         }
 
-        if (btn) {
-            btn.disabled = true;
-            btn.textContent = 'Updating...';
-        }
+        setButtonLoading(btn, true, 'Updating...');
         try {
             const resp = await fetch('/sdn/api/auth.php', {
                 method: 'POST',
@@ -5161,10 +5149,7 @@ window.printCategoryReport = printCategoryReport;
         } catch (err) {
             showToast('Network error updating password.', 'error');
         } finally {
-            if (btn) {
-                btn.disabled = false;
-                btn.textContent = 'Update Password';
-            }
+            setButtonLoading(btn, false);
         }
     };
 
@@ -5461,10 +5446,7 @@ window.printCategoryReport = printCategoryReport;
             showToast('Missing appointment identifier.', 'error');
             return;
         }
-        if (btn) {
-            btn.disabled = true;
-            btn.textContent = 'Applying...';
-        }
+        setButtonLoading(btn, true, 'Applying...');
         try {
             const resp = await fetch('/sdn/api/patients.php', {
                 method: 'POST',
@@ -5494,10 +5476,7 @@ window.printCategoryReport = printCategoryReport;
         } catch (err) {
             showToast('Network error applying override.', 'error');
         } finally {
-            if (btn) {
-                btn.disabled = false;
-                btn.textContent = 'Apply Override';
-            }
+            setButtonLoading(btn, false);
         }
     }
 
@@ -5631,10 +5610,7 @@ window.printCategoryReport = printCategoryReport;
             showToast('Generic Name and Dosage & Form are required.', 'error');
             return;
         }
-        if (btn) {
-            btn.disabled = true;
-            btn.textContent = 'Saving...';
-        }
+        setButtonLoading(btn, true, 'Saving...');
         try {
             const payload = {
                 action: id ? 'update' : 'create',
@@ -5665,10 +5641,7 @@ window.printCategoryReport = printCategoryReport;
         } catch (err) {
             showToast('Network error saving medicine.', 'error');
         } finally {
-            if (btn) {
-                btn.disabled = false;
-                btn.textContent = 'Save Medicine';
-            }
+            setButtonLoading(btn, false);
         }
     }
 
@@ -5692,7 +5665,7 @@ window.printCategoryReport = printCategoryReport;
         }
     }
 
-    function deleteFormularyMedicine(medId) {
+    async function deleteFormularyMedicine(medId) {
         const item = hospitalFormularyCache.find(m => Number(m.id) === Number(medId));
         if (!item) return;
         const doDelete = async () => {
@@ -5715,14 +5688,14 @@ window.printCategoryReport = printCategoryReport;
             }
         };
 
-        if (typeof showConfirmModal === 'function') {
-            showConfirmModal(
-                'Delete Formulary Medicine',
-                `Remove "${item.generic_name} ${item.dosage_form}" from the hospital formulary?`,
-                doDelete
-            );
-        } else if (window.confirm(`Remove "${item.generic_name} ${item.dosage_form}" from the hospital formulary?`)) {
-            doDelete();
+        const confirmed = await window.showConfirmDialog({
+            title: 'Remove Formulary Medicine',
+            message: `Remove "${item.generic_name} ${item.dosage_form}" from the hospital formulary?`,
+            confirmText: 'Remove',
+            variant: 'danger'
+        });
+        if (confirmed) {
+            await doDelete();
         }
     }
 
@@ -5992,7 +5965,7 @@ window.printCategoryReport = printCategoryReport;
             showToast('Please select valid schedule dates.', 'error');
             return;
         }
-        if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
+        setButtonLoading(btn, true, 'Saving...');
         try {
             const resp = await fetch('/sdn/api/schedule.php', {
                 method: 'POST',
@@ -6011,7 +5984,7 @@ window.printCategoryReport = printCategoryReport;
         } catch (err) {
             showToast('Network error saving schedule batch.', 'error');
         } finally {
-            if (btn) { btn.disabled = false; btn.textContent = 'Save Schedule Batch'; }
+            setButtonLoading(btn, false);
         }
     }
 
@@ -6059,10 +6032,14 @@ window.printCategoryReport = printCategoryReport;
                 showToast('Network error clearing schedules.', 'error');
             }
         };
-        if (typeof customConfirm === 'function') {
-            customConfirm('Clear Upcoming Schedules', `Remove all upcoming scheduled dates for ${docName}?`, runClear);
-        } else if (window.confirm(`Remove all upcoming scheduled dates for ${docName}?`)) {
-            runClear();
+        const confirmed = await window.showConfirmDialog({
+            title: 'Clear Upcoming Schedules',
+            message: `Remove all upcoming scheduled dates for ${docName}?`,
+            confirmText: 'Clear All',
+            variant: 'danger'
+        });
+        if (confirmed) {
+            await runClear();
         }
     }
 

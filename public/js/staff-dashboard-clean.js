@@ -337,14 +337,32 @@ document.addEventListener('DOMContentLoaded', () => {
     if (toastEl) toastEl.classList.remove('is-visible');
   }
 
-  function showToast(msg, duration = 3600, tone = 'success') {
+  function inferToastTone(msg) {
+    const s = String(msg || '').trim().toLowerCase();
+    if (!s) return 'success';
+    if (/^(error|failed|unable|could not|cannot|network error|server error|invalid|security check)/.test(s)
+      || s.includes('not found')
+      || s.includes('failed')
+      || s.includes('could not')) {
+      return 'error';
+    }
+    if (/^(please |no physician|assign an available|set the teleconsultation|clinics are closed|slip is not available|medical certificate is not available|prescription is not available)/.test(s)
+      || s.includes('not available')) {
+      return 'warning';
+    }
+    return 'success';
+  }
+
+  function showToast(msg, duration = 2400, tone = null) {
     if (!toastEl) return;
     if (typeof duration === 'string') {
       tone = duration;
-      duration = 3600;
+      duration = 2400;
     }
-    const ms = Math.max(1800, Number(duration) || 3600);
-    const t = tone === 'error' || tone === 'warning' || tone === 'info' ? tone : 'success';
+    const resolvedTone = tone ? tone : inferToastTone(msg);
+    const t = resolvedTone === 'error' || resolvedTone === 'warning' || resolvedTone === 'info' ? resolvedTone : 'success';
+    const defaultMs = t === 'error' ? 3000 : 2400;
+    const ms = Math.max(1500, Math.min(Number(duration) || defaultMs, 3400));
     const titles = {
       success: 'Success',
       error: 'Action Failed',
@@ -2748,10 +2766,7 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    if (btn) {
-      btn.disabled = true;
-      btn.textContent = 'Transferring...';
-    }
+    setButtonLoading(btn, true, 'Transferring...');
 
     try {
       const res = await fetch('/sdn/api/patients.php', {
@@ -2770,10 +2785,7 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch (e) {
       showToast('Network error transferring patient.', 2800, 'error');
     } finally {
-      if (btn) {
-        btn.disabled = false;
-        btn.textContent = 'Transfer Patient';
-      }
+      setButtonLoading(btn, false);
     }
   };
 
@@ -2962,8 +2974,7 @@ document.addEventListener('DOMContentLoaded', () => {
       updateNotifications();
       openConsultationWorkspace(patientId);
     } else if (triggerBtn) {
-      triggerBtn.disabled = true;
-      triggerBtn.textContent = 'Checking in...';
+      setButtonLoading(triggerBtn, true, 'Checking in...');
     }
 
     try {
@@ -2999,8 +3010,7 @@ document.addEventListener('DOMContentLoaded', () => {
     } finally {
       inFlightPatientActions.delete(patientId);
       if (triggerBtn && triggerBtn.isConnected) {
-        triggerBtn.disabled = false;
-        triggerBtn.textContent = origText;
+        setButtonLoading(triggerBtn, false);
       }
     }
   };
@@ -3017,8 +3027,7 @@ document.addEventListener('DOMContentLoaded', () => {
       local.status = 'ongoing';
       refreshActiveViews();
     } else if (triggerBtn) {
-      triggerBtn.disabled = true;
-      triggerBtn.textContent = 'Starting...';
+      setButtonLoading(triggerBtn, true, 'Starting...');
     }
 
     try {
@@ -3049,8 +3058,7 @@ document.addEventListener('DOMContentLoaded', () => {
     } finally {
       inFlightPatientActions.delete(patientId);
       if (triggerBtn && triggerBtn.isConnected) {
-        triggerBtn.disabled = false;
-        triggerBtn.textContent = origText;
+        setButtonLoading(triggerBtn, false);
       }
     }
   };
@@ -3399,7 +3407,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     const btnApprove = document.getElementById('btnSaSaveApprove');
-    if (btnApprove) btnApprove.disabled = true;
+    setButtonLoading(btnApprove, true, shouldApprove ? 'Approving...' : 'Saving...');
 
     try {
       const reqPayload = {
@@ -3449,7 +3457,7 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch (e) {
       showToast('Network error updating schedule.', 2800, 'error');
     } finally {
-      if (btnApprove) btnApprove.disabled = false;
+      setButtonLoading(btnApprove, false);
     }
   };
 
@@ -4670,12 +4678,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     const submitBtn = document.getElementById('btnSubmitClinicalNote');
-    const origBtnText = submitBtn ? submitBtn.textContent : '';
     isSavingClinicalNote = true;
-    if (submitBtn) {
-      submitBtn.disabled = true;
-      submitBtn.textContent = 'Saving...';
-    }
+    setButtonLoading(submitBtn, true, 'Saving...');
 
     try {
       await fetch('/sdn/api/staff.php', {
@@ -4759,10 +4763,7 @@ document.addEventListener('DOMContentLoaded', () => {
       showToast('Error saving consultation note.', 3200, 'error');
     } finally {
       isSavingClinicalNote = false;
-      if (submitBtn) {
-        submitBtn.disabled = false;
-        submitBtn.textContent = origBtnText || 'Save & Complete';
-      }
+      setButtonLoading(submitBtn, false);
     }
   };
 
@@ -4995,8 +4996,13 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!window.currentDetailsPatientId || !window.PatientSlip) return;
     const p = await fetchFreshPatientForPrint(window.currentDetailsPatientId);
     if (!p) { showToast('Patient record not found.'); return; }
-    if (!window.PatientSlip.canGenerateSlip(p)) {
-      showToast('Slip is only available for confirmed appointments.');
+    const stNorm = String(p.status || '').trim().toLowerCase();
+    const canOpenSlip = Boolean(
+      window.PatientSlip.canGenerateSlip(p)
+      || (!isInquiryRecord(p) && !isCancelledStatus(stNorm) && stNorm !== 'transferred' && stNorm !== 'no-show' && stNorm !== 'no_show')
+    );
+    if (!canOpenSlip) {
+      showToast('Slip is not available for this record.');
       return;
     }
     window.PatientSlip.openModal({
@@ -5670,23 +5676,40 @@ document.addEventListener('DOMContentLoaded', () => {
     const bodyEl = document.getElementById('patientDetailsContent');
     if (!bodyEl) return;
 
-    const statusNorm = (p.status || '').toLowerCase();
+    const statusNorm = (p.status || '').trim().toLowerCase();
     const isInquiry = isInquiryRecord(p);
-    const isCompleted = statusNorm === 'completed';
+    const isCompleted = statusNorm === 'completed' || statusNorm === 'done';
     const isCancelled = isCancelledStatus(statusNorm);
     const isTransferred = statusNorm === 'transferred';
-    const isLocked = isCompleted || isCancelled || isTransferred;
+    const isNoShow = statusNorm === 'no-show' || statusNorm === 'no_show' || statusNorm === 'no show';
+    const isLocked = isCompleted || isCancelled || isTransferred || isNoShow;
+    const isInConsultation = statusNorm === 'arrived' || statusNorm === 'checked_in' || statusNorm === 'checked in' || statusNorm === 'ongoing' || statusNorm === 'in_consultation' || statusNorm === 'in consultation';
+    const isPreCompleteActive = inApprovalStatus(statusNorm) || isConfirmedStatus(statusNorm) || isInConsultation || statusNorm === 'rescheduled';
     const isTele = !isInquiry && String(p.consultation_mode || '').trim().toLowerCase() === 'teleconsultation';
 
     if (statusBadgeEl) {
       statusBadgeEl.innerHTML = renderOverviewStatusPill(statusNorm);
     }
 
+    // Status-based print visibility:
+    // - In Consultation / Confirmed / For Approval: Consultation Form + Appointment Slip only
+    // - Completed: Consultation Form + Medical Certificate + Prescription (Rx) (hide Appointment Slip)
+    // - Inquiry / Cancelled / Transferred / No-Show: hide all print buttons
+    const showConsultForm = !isInquiry && (isCompleted || isPreCompleteActive);
+    const showSlip = !isInquiry && isPreCompleteActive;
+    const showMedCert = !isInquiry && isCompleted;
+    const showRx = !isInquiry && isCompleted;
+
+    const setElVisible = (el, visible) => {
+      if (!el) return;
+      el.hidden = !visible;
+      el.style.display = visible ? '' : 'none';
+    };
+
     const slipLabelEl = document.getElementById('staffDetailsSlipBtnLabel');
-    const allowSlip = Boolean(window.PatientSlip && window.PatientSlip.canGenerateSlip(p));
-    if (preSlipBtn) preSlipBtn.style.display = allowSlip ? '' : 'none';
-    if (allowSlip && slipLabelEl) {
-      const st = window.PatientSlip.resolveSlipType(p);
+    setElVisible(preSlipBtn, showSlip);
+    if (showSlip && slipLabelEl) {
+      const st = window.PatientSlip ? window.PatientSlip.resolveSlipType(p) : 'appointment';
       if (st === 'followUp') {
         slipLabelEl.textContent = 'Follow-Up Slip';
       } else if (st === 'rescheduled') {
@@ -5696,31 +5719,30 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     }
 
-    const hasDiagnosis = Boolean((p.medical_history_diagnosis || '').trim());
-    const hasPrescription = Boolean((p.medical_history_prescription || '').trim() || formatMedicationsReadable(p.active_medications));
-    if (preConsultFormBtn) preConsultFormBtn.style.display = (!isInquiry && isCompleted) ? '' : 'none';
-    if (preMedCertBtn) preMedCertBtn.style.display = (!isInquiry && (isCompleted || hasDiagnosis)) ? '' : 'none';
-    if (preRxBtn) preRxBtn.style.display = (!isInquiry && hasPrescription) ? '' : 'none';
+    setElVisible(preConsultFormBtn, showConsultForm);
+    setElVisible(preMedCertBtn, showMedCert);
+    setElVisible(preRxBtn, showRx);
+    setElVisible(document.getElementById('staffDetailsPrintRow'), showConsultForm || showSlip || showMedCert || showRx);
 
     if (prePrimaryBtn) {
-      prePrimaryBtn.style.display = 'none';
+      setElVisible(prePrimaryBtn, false);
       prePrimaryBtn.onclick = null;
       if (!isLocked) {
         if (isInquiry) {
           prePrimaryBtn.textContent = 'Resolve Inquiry';
-          prePrimaryBtn.style.display = '';
+          setElVisible(prePrimaryBtn, true);
           prePrimaryBtn.onclick = () => { closePatientDetailsModal(); openResolveInquiryModal(p.patient_id, p.full_name || ''); };
         } else if (inApprovalStatus(statusNorm)) {
           prePrimaryBtn.textContent = 'Approve';
-          prePrimaryBtn.style.display = '';
+          setElVisible(prePrimaryBtn, true);
           prePrimaryBtn.onclick = () => { closePatientDetailsModal(); handleApprove(p.patient_id); };
         } else if (isConfirmedStatus(statusNorm)) {
           prePrimaryBtn.textContent = 'Check In';
-          prePrimaryBtn.style.display = '';
+          setElVisible(prePrimaryBtn, true);
           prePrimaryBtn.onclick = () => { closePatientDetailsModal(); handleCheckIn(p.patient_id); };
-        } else if (statusNorm === 'arrived' || statusNorm === 'ongoing') {
+        } else if (isInConsultation) {
           prePrimaryBtn.textContent = 'Open Consultation';
-          prePrimaryBtn.style.display = '';
+          setElVisible(prePrimaryBtn, true);
           prePrimaryBtn.onclick = () => { closePatientDetailsModal(); openConsultationWorkspace(p.patient_id); };
         }
       }
@@ -6068,11 +6090,13 @@ document.addEventListener('DOMContentLoaded', () => {
       const preMedCertBtn = document.getElementById('staffDetailsMedCertBtn');
       const preRxBtn = document.getElementById('staffDetailsRxBtn');
       const statusBadgeEl = document.getElementById('staffDetailsStatusBadge');
-      if (prePrimaryBtn) { prePrimaryBtn.style.display = 'none'; prePrimaryBtn.onclick = null; }
-      if (preConsultFormBtn) preConsultFormBtn.style.display = 'none';
-      if (preSlipBtn) preSlipBtn.style.display = 'none';
-      if (preMedCertBtn) preMedCertBtn.style.display = 'none';
-      if (preRxBtn) preRxBtn.style.display = 'none';
+      const printRowEl = document.getElementById('staffDetailsPrintRow');
+      if (printRowEl) { printRowEl.hidden = true; printRowEl.style.display = 'none'; }
+      if (prePrimaryBtn) { prePrimaryBtn.hidden = true; prePrimaryBtn.style.display = 'none'; prePrimaryBtn.onclick = null; }
+      if (preConsultFormBtn) { preConsultFormBtn.hidden = true; preConsultFormBtn.style.display = 'none'; }
+      if (preSlipBtn) { preSlipBtn.hidden = true; preSlipBtn.style.display = 'none'; }
+      if (preMedCertBtn) { preMedCertBtn.hidden = true; preMedCertBtn.style.display = 'none'; }
+      if (preRxBtn) { preRxBtn.hidden = true; preRxBtn.style.display = 'none'; }
       if (statusBadgeEl) statusBadgeEl.innerHTML = '';
       const bodyEl = document.getElementById('patientDetailsContent');
       bodyEl.innerHTML = `
@@ -6280,14 +6304,15 @@ document.addEventListener('DOMContentLoaded', () => {
       ? historyEntries.map(item => {
         const isCurrent = Boolean(item.is_current || item.patient_id === p.patient_id);
         const itemPid = escapeHtml(item.patient_id || '');
-        const clickAttr = (!isCurrent && itemPid) ? ` onclick="openInlinePatientRecord('${itemPid}')"` : '';
+        const clickAttr = (!isCurrent && itemPid)
+          ? ` role="button" tabindex="0" onclick="openInlinePatientRecord('${itemPid}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openInlinePatientRecord('${itemPid}');}"`
+          : ' aria-current="true"';
         return `
           <div class="rec-ehr-hist-item${isCurrent ? ' is-current' : ' is-clickable'}"${clickAttr}>
             <div class="rec-ehr-hist-main">
               <div class="rec-ehr-hist-head">
                 <span class="rec-ehr-hist-date">${escapeHtml(item.date_formatted || item.appointment_date || 'Visit')}</span>
                 <span class="rec-ehr-hist-time">${escapeHtml(item.time_formatted || '8:00 AM')}</span>
-                ${isCurrent ? '<span class="rec-ehr-current-tag">Currently Viewing</span>' : ''}
               </div>
               <div class="rec-ehr-hist-meta">
                 ${escapeHtml(item.department || deptDisplay)} &middot; ${escapeHtml(item.assigned_doctor || 'Attending Physician')} &middot; <span class="rec-ehr-mono">${escapeHtml(item.reference_no || item.patient_id || '')}</span>
@@ -6297,7 +6322,6 @@ document.addEventListener('DOMContentLoaded', () => {
             <div class="rec-ehr-hist-side">
               <span class="pdr-mode-chip${item._modeKey === 'teleconsultation' ? ' is-tele' : ''}">${escapeHtml(item._modeLabel)}</span>
               ${renderOverviewStatusPill(item.status || 'completed')}
-              ${(!isCurrent && itemPid) ? `<button type="button" class="rec-ehr-switch-btn" onclick="event.stopPropagation(); openInlinePatientRecord('${itemPid}')">Switch to Visit &rarr;</button>` : ''}
             </div>
           </div>
         `;
@@ -7018,15 +7042,12 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     const sendBtn = document.getElementById('stqSendReplyBtn');
     const closeBtn = document.getElementById('stqSendCloseBtn');
-    const origSendText = sendBtn ? sendBtn.textContent : '';
-    const origCloseText = closeBtn ? closeBtn.textContent : '';
-    if (sendBtn) {
-      sendBtn.disabled = true;
-      if (targetStatus !== 'closed') sendBtn.textContent = 'Sending...';
-    }
-    if (closeBtn) {
-      closeBtn.disabled = true;
-      if (targetStatus === 'closed') closeBtn.textContent = 'Sending...';
+    if (targetStatus === 'closed') {
+      if (sendBtn) sendBtn.disabled = true;
+      setButtonLoading(closeBtn, true, 'Sending...');
+    } else {
+      setButtonLoading(sendBtn, true, 'Sending...');
+      if (closeBtn) closeBtn.disabled = true;
     }
 
     try {
@@ -7059,14 +7080,8 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch (e) {
       showToast('Network error sending reply.', 3200, 'error');
     } finally {
-      if (sendBtn) {
-        sendBtn.disabled = false;
-        if (origSendText) sendBtn.textContent = origSendText;
-      }
-      if (closeBtn) {
-        closeBtn.disabled = false;
-        if (origCloseText) closeBtn.textContent = origCloseText;
-      }
+      setButtonLoading(sendBtn, false);
+      setButtonLoading(closeBtn, false);
     }
   };
 
@@ -7075,7 +7090,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const dept = document.getElementById('stqTransferDept')?.value || '';
     const btn = document.getElementById('stqTransferBtn');
     if (!dept) return;
-    if (btn) btn.disabled = true;
+    setButtonLoading(btn, true, 'Rerouting...');
     try {
       const res = await fetch('/sdn/api/inquiries.php', {
         method: 'POST',
@@ -7093,7 +7108,7 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch (e) {
       showToast('Network error rerouting inquiry.', 3200, 'error');
     } finally {
-      if (btn) btn.disabled = false;
+      setButtonLoading(btn, false);
     }
   };
 
@@ -7312,8 +7327,13 @@ document.addEventListener('DOMContentLoaded', () => {
         const blocked = walkinQuotaLoading || Boolean(walkinDuplicateState) || Boolean(walkinQuotaState && walkinQuotaState.is_full);
         nextBtn.disabled = blocked;
       } else {
-        nextBtn.textContent = walkinSubmitting ? 'Confirming…' : 'Confirm & Issue Queue Slip';
-        nextBtn.disabled = walkinSubmitting;
+        if (walkinSubmitting) {
+          setButtonLoading(nextBtn, true, 'Confirming...');
+        } else {
+          setButtonLoading(nextBtn, false);
+          nextBtn.textContent = 'Confirm & Issue Queue Slip';
+          nextBtn.disabled = false;
+        }
       }
     }
   }
@@ -7464,6 +7484,11 @@ document.addEventListener('DOMContentLoaded', () => {
       if (qDetail) {
         qDetail.textContent = `Daily total: ${q.daily_used}/${q.daily_cap} (${q.online_used} online, ${q.walkin_used} walk-in)`;
       }
+    } else {
+      if (amEl) amEl.textContent = 'Slot count unavailable';
+      if (pmEl) pmEl.textContent = 'Slot count unavailable';
+      if (qHead) qHead.textContent = 'Unable to load slot allocation';
+      if (qDetail) qDetail.textContent = 'Check your connection or change department to retry.';
     }
 
     if (dupEl) {
@@ -7512,11 +7537,79 @@ document.addEventListener('DOMContentLoaded', () => {
     showToast(`Filtered queue to ${refCode}.`);
   };
 
+  const walkinQuotaCache = new Map();
+  const WALKIN_QUOTA_CACHE_TTL_MS = 20000;
+  let walkinQuotaAbortCtrl = null;
+
+  function applyWalkinBlockToQuota(baseQuota, blockKey) {
+    if (!baseQuota) return null;
+    const isAm = blockKey !== 'afternoon';
+    const blockCap = isAm ? baseQuota.am_cap : baseQuota.pm_cap;
+    const blockUsed = isAm ? baseQuota.am_used : baseQuota.pm_used;
+    const blockRem = isAm ? baseQuota.am_remaining : baseQuota.pm_remaining;
+    return {
+      ...baseQuota,
+      block_key: isAm ? 'morning' : 'afternoon',
+      block_cap: blockCap,
+      block_used: blockUsed,
+      block_remaining: blockRem,
+      is_full: baseQuota.daily_remaining <= 0 || blockRem <= 0
+    };
+  }
+
+  async function prefetchWalkinQuota(deptOverride) {
+    const dept = deptOverride || document.getElementById('walkinDepartment')?.value || canonicalWalkinDept(window.STAFF_DEPT);
+    try {
+      const params = new URLSearchParams({ action: 'quota', department: dept, time_block: walkinTimeBlock });
+      const res = await fetch(`/sdn/api/staff_walkin.php?${params.toString()}`, { credentials: 'same-origin' }).then(r => r.json());
+      if (res && res.success && res.quota) {
+        walkinQuotaCache.set(dept, { ts: Date.now(), quota: res.quota, today: res.today || '' });
+        if (walkinModal && walkinModal.classList.contains('open') && walkinStep === 2 && !walkinQuotaState) {
+          const curDept = document.getElementById('walkinDepartment')?.value || canonicalWalkinDept(window.STAFF_DEPT);
+          if (curDept === dept) {
+            walkinQuotaState = applyWalkinBlockToQuota(res.quota, walkinTimeBlock);
+            walkinQuotaLoading = false;
+            setWalkinFormBanner('');
+            renderWalkinQuotaAndDuplicate();
+          }
+        }
+      }
+    } catch (_) { /* silent background prefetch */ }
+  }
+
   async function refreshWalkinQuotaCheck() {
     const dept = document.getElementById('walkinDepartment')?.value || canonicalWalkinDept(window.STAFF_DEPT);
     const summary = getWalkinCurrentPatientSummary();
-    walkinQuotaLoading = true;
-    renderWalkinQuotaAndDuplicate();
+    setWalkinFormBanner('');
+
+    // Paint cached quota instantly while verifying duplicate/live count in background
+    const cached = walkinQuotaCache.get(dept);
+    const hasFreshCache = Boolean(cached && (Date.now() - cached.ts) < WALKIN_QUOTA_CACHE_TTL_MS);
+    if (cached && cached.quota) {
+      walkinQuotaState = applyWalkinBlockToQuota(cached.quota, walkinTimeBlock);
+      const lockEl = document.getElementById('wkLockedDateText');
+      if (lockEl && cached.today) {
+        lockEl.textContent = `Today · ${formatPrintDate(cached.today, cached.today)}`;
+      }
+      walkinQuotaLoading = false;
+      renderWalkinQuotaAndDuplicate();
+    } else {
+      walkinQuotaLoading = true;
+      renderWalkinQuotaAndDuplicate();
+    }
+
+    const hasIdentity = Boolean(summary.user_id || summary.username || summary.hrn || (summary.full_name && summary.birthdate));
+    if (hasFreshCache && !hasIdentity) {
+      walkinDuplicateState = null;
+      renderWalkinQuotaAndDuplicate();
+      return;
+    }
+
+    if (walkinQuotaAbortCtrl) {
+      try { walkinQuotaAbortCtrl.abort(); } catch (_) { }
+    }
+    walkinQuotaAbortCtrl = new AbortController();
+    const myCtrl = walkinQuotaAbortCtrl;
 
     const params = new URLSearchParams({
       action: 'quota',
@@ -7531,10 +7624,19 @@ document.addEventListener('DOMContentLoaded', () => {
     if (summary.birthdate) params.set('birthdate', summary.birthdate);
 
     try {
-      const res = await fetch(`/sdn/api/staff_walkin.php?${params.toString()}`).then(r => r.json());
-      if (res && res.success) {
-        walkinQuotaState = res.quota || null;
+      const resp = await fetch(`/sdn/api/staff_walkin.php?${params.toString()}`, {
+        credentials: 'same-origin',
+        signal: myCtrl.signal
+      });
+      const res = await resp.json().catch(() => null);
+      if (walkinQuotaAbortCtrl !== myCtrl) return;
+      if (resp.ok && res && res.success) {
+        if (res.quota) {
+          walkinQuotaCache.set(dept, { ts: Date.now(), quota: res.quota, today: res.today || '' });
+        }
+        walkinQuotaState = applyWalkinBlockToQuota(res.quota || null, walkinTimeBlock);
         walkinDuplicateState = res.duplicate || null;
+        setWalkinFormBanner('');
         const lockEl = document.getElementById('wkLockedDateText');
         if (lockEl && res.today) {
           lockEl.textContent = `Today · ${formatPrintDate(res.today, res.today)}`;
@@ -7543,15 +7645,23 @@ document.addEventListener('DOMContentLoaded', () => {
         setWalkinFormBanner((res && res.message) || 'Could not check department slot quota.');
       }
     } catch (e) {
+      if (e && e.name === 'AbortError') return;
       setWalkinFormBanner('Network error checking same-day slot availability.');
     } finally {
-      walkinQuotaLoading = false;
-      renderWalkinQuotaAndDuplicate();
+      if (walkinQuotaAbortCtrl === myCtrl) {
+        walkinQuotaLoading = false;
+        renderWalkinQuotaAndDuplicate();
+      }
     }
   }
 
   window.selectWalkinTimeBlock = function (blockKey) {
     walkinTimeBlock = (blockKey === 'afternoon') ? 'afternoon' : 'morning';
+    if (walkinQuotaState) {
+      walkinQuotaState = applyWalkinBlockToQuota(walkinQuotaState, walkinTimeBlock);
+      renderWalkinQuotaAndDuplicate();
+      return;
+    }
     refreshWalkinQuotaCheck();
   };
 
@@ -7778,7 +7888,9 @@ document.addEventListener('DOMContentLoaded', () => {
     selectWalkinStatus('confirmed');
 
     const deptSel = document.getElementById('walkinDepartment');
-    if (deptSel) deptSel.value = canonicalWalkinDept((prefill && prefill.department) || window.STAFF_DEPT);
+    const initialDept = canonicalWalkinDept((prefill && prefill.department) || window.STAFF_DEPT);
+    if (deptSel) deptSel.value = initialDept;
+    prefetchWalkinQuota(initialDept);
 
     const searchInput = document.getElementById('wkSearchInput');
     if (searchInput) searchInput.value = '';
@@ -8040,6 +8152,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (res && res.success) {
         showToast(res.message || 'Walk-in appointment confirmed.');
         walkinSubmitting = false;
+        walkinQuotaCache.clear();
         closeWalkinModal();
         if (res.slip) openWalkinSlipModal(res.slip);
         loadData();
@@ -8113,15 +8226,23 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   window.updateDocStatus = async function (docId, newStatus, selectEl) {
-    if (selectEl) {
-      if (newStatus === 'in') {
-        selectEl.classList.remove('status-out');
-        selectEl.classList.add('status-in');
-      } else {
-        selectEl.classList.remove('status-in');
-        selectEl.classList.add('status-out');
+    const doc = (allDoctors || []).find(d => Number(d.id) === Number(docId));
+    const prevStatus = doc ? String(doc.status || 'in').toLowerCase() : (newStatus === 'in' ? 'out' : 'in');
+    const docLabel = doc && doc.name ? doc.name : 'Doctor';
+    const statusLabel = newStatus === 'in' ? 'On Duty' : 'Off Duty';
+
+    const applyVisual = (st) => {
+      if (doc) doc.status = st;
+      if (selectEl) {
+        selectEl.value = st;
+        selectEl.classList.toggle('status-in', st === 'in');
+        selectEl.classList.toggle('status-out', st !== 'in');
       }
-    }
+    };
+
+    // Apply immediately so status pill and notification never lag behind clicks
+    applyVisual(newStatus);
+    showToast(`${docLabel} marked as ${statusLabel}.`, 2200, 'success');
 
     try {
       const res = await fetch('/sdn/api/schedule.php', {
@@ -8130,14 +8251,15 @@ document.addEventListener('DOMContentLoaded', () => {
         body: JSON.stringify({ action: 'set_status', doctor_id: docId, status: newStatus })
       }).then(r => r.json());
 
-      if (res.success) {
-        showToast(`Doctor marked as ${newStatus.toUpperCase()}.`);
+      if (res && res.success) {
         loadData();
       } else {
-        showToast(res.message || 'Error updating status.');
+        applyVisual(prevStatus);
+        showToast((res && res.message) || 'Could not update doctor status.', 2800, 'error');
       }
     } catch (e) {
-      showToast('Error updating status.');
+      applyVisual(prevStatus);
+      showToast('Network error updating doctor status.', 2800, 'error');
     }
   };
 
@@ -8472,10 +8594,7 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    if (btn) {
-      btn.disabled = true;
-      btn.textContent = 'Updating...';
-    }
+    setButtonLoading(btn, true, 'Updating...');
     try {
       const resp = await fetch('/sdn/api/auth.php', {
         method: 'POST',
@@ -8497,10 +8616,7 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch (e) {
       showToast('Network error updating password.', 2800, 'error');
     } finally {
-      if (btn) {
-        btn.disabled = false;
-        btn.textContent = 'Update Password';
-      }
+      setButtonLoading(btn, false);
     }
   };
 
@@ -9860,7 +9976,7 @@ document.addEventListener('DOMContentLoaded', () => {
       showToast('Please select valid schedule dates.', 3000, 'error');
       return;
     }
-    if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
+    setButtonLoading(btn, true, 'Saving...');
     try {
       const resp = await fetch('/sdn/api/schedule.php', {
         method: 'POST',
@@ -9879,7 +9995,7 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch (err) {
       showToast('Network error saving schedule batch.', 3200, 'error');
     } finally {
-      if (btn) { btn.disabled = false; btn.textContent = 'Save Schedule Batch'; }
+      setButtonLoading(btn, false);
     }
   };
 
@@ -9910,7 +10026,13 @@ document.addEventListener('DOMContentLoaded', () => {
     const docId = Number(sel?.value || 0);
     if (!docId) return;
     const docName = (sel && sel.selectedIndex > 0) ? sel.options[sel.selectedIndex].text : 'this physician';
-    if (!window.confirm(`Remove all upcoming scheduled dates for ${docName}?`)) return;
+    const confirmed = await window.showConfirmDialog({
+      title: 'Clear Upcoming Schedules',
+      message: `Remove all upcoming scheduled dates for ${docName}?`,
+      confirmText: 'Clear All',
+      variant: 'danger'
+    });
+    if (!confirmed) return;
     try {
       const resp = await fetch('/sdn/api/schedule.php', {
         method: 'POST',
@@ -10081,7 +10203,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     const btn = document.getElementById('btnSubmitFollowUpModal');
-    if (btn) btn.disabled = true;
+    setButtonLoading(btn, true, 'Saving...');
 
     try {
       const resp = await fetch('/sdn/api/patients.php', {
@@ -10114,7 +10236,7 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch (err) {
       showToast('Network error while saving follow-up.', 3000, 'error');
     } finally {
-      if (btn) btn.disabled = false;
+      setButtonLoading(btn, false);
     }
   };
 
@@ -10199,8 +10321,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const btnConfirm = modal.querySelector('#staffResolveConfirm');
     btnConfirm?.addEventListener('click', async () => {
       const note = (modal.querySelector('#staffInquiryResolutionNote')?.value || '').trim();
-      btnConfirm.disabled = true;
-      btnConfirm.textContent = 'Resolving...';
+      setButtonLoading(btnConfirm, true, 'Resolving...');
       try {
         const res = await fetch('/sdn/api/patients.php', {
           method: 'POST',
@@ -10213,13 +10334,11 @@ document.addEventListener('DOMContentLoaded', () => {
           loadData();
         } else {
           showToast(res?.message || 'Could not resolve inquiry.', 2800, 'error');
-          btnConfirm.disabled = false;
-          btnConfirm.textContent = 'Resolve Inquiry';
         }
       } catch (e) {
         showToast('Server error resolving inquiry.', 2800, 'error');
-        btnConfirm.disabled = false;
-        btnConfirm.textContent = 'Resolve Inquiry';
+      } finally {
+        if (btnConfirm.isConnected) setButtonLoading(btnConfirm, false);
       }
     });
   };

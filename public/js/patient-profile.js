@@ -272,8 +272,12 @@ document.addEventListener('DOMContentLoaded', async () => {
       const text = noteInput.value.trim();
       if (!text) { showToast('Note cannot be empty.', 'error'); return; }
 
-      noteSubmitBtn.disabled    = true;
-      noteSubmitBtn.textContent = 'Saving…';
+      if (typeof window.setButtonLoading === 'function') {
+        window.setButtonLoading(noteSubmitBtn, true, 'Saving...');
+      } else {
+        noteSubmitBtn.disabled    = true;
+        noteSubmitBtn.textContent = 'Saving…';
+      }
 
       try {
         const res  = await fetch(`${API_BASE}/progress_notes.php`, {
@@ -290,12 +294,16 @@ document.addEventListener('DOMContentLoaded', async () => {
       } catch (err) {
         showToast(err.message || 'Failed to save note.', 'error');
       } finally {
-        noteSubmitBtn.disabled = false;
-        noteSubmitBtn.innerHTML = `
-          <svg viewBox="0 0 16 16" fill="none" width="13" height="13">
-            <path d="M2 8h12M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
-          Add Note`;
+        if (typeof window.setButtonLoading === 'function') {
+          window.setButtonLoading(noteSubmitBtn, false);
+        } else {
+          noteSubmitBtn.disabled = false;
+          noteSubmitBtn.innerHTML = `
+            <svg viewBox="0 0 16 16" fill="none" width="13" height="13">
+              <path d="M2 8h12M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            Add Note`;
+        }
       }
     });
   }
@@ -352,9 +360,21 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (modalConfirm) {
     modalConfirm.addEventListener('click', async () => {
       if (!pendingAction) return;
-      modalConfirm.disabled    = true;
-      modalConfirm.textContent = 'Processing…';
-      await pendingAction();
+      if (typeof window.setButtonLoading === 'function') {
+        window.setButtonLoading(modalConfirm, true, 'Processing...');
+      } else {
+        modalConfirm.disabled    = true;
+        modalConfirm.textContent = 'Processing…';
+      }
+      try {
+        await pendingAction();
+      } finally {
+        if (typeof window.setButtonLoading === 'function') {
+          window.setButtonLoading(modalConfirm, false);
+        } else {
+          modalConfirm.disabled = false;
+        }
+      }
     });
   }
 
