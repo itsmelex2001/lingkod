@@ -41,21 +41,50 @@ function setPatientLoginSession(array $patient, ?int $userId = null): void {
     $hasStaffOrAdmin = !empty($_SESSION['user'])
         && in_array(strtolower(trim((string)($_SESSION['role'] ?? ''))), ['admin', 'superadmin', 'staff'], true);
 
-    $_SESSION['patient_logged_in'] = true;
-    $_SESSION['patient_id']        = $patient['patient_id'];
-    $_SESSION['patient_db_id']     = $patient['id'];
-    $_SESSION['patient_name']      = $patient['full_name'];
-    $_SESSION['patient_email']     = $patient['email'];
-    $_SESSION['patient_last_activity'] = time();
+    if (!$hasStaffOrAdmin) {
+        $_SESSION = [];
+    } else {
+        unset(
+            $_SESSION['patient_logged_in'],
+            $_SESSION['patient_id'],
+            $_SESSION['patient_db_id'],
+            $_SESSION['patient_name'],
+            $_SESSION['patient_email'],
+            $_SESSION['patient_username'],
+            $_SESSION['patient_user_id'],
+            $_SESSION['patient_profile_image'],
+            $_SESSION['patient_last_activity'],
+            $_SESSION['pending_close_at_patient'],
+            $_SESSION['pending_close_at'],
+            $_SESSION['pending_otp_patient_id'],
+            $_SESSION['pending_otp_remember'],
+            $_SESSION['pending_otp_sent_at'],
+            $_SESSION['pending_otp_expires_at'],
+            $_SESSION['pending_otp_mode']
+        );
+    }
+
+    if (session_status() === PHP_SESSION_ACTIVE && PHP_SAPI !== 'cli' && !headers_sent()) {
+        session_regenerate_id(true);
+    }
+
+    $_SESSION['patient_logged_in']              = true;
+    $_SESSION['patient_id']                     = $patient['patient_id'];
+    $_SESSION['patient_db_id']                  = (int)$patient['id'];
+    $_SESSION['patient_name']                   = $patient['full_name'];
+    $_SESSION['patient_email']                  = $patient['email'];
+    $_SESSION['patient_username']               = (string)($patient['username'] ?? '');
+    $_SESSION['patient_last_activity']          = time();
+    $_SESSION['portal_page_loaded_at_patient']  = time();
     if ($userId !== null) {
         $_SESSION['patient_user_id'] = $userId;
         if (!$hasStaffOrAdmin) {
             $_SESSION['user_id'] = $userId;
         }
     }
-    $_SESSION['user_role']         = 'patient';
+    $_SESSION['user_role']                      = 'patient';
     if (!$hasStaffOrAdmin) {
-        $_SESSION['role']          = 'patient';
+        $_SESSION['role']                       = 'patient';
     }
 }
 

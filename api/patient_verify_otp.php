@@ -145,19 +145,23 @@ try {
     $remember = !empty($_SESSION['pending_otp_remember']);
     unset($_SESSION['pending_otp_patient_id'], $_SESSION['pending_otp_remember'], $_SESSION['pending_otp_sent_at'], $_SESSION['pending_otp_expires_at'], $_SESSION['pending_otp_mode']);
 
+    // Clear any previously logged-in patient session and bind fresh session strictly to the newly verified patient
+    clearPortalSessionData($pdo, 'patient');
+    $patient['is_verified'] = 1;
+    completePatientLogin($pdo, $patient, $remember);
+    session_write_close();
+
     if ($mode === 'verify_only') {
         echo json_encode([
             'success'       => true,
             'verified_only' => true,
-            'message'       => 'Account verified! You may now sign in to the Patient Portal.',
-            'redirect'      => '/sdn/pages/patient-login.php?verified=1'
+            'patient_id'    => $patient['patient_id'],
+            'name'          => $patient['full_name'],
+            'message'       => 'Account verified! You are now signed in as ' . ($patient['full_name'] ?: 'Patient') . '.',
+            'redirect'      => '/sdn/pages/patient-dashboard.php'
         ]);
         exit;
     }
-
-    $patient['is_verified'] = 1;
-    completePatientLogin($pdo, $patient, $remember);
-    session_write_close();
 
     echo json_encode([
         'success'  => true,

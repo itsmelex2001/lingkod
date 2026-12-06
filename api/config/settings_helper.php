@@ -438,6 +438,7 @@ function clearPortalSessionData(?PDO $pdo, string $portal = 'staff'): void {
             $_SESSION['patient_db_id'],
             $_SESSION['patient_name'],
             $_SESSION['patient_email'],
+            $_SESSION['patient_username'],
             $_SESSION['patient_user_id'],
             $_SESSION['patient_profile_image'],
             $_SESSION['patient_last_activity'],
@@ -508,7 +509,7 @@ function isSameHostInternalPortalReferer(?string $referer = null, ?string $host 
         return false;
     }
     $path = strtolower((string)($parts['path'] ?? ''));
-    return (bool)preg_match('#/(patient-dashboard|patient-book-appointment|schedules|staff-dashboard|admin-dashboard)\.php$#', $path);
+    return (bool)preg_match('#/(patient-dashboard|patient-book-appointment|schedules|verify-otp|staff-dashboard|admin-dashboard)\.php$#', $path);
 }
 
 /**

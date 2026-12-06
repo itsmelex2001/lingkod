@@ -1,11 +1,13 @@
 <?php
-session_start();
+require_once __DIR__ . '/../api/config/db.php';
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 require_once __DIR__ . '/../api/config/assets.php';
 $regUserMinLen = 5;
 $regUserMaxLen = 30;
 $regUserPattern = 'alphanumeric_underscore';
 try {
-    require_once __DIR__ . '/../api/config/db.php';
     require_once __DIR__ . '/../api/config/settings_helper.php';
     $rtSettings = getRuntimeSettings($pdo ?? null);
     $regUserMinLen = max(3, (int)($rtSettings['username_min_length'] ?? 5));

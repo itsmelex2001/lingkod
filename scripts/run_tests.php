@@ -791,6 +791,56 @@ check(
         && isSameHostInternalPortalReferer('https://example.com/sdn/pages/schedules.php?from=portal', 'example.com') === true
 );
 
+// 18. Patient account verification overwrites stale patient session identically to patient-login.php
+require_once $root . '/api/config/patient_remember.php';
+$_SESSION = [
+    'patient_logged_in'        => true,
+    'patient_id'               => 'PT-2026-0001',
+    'patient_db_id'            => 1,
+    'patient_name'             => 'Alex B. Gallardo',
+    'patient_email'            => 'alex@example.com',
+    'patient_user_id'          => 10,
+    'user_id'                  => 10,
+    'pending_close_at_patient' => time() - 30,
+    'stale_extra_key'          => 'must_be_wiped',
+];
+setPatientLoginSession([
+    'id'         => 99,
+    'patient_id' => 'PT-2026-0099',
+    'full_name'  => 'Maria Clara Santos',
+    'email'      => 'maria@example.com',
+    'username'   => 'maria_santos',
+], 990);
+check(
+    'setPatientLoginSession wipes stale previous patient session and binds new patient credentials',
+    ($_SESSION['patient_logged_in'] ?? false) === true
+        && ($_SESSION['patient_id'] ?? '') === 'PT-2026-0099'
+        && ($_SESSION['patient_db_id'] ?? 0) === 99
+        && ($_SESSION['patient_name'] ?? '') === 'Maria Clara Santos'
+        && ($_SESSION['patient_email'] ?? '') === 'maria@example.com'
+        && ($_SESSION['patient_username'] ?? '') === 'maria_santos'
+        && ($_SESSION['patient_user_id'] ?? 0) === 990
+        && ($_SESSION['user_id'] ?? 0) === 990
+        && ($_SESSION['role'] ?? '') === 'patient'
+        && !isset($_SESSION['stale_extra_key'], $_SESSION['pending_close_at_patient'])
+);
+$_SESSION = [];
+
+$verifyOtpApiSrc  = file_get_contents($root . '/api/patient_verify_otp.php') ?: '';
+$verifyOtpPageSrc = file_get_contents($root . '/pages/verify-otp.php') ?: '';
+$ptRegisterApiSrc = file_get_contents($root . '/api/patient_register.php') ?: '';
+$ptRememberSrc    = file_get_contents($root . '/api/config/patient_remember.php') ?: '';
+check(
+    'Verification & registration handlers clear stale patient session, regenerate ID, and sign into dashboard',
+    str_contains($ptRememberSrc, 'session_regenerate_id(true)')
+        && str_contains($verifyOtpApiSrc, "clearPortalSessionData(\$pdo, 'patient')")
+        && strpos($verifyOtpApiSrc, 'completePatientLogin($pdo, $patient, $remember)') < strpos($verifyOtpApiSrc, "if (\$mode === 'verify_only')")
+        && str_contains($ptRegisterApiSrc, "clearPortalSessionData(\$pdo, 'patient')")
+        && str_contains($verifyOtpPageSrc, 'Proceed to Dashboard')
+        && str_contains($verifyOtpPageSrc, 'clearStalePatientClientCache()')
+        && strpos($verifyOtpPageSrc, 'config/db.php') < strpos($verifyOtpPageSrc, 'session_start(')
+);
+
 if (!empty($failed)) {
     fwrite(STDERR, "TESTS FAILED (" . count($failed) . " of " . ($passed + count($failed)) . "):\n");
     foreach ($failed as $f) {

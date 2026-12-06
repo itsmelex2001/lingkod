@@ -213,10 +213,10 @@ function completePatientLogin(PDO $pdo, array $patient, bool $remember): void {
     setPatientLoginSession($sessionPatient, $userId ? (int)$userId : null);
 
     try {
+        // Always revoke any previous patient's remember cookie before issuing a new one
+        clearPatientRememberCookies($pdo, true);
         if ($remember) {
             issuePatientRememberCookies($pdo, $patient);
-        } else {
-            clearPatientRememberCookies($pdo, true);
         }
     } catch (Throwable $ignoreRemember) {}
 }

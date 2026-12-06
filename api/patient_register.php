@@ -17,6 +17,7 @@ ini_set('log_errors', 1);
 require_once __DIR__ . '/config/cors.php';
 require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/config/patient_otp.php';
+require_once __DIR__ . '/config/patient_remember.php';
 require_once __DIR__ . '/config/settings_helper.php';
 
 // Load environment variables from .env
@@ -362,6 +363,9 @@ try {
     if (session_status() === PHP_SESSION_NONE) {
         session_start();
     }
+    // Clear any previously logged-in patient session so the new registration cannot inherit an old patient
+    clearPortalSessionData($pdo, 'patient');
+    clearPatientRememberCookies($pdo, true);
     $_SESSION['pending_otp_patient_id'] = (int)$recordId;
     $_SESSION['pending_otp_mode']       = 'verify_only';
     $_SESSION['pending_otp_sent_at']    = time();

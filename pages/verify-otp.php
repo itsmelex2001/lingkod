@@ -1,7 +1,11 @@
 <?php
-session_start();
 require_once __DIR__ . '/../api/config/db.php';
 require_once __DIR__ . '/../api/config/patient_otp.php';
+require_once __DIR__ . '/../api/config/patient_remember.php';
+require_once __DIR__ . '/../api/config/settings_helper.php';
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 
 $token = trim($_GET['token'] ?? '');
 $maskedEmail = '';
@@ -32,6 +36,12 @@ try {
         if (!empty($patient['token_expires_at']) && strtotime($patient['token_expires_at']) < time()) {
             header('Location: /sdn/pages/patient-login.php?verify_error=1');
             exit;
+        }
+
+        // Clear any previously logged-in patient session before binding this verification target
+        if (!empty($_SESSION['patient_logged_in']) && (int)($_SESSION['patient_db_id'] ?? 0) !== (int)$patient['id']) {
+            clearPortalSessionData($pdo, 'patient');
+            clearPatientRememberCookies($pdo, true);
         }
 
         $_SESSION['pending_otp_patient_id'] = (int)$patient['id'];
@@ -368,10 +378,10 @@ try {
         </div>
         <h1 class="verify-title">Account Verified!</h1>
         <p class="verify-sub" style="margin-bottom: 0;">
-          Your account has been verified. You may now sign in to the Patient Portal.
+          Your account has been verified and your Patient Portal session is ready.
         </p>
-        <a href="/sdn/pages/patient-login.php?verified=1" class="btn-signin-link">
-          Proceed to Patient Portal Sign In
+        <a id="btnProceedDashboard" href="/sdn/pages/patient-dashboard.php" class="btn-signin-link" onclick="clearStalePatientClientCache(); if(window.markInternalNavigation)window.markInternalNavigation(10000);">
+          Proceed to Dashboard
         </a>
       </div>
     </main>
@@ -465,6 +475,19 @@ try {
         });
       });
 
+      function clearStalePatientClientCache() {
+        try {
+          Object.keys(localStorage).forEach((k) => {
+            if (k.startsWith('sdn_booking_draft_') || k.startsWith('sdn_patient_cache_') || k.startsWith('lingkod_patient_profile_')) {
+              localStorage.removeItem(k);
+            }
+          });
+        } catch (_) {}
+        try {
+          sessionStorage.removeItem('lingkod_close_beacon_patient');
+        } catch (_) {}
+      }
+
       async function submitOtpVerification(e) {
         e.preventDefault();
         const errBox = document.getElementById('otpErrorBox');
@@ -496,11 +519,18 @@ try {
           const data = await res.json();
 
           if (data.success) {
+            clearStalePatientClientCache();
+            if (typeof window.markInternalNavigation === 'function') {
+              window.markInternalNavigation(10000);
+            }
+            const nextHref = data.redirect || '/sdn/pages/patient-dashboard.php';
+            const proceedLink = document.getElementById('btnProceedDashboard');
+            if (proceedLink) proceedLink.href = nextHref;
             if (data.verified_only) {
               document.getElementById('otpFormContainer').style.display = 'none';
               document.getElementById('otpSuccessContainer').style.display = 'block';
             } else {
-              window.location.href = data.redirect || '/sdn/pages/patient-dashboard.php';
+              window.location.href = nextHref;
             }
           } else {
             errBox.textContent = data.message || 'Invalid verification code.';
