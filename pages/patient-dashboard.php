@@ -5852,7 +5852,6 @@ $initials  = count($nameParts) >= 2
         const isResched = Boolean(item.is_rescheduled || item.moved_by_staff);
         const btns = [];
 
-        const qrIcon = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect><path d="M14 14h3v3h-3z"></path><path d="M20 14v3"></path><path d="M14 20h7"></path></svg>';
         const docIcon = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>';
 
         if (item._isImminentFollowUp) {
@@ -5870,9 +5869,8 @@ $initials  = count($nameParts) >= 2
         );
 
         if (isCompleted) {
-          btns.push(`<button type="button" class="btn-row-act is-slate" onclick="event.stopPropagation(); openPatientPostConsultDoc(${id}, 'consultation')">${docIcon}<span>Consultation Form</span></button>`);
+          btns.push(`<button type="button" class="btn-row-act is-slate" onclick="event.stopPropagation(); openVisitSummaryModal(${id})">${docIcon}<span>View Summary</span></button>`);
           btns.push(`<button type="button" class="btn-row-act is-emerald" onclick="event.stopPropagation(); openPatientPostConsultDoc(${id}, 'rx')">${docIcon}<span>Prescription (Rx)</span></button>`);
-          btns.push(`<button type="button" class="btn-row-act is-slate" onclick="event.stopPropagation(); openPatientPostConsultDoc(${id}, 'medcert')">${docIcon}<span>Medical Certificate</span></button>`);
         } else if (isPending) {
           if (item.can_reschedule) {
             btns.push(`<button type="button" class="btn-row-act is-slate" onclick="event.stopPropagation(); openRescheduleModal(${id})"><span>Reschedule</span></button>`);
@@ -5881,11 +5879,10 @@ $initials  = count($nameParts) >= 2
             btns.push(`<button type="button" class="btn-row-act is-rose" onclick="event.stopPropagation(); openCancelModal(${id})"><span>Cancel</span></button>`);
           }
         } else if (isConfirmedLike) {
-          if (window.PatientSlip && window.PatientSlip.canGenerateSlip(item, 'appointment')) {
-            btns.push(`<button type="button" class="btn-row-act is-emerald" title="View QR Appointment Slip" onclick="event.stopPropagation(); openPatientSlipById(${id}, 'appointment')">${qrIcon}<span>View QR</span></button>`);
-          }
           if (isResched && window.PatientSlip && window.PatientSlip.canGenerateSlip(item, 'rescheduled')) {
-            btns.push(`<button type="button" class="btn-row-act is-slate" title="View Rescheduled Slip" onclick="event.stopPropagation(); openPatientSlipById(${id}, 'rescheduled')">${docIcon}<span>Rescheduled Slip</span></button>`);
+            btns.push(`<button type="button" class="btn-row-act is-emerald" title="View Rescheduled Slip" onclick="event.stopPropagation(); openPatientSlipById(${id}, 'rescheduled')">${docIcon}<span>Rescheduled Slip</span></button>`);
+          } else if (window.PatientSlip && window.PatientSlip.canGenerateSlip(item, 'appointment')) {
+            btns.push(`<button type="button" class="btn-row-act is-emerald" title="View Appointment Slip" onclick="event.stopPropagation(); openPatientSlipById(${id}, 'appointment')">${docIcon}<span>Appointment Slip</span></button>`);
           }
           if (item.can_reschedule) {
             btns.push(`<button type="button" class="btn-row-act is-slate" onclick="event.stopPropagation(); openRescheduleModal(${id})"><span>Reschedule</span></button>`);
@@ -7372,12 +7369,11 @@ $initials  = count($nameParts) >= 2
               ${rxHtml}
             </div>
             <div class="pux-compliance-note" role="note">
-              <strong>Electronic Patient Copy:</strong> Present Reference ID (<span class="pux-compliance-ref">${escapeHtml(refId)}</span>) at the MMWGH Medical Records Section if you need a dry-sealed Medical Certificate. Electronic prescriptions (Rx) are valid for 30 days; regulated/S2 medications require a physical signed prescription at the hospital pharmacy.
+              <strong>Official Records Notice:</strong> Official signed and dry-sealed copies of your <strong>Consultation Form</strong> and <strong>Medical Certificate</strong> must be requested in person at the MMWGH Outpatient Medical Records / Assistance Desk by presenting Reference ID (<span class="pux-compliance-ref">${escapeHtml(refId)}</span>). Electronic prescriptions (Rx) are valid for 30 days; regulated/S2 medications require a physical signed prescription at the hospital pharmacy.
             </div>
             <div class="pux-modal-actions">
-              <button type="button" class="pux-btn-secondary" onclick="printPatientVisitDocument('summary')">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
-                <span>Print Visit Summary</span>
+              <button type="button" class="pux-btn-secondary" onclick="closeVisitSummaryModal()">
+                <span>Close</span>
               </button>
               <button type="button" class="pux-btn-primary" onclick="printPatientVisitDocument('rx')">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
@@ -7444,10 +7440,10 @@ $initials  = count($nameParts) >= 2
         let formCode = '';
         let sigExtra = 'PRC License No.: ______________ &nbsp;&middot;&nbsp; PTR No.: ______________';
 
-        if (docType === 'summary' || docType === 'consultation') {
-          docTitle = docType === 'consultation' ? 'Consultation Form (Patient Copy)' : 'Visit Summary (Patient Reference Copy)';
-          bannerTitle = docType === 'consultation' ? 'OUTPATIENT CONSULTATION FORM — PATIENT COPY' : 'OUTPATIENT VISIT SUMMARY — PATIENT REFERENCE COPY';
-          formCode = docType === 'consultation' ? 'MMWGH-OPU-CF-01' : 'MMWGH-OPU-VS-REF';
+        if (docType === 'summary') {
+          docTitle = 'Visit Summary (Patient Reference Copy)';
+          bannerTitle = 'OUTPATIENT VISIT SUMMARY — PATIENT REFERENCE COPY';
+          formCode = 'MMWGH-OPU-VS-REF';
           bodyContent = `
             ${demographicsTable}
             <div class="clinical-section">
@@ -7463,25 +7459,7 @@ $initials  = count($nameParts) >= 2
               <div class="clinical-panel">${medItemsHtml}</div>
             </div>
             <div class="doc-disclaimer">
-              <strong>PATIENT REFERENCE NOTICE:</strong> This electronic copy is for personal patient reference only and is not a dry-sealed Medical Certificate. Present Reference ID <span class="mono">${escapeHtml(refId)}</span> at the MMWGH Medical Records Section to request an official signed and dry-sealed record.
-            </div>
-          `;
-        } else if (docType === 'medcert') {
-          docTitle = 'Medical Certificate (Patient Reference Copy)';
-          bannerTitle = 'MEDICAL CERTIFICATE — PATIENT REFERENCE COPY';
-          formCode = 'MMWGH-OPU-MC-03';
-          bodyContent = `
-            ${demographicsTable}
-            <div class="clinical-section is-grow">
-              <div class="sec-bar">Clinical Certification Summary</div>
-              <div class="clinical-panel" style="line-height:1.65;">
-                <p style="margin:0 0 10px;">This is to certify that <strong>${escapeHtml(patientName)}</strong> was examined and treated at the <strong>${escapeHtml(deptName)}</strong> of Mariveles Mental Wellness and General Hospital on <strong>${escapeHtml(visitDate)}</strong> by <strong>${escapeHtml(docName)}</strong>.</p>
-                <p style="margin:0 0 8px;"><strong>Clinical Impression / Diagnosis:</strong><br>${escapeHtml(diag)}</p>
-                <p style="margin:0;"><strong>Recommendation / Management:</strong><br>${escapeHtml(treat)}</p>
-              </div>
-            </div>
-            <div class="doc-disclaimer">
-              <strong>OFFICIAL DRY-SEAL NOTICE:</strong> This portal printout is a patient reference copy only. Present Reference ID <span class="mono">${escapeHtml(refId)}</span> at the MMWGH Medical Records Section to obtain an officially signed and dry-sealed Medical Certificate for legal, employment, or school purposes.
+              <strong>PATIENT REFERENCE NOTICE:</strong> This electronic visit summary is for personal patient reference only and is not a dry-sealed Medical Certificate. Present Reference ID <span class="mono">${escapeHtml(refId)}</span> at the MMWGH Medical Records Section to request an official signed and dry-sealed Consultation Form or Medical Certificate.
             </div>
           `;
         } else {
