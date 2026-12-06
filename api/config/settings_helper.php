@@ -443,7 +443,8 @@ function clearPortalSessionData(?PDO $pdo, string $portal = 'staff'): void {
             $_SESSION['patient_profile_image'],
             $_SESSION['patient_last_activity'],
             $_SESSION['pending_close_at_patient'],
-            $_SESSION['pending_close_at']
+            $_SESSION['pending_close_at'],
+            $_SESSION['portal_page_loaded_at_patient']
         );
         if (empty($_SESSION['user'])) {
             unset($_SESSION['user_id'], $_SESSION['role'], $_SESSION['user_role']);
@@ -453,6 +454,23 @@ function clearPortalSessionData(?PDO $pdo, string $portal = 'staff'): void {
             require_once $rememberFile;
             if (function_exists('clearPatientRememberCookies')) {
                 clearPatientRememberCookies($pdo, false);
+            }
+        }
+        if (empty($_SESSION['user'])) {
+            if (session_status() === PHP_SESSION_ACTIVE) {
+                session_unset();
+                session_destroy();
+            }
+            if (PHP_SAPI !== 'cli' && !headers_sent()) {
+                $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+                    || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+                setcookie(session_name(), '', [
+                    'expires'  => time() - 3600,
+                    'path'     => '/',
+                    'secure'   => $isHttps,
+                    'httponly' => true,
+                    'samesite' => 'Lax',
+                ]);
             }
         }
         return;

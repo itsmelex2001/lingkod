@@ -54,13 +54,23 @@
     }
   }
 
+  function resetNavigationFlags() {
+    isInternalNavigation = false;
+    closeBeaconSent = false;
+    if (internalNavTimer) {
+      clearTimeout(internalNavTimer);
+      internalNavTimer = null;
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', resetNavigationFlags);
+
   function isInternalNavButtonEl(el) {
     if (!el || !el.closest) return false;
-    const btn = el.closest('button, [role="button"], input[type="submit"], [onclick]');
+    const btn = el.closest('button, [role="button"], [onclick]');
     if (!btn) return false;
-    if (btn.matches && btn.matches('input[type="submit"], button[type="submit"]')) return true;
     const onclickAttr = String(btn.getAttribute('onclick') || '');
-    if (onclickAttr && !isLogoutUrl(onclickAttr) && /(?:window\.)?location(?:\.href|\.assign|\.replace)?\s*[=(]|history\.(?:back|forward|go)\s*\(|patient-book-appointment|patient-dashboard|staff-dashboard|admin-dashboard/i.test(onclickAttr)) {
+    if (onclickAttr && !isLogoutUrl(onclickAttr) && /(?:window\.)?location(?:\.href|\.assign|\.replace)?\s*[=(]|history\.(?:back|forward|go)\s*\(|patient-book-appointment|patient-dashboard|schedules\.php|staff-dashboard|admin-dashboard/i.test(onclickAttr)) {
       return true;
     }
     const dataHref = String(btn.getAttribute('data-href') || btn.getAttribute('data-nav') || '');
@@ -69,22 +79,43 @@
   }
 
   function sendLogoutBeacon(mode) {
-    const body = 'portal=' + encodeURIComponent(portal)
-      + '&mode=' + encodeURIComponent(mode || 'close')
+    const effectiveMode = mode || 'close';
+    const body = 'action=auto_logout'
+      + '&portal=' + encodeURIComponent(portal)
+      + '&mode=' + encodeURIComponent(effectiveMode)
       + '&page_ts=' + encodeURIComponent(String(pageLoadedAt));
+
+    if (effectiveMode === 'cancel') {
+      try {
+        if (navigator && typeof navigator.sendBeacon === 'function') {
+          const cancelBlob = new Blob([body], { type: 'application/x-www-form-urlencoded' });
+          if (navigator.sendBeacon(ENDPOINT, cancelBlob)) return;
+        }
+      } catch (_) {}
+      try {
+        fetch(ENDPOINT, {
+          method: 'POST',
+          credentials: 'include',
+          keepalive: true,
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: body
+        }).catch(function () {});
+      } catch (_) {}
+      return;
+    }
+
+    // Fire BOTH sendBeacon and keepalive fetch so the session cookie reaches PHP before tab termination
     try {
       if (navigator && typeof navigator.sendBeacon === 'function') {
         const blob = new Blob([body], { type: 'application/x-www-form-urlencoded' });
-        if (navigator.sendBeacon(ENDPOINT, blob)) {
-          return;
-        }
+        navigator.sendBeacon(ENDPOINT, blob);
       }
-    } catch (_) { /* fallback below */ }
+    } catch (_) {}
 
     try {
       fetch(ENDPOINT, {
         method: 'POST',
-        credentials: 'same-origin',
+        credentials: 'include',
         keepalive: true,
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: body
@@ -99,10 +130,12 @@
     }
   }, true);
 
-  // Guard 2: Form submissions
-  document.addEventListener('submit', function () {
-    markInternalNavigation(10000);
-  }, true);
+  // Guard 2: Non-AJAX full-page form submissions (ignore forms handled via fetch/preventDefault)
+  document.addEventListener('submit', function (e) {
+    if (!e || !e.defaultPrevented) {
+      markInternalNavigation(10000);
+    }
+  }, false);
 
   // Guard 3: Browser Back / Forward navigation (popstate + Navigation API when supported)
   global.addEventListener('popstate', function () {
@@ -154,15 +187,10 @@
     markInternalNavigation(3000);
   });
 
-  // Tab / window close beacon (server applies a 5-second grace window + same-host internal referer check)
+  // Tab / window close auto-logout (fires immediately when !isInternalNavigation)
   function handleTabUnload(e) {
     if (e && e.persisted) return;
     if (isInternalNavigation || closeBeaconSent) return;
-    const activeEl = document.activeElement;
-    if (isInternalLinkEl(activeEl) || isInternalNavButtonEl(activeEl)) {
-      markInternalNavigation(10000);
-      return;
-    }
     closeBeaconSent = true;
     try { sessionStorage.setItem(CLOSE_STORAGE_KEY, String(Date.now())); } catch (_) {}
     sendLogoutBeacon('close');
@@ -170,8 +198,7 @@
   global.addEventListener('pagehide', handleTabUnload);
   global.addEventListener('beforeunload', handleTabUnload);
   global.addEventListener('pageshow', function (e) {
-    closeBeaconSent = false;
-    isInternalNavigation = false;
+    resetNavigationFlags();
     let hadPendingClose = false;
     try {
       if (sessionStorage.getItem(CLOSE_STORAGE_KEY)) {
@@ -186,7 +213,7 @@
         isBackForward = true;
       }
     } catch (_) {}
-    if ((e && e.persisted) || hadPendingClose || isBackForward) {
+    if (portal !== 'patient' && ((e && e.persisted) || hadPendingClose || isBackForward)) {
       sendLogoutBeacon('cancel');
     }
   });

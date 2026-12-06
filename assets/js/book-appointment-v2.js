@@ -1057,9 +1057,9 @@ document.addEventListener('DOMContentLoaded', () => {
           return;
         }
 
-        bookingSubmitted = true;
-        clearBookingDraft();
         const isInqResult = isInquiryMode() || Boolean(result.inquiry_only);
+        bookingSubmitted = true;
+        resetBookingWizardState();
         const successTitle = document.getElementById('successTitle');
         const successRefBadge = document.getElementById('successRefBadge');
         const successMessage = document.getElementById('successMessage');
@@ -1094,6 +1094,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (successModal) successModal.classList.remove('hidden-overlay');
         if (isInqResult && profile.isLoggedIn && result.redirect) {
           setTimeout(() => {
+            clearBookingDraft();
             if (typeof window.markInternalNavigation === 'function') {
               window.markInternalNavigation(10000);
             }
@@ -1104,7 +1105,7 @@ document.addEventListener('DOMContentLoaded', () => {
         for (let i = 1; i <= totalSteps; i++) {
           const indEl = document.getElementById(`stepIndicator${i}`);
           if (!indEl) continue;
-          const skipped = i === 3 && isInquiryMode();
+          const skipped = i === 3 && isInqResult;
           const meta = indEl.querySelector('.ba-step-meta');
           indEl.classList.remove('is-active');
           indEl.classList.toggle('is-skipped', skipped);
@@ -1130,11 +1131,11 @@ document.addEventListener('DOMContentLoaded', () => {
         if (mobProg && mobLabel && mobPct) {
           mobProg.setAttribute('aria-valuenow', '100');
           mobLabel.textContent = 'Completed';
-          mobPct.textContent = isInquiryMode() ? '3 / 3' : '4 / 4';
+          mobPct.textContent = isInqResult ? '3 / 3' : '4 / 4';
         }
         document.querySelectorAll('.ba-mobile-seg').forEach((seg) => {
           const n = Number(seg.dataset.seg);
-          const skipped = n === 3 && isInquiryMode();
+          const skipped = n === 3 && isInqResult;
           seg.classList.toggle('is-skipped', skipped);
           seg.classList.toggle('is-current', false);
           seg.classList.toggle('is-complete', !skipped);
@@ -1211,8 +1212,22 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  const BOOKING_DRAFT_KEY = `sdn_booking_draft_v1_${String(profile.patientId || profile.email || 'guest').toLowerCase()}`;
+  const BOOKING_DRAFT_PREFIX = 'sdn_booking_draft_';
+  const BOOKING_DRAFT_KEY = `${BOOKING_DRAFT_PREFIX}v1_${String(profile.patientId || profile.email || 'guest').toLowerCase()}`;
   let bookingSubmitted = false;
+
+  function purgeStorageKeys(store) {
+    if (!store) return;
+    try {
+      store.removeItem(BOOKING_DRAFT_KEY);
+      for (let i = store.length - 1; i >= 0; i--) {
+        const k = store.key(i);
+        if (k && k.startsWith(BOOKING_DRAFT_PREFIX)) {
+          store.removeItem(k);
+        }
+      }
+    } catch (_) { }
+  }
 
   function saveBookingDraft() {
     if (bookingSubmitted || isSubmitting) return;
@@ -1223,6 +1238,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const slotVal = document.querySelector('input[name="preferred_time_slot"]:checked')?.value || '';
       const draft = {
         booking_for: recipient,
+        inquiry_only: Boolean(inquiryOnlyCheckbox && inquiryOnlyCheckbox.checked),
         relationship: selectRelationshipToPatient?.value || '',
         relationship_other: inputRelationshipOther?.value || '',
         first_name: inputFirstName?.value || '',
@@ -1246,29 +1262,85 @@ document.addEventListener('DOMContentLoaded', () => {
         currentStep,
         savedAt: Date.now()
       };
-      localStorage.setItem(BOOKING_DRAFT_KEY, JSON.stringify(draft));
+      sessionStorage.setItem(BOOKING_DRAFT_KEY, JSON.stringify(draft));
     } catch (_) { }
   }
 
   function clearBookingDraft() {
-    try { localStorage.removeItem(BOOKING_DRAFT_KEY); } catch (_) { }
+    purgeStorageKeys(window.sessionStorage);
+    purgeStorageKeys(window.localStorage);
+  }
+
+  function resetBookingWizardState() {
+    clearBookingDraft();
+    currentStep = 1;
+
+    if (inquiryOnlyCheckbox) {
+      inquiryOnlyCheckbox.checked = false;
+    }
+    bookingForRadios.forEach((r) => {
+      r.checked = (r.value === 'Patient (Me)');
+    });
+    if (selectRelationshipToPatient) {
+      selectRelationshipToPatient.value = '';
+      syncSelectPlaceholder(selectRelationshipToPatient);
+    }
+    if (inputRelationshipOther) inputRelationshipOther.value = '';
+    syncRelationshipOther(false);
+
+    if (radioCompanionYes) radioCompanionYes.checked = true;
+    if (radioCompanionNo) radioCompanionNo.checked = false;
+
+    if (departmentSelect) {
+      departmentSelect.value = '';
+      syncSelectPlaceholder(departmentSelect);
+    }
+    if (inputChiefComplaints) inputChiefComplaints.value = '';
+    if (inputExistingConditions) inputExistingConditions.value = '';
+    if (inputCurrentMedications) inputCurrentMedications.value = '';
+    if (inputReferralSource) inputReferralSource.value = '';
+
+    modeRadios.forEach((r) => {
+      r.checked = (r.value === 'Face-to-Face');
+    });
+    if (inputAppointmentDate) inputAppointmentDate.value = '';
+    timeSlotRadios.forEach((r) => {
+      r.checked = false;
+    });
+
+    if (inputContactNumber) inputContactNumber.value = '';
+    if (inputAddress) inputAddress.value = '';
+    if (modalPrivacyConsentCheck) modalPrivacyConsentCheck.checked = false;
+    if (btnProceedBooking) btnProceedBooking.disabled = true;
+
+    // Restores locked verified profile values for Patient (Me) and clears guest/dependent fields
+    updateRecipientState();
+    applyInquiryModeUI();
+    applyPatientTypeModeLock();
+    updateSlotCards();
   }
 
   function restoreBookingDraft() {
+    // Always purge legacy localStorage drafts so post-submission state never resurrects across sessions
+    purgeStorageKeys(window.localStorage);
     try {
-      const raw = localStorage.getItem(BOOKING_DRAFT_KEY);
-      if (!raw) return;
+      const raw = sessionStorage.getItem(BOOKING_DRAFT_KEY);
+      if (!raw) return false;
       const d = JSON.parse(raw);
-      if (!d || typeof d !== 'object') return;
-      if (d.savedAt && (Date.now() - d.savedAt) > 7 * 24 * 60 * 60 * 1000) {
+      if (!d || typeof d !== 'object') return false;
+      if (d.savedAt && (Date.now() - d.savedAt) > 12 * 60 * 60 * 1000) {
         clearBookingDraft();
-        return;
+        return false;
       }
 
       if (d.booking_for) {
         bookingForRadios.forEach((r) => { r.checked = (r.value === d.booking_for); });
       }
       updateRecipientState();
+
+      if (inquiryOnlyCheckbox && typeof d.inquiry_only === 'boolean' && !profile.inquiryLimitReached) {
+        inquiryOnlyCheckbox.checked = d.inquiry_only;
+      }
 
       const isOther = (document.querySelector('input[name="booking_for"]:checked')?.value || 'Patient (Me)') === 'Other Patient';
       const canRestoreIdentity = !profile.isLoggedIn || !profile.hasCompleteIdentity || isOther;
@@ -1309,8 +1381,37 @@ document.addEventListener('DOMContentLoaded', () => {
         currentStep = (restoredStep === 3 && isInquiryMode()) ? 2 : restoredStep;
       }
       if (currentStep === 4) populateReviewStep();
-    } catch (_) { }
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
+
+  const successActionLinkEl = document.getElementById('successActionLink');
+  if (successActionLinkEl) {
+    successActionLinkEl.addEventListener('click', () => {
+      clearBookingDraft();
+      if (typeof window.markInternalNavigation === 'function') {
+        window.markInternalNavigation(10000);
+      }
+    });
+  }
+
+  // If browser restores this page from BFCache after a completed booking, force fresh Step 1 + Privacy modal
+  window.addEventListener('pageshow', (e) => {
+    if (e && e.persisted && bookingSubmitted) {
+      if (successModal) successModal.classList.add('hidden-overlay');
+      bookingSubmitted = false;
+      isSubmitting = false;
+      setSubmitLoading(false);
+      resetBookingWizardState();
+      updateStepUI();
+      if (privacyOverlay) {
+        privacyOverlay.classList.remove('hidden-overlay');
+        document.body.classList.add('ba-dpa-locked');
+      }
+    }
+  });
 
   if (btnProceedBooking) {
     btnProceedBooking.addEventListener('click', () => {
@@ -1329,15 +1430,19 @@ document.addEventListener('DOMContentLoaded', () => {
     formWrapper.addEventListener('input', saveBookingDraft);
     formWrapper.addEventListener('change', saveBookingDraft);
   }
-  btnNext?.addEventListener('click', () => setTimeout(saveBookingDraft, 0));
+  btnNext?.addEventListener('click', () => {
+    if (!bookingSubmitted && !isSubmitting && currentStep < totalSteps) {
+      setTimeout(saveBookingDraft, 0);
+    }
+  });
   btnBack?.addEventListener('click', () => setTimeout(saveBookingDraft, 0));
   window.addEventListener('beforeunload', saveBookingDraft);
 
   updateRecipientState();
-  restoreBookingDraft();
-  // Explicitly default Inquiry-only to UNCHECKED unless ?mode=inquiry is present in URL
+  const hadDraft = restoreBookingDraft();
+  // Explicitly default Inquiry-only to UNCHECKED unless ?mode=inquiry or an active unfinished draft restored it
   const initialModeParam = new URLSearchParams(window.location.search).get('mode');
-  if (inquiryOnlyCheckbox) {
+  if (inquiryOnlyCheckbox && (!hadDraft || initialModeParam === 'inquiry')) {
     inquiryOnlyCheckbox.checked = (initialModeParam === 'inquiry') && !profile.inquiryLimitReached;
     if (inquiryOnlyCheckbox.checked && currentStep === 3) currentStep = 2;
   }

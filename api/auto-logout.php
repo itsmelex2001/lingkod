@@ -30,6 +30,7 @@ if (is_string($rawBody) && $rawBody !== '') {
     }
 }
 
+$action = strtolower(trim((string)($_POST['action'] ?? $parsed['action'] ?? $_GET['action'] ?? '')));
 $portal = strtolower(trim((string)($_POST['portal'] ?? $parsed['portal'] ?? $_GET['portal'] ?? '')));
 $mode   = strtolower(trim((string)($_POST['mode'] ?? $parsed['mode'] ?? $_GET['mode'] ?? 'close')));
 $pageTs = (int)($_POST['page_ts'] ?? $parsed['page_ts'] ?? $_GET['page_ts'] ?? 0);
@@ -45,14 +46,15 @@ if (!in_array($portal, ['patient', 'staff', 'admin'], true)) {
 }
 
 $isPortalActive = match ($portal) {
-    'patient' => !empty($_SESSION['patient_logged_in']),
+    'patient' => !empty($_SESSION['patient_logged_in']) || !empty($_SESSION['patient_id']),
     'admin'   => !empty($_SESSION['user']) && strtolower((string)($_SESSION['role'] ?? '')) === 'admin',
     'staff'   => !empty($_SESSION['user']) && strtolower((string)($_SESSION['role'] ?? '')) === 'staff',
     default   => false,
 };
 
 if ($isPortalActive) {
-    if ($mode === 'timeout') {
+    if ($mode === 'timeout' || ($portal === 'patient' && ($mode === 'close' || $action === 'auto_logout'))) {
+        // Destroy patient session immediately on tab close (no grace window or client-clock skew drop)
         clearPortalSessionData($pdo ?? null, $portal);
     } elseif ($mode === 'cancel') {
         unset($_SESSION['pending_close_at_' . $portal], $_SESSION['pending_close_at']);
