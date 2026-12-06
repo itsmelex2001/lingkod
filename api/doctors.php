@@ -13,9 +13,11 @@
  * DELETE ?doctor_id=1
  */
 
-session_start();
 require_once __DIR__ . '/config/cors.php';
 require_once __DIR__ . '/config/db.php';
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 
 if ($_SERVER['REQUEST_METHOD'] !== 'GET' && $_SERVER['REQUEST_METHOD'] !== 'POST' && $_SERVER['REQUEST_METHOD'] !== 'DELETE') {
     respondErr('Method not allowed.', 405);

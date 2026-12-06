@@ -25,6 +25,10 @@ $patientTimeoutMins = max(5, (int)getSettingValue($pdo ?? null, 'patient_session
 $isLoggedIn       = !empty($_SESSION['patient_logged_in']) && (!empty($_SESSION['patient_id']) || !empty($_SESSION['patient_email']));
 $sessionPatientId = $_SESSION['patient_id'] ?? '';
 $sessionEmail     = $_SESSION['patient_email'] ?? '';
+$patientFreshLogin = !empty($_SESSION['patient_fresh_login']);
+if ($patientFreshLogin) {
+    unset($_SESSION['patient_fresh_login']);
+}
 
 $patient = [];
 if ($isLoggedIn && isset($pdo)) {
@@ -245,7 +249,7 @@ $profileBootstrap = [
     <script src="<?= assetUrl('/sdn/public/js/btn-loading.js') ?>"></script>
   <script src="<?= assetUrl('/sdn/public/js/dialogs.js') ?>"></script>
   <?php if ($isLoggedIn): ?>
-  <script src="<?= assetUrl('/sdn/public/js/session-guard.js') ?>" data-portal="patient" data-login="/sdn/pages/patient-login.php" data-timeout-mins="<?= (int)$patientTimeoutMins ?>"></script>
+  <script src="<?= assetUrl('/sdn/public/js/session-guard.js') ?>" data-portal="patient" data-login="/sdn/pages/patient-login.php" data-timeout-mins="<?= (int)$patientTimeoutMins ?>" data-fresh-login="<?= $patientFreshLogin ? '1' : '0' ?>"></script>
   <?php endif; ?>
 </head>
   <body<?= $bookingEnabled ? ' class="ba-dpa-locked"' : '' ?>>

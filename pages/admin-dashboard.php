@@ -1586,6 +1586,7 @@ $csrfToken = $_SESSION['csrf_token'];
 
     <script defer src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script defer src="<?= assetUrl('/sdn/public/js/patient-slip.js') ?>"></script>
+    <script defer src="<?= assetUrl('/sdn/public/js/live-sync.js') ?>"></script>
     <script defer src="<?= assetUrl('/sdn/public/js/admin-portal.js') ?>"></script>
     <script defer src="<?= assetUrl('/sdn/public/js/search-no-retain.js') ?>"></script>
     <script type="module" src="<?= assetUrl('/sdn/dist/assets/main.js') ?>"></script>

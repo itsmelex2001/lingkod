@@ -76,6 +76,7 @@ function setPatientLoginSession(array $patient, ?int $userId = null): void {
     $_SESSION['patient_username']               = (string)($patient['username'] ?? '');
     $_SESSION['patient_last_activity']          = time();
     $_SESSION['portal_page_loaded_at_patient']  = time();
+    $_SESSION['patient_fresh_login']            = true;
     if ($userId !== null) {
         $_SESSION['patient_user_id'] = $userId;
         if (!$hasStaffOrAdmin) {

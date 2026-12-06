@@ -4,14 +4,20 @@
  *
  * GET - returns all admin dashboard stats
  */
-session_start();
 require_once __DIR__ . '/config/cors.php';
 require_once __DIR__ . '/config/db.php';
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 require_once __DIR__ . '/admin-helpers.php';
 
-if (empty($_SESSION['user']) || $_SESSION['role'] !== 'admin') {
-    respondErr('Unauthorized', 403);
+if (empty($_SESSION['user'])) {
+    respondErr('Unauthorized', 401);
 }
+if (strtolower((string)($_SESSION['role'] ?? '')) !== 'admin') {
+    respondErr('Forbidden', 403);
+}
+session_write_close();
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     $staffStats = getStaffStats($pdo);

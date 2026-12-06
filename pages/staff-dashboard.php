@@ -2035,6 +2035,7 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
     <script defer src="<?= assetUrl('/sdn/public/js/avatar-cropper.js') ?>"></script>
     <script defer src="<?= assetUrl('/sdn/public/js/patient-slip.js') ?>"></script>
     <script defer src="<?= assetUrl('/sdn/public/js/spreadsheet-export.js') ?>"></script>
+    <script defer src="<?= assetUrl('/sdn/public/js/live-sync.js') ?>"></script>
     <script defer src="<?= assetUrl('/sdn/public/js/staff-dashboard-clean.js') ?>"></script>
     <script defer src="<?= assetUrl('/sdn/public/js/search-no-retain.js') ?>"></script>
 </body>

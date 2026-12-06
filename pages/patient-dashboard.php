@@ -49,6 +49,10 @@ if (function_exists('isBookingEnabled')) {
 $patientName  = $_SESSION['patient_name'] ?? 'Patient';
 $patientId    = $_SESSION['patient_id'] ?? '';
 $patientEmail = $_SESSION['patient_email'] ?? '';
+$patientFreshLogin = !empty($_SESSION['patient_fresh_login']);
+if ($patientFreshLogin) {
+    unset($_SESSION['patient_fresh_login']);
+}
 session_write_close();
 
 $nameParts = explode(' ', trim($patientName));
@@ -3751,7 +3755,7 @@ $initials  = count($nameParts) >= 2
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
     <script src="<?= assetUrl('/sdn/public/js/btn-loading.js') ?>"></script>
     <script src="<?= assetUrl('/sdn/public/js/dialogs.js') ?>"></script>
-    <script src="<?= assetUrl('/sdn/public/js/session-guard.js') ?>" data-portal="patient" data-login="/sdn/pages/patient-login.php" data-timeout-mins="<?= (int)$patientTimeoutMins ?>"></script>
+    <script src="<?= assetUrl('/sdn/public/js/session-guard.js') ?>" data-portal="patient" data-login="/sdn/pages/patient-login.php" data-timeout-mins="<?= (int)$patientTimeoutMins ?>" data-fresh-login="<?= $patientFreshLogin ? '1' : '0' ?>"></script>
   </head>
   <body>
 
@@ -4948,8 +4952,11 @@ $initials  = count($nameParts) >= 2
             renderDynamicData();
             applyLanguage(currentLang);
             syncApptRemindersToggle();
+            syncPatientLiveBaseline(data, null);
           }
           await loadPatientInquiries();
+          syncPatientLiveBaseline(null, patientInquiries);
+          startPatientLiveSync();
         } catch (e) {
           console.error("Portal loading error:", e);
         }
@@ -4980,16 +4987,20 @@ $initials  = count($nameParts) >= 2
       }
 
       function renderDynamicData() {
+        // Profile inputs (skip overwriting while user is actively editing Settings)
+        const editingSettings = Boolean(window.LingkodLiveSync && window.LingkodLiveSync.isEditingForm('#view-settings'));
         const prof = portalData.profile || {};
         if (prof.full_name) {
-          const setInput = document.getElementById('setFullName');
-          if (setInput) setInput.value = prof.full_name;
-          const phoneInput = document.getElementById('setPhone');
-          if (phoneInput) phoneInput.value = prof.contact_number || 'Not provided';
-          const emailInput = document.getElementById('setEmail');
-          if (emailInput && prof.email) emailInput.value = prof.email;
-          const codeInput = document.getElementById('setPatientCode');
-          if (codeInput) codeInput.value = prof.patient_id || '';
+          if (!editingSettings) {
+            const setInput = document.getElementById('setFullName');
+            if (setInput) setInput.value = prof.full_name;
+            const phoneInput = document.getElementById('setPhone');
+            if (phoneInput) phoneInput.value = prof.contact_number || 'Not provided';
+            const emailInput = document.getElementById('setEmail');
+            if (emailInput && prof.email) emailInput.value = prof.email;
+            const codeInput = document.getElementById('setPatientCode');
+            if (codeInput) codeInput.value = prof.patient_id || '';
+          }
           const topName = document.getElementById('topAvatarName');
           if (topName) topName.textContent = prof.full_name.trim().split(/\s+/)[0] || prof.full_name;
           const ddName = document.getElementById('ddFullName');
@@ -7675,6 +7686,118 @@ $initials  = count($nameParts) >= 2
         });
       }
 
+      let patientLivePoller = null;
+      let lastPatientDashSig = '';
+      let lastPatientInqSig = '';
+      let lastPatientApptStatuses = new Map();
+      let lastPatientInqUnread = new Set();
+
+      function buildPatientDashSignature(data) {
+        if (!data || !window.LingkodLiveSync) return '';
+        const slimAppt = (a) => [a.id, a.status, a.date_raw, a.time_label, a.doctor, a.mode, a.teleconsult_link, a.next_visit_date, a.follow_up_notes];
+        return window.LingkodLiveSync.signature({
+          stats: data.stats || {},
+          upcoming: (data.upcoming || []).map(slimAppt),
+          past: (data.past || []).map(slimAppt),
+          cancelled: (data.cancelled || []).map(slimAppt),
+          follow_ups: (data.follow_ups || []).map(slimAppt),
+          notifications: (data.notifications || []).map(n => [n.id, Boolean(n.is_read), n.title])
+        });
+      }
+
+      function buildPatientInqSignature(list) {
+        if (!window.LingkodLiveSync) return '';
+        return window.LingkodLiveSync.signature((list || []).map(i => [
+          i.id, i.status_key, i.status, Boolean(i.patient_unread), i.message_count, i.updated_at || i.submitted_iso
+        ]));
+      }
+
+      function syncPatientLiveBaseline(dashData, inqList) {
+        if (dashData) {
+          lastPatientDashSig = buildPatientDashSignature(dashData);
+          const nextMap = new Map();
+          [].concat(dashData.upcoming || [], dashData.past || [], dashData.cancelled || []).forEach(a => {
+            if (a && a.id != null) nextMap.set(Number(a.id), { status: String(a.status || ''), title: a.title || a.department || 'Appointment', date: a.date || '' });
+          });
+          lastPatientApptStatuses = nextMap;
+        }
+        if (Array.isArray(inqList)) {
+          lastPatientInqSig = buildPatientInqSignature(inqList);
+          lastPatientInqUnread = new Set(inqList.filter(i => i && i.patient_unread).map(i => Number(i.id)));
+        }
+      }
+
+      function startPatientLiveSync() {
+        if (patientLivePoller || !window.LingkodLiveSync) return;
+        patientLivePoller = window.LingkodLiveSync.createPoller({
+          intervalMs: 5000,
+          onTick: async (ctrl) => {
+            const ts = Date.now();
+            const [dashResp, inqResp] = await Promise.all([
+              fetch('/sdn/api/patient_dashboard_data.php?_=' + ts, { credentials: 'same-origin', cache: 'no-store' }),
+              fetch('/sdn/api/inquiries.php?scope=patient&_=' + ts, { credentials: 'same-origin', cache: 'no-store' })
+            ]);
+            if (dashResp.status === 401 || inqResp.status === 401) {
+              ctrl.stop();
+              return;
+            }
+            const [dashData, inqData] = await Promise.all([
+              dashResp.ok ? dashResp.json().catch(() => null) : null,
+              inqResp.ok ? inqResp.json().catch(() => null) : null
+            ]);
+
+            // Never rip out table rows under an open row-action dropdown
+            const hasRowMenuOpen = window.LingkodLiveSync.hasOpenElement('#rowActionMenu.open');
+
+            if (dashData && dashData.success) {
+              const nextSig = buildPatientDashSignature(dashData);
+              if (nextSig && nextSig !== lastPatientDashSig && !hasRowMenuOpen) {
+                const allNext = [].concat(dashData.upcoming || [], dashData.past || [], dashData.cancelled || []);
+                let toastNotice = null;
+                for (const a of allNext) {
+                  const prev = lastPatientApptStatuses.get(Number(a.id));
+                  const nextSt = String(a.status || '');
+                  if (prev && prev.status !== nextSt) {
+                    if (nextSt === 'Confirmed') {
+                      toastNotice = ['Appointment Confirmed', `${a.title || a.department || 'Appointment'} on ${a.date || ''} is now Confirmed.`, 'success'];
+                      break;
+                    } else if (nextSt === 'Completed') {
+                      toastNotice = ['Visit Completed', `${a.title || a.department || 'Consultation'} has been marked Completed.`, 'success'];
+                      break;
+                    } else if (nextSt === 'Cancelled') {
+                      toastNotice = ['Appointment Update', `${a.title || a.department || 'Appointment'} on ${a.date || ''} was Cancelled.`, 'warning'];
+                      break;
+                    }
+                  }
+                }
+                portalData = dashData;
+                syncPatientLiveBaseline(dashData, null);
+                renderDynamicData();
+                applyLanguage(currentLang);
+                if (toastNotice) showPortalToast(toastNotice[0], toastNotice[1], toastNotice[2]);
+              }
+            }
+
+            if (inqData && inqData.success && Array.isArray(inqData.inquiries)) {
+              const nextInqSig = buildPatientInqSignature(inqData.inquiries);
+              if (nextInqSig && nextInqSig !== lastPatientInqSig) {
+                const newlyReplied = inqData.inquiries.find(i => i && i.patient_unread && !lastPatientInqUnread.has(Number(i.id)));
+                patientInquiries = inqData.inquiries;
+                patientInqMaxOpen = Number(inqData.max_active_open || 2);
+                syncPatientLiveBaseline(null, patientInquiries);
+                syncInquiryBadgesAndQuota();
+                applyLanguage(currentLang);
+                renderInquiriesView();
+                if (newlyReplied) {
+                  showPortalToast('New Clinic Reply', `Staff replied to ${newlyReplied.reference_no || newlyReplied.subject || 'your inquiry'}.`, 'success');
+                }
+              }
+            }
+          }
+        });
+        patientLivePoller.start();
+      }
+
       document.addEventListener('DOMContentLoaded', () => {
         initSidebarToggle();
         initNotificationServiceWorker();
@@ -7733,6 +7856,7 @@ $initials  = count($nameParts) >= 2
         }
       });
     </script>
+      <script src="<?= assetUrl('/sdn/public/js/live-sync.js') ?>"></script>
       <script src="<?= assetUrl('/sdn/public/js/avatar-cropper.js') ?>"></script>
       <script src="<?= assetUrl('/sdn/public/js/patient-slip.js') ?>"></script>
       <script src="<?= assetUrl('/sdn/assets/js/dashboard-mobile.js') ?>"></script>

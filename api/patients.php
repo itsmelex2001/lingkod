@@ -1323,7 +1323,7 @@ if (!in_array($action, $unrestrictedStaffActions, true)) {
         addLog($pdo, 'info', $logTitle, $actor,
                "Staff coordinated new schedule for $patientId ($name): $newDate ($slotLabel) with $canonicalDoc" . ($willApprove ? ' [Approved]' : '') . '.');
 
-        respondOkAndContinue([
+        $rescheduleResp = [
             'message' => $willApprove
                 ? "Schedule updated to $newDate ($slotLabel), assigned $canonicalDoc, and appointment approved."
                 : "Schedule updated to $newDate ($slotLabel) with $canonicalDoc.",
@@ -1333,7 +1333,14 @@ if (!in_array($action, $unrestrictedStaffActions, true)) {
             'teleconsult_platform' => $tc['provided'] ? $tc['platform'] : ($patient['teleconsult_platform'] ?? null),
             'teleconsult_link'     => $tc['provided'] ? $tc['link'] : ($patient['teleconsult_link'] ?? null),
             'teleconsult_notes'    => $tc['provided'] ? $tc['notes'] : ($patient['teleconsult_notes'] ?? null),
-        ]);
+        ];
+
+        if (!empty($body['defer_notify'])) {
+            $rescheduleResp['notify_deferred'] = $willApprove;
+            respondOk($rescheduleResp);
+        }
+
+        respondOkAndContinue($rescheduleResp);
 
         if ($willApprove) {
             $dateFormatted = date('M j, Y', strtotime($newDate));

@@ -146,44 +146,157 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // Load initial data
-    loadDashboard();
-    loadRBAC();
-    loadDoctors();
-    loadPMI();
-    loadAudit();
-    loadReports(true);
+    Promise.allSettled([
+        loadDashboard(),
+        loadRBAC(),
+        loadDoctors(),
+        loadPMI(),
+        loadAudit(),
+        loadReports(true)
+    ]).finally(() => {
+        startAdminLiveSync();
+    });
 
-    // Auto real-time refresh every 6 seconds
-    setInterval(() => {
-        const activeSection = document.querySelector('.view-section.active');
-        if (activeSection) {
-            if (activeSection.id === 'view-overview' || activeSection.id === 'view-dashboard') {
-                loadDashboard();
-            } else if (activeSection.id === 'view-pmi') {
-                loadPMI();
-            } else if (activeSection.id === 'view-doctors') {
-                loadDoctors();
-            } else if (activeSection.id === 'view-rbac') {
-                loadRBAC(true);
-            } else if (activeSection.id === 'view-appointments') {
-                loadAllAppointments(true);
-            } else if (activeSection.id === 'view-audit') {
-                loadAudit();
+    // Smart 5-second diffed live-sync (pauses while tab is hidden, syncs on return, zero flicker)
+    let adminLivePoller = null;
+    let lastAdminStatsSig = '';
+    let lastAdminPatientsSig = '';
+    let lastAdminDoctorsSig = '';
+    let lastAdminPendingAppts = null;
+    let lastAdminStaffSig = '';
+
+    function startAdminLiveSync() {
+        if (adminLivePoller || !window.LingkodLiveSync) return;
+        adminLivePoller = window.LingkodLiveSync.createPoller({
+            intervalMs: 5000,
+            onTick: async (ctrl) => {
+                const ts = Date.now();
+                const activeSection = document.querySelector('.view-section.active');
+                const activeId = activeSection ? activeSection.id : '';
+
+                const [statsResp, patResp, docResp] = await Promise.all([
+                    fetch('/sdn/api/admin-stats.php?_=' + ts, { credentials: 'same-origin', cache: 'no-store' }),
+                    fetch('/sdn/api/patients.php?_=' + ts, { credentials: 'same-origin', cache: 'no-store' }),
+                    (activeId === 'view-doctors' || activeId === 'view-overview' || activeId === 'view-dashboard')
+                        ? fetch('/sdn/api/doctors.php?mode=manage&_=' + ts, { credentials: 'same-origin', cache: 'no-store' })
+                        : Promise.resolve(null)
+                ]);
+
+                if (statsResp.status === 401 || statsResp.status === 403 || patResp.status === 401) {
+                    ctrl.stop();
+                    return;
+                }
+
+                const [statsRes, patRes, docRes] = await Promise.all([
+                    statsResp.ok ? statsResp.json().catch(() => null) : null,
+                    patResp.ok ? patResp.json().catch(() => null) : null,
+                    (docResp && docResp.ok) ? docResp.json().catch(() => null) : null
+                ]);
+
+                const hasOpenModal = window.LingkodLiveSync.hasOpenElement(
+                    '.modal.open, .modal.active, .modal.show, .clean-modal-backdrop.open'
+                );
+
+                let statsChanged = false;
+                let staffCountChanged = false;
+                if (statsRes && statsRes.success) {
+                    const nextStatsSig = window.LingkodLiveSync.signature({
+                        pending_appointments: statsRes.pending_appointments,
+                        pending_inquiries: statsRes.pending_inquiries,
+                        pending_actions: statsRes.pending_actions,
+                        unassigned_upcoming: statsRes.unassigned_upcoming,
+                        total_patients: statsRes.total_patients,
+                        today_appointments: statsRes.today_appointments,
+                        completed_today: statsRes.completed_today,
+                        staff: statsRes.staff,
+                        doctors: statsRes.doctors,
+                        charts: statsRes.charts
+                    });
+                    const nextStaffSig = window.LingkodLiveSync.signature(statsRes.staff || {});
+                    if (lastAdminStaffSig && nextStaffSig !== lastAdminStaffSig) {
+                        staffCountChanged = true;
+                    }
+                    lastAdminStaffSig = nextStaffSig;
+
+                    if (nextStatsSig !== lastAdminStatsSig) {
+                        statsChanged = Boolean(lastAdminStatsSig);
+                        const curPending = parseInt(statsRes.pending_appointments, 10) || 0;
+                        if (lastAdminPendingAppts !== null && curPending > lastAdminPendingAppts) {
+                            const delta = curPending - lastAdminPendingAppts;
+                            showToast(`${delta} new appointment request${delta > 1 ? 's' : ''} queued.`, 'info', 'Live Update');
+                        }
+                        lastAdminPendingAppts = curPending;
+                        lastAdminStatsSig = nextStatsSig;
+
+                        if (statsRes.charts) adminChartsCache = statsRes.charts;
+                        updateAdminNotifications(statsRes);
+                        renderAdminExecOverview(statsRes);
+                        if (activeId === 'view-overview' || activeId === 'view-dashboard') {
+                            const activeRange = document.getElementById('chart-filter')?.value || 'year';
+                            if (adminChartsCache && adminChartsCache[activeRange]) {
+                                renderOverviewChart(adminChartsCache[activeRange]);
+                            }
+                        }
+                    } else if (lastAdminPendingAppts === null) {
+                        lastAdminPendingAppts = parseInt(statsRes.pending_appointments, 10) || 0;
+                    }
+                }
+
+                let patChanged = false;
+                if (patRes && patRes.success && Array.isArray(patRes.data)) {
+                    const nextPatSig = window.LingkodLiveSync.signature(patRes.data.map(p => [
+                        p.patient_id, p.status, p.department, p.assigned_doctor,
+                        p.appointment_date, p.preferred_time_slot, p.updated_at, p.inquiry_only
+                    ]));
+                    if (nextPatSig !== lastAdminPatientsSig) {
+                        patChanged = Boolean(lastAdminPatientsSig);
+                        if (!hasOpenModal && !window.LingkodLiveSync.isEditingForm('#view-appointments, #view-pmi')) {
+                            lastAdminPatientsSig = nextPatSig;
+                            if (activeId === 'view-overview' || activeId === 'view-dashboard') {
+                                loadDashboardTable();
+                                updateAdminOverviewKPIs();
+                                const calPanel = document.getElementById('adminOverviewCalPanel');
+                                if (calPanel && !calPanel.hidden) renderAdminOverviewCalendar();
+                            } else if (activeId === 'view-appointments' && typeof loadAllAppointments === 'function') {
+                                loadAllAppointments(true);
+                            } else if (activeId === 'view-pmi') {
+                                loadPMI();
+                            } else if (activeId === 'view-audit') {
+                                loadAudit();
+                            }
+                        } else {
+                            updateAdminOverviewKPIs();
+                        }
+                    }
+                }
+
+                if (docRes && docRes.success && Array.isArray(docRes.data)) {
+                    const nextDocSig = window.LingkodLiveSync.signature(docRes.data.map(d => [
+                        d.id, d.status, d.schedule_date, d.total_slots, d.booked_slots, d.slots_left, d.department
+                    ]));
+                    if (nextDocSig !== lastAdminDoctorsSig) {
+                        allDoctorsList = docRes.data;
+                        updateDoctorKPIs(docRes.summary);
+                        renderAdminOverviewDoctors();
+                        const calPanel = document.getElementById('adminOverviewCalPanel');
+                        if (calPanel && !calPanel.hidden) renderAdminOverviewCalendar();
+                        if (!hasOpenModal && !window.LingkodLiveSync.isEditingForm('#view-doctors')) {
+                            lastAdminDoctorsSig = nextDocSig;
+                            filterDoctorsTable();
+                        }
+                    }
+                }
+
+                // Refresh Svelte User Management view silently when active and user is not typing/in a modal
+                if ((activeId === 'view-rbac' || activeId === 'view-users') && (staffCountChanged || patChanged || statsChanged)) {
+                    if (!hasOpenModal && !window.LingkodLiveSync.isEditingForm('#view-rbac, #view-users')) {
+                        loadRBAC(true);
+                    }
+                }
             }
-        }
-    }, 6000);
-
-    // Refresh immediately when returning to tab
-    document.addEventListener('visibilitychange', () => {
-        if (!document.hidden) {
-            loadDashboard();
-            loadPMI();
-        }
-    });
-    window.addEventListener('focus', () => {
-        loadDashboard();
-        loadPMI();
-    });
+        });
+        adminLivePoller.start();
+    }
 });
 
 function showToast(msg, type = 'success', customTitle = null) {

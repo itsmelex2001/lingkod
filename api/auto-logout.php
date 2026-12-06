@@ -53,17 +53,20 @@ $isPortalActive = match ($portal) {
 };
 
 if ($isPortalActive) {
-    if ($mode === 'timeout' || ($portal === 'patient' && ($mode === 'close' || $action === 'auto_logout'))) {
-        // Destroy patient session immediately on tab close (no grace window or client-clock skew drop)
+    if ($mode === 'timeout' || $mode === 'immediate') {
         clearPortalSessionData($pdo ?? null, $portal);
     } elseif ($mode === 'cancel') {
         unset($_SESSION['pending_close_at_' . $portal], $_SESSION['pending_close_at']);
         $_SESSION['portal_page_loaded_at_' . $portal] = time();
     } else {
-        // Ignore stale raced close beacons from an older page after a newer internal page already loaded
-        $lastLoadedAt = (int)($_SESSION['portal_page_loaded_at_' . $portal] ?? 0);
-        if ($pageTs <= 0 || $lastLoadedAt <= $pageTs) {
-            $_SESSION['pending_close_at_' . $portal] = time();
+        // Record tab-close timestamp so reloads in the same tab survive while genuine tab close expires
+        if ($portal === 'patient') {
+            $_SESSION['pending_close_at_patient'] = time();
+        } else {
+            $lastLoadedAt = (int)($_SESSION['portal_page_loaded_at_' . $portal] ?? 0);
+            if ($pageTs <= 0 || $lastLoadedAt <= $pageTs) {
+                $_SESSION['pending_close_at_' . $portal] = time();
+            }
         }
     }
 }

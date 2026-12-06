@@ -13,14 +13,39 @@
   const portal = (scriptEl && scriptEl.getAttribute('data-portal')) || '';
   const loginUrl = (scriptEl && scriptEl.getAttribute('data-login')) || '/sdn/pages/patient-login.php';
   const timeoutMins = Math.max(5, parseInt((scriptEl && scriptEl.getAttribute('data-timeout-mins')) || '30', 10) || 30);
+  const isFreshLogin = Boolean(scriptEl && scriptEl.getAttribute('data-fresh-login') === '1');
   if (!portal) return;
 
   const ENDPOINT = '/sdn/api/auto-logout.php';
   const CLOSE_STORAGE_KEY = 'lingkod_close_beacon_' + portal;
+  const TAB_ALIVE_KEY = 'lingkod_tab_alive_' + portal;
   const pageLoadedAt = Math.floor(Date.now() / 1000);
   let isInternalNavigation = false;
   let internalNavTimer = null;
   let closeBeaconSent = false;
+
+  function getNavigationType() {
+    try {
+      const navEntries = performance && performance.getEntriesByType ? performance.getEntriesByType('navigation') : [];
+      if (navEntries && navEntries[0] && navEntries[0].type) {
+        return String(navEntries[0].type);
+      }
+      if (performance && performance.navigation) {
+        if (performance.navigation.type === 1) return 'reload';
+        if (performance.navigation.type === 2) return 'back_forward';
+      }
+    } catch (_) {}
+    return 'navigate';
+  }
+
+  function hasSameOriginReferrer() {
+    if (!document.referrer) return false;
+    try {
+      return new URL(document.referrer).origin === window.location.origin;
+    } catch (_) {
+      return false;
+    }
+  }
 
   function markInternalNavigation(durationMs) {
     isInternalNavigation = true;
@@ -130,6 +155,44 @@
     } catch (_) {}
   }
 
+  // Tab-lifetime guard for patient portal:
+  // - Reloads (toolbar button, F5, Ctrl+R) and same-tab internal navigation keep sessionStorage intact -> stay logged in.
+  // - Closing the tab and reopening in a new tab (empty sessionStorage) or Ctrl+Shift+T (stale close marker) -> immediate logout.
+  if (portal === 'patient') {
+    const navType = getNavigationType();
+    let hasTabAlive = false;
+    let hasCloseMarker = false;
+    try {
+      hasTabAlive = sessionStorage.getItem(TAB_ALIVE_KEY) === '1';
+      hasCloseMarker = Boolean(sessionStorage.getItem(CLOSE_STORAGE_KEY));
+    } catch (_) {}
+
+    if (isFreshLogin || navType === 'reload') {
+      try {
+        sessionStorage.setItem(TAB_ALIVE_KEY, '1');
+        sessionStorage.removeItem(CLOSE_STORAGE_KEY);
+      } catch (_) {}
+      if (navType === 'reload') {
+        sendLogoutBeacon('cancel');
+      }
+    } else if (hasCloseMarker || (!hasTabAlive && !hasSameOriginReferrer())) {
+      try {
+        if (document.documentElement) document.documentElement.style.visibility = 'hidden';
+        sessionStorage.removeItem(CLOSE_STORAGE_KEY);
+        sessionStorage.removeItem(TAB_ALIVE_KEY);
+      } catch (_) {}
+      markInternalNavigation(5000);
+      sendLogoutBeacon('immediate');
+      window.location.replace(loginUrl);
+      return;
+    } else {
+      try {
+        sessionStorage.setItem(TAB_ALIVE_KEY, '1');
+        sessionStorage.removeItem(CLOSE_STORAGE_KEY);
+      } catch (_) {}
+    }
+  }
+
   // Guard 1: Same-origin internal link clicks & navigation buttons (exclude external links, new tabs, logout)
   document.addEventListener('click', function (e) {
     if (isInternalLinkEl(e.target) || isInternalNavButtonEl(e.target)) {
@@ -207,6 +270,7 @@
   global.addEventListener('beforeunload', handleTabUnload);
   global.addEventListener('pageshow', function (e) {
     resetNavigationFlags();
+    const navType = getNavigationType();
     let hadPendingClose = false;
     try {
       if (sessionStorage.getItem(CLOSE_STORAGE_KEY)) {
@@ -214,14 +278,7 @@
         sessionStorage.removeItem(CLOSE_STORAGE_KEY);
       }
     } catch (_) {}
-    let isBackForward = false;
-    try {
-      const navEntries = performance && performance.getEntriesByType ? performance.getEntriesByType('navigation') : [];
-      if (navEntries && navEntries[0] && navEntries[0].type === 'back_forward') {
-        isBackForward = true;
-      }
-    } catch (_) {}
-    if (portal !== 'patient' && ((e && e.persisted) || hadPendingClose || isBackForward)) {
+    if ((e && e.persisted) || hadPendingClose || navType === 'reload' || navType === 'back_forward') {
       sendLogoutBeacon('cancel');
     }
   });

@@ -623,11 +623,174 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       refreshActiveViews();
+      syncStaffLiveBaseline();
     } catch (err) {
       showToast('Unable to fetch clinic records.', 3200, 'error');
     }
   }
   window.loadData = loadData;
+
+  let staffLivePoller = null;
+  let lastStaffPatSig = '';
+  let lastStaffDocSig = '';
+  let lastStaffInqSig = '';
+  let knownStaffPendingIds = new Set();
+  let knownStaffUnreadInqMap = new Map();
+
+  function buildStaffPatSig(list) {
+    if (!window.LingkodLiveSync) return '';
+    return window.LingkodLiveSync.signature((list || []).map(p => [
+      p.patient_id, p.status, p.department, p.assigned_doctor,
+      p.appointment_date, p.preferred_time_slot, p.updated_at,
+      p.rescheduled_by_staff, p.next_visit_date, p.inquiry_only
+    ]));
+  }
+
+  function buildStaffDocSig(list) {
+    if (!window.LingkodLiveSync) return '';
+    return window.LingkodLiveSync.signature((list || []).map(d => [
+      d.id, d.status, d.schedule_date, d.slots_left, d.morning_slots_left, d.afternoon_slots_left
+    ]));
+  }
+
+  function buildStaffInqSig(list) {
+    if (!window.LingkodLiveSync) return '';
+    return window.LingkodLiveSync.signature((list || []).map(i => [
+      i.id, i.status, Boolean(i.staff_unread), i.message_count, i.updated_at, i.department
+    ]));
+  }
+
+  function syncStaffLiveBaseline() {
+    lastStaffPatSig = buildStaffPatSig(allPatients);
+    lastStaffDocSig = buildStaffDocSig(allDoctors);
+    lastStaffInqSig = buildStaffInqSig(staffOnlineInquiries);
+    knownStaffPendingIds = new Set(
+      (allPatients || [])
+        .filter(p => !isInquiryRecord(p) && inApprovalStatus(p.status))
+        .map(p => String(p.patient_id || p.id))
+    );
+    const nextInqMap = new Map();
+    (staffOnlineInquiries || []).forEach(i => {
+      if (i && i.id != null) {
+        nextInqMap.set(Number(i.id), { unread: Boolean(i.staff_unread), count: Number(i.message_count || 0) });
+      }
+    });
+    knownStaffUnreadInqMap = nextInqMap;
+  }
+
+  function startStaffLiveSync() {
+    if (staffLivePoller || !window.LingkodLiveSync) return;
+    staffLivePoller = window.LingkodLiveSync.createPoller({
+      intervalMs: 5000,
+      onTick: async (ctrl) => {
+        const ts = Date.now();
+        const [patResp, docResp, inqResp] = await Promise.all([
+          fetch('/sdn/api/patients.php?_=' + ts, { credentials: 'same-origin', cache: 'no-store' }),
+          fetch('/sdn/api/schedule.php?all=1&_=' + ts, { credentials: 'same-origin', cache: 'no-store' }),
+          fetch('/sdn/api/inquiries.php?scope=staff&_=' + ts, { credentials: 'same-origin', cache: 'no-store' })
+        ]);
+        if (patResp.status === 401 || patResp.status === 403 || inqResp.status === 401) {
+          ctrl.stop();
+          return;
+        }
+        const [patRes, docRes, inqRes] = await Promise.all([
+          patResp.ok ? patResp.json().catch(() => null) : null,
+          docResp.ok ? docResp.json().catch(() => null) : null,
+          inqResp.ok ? inqResp.json().catch(() => null) : null
+        ]);
+
+        const nextPatients = (patRes && patRes.success && Array.isArray(patRes.data)) ? patRes.data : null;
+        const nextDoctors = (docRes && docRes.success && Array.isArray(docRes.data)) ? docRes.data : null;
+        const nextInquiries = (inqRes && inqRes.success && Array.isArray(inqRes.inquiries)) ? inqRes.inquiries : null;
+
+        const nextPatSig = nextPatients ? buildStaffPatSig(nextPatients) : lastStaffPatSig;
+        const nextDocSig = nextDoctors ? buildStaffDocSig(nextDoctors) : lastStaffDocSig;
+        const nextInqSig = nextInquiries ? buildStaffInqSig(nextInquiries) : lastStaffInqSig;
+
+        const patChanged = Boolean(nextPatients && nextPatSig !== lastStaffPatSig);
+        const docChanged = Boolean(nextDoctors && nextDocSig !== lastStaffDocSig);
+        const inqChanged = Boolean(nextInquiries && nextInqSig !== lastStaffInqSig);
+
+        if (!patChanged && !docChanged && !inqChanged) return;
+
+        // Protect open row action popovers and doctor picker dropdowns from DOM replacement
+        const hasOpenRowPopover = window.LingkodLiveSync.hasOpenElement('.row-menu-pop.open, .doc-picker-pop.open');
+
+        let toastMsg = '';
+        if (patChanged) {
+          const newPending = nextPatients.filter(p =>
+            !isInquiryRecord(p) && inApprovalStatus(p.status) && !knownStaffPendingIds.has(String(p.patient_id || p.id))
+          );
+          if (newPending.length > 0) {
+            toastMsg = `${newPending.length} new appointment request${newPending.length > 1 ? 's' : ''} received.`;
+          }
+          allPatients = nextPatients;
+          patientDetailsCache.clear();
+        }
+
+        if (docChanged) {
+          allDoctors = nextDoctors;
+          const userDept = (window.STAFF_DEPT || '').toLowerCase();
+          departmentDoctors = allDoctors.filter(d => {
+            const dDept = (d.department || '').toLowerCase();
+            return !userDept || dDept.includes(userDept) || userDept.includes(dDept);
+          });
+        }
+
+        let activeInqGainedMessages = false;
+        if (inqChanged) {
+          let newUnreadCount = 0;
+          nextInquiries.forEach(i => {
+            if (!i || i.id == null) return;
+            const prev = knownStaffUnreadInqMap.get(Number(i.id));
+            const curCount = Number(i.message_count || 0);
+            if (i.staff_unread && (!prev || !prev.unread || curCount > prev.count)) {
+              newUnreadCount++;
+            }
+            if (activeStaffInqId && Number(i.id) === Number(activeStaffInqId) && (!prev || curCount > prev.count)) {
+              activeInqGainedMessages = true;
+            }
+          });
+          if (!toastMsg && newUnreadCount > 0) {
+            toastMsg = `${newUnreadCount} new patient inquiry update${newUnreadCount > 1 ? 's' : ''}.`;
+          }
+          staffOnlineInquiries = nextInquiries;
+        }
+
+        if (hasOpenRowPopover) {
+          // Only update counters & notification bell while a row menu/picker is open; re-render tables next tick
+          updateKPIsAndPillCounts();
+          updateNotifications();
+          return;
+        }
+
+        syncStaffLiveBaseline();
+        refreshActiveViews();
+
+        // If the currently viewed inquiry thread received a new patient reply, append/refresh messages without touching #stqReplyText
+        if (activeInqGainedMessages && currentView === 'inquiries' && activeStaffInqId) {
+          try {
+            const tResp = await fetch(`/sdn/api/inquiries.php?scope=staff&id=${encodeURIComponent(activeStaffInqId)}&_=${Date.now()}`, {
+              credentials: 'same-origin',
+              cache: 'no-store'
+            });
+            const tData = tResp.ok ? await tResp.json().catch(() => null) : null;
+            if (tData && tData.success && tData.inquiry && Number(activeStaffInqId) === Number(tData.inquiry.id)) {
+              const replyBox = document.getElementById('stqReplyText');
+              const draftText = replyBox ? replyBox.value : '';
+              paintStaffInquiryModal(tData.inquiry, tData.messages || [], tData.patient_snapshot || activeStaffInqSnapshot);
+              if (replyBox && replyBox.value !== draftText) replyBox.value = draftText;
+            }
+          } catch (_) { }
+        }
+
+        if (toastMsg) {
+          showToast(toastMsg, 3200);
+        }
+      }
+    });
+    staffLivePoller.start();
+  }
 
   function inApprovalStatus(st) {
     const s = (st || '').toLowerCase().trim();
@@ -3416,21 +3579,32 @@ document.addEventListener('DOMContentLoaded', () => {
         doctor: doctorName,
         appointment_date: newDate,
         preferred_time_slot: slotVal,
-        approve_now: shouldApprove
+        approve_now: shouldApprove,
+        defer_notify: true
       };
       if (isTeleVisible) {
         reqPayload.teleconsult_platform = tcPlatform;
         reqPayload.teleconsult_link = tcLink;
         reqPayload.teleconsult_notes = tcNotes;
       }
-      const res = await fetch('/sdn/api/patients.php', {
+      const resp = await fetch('/sdn/api/patients.php', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(reqPayload)
-      }).then(r => r.json());
+      });
+      let res = null;
+      try { res = await resp.json(); } catch (_) { res = null; }
 
-      if (res && res.success) {
+      if (resp.ok && res && res.success) {
         showToast(res.message || 'Schedule and physician updated.');
+        if (res.notify_deferred) {
+          fetch('/sdn/api/patients.php', {
+            method: 'POST',
+            keepalive: true,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'send_approval_notice', patient_id: patientId })
+          }).catch(() => { });
+        }
         closeScheduleAssistModal();
         await loadData();
         const updatedP = allPatients.find(x => x.patient_id === patientId);
@@ -10460,7 +10634,9 @@ document.addEventListener('DOMContentLoaded', () => {
     return str.charAt(0).toUpperCase() + str.slice(1);
   }
 
-  loadData();
+  loadData().finally(() => {
+    startStaffLiveSync();
+  });
 
   window.openResolveInquiryModal = function (patientId, patientName) {
     const existing = document.getElementById('staffResolveInquiryModal');
