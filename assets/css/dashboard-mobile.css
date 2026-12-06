@@ -2250,7 +2250,9 @@
   }
 
   #dashUpcomingList .pux-direct-btn,
-  #fullApptsList .pux-direct-btn {
+  #fullApptsList .pux-direct-btn,
+  #dashUpcomingList .btn-row-act,
+  #fullApptsList .btn-row-act {
     height: 34px !important;
     min-height: 34px !important;
     padding: 0 11px !important;

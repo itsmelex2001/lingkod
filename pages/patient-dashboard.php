@@ -383,28 +383,62 @@ $initials  = count($nameParts) >= 2
         outline-offset: 2px;
       }
       .btn-row-qr,
-      .btn-row-summary {
-        height: 32px;
+      .btn-row-summary,
+      .btn-row-act {
+        height: 30px;
         padding: 0 10px;
         font-size: 12px;
         font-weight: 500;
         font-family: inherit;
         color: #334155;
         background: #ffffff;
-        border: 1px solid #e2e8f0;
-        border-radius: 8px;
+        border: 1px solid #cbd5e1;
+        border-radius: 6px;
         display: inline-flex;
         align-items: center;
         gap: 5px;
         cursor: pointer;
         white-space: nowrap;
-        transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+        flex-shrink: 0;
+        transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
       }
-      .btn-row-qr:hover,
+      .btn-row-act.is-slate:hover,
       .btn-row-summary:hover {
-        background: #ecfdf5;
+        background: #f8fafc;
+        color: #0f172a;
+        border-color: #94a3b8;
+      }
+      .btn-row-act.is-emerald,
+      .btn-row-qr {
         color: #047857;
+        background: rgba(236, 253, 245, 0.7);
         border-color: #a7f3d0;
+      }
+      .btn-row-act.is-emerald:hover,
+      .btn-row-qr:hover {
+        background: rgba(209, 250, 229, 0.85);
+        color: #065f46;
+        border-color: #6ee7b7;
+      }
+      .btn-row-act.is-rose {
+        color: #e11d48;
+        background: #ffffff;
+        border-color: #fecdd3;
+      }
+      .btn-row-act.is-rose:hover {
+        background: #fff1f2;
+        color: #be123c;
+        border-color: #fda4af;
+      }
+      .btn-row-act:focus-visible {
+        outline: 2px solid #15803d;
+        outline-offset: 2px;
+      }
+      .appt-action-empty {
+        color: #94a3b8;
+        font-size: 13px;
+        line-height: 1;
+        user-select: none;
       }
       .pux-summary-meta {
         display: grid;
@@ -2017,6 +2051,11 @@ $initials  = count($nameParts) >= 2
         white-space: nowrap;
         border: 0;
       }
+      .visit-table-scroll {
+        width: 100%;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+      }
       .visit-table {
         width: 100%;
         border-collapse: collapse;
@@ -2037,14 +2076,15 @@ $initials  = count($nameParts) >= 2
         text-transform: uppercase;
         color: #475569;
         vertical-align: middle;
+        white-space: nowrap;
       }
       #apptVisitTable thead th:not(.col-actions) {
         padding: 0 16px;
       }
-      .visit-table thead th.col-consult { width: 34%; }
-      .visit-table thead th.col-schedule { width: 29%; }
-      .visit-table thead th.col-status { width: 15%; text-align: left; }
-      .visit-table thead th.col-actions { width: 22%; min-width: 176px; text-align: right; white-space: nowrap; }
+      .visit-table thead th.col-consult { min-width: 220px; }
+      .visit-table thead th.col-schedule { min-width: 210px; }
+      .visit-table thead th.col-status { text-align: left; padding-right: 16px; }
+      .visit-table thead th.col-actions { min-width: 190px; text-align: right; white-space: nowrap; padding-left: 16px; }
       .th-sort {
         display: inline-flex;
         align-items: center;
@@ -2103,11 +2143,15 @@ $initials  = count($nameParts) >= 2
       #dashUpcomingList td.col-status,
       #fullApptsList td.col-status {
         text-align: left;
+        white-space: nowrap;
+        padding-right: 16px;
       }
       #dashUpcomingList td.col-actions,
       #fullApptsList td.col-actions {
         text-align: right;
         white-space: nowrap;
+        min-width: 190px;
+        padding-left: 16px;
       }
       #dashUpcomingList td.col-actions .appt-actions-cell,
       #fullApptsList td.col-actions .appt-actions-cell {
@@ -2116,7 +2160,7 @@ $initials  = count($nameParts) >= 2
         justify-content: flex-end;
         flex-wrap: nowrap;
         gap: 6px;
-        width: 100%;
+        white-space: nowrap;
       }
       .visit-table.is-empty thead {
         display: none;
@@ -3985,7 +4029,7 @@ $initials  = count($nameParts) >= 2
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
                   </button>
                 </div>
-                <div class="visit-table-scroll">
+                <div class="visit-table-scroll mobile-scroll-x">
                   <table class="visit-table" id="dashVisitTable">
                     <caption class="visually-hidden">Upcoming appointments, soonest first</caption>
                     <thead>
@@ -4151,7 +4195,7 @@ $initials  = count($nameParts) >= 2
 
               <div class="section-card">
                 <p id="apptSortStatus" class="visually-hidden" role="status" aria-live="polite"></p>
-                <div class="visit-table-scroll">
+                <div class="visit-table-scroll mobile-scroll-x">
                   <table class="visit-table" id="apptVisitTable">
                     <caption class="visually-hidden">Appointments in the selected category</caption>
                     <thead>
@@ -5204,9 +5248,9 @@ $initials  = count($nameParts) >= 2
             </span>
             ${encodedInfo ? `<span class="appt-sched-sub">${encodedInfo}${!isBookedAppt && item.encoded_by ? ' &middot; ' + escapeHtml(item.encoded_by) : ''}</span>` : ''}
           </div>
-          <div class="appt-status-col" style="display:flex; align-items:center; gap:8px;">
+          <div class="appt-status-col" style="display:flex; align-items:center; flex-wrap:wrap; justify-content:flex-end; gap:6px;">
             ${pillHtml}
-            ${isBookedAppt ? renderRowActionTrigger(item, (item.is_rescheduled || item.moved_by_staff) ? 'rescheduled' : '') : ''}
+            ${isBookedAppt ? renderRowInlineActions(item) : ''}
           </div>
         </div>`;
       }
@@ -5800,32 +5844,62 @@ $initials  = count($nameParts) >= 2
         paintAppointmentList();
       }
 
-      function renderDirectQrBtn(item, forcedSlipType) {
-        if (!item || !window.PatientSlip) return '';
-        const st = String(item.status || '').toLowerCase();
-        const stRaw = String(item.status_raw || '').toLowerCase();
-        const isConfirmed = ['confirmed', 'approved', 'checked in', 'in consultation', 'rescheduled'].includes(st)
-          || ['approved', 'confirmed', 'arrived', 'ongoing'].includes(stRaw);
-        if (!isConfirmed) return '';
-        if (!window.PatientSlip.canGenerateSlip(item, forcedSlipType)) return '';
-        return `<button type="button" class="btn-row-qr" title="View QR Appointment Slip" onclick="event.stopPropagation(); openPatientSlipById(${Number(item.id)}, '${escapeHtml(forcedSlipType || '')}')">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect><path d="M14 14h3v3h-3z"></path><path d="M20 14v3"></path><path d="M14 20h7"></path></svg>
-          <span>View QR</span>
-        </button>`;
-      }
+      function renderRowInlineActions(item) {
+        if (!item) return '<span class="appt-action-empty" aria-label="No actions available">&mdash;</span>';
+        const id = Number(item.id);
+        const st = String(item.status || '').toLowerCase().trim();
+        const stRaw = String(item.status_raw || '').toLowerCase().trim();
+        const isResched = Boolean(item.is_rescheduled || item.moved_by_staff);
+        const btns = [];
 
-      function renderRowActionTrigger(item, forcedSlipType) {
-        const canSlip = window.PatientSlip ? window.PatientSlip.canGenerateSlip(item, forcedSlipType) : false;
-        const canResched = Boolean(item.can_reschedule);
-        const canCancel = Boolean(item.can_cancel);
-        if (!canSlip && !canResched && !canCancel) return '';
-        return `<button type="button" class="row-actions-btn" aria-label="Appointment actions" aria-haspopup="menu" aria-expanded="false" onclick="event.stopPropagation(); toggleRowActionMenu(this, ${Number(item.id)}, '${escapeHtml(forcedSlipType || '')}')">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <circle cx="5" cy="12" r="2"></circle>
-            <circle cx="12" cy="12" r="2"></circle>
-            <circle cx="19" cy="12" r="2"></circle>
-          </svg>
-        </button>`;
+        const qrIcon = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect><path d="M14 14h3v3h-3z"></path><path d="M20 14v3"></path><path d="M14 20h7"></path></svg>';
+        const docIcon = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>';
+
+        if (item._isImminentFollowUp) {
+          btns.push(`<button type="button" class="btn-row-act is-emerald" onclick="event.stopPropagation(); openPatientSlipById(${id}, 'followUp')">${docIcon}<span>Follow-Up Slip</span></button>`);
+          return btns.join('');
+        }
+
+        const isCompleted = st === 'completed' || stRaw === 'completed';
+        const isCancelledOrMissed = ['cancelled', 'rejected', 'declined', 'missed', 'no-show', 'no_show'].includes(st)
+          || ['cancelled', 'cancelled_by_patient', 'rejected', 'declined', 'no-show', 'no_show', 'missed'].includes(stRaw);
+        const isPending = isPendingApproval(item);
+        const isConfirmedLike = !isCompleted && !isCancelledOrMissed && !isPending && (
+          ['confirmed', 'approved', 'checked in', 'in consultation', 'rescheduled'].includes(st)
+          || ['approved', 'confirmed', 'scheduled', 'arrived', 'ongoing', 'in_consultation', 'rescheduled'].includes(stRaw)
+        );
+
+        if (isCompleted) {
+          btns.push(`<button type="button" class="btn-row-act is-slate" onclick="event.stopPropagation(); openPatientPostConsultDoc(${id}, 'consultation')">${docIcon}<span>Consultation Form</span></button>`);
+          btns.push(`<button type="button" class="btn-row-act is-emerald" onclick="event.stopPropagation(); openPatientPostConsultDoc(${id}, 'rx')">${docIcon}<span>Prescription (Rx)</span></button>`);
+          btns.push(`<button type="button" class="btn-row-act is-slate" onclick="event.stopPropagation(); openPatientPostConsultDoc(${id}, 'medcert')">${docIcon}<span>Medical Certificate</span></button>`);
+        } else if (isPending) {
+          if (item.can_reschedule) {
+            btns.push(`<button type="button" class="btn-row-act is-slate" onclick="event.stopPropagation(); openRescheduleModal(${id})"><span>Reschedule</span></button>`);
+          }
+          if (item.can_cancel) {
+            btns.push(`<button type="button" class="btn-row-act is-rose" onclick="event.stopPropagation(); openCancelModal(${id})"><span>Cancel</span></button>`);
+          }
+        } else if (isConfirmedLike) {
+          if (window.PatientSlip && window.PatientSlip.canGenerateSlip(item, 'appointment')) {
+            btns.push(`<button type="button" class="btn-row-act is-emerald" title="View QR Appointment Slip" onclick="event.stopPropagation(); openPatientSlipById(${id}, 'appointment')">${qrIcon}<span>View QR</span></button>`);
+          }
+          if (isResched && window.PatientSlip && window.PatientSlip.canGenerateSlip(item, 'rescheduled')) {
+            btns.push(`<button type="button" class="btn-row-act is-slate" title="View Rescheduled Slip" onclick="event.stopPropagation(); openPatientSlipById(${id}, 'rescheduled')">${docIcon}<span>Rescheduled Slip</span></button>`);
+          }
+          if (item.can_reschedule) {
+            btns.push(`<button type="button" class="btn-row-act is-slate" onclick="event.stopPropagation(); openRescheduleModal(${id})"><span>Reschedule</span></button>`);
+          }
+          if (item.can_cancel) {
+            btns.push(`<button type="button" class="btn-row-act is-rose" onclick="event.stopPropagation(); openCancelModal(${id})"><span>Cancel</span></button>`);
+          }
+        } else if (isCancelledOrMissed) {
+          if (isResched && window.PatientSlip && window.PatientSlip.canGenerateSlip(item, 'rescheduled')) {
+            btns.push(`<button type="button" class="btn-row-act is-slate" title="View Rescheduled Slip" onclick="event.stopPropagation(); openPatientSlipById(${id}, 'rescheduled')">${docIcon}<span>Rescheduled Slip</span></button>`);
+          }
+        }
+
+        return btns.length ? btns.join('') : '<span class="appt-action-empty" aria-label="No actions available">&mdash;</span>';
       }
 
       function renderOtherPatientBadge(item) {
@@ -5897,11 +5971,7 @@ $initials  = count($nameParts) >= 2
         const fuNote = (item._isImminentFollowUp && item.follow_up_notes)
           ? `<span class="teleconsult-session-note">${escapeHtml(item.follow_up_notes)}</span>`
           : '';
-        const forcedSlip = (item.is_rescheduled || item.moved_by_staff) ? 'rescheduled' : '';
-        const directQrBtn = item._isImminentFollowUp ? '' : renderDirectQrBtn(item, forcedSlip);
-        const actionsBtn = item._isImminentFollowUp
-          ? `<button type="button" class="followup-slip-btn" title="View Follow-Up Slip" aria-label="View Follow-Up Slip" onclick="openPatientSlipById(${Number(item.id)}, 'followUp')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg></button>`
-          : renderRowActionTrigger(item, forcedSlip);
+        const actionsHtml = renderRowInlineActions(item);
         return `<tr class="item-row visit-row">
           <td class="col-consult">
           <div class="appt-info-left">
@@ -5937,7 +6007,7 @@ $initials  = count($nameParts) >= 2
           </div>
           </td>
           <td class="col-actions">
-          <div class="appt-actions-cell">${directQrBtn}${actionsBtn}</div>
+          <div class="appt-actions-cell">${actionsHtml}</div>
           </td>
         </tr>`;
       }
@@ -6130,22 +6200,7 @@ $initials  = count($nameParts) >= 2
         const followUpMeta = (!isUpcomingTab && !isCompletedTab && !isCompletedStatus && hasFollowUpInfo)
           ? `<span class="followup-meta-pill">Follow-Up: ${escapeHtml(item.next_visit_date_formatted || 'As advised')}${item.follow_up_mode ? ' · ' + escapeHtml(item.follow_up_mode) : ''}</span>${item.follow_up_notes ? `<span class="teleconsult-session-note">${escapeHtml(item.follow_up_notes)}</span>` : ''}`
           : '';
-        const isCompletedWithFollowUp = !isUpcomingTab
-          && isCompletedStatus
-          && hasFollowUpInfo;
-        const directFollowUpBtn = isCompletedWithFollowUp
-          ? `<button type="button" class="followup-slip-btn" title="View Follow-Up Slip" aria-label="View Follow-Up Slip" onclick="openPatientSlipById(${Number(item.id)}, 'followUp')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg></button>`
-          : '';
-        const directSummaryBtn = isCompletedStatus
-          ? `<button type="button" class="btn-row-summary" onclick="event.stopPropagation(); openVisitSummaryModal(${Number(item.id)})">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
-              <span>View Summary / Rx</span>
-            </button>`
-          : '';
-        const directQrBtn = (!isCompletedStatus && isUpcomingTab)
-          ? renderDirectQrBtn(item, isResched ? 'rescheduled' : '')
-          : '';
-        const actionsBtn = isCompletedWithFollowUp ? '' : renderRowActionTrigger(item, isResched ? 'rescheduled' : '');
+        const actionsHtml = renderRowInlineActions(item);
 
         return `<tr class="item-row visit-row">
           <td class="col-consult">
@@ -6182,12 +6237,7 @@ $initials  = count($nameParts) >= 2
           </div>
           </td>
           <td class="col-actions">
-          <div class="appt-actions-cell">
-            ${directQrBtn}
-            ${directSummaryBtn}
-            ${directFollowUpBtn}
-            ${actionsBtn}
-          </div>
+          <div class="appt-actions-cell">${actionsHtml}</div>
           </td>
         </tr>`;
       }
@@ -7181,84 +7231,13 @@ $initials  = count($nameParts) >= 2
         }
       }
 
-      let activeRowActionBtn = null;
-
-      function closeRowActionMenu() {
-        const menu = document.getElementById('rowActionMenu');
-        if (menu) menu.classList.remove('open');
-        if (activeRowActionBtn) {
-          activeRowActionBtn.setAttribute('aria-expanded', 'false');
-          activeRowActionBtn = null;
-        }
-      }
-
-      function toggleRowActionMenu(btn, id, forcedSlipType) {
-        let menu = document.getElementById('rowActionMenu');
-        if (!menu) {
-          menu = document.createElement('div');
-          menu.id = 'rowActionMenu';
-          menu.className = 'row-action-menu';
-          menu.setAttribute('role', 'menu');
-          document.body.appendChild(menu);
-        }
-
-        if (activeRowActionBtn === btn && menu.classList.contains('open')) {
-          closeRowActionMenu();
-          return;
-        }
-        closeRowActionMenu();
-
-        const pool = []
-          .concat(portalData.upcoming || [])
-          .concat(portalData.rescheduled || [])
-          .concat(portalData.past || [])
-          .concat(portalData.cancelled || []);
-        const item = pool.find(a => Number(a.id) === Number(id));
-        if (!item) return;
-
-        const itemsHtml = [];
-        if (window.PatientSlip && window.PatientSlip.canGenerateSlip(item, forcedSlipType)) {
-          const resolvedType = window.PatientSlip.resolveSlipType(item, forcedSlipType);
-          const slipLabel = resolvedType === 'followUp'
-            ? 'Follow-Up Slip'
-            : (resolvedType === 'rescheduled' ? 'Rescheduled Slip' : 'View Slip');
-          itemsHtml.push(`
-            <button type="button" class="row-action-item" role="menuitem" onclick="closeRowActionMenu(); openPatientSlipById(${Number(item.id)}, '${escapeHtml(forcedSlipType || '')}')">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
-              <span>${slipLabel}</span>
-            </button>
-          `);
-        }
-        if (item.can_reschedule) {
-          itemsHtml.push(`
-            <button type="button" class="row-action-item" role="menuitem" onclick="closeRowActionMenu(); openRescheduleModal(${Number(item.id)})">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
-              <span>Reschedule</span>
-            </button>
-          `);
-        }
-        if (item.can_cancel) {
-          itemsHtml.push(`
-            <button type="button" class="row-action-item is-danger" role="menuitem" onclick="closeRowActionMenu(); openCancelModal(${Number(item.id)})">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>
-              <span>Cancel Appointment</span>
-            </button>
-          `);
-        }
-        if (!itemsHtml.length) return;
-
-        menu.innerHTML = itemsHtml.join('');
-        menu.classList.add('open');
-        const rect = btn.getBoundingClientRect();
-        const menuRect = menu.getBoundingClientRect();
-        const top = (rect.bottom + 6 + menuRect.height > window.innerHeight - 10)
-          ? Math.max(10, rect.top - menuRect.height - 6)
-          : rect.bottom + 6;
-        const left = Math.max(10, Math.min(window.innerWidth - menuRect.width - 10, rect.right - menuRect.width));
-        menu.style.top = top + 'px';
-        menu.style.left = left + 'px';
-        activeRowActionBtn = btn;
-        btn.setAttribute('aria-expanded', 'true');
+      function openPatientPostConsultDoc(visitId, docType) {
+        const visit = findVisitById(visitId);
+        if (!visit) return;
+        const st = String(visit.status_raw || visit.status || '').toLowerCase().trim();
+        if (st !== 'completed') return;
+        activeSummaryVisit = visit;
+        printPatientVisitDocument(docType);
       }
 
       function openPatientSlipById(id, forcedType) {
@@ -7465,10 +7444,10 @@ $initials  = count($nameParts) >= 2
         let formCode = '';
         let sigExtra = 'PRC License No.: ______________ &nbsp;&middot;&nbsp; PTR No.: ______________';
 
-        if (docType === 'summary') {
-          docTitle = 'Visit Summary (Patient Reference Copy)';
-          bannerTitle = 'OUTPATIENT VISIT SUMMARY — PATIENT REFERENCE COPY';
-          formCode = 'MMWGH-OPU-VS-REF';
+        if (docType === 'summary' || docType === 'consultation') {
+          docTitle = docType === 'consultation' ? 'Consultation Form (Patient Copy)' : 'Visit Summary (Patient Reference Copy)';
+          bannerTitle = docType === 'consultation' ? 'OUTPATIENT CONSULTATION FORM — PATIENT COPY' : 'OUTPATIENT VISIT SUMMARY — PATIENT REFERENCE COPY';
+          formCode = docType === 'consultation' ? 'MMWGH-OPU-CF-01' : 'MMWGH-OPU-VS-REF';
           bodyContent = `
             ${demographicsTable}
             <div class="clinical-section">
@@ -7484,7 +7463,25 @@ $initials  = count($nameParts) >= 2
               <div class="clinical-panel">${medItemsHtml}</div>
             </div>
             <div class="doc-disclaimer">
-              <strong>PATIENT REFERENCE NOTICE:</strong> This electronic visit summary is for personal patient reference only and is not a dry-sealed Medical Certificate. Present Reference ID <span class="mono">${escapeHtml(refId)}</span> at the MMWGH Medical Records Section to request an official signed and dry-sealed Medical Certificate.
+              <strong>PATIENT REFERENCE NOTICE:</strong> This electronic copy is for personal patient reference only and is not a dry-sealed Medical Certificate. Present Reference ID <span class="mono">${escapeHtml(refId)}</span> at the MMWGH Medical Records Section to request an official signed and dry-sealed record.
+            </div>
+          `;
+        } else if (docType === 'medcert') {
+          docTitle = 'Medical Certificate (Patient Reference Copy)';
+          bannerTitle = 'MEDICAL CERTIFICATE — PATIENT REFERENCE COPY';
+          formCode = 'MMWGH-OPU-MC-03';
+          bodyContent = `
+            ${demographicsTable}
+            <div class="clinical-section is-grow">
+              <div class="sec-bar">Clinical Certification Summary</div>
+              <div class="clinical-panel" style="line-height:1.65;">
+                <p style="margin:0 0 10px;">This is to certify that <strong>${escapeHtml(patientName)}</strong> was examined and treated at the <strong>${escapeHtml(deptName)}</strong> of Mariveles Mental Wellness and General Hospital on <strong>${escapeHtml(visitDate)}</strong> by <strong>${escapeHtml(docName)}</strong>.</p>
+                <p style="margin:0 0 8px;"><strong>Clinical Impression / Diagnosis:</strong><br>${escapeHtml(diag)}</p>
+                <p style="margin:0;"><strong>Recommendation / Management:</strong><br>${escapeHtml(treat)}</p>
+              </div>
+            </div>
+            <div class="doc-disclaimer">
+              <strong>OFFICIAL DRY-SEAL NOTICE:</strong> This portal printout is a patient reference copy only. Present Reference ID <span class="mono">${escapeHtml(refId)}</span> at the MMWGH Medical Records Section to obtain an officially signed and dry-sealed Medical Certificate for legal, employment, or school purposes.
             </div>
           `;
         } else {
@@ -7746,12 +7743,9 @@ $initials  = count($nameParts) >= 2
               inqResp.ok ? inqResp.json().catch(() => null) : null
             ]);
 
-            // Never rip out table rows under an open row-action dropdown
-            const hasRowMenuOpen = window.LingkodLiveSync.hasOpenElement('#rowActionMenu.open');
-
             if (dashData && dashData.success) {
               const nextSig = buildPatientDashSignature(dashData);
-              if (nextSig && nextSig !== lastPatientDashSig && !hasRowMenuOpen) {
+              if (nextSig && nextSig !== lastPatientDashSig) {
                 const allNext = [].concat(dashData.upcoming || [], dashData.past || [], dashData.cancelled || []);
                 let toastNotice = null;
                 for (const a of allNext) {
@@ -7832,18 +7826,10 @@ $initials  = count($nameParts) >= 2
         if (profDd && profDd.classList.contains('show') && profCont && !profCont.contains(e.target)) {
           profDd.classList.remove('show');
         }
-        const rowMenu = document.getElementById('rowActionMenu');
-        if (rowMenu && rowMenu.classList.contains('open') && !rowMenu.contains(e.target) && (!activeRowActionBtn || !activeRowActionBtn.contains(e.target))) {
-          closeRowActionMenu();
-        }
       });
-
-      window.addEventListener('resize', closeRowActionMenu);
-      window.addEventListener('scroll', closeRowActionMenu, true);
 
       document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
-          closeRowActionMenu();
           closeModal();
           closeRescheduleModal();
           closeCancelModal();
