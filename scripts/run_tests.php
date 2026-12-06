@@ -630,6 +630,80 @@ check(
         && !preg_match('/(^|[^\w.])(window\.)?(confirm|alert|prompt)\s*\(/', $patientDashSrc)
 );
 
+$slipJsSrc = file_get_contents($root . '/public/js/patient-slip.js') ?: '';
+check(
+    'All Patient, Staff, and Appointment Slip print templates enforce single-page A4 portrait layout',
+    str_contains($patientDashSrc, '@page { size: A4 portrait; margin: 10mm 12mm; }')
+        && str_contains($patientDashSrc, '<div class="print-sheet">')
+        && substr_count($staffJsSrc, 'size: A4 portrait;') >= 4
+        && str_contains($staffJsSrc, '<div class="print-sheet">')
+        && str_contains($slipJsSrc, '@page { size: A4 portrait; margin: 10mm 12mm; }')
+        && str_contains($slipJsSrc, '<div class="print-sheet">')
+);
+
+// 11. Tab-close auto-logout, 3s refresh grace window, and browser-close cookie policy
+$sessHandlerSrc = file_get_contents($root . '/api/config/session_handler.php') ?: '';
+$autoLogoutSrc  = file_get_contents($root . '/api/auto-logout.php') ?: '';
+$sessGuardSrc   = file_get_contents($root . '/public/js/session-guard.js') ?: '';
+$bookPageSrc    = file_get_contents($root . '/pages/patient-book-appointment.php') ?: '';
+$nowTs = 1700000100;
+check(
+    'tabCloseGraceExpired allows <=3s page refresh and expires >3s genuine tab close',
+    tabCloseGraceExpired(null, $nowTs, 3) === false
+        && tabCloseGraceExpired($nowTs, $nowTs, 3) === false
+        && tabCloseGraceExpired($nowTs - 2, $nowTs, 3) === false
+        && tabCloseGraceExpired($nowTs - 3, $nowTs, 3) === false
+        && tabCloseGraceExpired($nowTs - 4, $nowTs, 3) === true
+);
+check(
+    'Browser-close session cookie (lifetime=0), auto-logout beacon, and session-guard.js are wired across all 4 portals',
+    str_contains($sessHandlerSrc, "'lifetime' => 0")
+        && strpos($sessHandlerSrc, 'session_set_cookie_params(') < strpos($sessHandlerSrc, 'if (!$useDbSessions)')
+        && str_contains($autoLogoutSrc, 'pending_close_at_')
+        && str_contains($sessGuardSrc, 'navigator.sendBeacon')
+        && str_contains($sessGuardSrc, 'isInternalNavigation')
+        && str_contains($patientDashSrc, 'enforceTabCloseGraceWindow(')
+        && str_contains($patientDashSrc, '/sdn/public/js/session-guard.js')
+        && str_contains($bookPageSrc, 'enforceTabCloseGraceWindow(')
+        && str_contains($bookPageSrc, '/sdn/public/js/session-guard.js')
+        && strpos($bookPageSrc, 'config/db.php') < strpos($bookPageSrc, 'session_start(')
+        && str_contains($staffDashSrc, 'enforceTabCloseGraceWindow(')
+        && str_contains($staffDashSrc, '/sdn/public/js/session-guard.js')
+        && str_contains($adminDashSrc, 'enforceTabCloseGraceWindow(')
+        && str_contains($adminDashSrc, '/sdn/public/js/session-guard.js')
+);
+
+check(
+    'Report Generation and portal Refresh/Reset handlers clear filter inputs before reloading',
+    str_contains($adminDashSrc, 'onclick="refreshCategoryReport()"')
+        && str_contains($adminJsSrc, 'async function refreshCategoryReport()')
+        && str_contains($adminJsSrc, "window.setButtonLoading(refreshBtn, true, 'Refreshing...')")
+        && str_contains($staffDashSrc, 'onclick="refreshWalkinsView()"')
+        && str_contains($staffJsSrc, 'window.refreshWalkinsView = function')
+        && str_contains($patientDashSrc, "if (searchInp) searchInp.value = '';")
+);
+
+// 12. Every pages/*.php using assetUrl() requires config/assets.php + compact mobile appointment card CSS
+$missingAssetsPages = [];
+foreach (glob($root . '/pages/*.php') ?: [] as $pf) {
+    $src = file_get_contents($pf) ?: '';
+    if (str_contains($src, 'assetUrl(') && !str_contains($src, 'config/assets.php')) {
+        $missingAssetsPages[] = basename($pf);
+    }
+}
+$dashMobCssSrc = file_get_contents($root . '/assets/css/dashboard-mobile.css') ?: '';
+check(
+    'All pages/*.php calling assetUrl() require config/assets.php (prevents blank screen fatal errors)',
+    empty($missingAssetsPages)
+);
+check(
+    'Admin/Staff login shows logout/timeout notices and Patient mobile CSS structures 3-row non-overlapping cards',
+    str_contains($portalAuthSrc, 'You have been securely signed out.')
+        && str_contains($portalAuthSrc, 'opacity: 1 !important;')
+        && str_contains($dashMobCssSrc, 'grid-template-columns: 44px minmax(0, 1fr) auto !important;')
+        && str_contains($dashMobCssSrc, '#fullApptsList .appt-actions-cell')
+);
+
 if (!empty($failed)) {
     fwrite(STDERR, "TESTS FAILED (" . count($failed) . " of " . ($passed + count($failed)) . "):\n");
     foreach ($failed as $f) {

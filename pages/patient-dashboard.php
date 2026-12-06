@@ -7,12 +7,17 @@
 require_once __DIR__ . '/../api/config/db.php';
 require_once __DIR__ . '/../api/config/assets.php';
 require_once __DIR__ . '/../api/config/patient_remember.php';
+require_once __DIR__ . '/../api/config/settings_helper.php';
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 header('Pragma: no-cache');
 header('Expires: 0');
+if (enforceTabCloseGraceWindow($pdo ?? null, 'patient')) {
+    header('Location: /sdn/pages/patient-login.php');
+    exit;
+}
 if (empty($_SESSION['patient_logged_in']) && !empty($_COOKIE['lingkod_patient_remember']) && isset($pdo)) {
     tryAutoLoginPatientFromCookie($pdo);
 }
@@ -24,16 +29,15 @@ if (empty($_SESSION['csrf_token'])) {
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 }
 $patientCsrfToken = $_SESSION['csrf_token'];
+$patientTimeoutMins = 60;
 try {
-    if (file_exists(__DIR__ . '/../api/config/settings_helper.php')) {
-        require_once __DIR__ . '/../api/config/settings_helper.php';
-        if (enforcePortalSessionTimeout($pdo ?? null, 'patient')) {
-            if (empty($_COOKIE['lingkod_patient_remember']) || !isset($pdo) || !tryAutoLoginPatientFromCookie($pdo)) {
-                header('Location: /sdn/pages/patient-login.php?timeout=1');
-                exit;
-            }
-            $_SESSION['patient_last_activity'] = time();
+    $patientTimeoutMins = max(5, (int)getSettingValue($pdo ?? null, 'patient_session_timeout_minutes', 60));
+    if (enforcePortalSessionTimeout($pdo ?? null, 'patient')) {
+        if (empty($_COOKIE['lingkod_patient_remember']) || !isset($pdo) || !tryAutoLoginPatientFromCookie($pdo)) {
+            header('Location: /sdn/pages/patient-login.php?timeout=1');
+            exit;
         }
+        $_SESSION['patient_last_activity'] = time();
     }
 } catch (Throwable $ignore) {}
 
@@ -3747,6 +3751,7 @@ $initials  = count($nameParts) >= 2
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
     <script src="<?= assetUrl('/sdn/public/js/btn-loading.js') ?>"></script>
     <script src="<?= assetUrl('/sdn/public/js/dialogs.js') ?>"></script>
+    <script src="<?= assetUrl('/sdn/public/js/session-guard.js') ?>" data-portal="patient" data-login="/sdn/pages/patient-login.php" data-timeout-mins="<?= (int)$patientTimeoutMins ?>"></script>
   </head>
   <body>
 
@@ -5915,9 +5920,14 @@ $initials  = count($nameParts) >= 2
       }
 
       function resetApptDateFilter() {
+        const searchInp = document.getElementById('apptSearchInput');
+        const sortSel = document.getElementById('apptSortSelect');
         const fromInp = document.getElementById('apptDateFrom');
         const toInp = document.getElementById('apptDateTo');
         const btn = document.getElementById('btnRefreshDate');
+        if (searchInp) searchInp.value = '';
+        if (sortSel) sortSel.value = 'schedule-asc';
+        if (typeof currentApptSort !== 'undefined') currentApptSort = 'schedule-asc';
         if (fromInp) fromInp.value = '';
         if (toInp) toInp.value = '';
         if (btn) {
@@ -7464,52 +7474,56 @@ $initials  = count($nameParts) >= 2
 
         const html = `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>${escapeHtml(docTitle)} - ${escapeHtml(patientName)}</title>
           <style>
-            @page { size: A5 portrait; margin: 14mm; }
-            body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; color: #0f172a; margin: 0; padding: 20px; font-size: 13px; line-height: 1.5; }
-            .lh { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 2px solid #15803d; padding-bottom: 10px; margin-bottom: 14px; text-align: center; }
-            .lh img { width: 52px; height: 52px; object-fit: contain; }
-            .lh-mid { flex: 1; }
-            .lh-sub { font-size: 10.5px; color: #475569; }
-            .lh h2 { margin: 2px 0; font-size: 14px; font-weight: 700; color: #0f172a; }
-            .doc-head-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 6px 0 12px; }
-            .doc-title-left { font-size: 14.5px; font-weight: 700; letter-spacing: 0.05em; margin: 0; color: #0f172a; }
-            .ref-copy-pill { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: #475569; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 999px; padding: 3px 9px; white-space: nowrap; }
-            .rx-banner { display: flex; align-items: baseline; gap: 10px; }
-            .rx-symbol { font-size: 28px; font-weight: 700; color: #15803d; line-height: 1; }
-            .doc-title-inline { font-size: 14px; font-weight: 700; letter-spacing: 0.06em; color: #0f172a; }
-            .rx-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; padding: 10px 12px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; margin-bottom: 14px; font-size: 12px; }
+            @page { size: A4 portrait; margin: 10mm 12mm; }
+            * { box-sizing: border-box; }
+            html, body { margin: 0; padding: 0; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 11px; line-height: 1.35; color: #0f172a; background: #ffffff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            .print-sheet { max-width: 100%; page-break-inside: avoid; break-inside: avoid; }
+            .lh { display: flex; align-items: center; justify-content: space-between; gap: 10px; border-bottom: 1.5px solid #15803d; padding-bottom: 8px; margin-bottom: 10px; text-align: center; }
+            .lh img { width: 38px; height: 38px; object-fit: contain; flex-shrink: 0; }
+            .lh-mid { flex: 1; line-height: 1.2; }
+            .lh-sub { font-size: 9.5px; color: #475569; line-height: 1.2; }
+            .lh h2 { margin: 2px 0; font-size: 12.5px; font-weight: 700; color: #0f172a; line-height: 1.2; }
+            .doc-head-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0 8px; }
+            .doc-title-left { font-size: 13px; font-weight: 700; letter-spacing: 0.04em; margin: 0; color: #0f172a; }
+            .ref-copy-pill { font-size: 9px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: #475569; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
+            .rx-banner { display: flex; align-items: baseline; gap: 8px; }
+            .rx-symbol { font-size: 22px; font-weight: 700; color: #15803d; line-height: 1; }
+            .doc-title-inline { font-size: 12.5px; font-weight: 700; letter-spacing: 0.05em; color: #0f172a; }
+            .rx-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; padding: 8px 10px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; margin-bottom: 10px; font-size: 10.5px; line-height: 1.3; }
             .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 600; color: #15803d; }
-            .box { border: 1px solid #e2e8f0; border-radius: 6px; padding: 10px 12px; margin: 10px 0; }
-            .lbl { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #64748b; margin-bottom: 3px; }
-            .val { font-size: 13px; color: #0f172a; white-space: pre-line; }
-            .rx-body { min-height: 160px; padding: 6px 2px; }
-            .rx-row { padding: 8px 0; border-bottom: 1px dashed #e2e8f0; }
-            .rx-row:last-child { border-bottom: 0; }
-            .rx-med { font-weight: 700; font-size: 13.5px; color: #0f172a; }
-            .rx-qty { font-weight: 600; color: #15803d; margin-left: 6px; }
-            .rx-sig { font-size: 12.5px; color: #334155; margin-top: 2px; padding-left: 14px; }
-            .rx-notes { font-size: 12.5px; color: #1e293b; white-space: pre-line; }
-            .sig-block { margin-top: 26px; text-align: right; }
-            .sig-name { display: inline-block; min-width: 210px; border-top: 1px solid #334155; padding-top: 4px; font-weight: 700; text-align: center; }
-            .sig-role { font-size: 11px; color: #64748b; text-align: center; }
-            .cert-foot { font-size: 11.5px; color: #475569; margin-top: 12px; line-height: 1.45; }
-            .portal-footer { margin-top: 22px; padding-top: 8px; border-top: 1px solid #e2e8f0; text-align: center; font-size: 10.5px; color: #64748b; }
+            .box { border: 1px solid #e2e8f0; border-radius: 6px; padding: 7px 10px; margin: 0 0 7px; page-break-inside: avoid; break-inside: avoid; }
+            .lbl { font-size: 9.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #64748b; margin-bottom: 2px; }
+            .val { font-size: 11px; color: #0f172a; white-space: pre-line; line-height: 1.35; }
+            .rx-body { min-height: 64px; padding: 2px 0; }
+            .rx-row { margin-bottom: 6px; padding-bottom: 6px; border-bottom: 1px dashed #e2e8f0; page-break-inside: avoid; break-inside: avoid; }
+            .rx-row:last-child { border-bottom: 0; margin-bottom: 0; padding-bottom: 0; }
+            .rx-med { font-weight: 700; font-size: 11px; line-height: 1.3; margin: 1px 0; color: #0f172a; }
+            .rx-qty { font-weight: 600; color: #15803d; margin-left: 5px; }
+            .rx-sig { font-size: 11px; line-height: 1.3; color: #334155; margin: 1px 0; padding-left: 12px; }
+            .rx-notes { font-size: 11px; line-height: 1.35; color: #1e293b; white-space: pre-line; margin: 2px 0; }
+            .sig-block { margin-top: 16px; text-align: right; page-break-inside: avoid; break-inside: avoid; }
+            .sig-name { display: inline-block; min-width: 190px; border-top: 1px solid #334155; padding-top: 4px; font-weight: 700; font-size: 11.5px; text-align: center; }
+            .sig-role { font-size: 10px; color: #64748b; text-align: center; }
+            .cert-foot { font-size: 9.5px; color: #475569; margin: 8px 0 0; line-height: 1.35; }
+            .portal-footer { margin-top: 10px; padding-top: 6px; border-top: 1px solid #e2e8f0; text-align: center; font-size: 9.5px; color: #64748b; }
           </style></head><body>
-          <div class="lh">
-            <img src="${escapeHtml(dohLogo)}" alt="DOH" />
-            <div class="lh-mid">
-              <div class="lh-sub">Republic of the Philippines &middot; Department of Health</div>
-              <h2>Mariveles Mental Wellness and General Hospital</h2>
-              <div class="lh-sub">P. Monroe St., Poblacion, Mariveles, Bataan &middot; Tel. (047) 935-4645</div>
+          <div class="print-sheet">
+            <div class="lh">
+              <img src="${escapeHtml(dohLogo)}" alt="DOH" />
+              <div class="lh-mid">
+                <div class="lh-sub">Republic of the Philippines &middot; Department of Health</div>
+                <h2>Mariveles Mental Wellness and General Hospital</h2>
+                <div class="lh-sub">P. Monroe St., Poblacion, Mariveles, Bataan &middot; Tel. (047) 935-4645</div>
+              </div>
+              <img src="${escapeHtml(mmwghLogo)}" alt="MMWGH" />
             </div>
-            <img src="${escapeHtml(mmwghLogo)}" alt="MMWGH" />
+            ${bodyContent}
+            <div class="sig-block">
+              <div class="sig-name">${escapeHtml(docName)}</div>
+              <div class="sig-role">Attending Physician &middot; ${escapeHtml(deptName)}</div>
+            </div>
+            <div class="portal-footer">Generated via MMWGH LINGKOD Patient Portal &mdash; For Pharmacy / Patient Reference Only</div>
           </div>
-          ${bodyContent}
-          <div class="sig-block">
-            <div class="sig-name">${escapeHtml(docName)}</div>
-            <div class="sig-role">Attending Physician &middot; ${escapeHtml(deptName)}</div>
-          </div>
-          <div class="portal-footer">Generated via MMWGH LINGKOD Patient Portal &mdash; For Pharmacy / Patient Reference Only</div>
         </body></html>`;
 
         const w = window.open('', '_blank', 'width=760,height=880');

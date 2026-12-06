@@ -124,19 +124,14 @@ if (!function_exists('initCloudSessionHandler')) {
         if ($registered || PHP_SAPI === 'cli') {
             return;
         }
-        $useDbSessions = ($pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'pgsql')
-            || getenv('VERCEL') === '1'
-            || getenv('USE_DB_SESSIONS') === '1';
-
-        if (!$useDbSessions || session_status() !== PHP_SESSION_NONE) {
+        if (session_status() !== PHP_SESSION_NONE) {
             return;
         }
 
         $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
             || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
 
-        $ttl = (int) (getenv('SESSION_LIFETIME') ?: 86400);
-        @ini_set('session.gc_maxlifetime', (string) $ttl);
+        // Always expire PHP session cookies on browser close (lifetime = 0) across both local & cloud hosts
         session_set_cookie_params([
             'lifetime' => 0,
             'path'     => '/',
@@ -144,6 +139,18 @@ if (!function_exists('initCloudSessionHandler')) {
             'httponly' => true,
             'samesite' => 'Lax',
         ]);
+
+        $useDbSessions = ($pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'pgsql')
+            || getenv('VERCEL') === '1'
+            || getenv('USE_DB_SESSIONS') === '1';
+
+        if (!$useDbSessions) {
+            $registered = true;
+            return;
+        }
+
+        $ttl = (int) (getenv('SESSION_LIFETIME') ?: 86400);
+        @ini_set('session.gc_maxlifetime', (string) $ttl);
 
         session_set_save_handler(new DbSessionHandler($pdo, $ttl), true);
         $registered = true;

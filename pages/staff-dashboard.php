@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../api/config/db.php';
 require_once __DIR__ . '/../api/config/assets.php';
+require_once __DIR__ . '/../api/config/settings_helper.php';
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
@@ -8,10 +9,22 @@ header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 header('Pragma: no-cache');
 header('Expires: 0');
 
+if (enforceTabCloseGraceWindow($pdo ?? null, 'staff')) {
+    header('Location: /sdn/pages/portal@admin$staff_2026.php');
+    exit;
+}
 if (empty($_SESSION['user']) || $_SESSION['role'] !== 'staff') {
     header('Location: /sdn/pages/portal@admin$staff_2026.php');
     exit;
 }
+$staffTimeoutMins = 30;
+try {
+    $staffTimeoutMins = max(5, (int)getSettingValue($pdo ?? null, 'session_timeout_minutes', 30));
+    if (enforcePortalSessionTimeout($pdo ?? null, 'staff')) {
+        header('Location: /sdn/pages/portal@admin$staff_2026.php?timeout=1');
+        exit;
+    }
+} catch (Throwable $ignore) {}
 
 $userFullName     = 'Medical Staff';
 $deptLabel        = !empty($_SESSION['department']) ? (preg_replace('/\bOPU\s+/i', '', (string)$_SESSION['department']) ?: $_SESSION['department']) : 'Medical Staff';
@@ -104,6 +117,7 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
     <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
     <script src="<?= assetUrl('/sdn/public/js/btn-loading.js') ?>"></script>
     <script src="<?= assetUrl('/sdn/public/js/dialogs.js') ?>"></script>
+    <script src="<?= assetUrl('/sdn/public/js/session-guard.js') ?>" data-portal="staff" data-login="/sdn/pages/portal@admin$staff_2026.php" data-timeout-mins="<?= (int)$staffTimeoutMins ?>"></script>
 </head>
 <body>
     <div class="staff-app-container">
@@ -553,7 +567,7 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
                                     <input type="search" id="walkinsSearchInput" placeholder="Search walk-in patient or ref ID..." aria-label="Search walk-in patient or ref ID" autocomplete="off" data-no-retain="1" data-lpignore="true" spellcheck="false" readonly onfocus="this.removeAttribute('readonly')">
                                 </div>
-                                <button type="button" class="btn-clean outline btn-icon-only" id="btnRefreshWalkins" title="Refresh walk-ins" aria-label="Refresh walk-ins" onclick="loadData()">
+                                <button type="button" class="btn-clean outline btn-icon-only" id="btnRefreshWalkins" title="Reset filters and refresh walk-ins" aria-label="Reset filters and refresh walk-ins" onclick="refreshWalkinsView()">
                                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
                                 </button>
                             </div>

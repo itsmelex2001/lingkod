@@ -2002,4 +2002,278 @@
   }
 }
 
+/* ── Authoritative Compact Mobile Card & Overlap Fix (<= 768px) ── */
+@media (max-width: 768px) {
+  .dashboard-canvas {
+    padding: 12px 12px 24px !important;
+    gap: 12px !important;
+    overflow-x: hidden !important;
+  }
+
+  .view-section.active {
+    gap: 12px !important;
+  }
+
+  .hero-banner,
+  #view-dashboard .hero-banner {
+    padding: 14px !important;
+    gap: 10px !important;
+    border-radius: 12px !important;
+  }
+
+  .hero-banner h1,
+  .view-header h1,
+  #view-appointments .view-header h1 {
+    font-size: 16px !important;
+    line-height: 1.3 !important;
+  }
+
+  .hero-banner p,
+  .view-header p {
+    font-size: 12.5px !important;
+    line-height: 1.4 !important;
+  }
+
+  .section-title {
+    font-size: 15px !important;
+    line-height: 1.3 !important;
+  }
+
+  /* Compact KPI summary cards */
+  .metrics-row {
+    gap: 8px !important;
+  }
+
+  .metric-card,
+  #view-dashboard .metric-card {
+    padding: 12px 14px !important;
+    border-radius: 12px !important;
+    gap: 10px !important;
+    align-items: center !important;
+  }
+
+  .metric-card .metric-lbl {
+    font-size: 10px !important;
+    margin-bottom: 2px !important;
+  }
+
+  .metric-card .metric-value,
+  #view-dashboard .metric-value {
+    font-size: 18px !important;
+    line-height: 1.2 !important;
+  }
+
+  .metric-card .metric-sub {
+    font-size: 12px !important;
+    line-height: 1.3 !important;
+    margin-top: 2px !important;
+  }
+
+  .metric-icon-box {
+    width: 34px !important;
+    height: 34px !important;
+    border-radius: 9px !important;
+  }
+
+  .metric-icon-box svg {
+    width: 16px !important;
+    height: 16px !important;
+  }
+
+  /* Compact filter bar on phones */
+  .appt-filter-strip,
+  .toolbar-row,
+  .toolbar-controls {
+    gap: 8px !important;
+  }
+
+  .date-range-filter-wrap {
+    gap: 6px !important;
+  }
+
+  .date-filter-field input[type="date"],
+  .btn-apply-date,
+  .btn-refresh-date,
+  .appt-sort-field select,
+  .search-input-wrap {
+    height: 36px !important;
+    min-height: 36px !important;
+    font-size: 12px !important;
+    border-radius: 8px !important;
+  }
+
+  #apptSearchInput {
+    font-size: 12.5px !important;
+    height: 34px !important;
+    min-height: 34px !important;
+  }
+
+  /* Self-contained, non-overlapping mobile appointment cards (Dashboard & Appointments) */
+  .visit-table-scroll {
+    overflow-x: hidden !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  .visit-table,
+  .visit-table tbody {
+    display: block !important;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  .visit-table thead {
+    display: none !important;
+  }
+
+  #dashUpcomingList,
+  #fullApptsList {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 10px !important;
+    width: 100% !important;
+  }
+
+  #dashUpcomingList tr.visit-row.item-row,
+  #fullApptsList tr.visit-row.item-row {
+    display: grid !important;
+    grid-template-columns: 44px minmax(0, 1fr) auto !important;
+    column-gap: 10px !important;
+    row-gap: 8px !important;
+    align-items: start !important;
+    padding: 14px !important;
+    margin: 0 !important;
+    background: #ffffff !important;
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 12px !important;
+    overflow: hidden !important;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  #dashUpcomingList tr.visit-row > td,
+  #fullApptsList tr.visit-row > td,
+  #dashUpcomingList td.col-actions,
+  #fullApptsList td.col-actions {
+    display: contents !important;
+    padding: 0 !important;
+    border: 0 !important;
+    min-width: 0 !important;
+    width: auto !important;
+  }
+
+  /* Row 1: Date badge (col 1) + Title & Ref ID (col 2) + Status pill (col 3) */
+  #dashUpcomingList .date-badge,
+  #fullApptsList .date-badge {
+    grid-column: 1 !important;
+    grid-row: 1 !important;
+    width: 44px !important;
+    min-width: 44px !important;
+    height: 44px !important;
+    border-radius: 10px !important;
+  }
+
+  #dashUpcomingList .appt-desc,
+  #fullApptsList .appt-desc {
+    grid-column: 2 !important;
+    grid-row: 1 !important;
+    min-width: 0 !important;
+    width: 100% !important;
+  }
+
+  #dashUpcomingList .appt-title,
+  #fullApptsList .appt-title {
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    line-height: 1.3 !important;
+    white-space: normal !important;
+    overflow-wrap: break-word !important;
+  }
+
+  #dashUpcomingList .appt-code-tag,
+  #fullApptsList .appt-code-tag {
+    display: inline-block !important;
+    margin-top: 3px !important;
+    font-size: 11px !important;
+  }
+
+  #dashUpcomingList .appt-doc,
+  #fullApptsList .appt-doc {
+    font-size: 12px !important;
+    margin-top: 2px !important;
+  }
+
+  #dashUpcomingList .appt-status-col,
+  #fullApptsList .appt-status-col {
+    grid-column: 3 !important;
+    grid-row: 1 !important;
+    justify-self: end !important;
+    align-self: start !important;
+    position: static !important;
+    inset: auto !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border: 0 !important;
+    display: flex !important;
+    align-items: center !important;
+    flex-shrink: 0 !important;
+  }
+
+  /* Row 2: Schedule date/time & consultation mode */
+  #dashUpcomingList .appt-schedule-col,
+  #fullApptsList .appt-schedule-col {
+    grid-column: 1 / -1 !important;
+    grid-row: 2 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 2px !important;
+    font-size: 12px !important;
+    line-height: 1.4 !important;
+    color: #475569 !important;
+    min-width: 0 !important;
+  }
+
+  /* Row 3: Full unclipped action buttons */
+  #dashUpcomingList .appt-actions-cell,
+  #fullApptsList .appt-actions-cell {
+    grid-column: 1 / -1 !important;
+    grid-row: 3 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+    width: 100% !important;
+    padding-top: 10px !important;
+    margin-top: 2px !important;
+    border-top: 1px solid #f1f5f9 !important;
+  }
+
+  #dashUpcomingList .pux-direct-btn,
+  #fullApptsList .pux-direct-btn {
+    height: 34px !important;
+    min-height: 34px !important;
+    padding: 0 11px !important;
+    font-size: 12px !important;
+    white-space: nowrap !important;
+  }
+
+  #dashUpcomingList .row-action-trigger,
+  #fullApptsList .row-action-trigger {
+    height: 34px !important;
+    min-height: 34px !important;
+    width: 34px !important;
+    min-width: 34px !important;
+  }
+
+  #view-dashboard .section-card {
+    padding: 14px !important;
+  }
+
+  #view-dashboard .section-header {
+    padding-bottom: 10px !important;
+    margin-bottom: 10px !important;
+  }
+}
+
 

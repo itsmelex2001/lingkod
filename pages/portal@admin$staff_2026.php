@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../api/config/db.php';
+require_once __DIR__ . '/../api/config/assets.php';
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
@@ -14,10 +15,21 @@ header('Cache-Control: no-cache, no-store, must-revalidate, private');
 header('Pragma: no-cache');
 header('Expires: 0');
 
+$notice = '';
 if (isset($_GET['logout']) || isset($_GET['force'])) {
-    $_SESSION = array();
-    session_destroy();
-    session_start();
+    $_SESSION = [];
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        session_regenerate_id(true);
+    }
+    if (isset($_GET['logout'])) {
+        $notice = 'You have been securely signed out.';
+    }
+} elseif (isset($_GET['timeout'])) {
+    $_SESSION = [];
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        session_regenerate_id(true);
+    }
+    $notice = 'Your session timed out due to inactivity. Please sign in again.';
 }
 
 // Redirect already logged-in staff/admins directly to their respective dashboards
@@ -218,6 +230,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         border-radius: 14px;
         padding: 2rem 2rem 1.6rem;
         box-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.45);
+        opacity: 1 !important;
+        visibility: visible !important;
       }
 
       .brand-header {
@@ -264,6 +278,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         background: var(--color-error-bg);
         border: 1px solid #fecaca;
         color: var(--color-error);
+      }
+
+      .auth-alert-info {
+        background: #f0fdf4;
+        border: 1px solid #bbf7d0;
+        color: #166534;
       }
 
       .auth-alert-icon {
@@ -506,6 +526,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
           <p class="portal-subheading">Sign in to access the Hospital Personnel Portal.</p>
         </header>
 
+        <?php if ($notice !== '' && $error === ''): ?>
+          <div class="auth-alert auth-alert-info" role="status" aria-live="polite">
+            <span class="auth-alert-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10"></circle>
+                <polyline points="9 12 11.2 14.2 15.5 9.5"></polyline>
+              </svg>
+            </span>
+            <span><?= htmlspecialchars($notice) ?></span>
+          </div>
+        <?php endif; ?>
+
         <?php if ($error !== ''): ?>
           <div class="auth-alert auth-alert-error" role="alert" aria-live="assertive">
             <span class="auth-alert-icon" aria-hidden="true">
@@ -599,11 +631,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <script>
       const clips = document.querySelectorAll('.bg-video');
       let clipIndex = 0;
-      setInterval(() => {
-        clips[clipIndex].classList.remove('active');
-        clipIndex = (clipIndex + 1) % clips.length;
-        clips[clipIndex].classList.add('active');
-      }, 7000);
+      if (clips.length > 1) {
+        setInterval(() => {
+          clips[clipIndex].classList.remove('active');
+          clipIndex = (clipIndex + 1) % clips.length;
+          clips[clipIndex].classList.add('active');
+        }, 7000);
+      }
 
       const eyeSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>';
       const eyeOffSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>';

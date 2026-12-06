@@ -4470,7 +4470,7 @@ async function generateCategoryReport(e, silent = false, forceRefresh = false) {
     if (!silent) {
         renderReportGenRows(true);
         setButtonLoading(genBtn, true, 'Generating...');
-        if (refreshBtn) {
+        if (refreshBtn && refreshBtn.dataset.originalHtml === undefined) {
             refreshBtn.disabled = true;
             refreshBtn.classList.add('is-spinning');
             refreshBtn.setAttribute('aria-busy', 'true');
@@ -4566,7 +4566,7 @@ async function generateCategoryReport(e, silent = false, forceRefresh = false) {
         if (repGenAbortCtrl === myCtrl) {
             repGenInFlight = false;
             setButtonLoading(genBtn, false);
-            if (refreshBtn) {
+            if (refreshBtn && refreshBtn.dataset.originalHtml === undefined) {
                 refreshBtn.disabled = false;
                 refreshBtn.classList.remove('is-spinning');
                 refreshBtn.removeAttribute('aria-busy');
@@ -4649,6 +4649,33 @@ function printCategoryReport() {
     win.document.close();
 }
 
+async function refreshCategoryReport() {
+    const fromEl = document.getElementById('repGenFrom');
+    const toEl = document.getElementById('repGenTo');
+    const deptEl = document.getElementById('repGenDept');
+    const refreshBtn = document.getElementById('btnRefreshReport');
+
+    if (fromEl) fromEl.value = '';
+    if (toEl) toEl.value = '';
+    if (deptEl) {
+        deptEl.selectedIndex = 0;
+        deptEl.value = '';
+    }
+    setReportGenError('');
+    repGenLastQuery = { category: repGenActiveTab, from: '', to: '', department: '' };
+
+    if (typeof window.setButtonLoading === 'function') {
+        window.setButtonLoading(refreshBtn, true, 'Refreshing...');
+    }
+    try {
+        await generateCategoryReport(null, false, true);
+    } finally {
+        if (typeof window.setButtonLoading === 'function') {
+            window.setButtonLoading(refreshBtn, false);
+        }
+    }
+}
+
 async function loadReports(silent = false, forceRefresh = false) {
     if (!document.getElementById('repGenForm')) return;
     initReportGenDates();
@@ -4661,6 +4688,7 @@ async function loadReports(silent = false, forceRefresh = false) {
 
 window.selectReportCategory = selectReportCategory;
 window.onReportDateChange = onReportDateChange;
+window.refreshCategoryReport = refreshCategoryReport;
 window.generateCategoryReport = generateCategoryReport;
 window.exportCategoryExcel = exportCategoryExcel;
 window.printCategoryReport = printCategoryReport;
@@ -5376,6 +5404,7 @@ window.printCategoryReport = printCategoryReport;
         const s = document.getElementById('apptStatusFilter');
         if (s) s.value = 'all';
         filterAllAppointments();
+        loadAllAppointments(true);
     }
 
     function syncOverrideDoctorOptions(preselectDoctor = null) {

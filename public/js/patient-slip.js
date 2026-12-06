@@ -661,15 +661,17 @@
           <meta charset="UTF-8" />
           <title>${esc(meta.title)} - MMWGH</title>
           <style>
-            @page { size: auto; margin: 12mm; }
-            html, body { margin: 0; padding: 0; background: #ffffff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            @page { size: A4 portrait; margin: 10mm 12mm; }
+            html, body { margin: 0; padding: 0; font-size: 11px; line-height: 1.35; color: #0f172a; background: #ffffff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            .print-sheet { max-width: 100%; page-break-inside: avoid; break-inside: avoid; }
             ${getSlipStyles()}
             .mmwgh-slip-card { border-color: #000000; break-inside: avoid; page-break-inside: avoid; }
-            .mmwgh-slip-header { border-bottom-color: #000000; }
+            .mmwgh-slip-header { border-bottom-color: #000000; padding-bottom: 8px; margin-bottom: 8px; }
+            .mmwgh-slip-logo { width: 38px; height: 38px; }
             .mmwgh-slip-qr-box { border-color: #000000; }
           </style>
         </head>
-        <body>${renderHtml(data)}</body>
+        <body><div class="print-sheet">${renderHtml(data)}</div></body>
       </html>`;
     const w = window.open('', '_blank', 'width=560,height=720');
     if (!w) {

@@ -4859,33 +4859,35 @@ document.addEventListener('DOMContentLoaded', () => {
 
     openPrintWindow(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Medical Certificate - ${escapeHtml(p.patient_id)}</title>
       <style>
-        @page { size: letter portrait; margin: 14mm 16mm; }
+        @page { size: A4 portrait; margin: 10mm 12mm; }
         * { box-sizing: border-box; }
-        body { font-family: Arial, Helvetica, sans-serif; color: #0f172a; margin: 0; line-height: 1.6; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-        .letterhead { display: grid; grid-template-columns: 68px 1fr 68px; align-items: center; gap: 12px; border-bottom: 2.5px solid #15803d; padding-bottom: 12px; margin-bottom: 20px; }
-        .lh-logo { width: 64px; height: 64px; display: flex; align-items: center; justify-content: center; }
+        html, body { margin: 0; padding: 0; font-family: Arial, Helvetica, sans-serif; font-size: 11px; line-height: 1.35; color: #0f172a; background: #ffffff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        .print-sheet { max-width: 100%; page-break-inside: avoid; break-inside: avoid; }
+        .letterhead { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; gap: 10px; border-bottom: 2px solid #15803d; padding-bottom: 8px; margin-bottom: 10px; }
+        .lh-logo { width: 38px; height: 38px; display: flex; align-items: center; justify-content: center; }
         .lh-logo img { width: 100%; height: 100%; object-fit: contain; display: block; }
-        .lh-center { text-align: center; }
-        .lh-republic { font-size: 10.5px; color: #475569; font-weight: 500; }
-        .lh-region { font-size: 11px; color: #334155; font-weight: 700; }
-        .lh-center h2 { margin: 2px 0; font-size: 15.5px; color: #14532d; text-transform: uppercase; letter-spacing: 0.01em; }
-        .lh-addr { font-size: 10.5px; color: #475569; }
-        .lh-dept { display: inline-block; margin-top: 4px; padding: 2px 10px; border-radius: 999px; background: #f0fdf4; border: 1px solid #bbf7d0; color: #15803d; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
-        .doc-title { text-align: center; font-size: 19px; font-weight: 800; letter-spacing: 0.1em; margin: 16px 0 18px; text-transform: uppercase; color: #0f172a; }
-        .meta-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 18px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 14px; font-size: 12px; color: #334155; margin-bottom: 20px; }
+        .lh-center { text-align: center; line-height: 1.2; }
+        .lh-republic { font-size: 9.5px; color: #475569; font-weight: 500; }
+        .lh-region { font-size: 10px; color: #334155; font-weight: 700; }
+        .lh-center h2 { margin: 1px 0; font-size: 13.5px; color: #14532d; text-transform: uppercase; letter-spacing: 0.01em; line-height: 1.2; }
+        .lh-addr { font-size: 9.5px; color: #475569; }
+        .lh-dept { display: inline-block; margin-top: 3px; padding: 1px 8px; border-radius: 999px; background: #f0fdf4; border: 1px solid #bbf7d0; color: #15803d; font-size: 9.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+        .doc-title { text-align: center; font-size: 15px; font-weight: 800; letter-spacing: 0.08em; margin: 8px 0 10px; text-transform: uppercase; color: #0f172a; }
+        .meta-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 8px 10px; font-size: 11px; color: #334155; margin-bottom: 10px; }
         .meta-bar strong { color: #0f172a; }
-        .body-text { font-size: 14px; margin: 0 0 14px; text-align: justify; color: #0f172a; }
-        .clinical-box { border: 1px solid #cbd5e1; border-left: 4px solid #15803d; border-radius: 6px; padding: 14px 16px; margin: 16px 0 18px; background: #ffffff; }
-        .clinical-row { margin-bottom: 12px; }
+        .body-text { font-size: 11.5px; margin: 0 0 8px; text-align: justify; color: #0f172a; line-height: 1.45; }
+        .clinical-box { border: 1px solid #cbd5e1; border-left: 3px solid #15803d; border-radius: 6px; padding: 9px 12px; margin: 10px 0; background: #ffffff; page-break-inside: avoid; break-inside: avoid; }
+        .clinical-row { margin-bottom: 7px; }
         .clinical-row:last-child { margin-bottom: 0; }
-        .clinical-lbl { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #475569; margin-bottom: 3px; }
-        .clinical-val { font-size: 14px; color: #0f172a; font-weight: 600; white-space: pre-wrap; }
-        .sig-wrap { display: flex; justify-content: flex-end; margin-top: 48px; }
-        .sig { text-align: center; min-width: 260px; }
-        .sig-line { border-top: 1.5px solid #0f172a; padding-top: 7px; font-weight: 700; font-size: 14px; color: #0f172a; }
-        .sig-sub { font-size: 12px; color: #475569; margin-top: 2px; }
-        .doc-footer { margin-top: 44px; padding-top: 10px; border-top: 1px solid #e2e8f0; display: flex; justify-content: space-between; font-size: 10.5px; color: #64748b; }
+        .clinical-lbl { font-size: 9.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #475569; margin-bottom: 2px; }
+        .clinical-val { font-size: 11.5px; color: #0f172a; font-weight: 600; white-space: pre-wrap; line-height: 1.35; }
+        .sig-wrap { display: flex; justify-content: flex-end; margin-top: 18px; page-break-inside: avoid; break-inside: avoid; }
+        .sig { text-align: center; min-width: 220px; }
+        .sig-line { border-top: 1.5px solid #0f172a; padding-top: 5px; font-weight: 700; font-size: 12px; color: #0f172a; }
+        .sig-sub { font-size: 10px; color: #475569; margin-top: 1px; }
+        .doc-footer { margin-top: 12px; padding-top: 6px; border-top: 1px solid #e2e8f0; display: flex; justify-content: space-between; font-size: 9.5px; color: #64748b; }
       </style></head><body>
+      <div class="print-sheet">
       ${buildOfficialLetterheadHtml(`Outpatient Department — ${deptName}`)}
       <div class="doc-title">Medical Certificate</div>
       <div class="meta-bar">
@@ -4920,6 +4922,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <span>Not valid without physician signature and official hospital seal.</span>
         <span>MMWGH OPU-Medical &middot; (047) 935-4645</span>
       </footer>
+      </div>
     </body></html>`);
   };
 
@@ -4935,29 +4938,31 @@ document.addEventListener('DOMContentLoaded', () => {
 
     openPrintWindow(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Prescription (Rx) - ${escapeHtml(p.patient_id)}</title>
       <style>
-        @page { size: half-letter portrait; margin: 11mm 12mm; }
+        @page { size: A4 portrait; margin: 10mm 12mm; }
         * { box-sizing: border-box; }
-        body { font-family: Arial, Helvetica, sans-serif; color: #0f172a; margin: 0; line-height: 1.5; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-        .letterhead { display: grid; grid-template-columns: 54px 1fr 54px; align-items: center; gap: 10px; border-bottom: 2.5px solid #15803d; padding-bottom: 10px; margin-bottom: 14px; }
-        .lh-logo { width: 52px; height: 52px; display: flex; align-items: center; justify-content: center; }
+        html, body { margin: 0; padding: 0; font-family: Arial, Helvetica, sans-serif; font-size: 11px; line-height: 1.35; color: #0f172a; background: #ffffff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        .print-sheet { max-width: 100%; page-break-inside: avoid; break-inside: avoid; }
+        .letterhead { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; gap: 10px; border-bottom: 2px solid #15803d; padding-bottom: 8px; margin-bottom: 10px; }
+        .lh-logo { width: 38px; height: 38px; display: flex; align-items: center; justify-content: center; }
         .lh-logo img { width: 100%; height: 100%; object-fit: contain; display: block; }
-        .lh-center { text-align: center; }
+        .lh-center { text-align: center; line-height: 1.2; }
         .lh-republic { font-size: 9.5px; color: #475569; }
         .lh-region { font-size: 10px; color: #334155; font-weight: 700; }
-        .lh-center h2 { margin: 2px 0; font-size: 13.5px; color: #14532d; text-transform: uppercase; letter-spacing: 0.01em; }
+        .lh-center h2 { margin: 1px 0; font-size: 13px; color: #14532d; text-transform: uppercase; letter-spacing: 0.01em; line-height: 1.2; }
         .lh-addr { font-size: 9.5px; color: #475569; }
         .lh-dept { display: inline-block; margin-top: 3px; padding: 1px 8px; border-radius: 999px; background: #f0fdf4; border: 1px solid #bbf7d0; color: #15803d; font-size: 9.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
-        .pt-grid { display: grid; grid-template-columns: 1.25fr 1fr; gap: 5px 14px; font-size: 12px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 12px; margin-bottom: 16px; color: #334155; }
+        .pt-grid { display: grid; grid-template-columns: 1.25fr 1fr; gap: 4px 16px; font-size: 11px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 8px 10px; margin-bottom: 10px; color: #334155; }
         .pt-grid strong { color: #0f172a; }
-        .rx-symbol { font-size: 46px; font-weight: 800; font-family: Georgia, "Times New Roman", serif; color: #14532d; line-height: 1; margin: 2px 0 10px; }
-        .rx-body { white-space: pre-wrap; font-size: 23px; font-weight: 700; line-height: 1.75; min-height: 210px; padding: 10px 8px 18px; color: #0f172a; letter-spacing: -0.01em; }
-        .followup { margin-top: 10px; padding: 8px 12px; border-radius: 6px; background: #f0fdf4; border: 1px solid #bbf7d0; font-size: 12.5px; color: #14532d; }
-        .sig-wrap { display: flex; justify-content: flex-end; margin-top: 34px; }
-        .sig { text-align: center; min-width: 240px; }
-        .sig-line { border-top: 1.5px solid #0f172a; padding-top: 6px; font-weight: 700; font-size: 13.5px; color: #0f172a; }
-        .sig-sub { font-size: 11.5px; color: #475569; margin-top: 2px; }
-        .doc-footer { margin-top: 24px; padding-top: 8px; border-top: 1px solid #e2e8f0; display: flex; justify-content: space-between; font-size: 10px; color: #64748b; }
+        .rx-symbol { font-size: 30px; font-weight: 800; font-family: Georgia, "Times New Roman", serif; color: #14532d; line-height: 1; margin: 2px 0 6px; }
+        .rx-body { white-space: pre-wrap; font-size: 12px; font-weight: 600; line-height: 1.45; min-height: 90px; padding: 6px 4px 10px; color: #0f172a; }
+        .followup { margin-top: 8px; padding: 6px 10px; border-radius: 6px; background: #f0fdf4; border: 1px solid #bbf7d0; font-size: 11px; color: #14532d; }
+        .sig-wrap { display: flex; justify-content: flex-end; margin-top: 16px; page-break-inside: avoid; break-inside: avoid; }
+        .sig { text-align: center; min-width: 220px; }
+        .sig-line { border-top: 1.5px solid #0f172a; padding-top: 5px; font-weight: 700; font-size: 12px; color: #0f172a; }
+        .sig-sub { font-size: 10px; color: #475569; margin-top: 1px; }
+        .doc-footer { margin-top: 10px; padding-top: 6px; border-top: 1px solid #e2e8f0; display: flex; justify-content: space-between; font-size: 9.5px; color: #64748b; }
       </style></head><body>
+      <div class="print-sheet">
       ${buildOfficialLetterheadHtml(`${deptName} — Outpatient Prescription`)}
       <div class="pt-grid">
         <div><strong>Patient:</strong> ${escapeHtml(p.full_name || 'Patient')}</div>
@@ -4981,6 +4986,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <span>Please present this prescription at the pharmacy.</span>
         <span>MMWGH OPU-Medical &middot; (047) 935-4645</span>
       </footer>
+      </div>
     </body></html>`);
   };
 
@@ -5078,8 +5084,8 @@ document.addEventListener('DOMContentLoaded', () => {
   <title>Clinical Consultation Summary - ${escapeHtml(refId)}</title>
   <style>
     @page {
-      size: letter portrait;
-      margin: 8mm 12mm 8mm 12mm;
+      size: A4 portrait;
+      margin: 10mm 12mm;
     }
     * {
       box-sizing: border-box;
@@ -5089,7 +5095,8 @@ document.addEventListener('DOMContentLoaded', () => {
     html, body {
       margin: 0;
       padding: 0;
-      height: 100%;
+      font-size: 11px;
+      line-height: 1.35;
       background: #ffffff;
       color: #0f172a;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
@@ -5097,21 +5104,19 @@ document.addEventListener('DOMContentLoaded', () => {
     .slip-page-wrapper {
       position: relative;
       width: 100%;
-      height: 100%;
-      max-height: 100vh;
-      overflow: hidden;
-      padding: 10px 14px;
+      max-width: 100%;
+      padding: 0;
       page-break-inside: avoid;
       break-inside: avoid;
     }
     .watermark-bg {
       position: absolute;
-      top: 54%;
+      top: 52%;
       left: 50%;
       transform: translate(-50%, -50%);
-      width: 480px;
-      max-width: 75%;
-      opacity: 0.18;
+      width: 380px;
+      max-width: 70%;
+      opacity: 0.14;
       z-index: 0;
       pointer-events: none;
       display: flex;
@@ -5122,7 +5127,7 @@ document.addEventListener('DOMContentLoaded', () => {
     .watermark-bg img {
       width: 100%;
       height: auto;
-      max-height: 520px;
+      max-height: 380px;
       object-fit: contain;
       display: block;
       -webkit-print-color-adjust: exact !important;
@@ -5133,92 +5138,94 @@ document.addEventListener('DOMContentLoaded', () => {
       z-index: 2;
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 8px;
     }
     .slip-header {
       display: flex;
-      align-items: flex-start;
+      align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 10px;
       padding-bottom: 8px;
-      border-bottom: 3px solid #16a34a;
+      border-bottom: 2px solid #15803d;
     }
     .slip-header-left {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
     }
     .slip-header-logo {
-      width: 58px;
-      height: 58px;
+      width: 38px;
+      height: 38px;
       object-fit: contain;
       flex-shrink: 0;
     }
     .slip-hospital-title {
-      font-size: 1.08rem;
-      font-weight: 900;
+      font-size: 13px;
+      font-weight: 800;
       color: #15803d;
       letter-spacing: 0.02em;
-      line-height: 1.15;
+      line-height: 1.2;
       margin: 0;
       text-transform: uppercase;
     }
     .slip-sub-title {
-      font-size: 0.78rem;
+      font-size: 10.5px;
       font-weight: 700;
       color: #0f172a;
-      margin: 2px 0 0;
+      margin: 1px 0 0;
     }
     .slip-dept-text {
-      font-size: 0.74rem;
+      font-size: 10px;
       color: #334155;
       margin: 1px 0 0;
     }
     .slip-header-meta {
       text-align: right;
-      font-size: 0.72rem;
+      font-size: 10px;
       color: #0f172a;
-      line-height: 1.3;
+      line-height: 1.25;
       font-weight: 500;
     }
     .patient-banner {
-      margin-top: 2px;
-      background: rgba(241, 245, 249, 0.65);
+      margin-top: 0;
+      background: rgba(241, 245, 249, 0.7);
       border: 1px solid #cbd5e1;
-      border-radius: 8px;
-      padding: 8px 14px;
+      border-radius: 6px;
+      padding: 7px 10px;
       display: flex;
       align-items: center;
       justify-content: space-between;
     }
     .patient-banner-col .label {
-      font-size: 0.7rem;
+      font-size: 9.5px;
       color: #64748b;
       font-weight: 600;
     }
     .patient-banner-col .val-name {
-      font-size: 1rem;
+      font-size: 12.5px;
       font-weight: 800;
       color: #0f172a;
       margin-top: 1px;
     }
     .patient-banner-col .val-id {
-      font-size: 1.05rem;
+      font-size: 12.5px;
       font-weight: 800;
       color: #15803d;
       margin-top: 1px;
       text-align: right;
     }
     .section-block {
-      margin-top: 2px;
+      margin-top: 0;
+      page-break-inside: avoid;
+      break-inside: avoid;
     }
     .section-heading {
-      font-size: 0.78rem;
+      font-size: 10px;
       font-weight: 800;
       color: #15803d;
       text-transform: uppercase;
       letter-spacing: 0.04em;
-      margin-bottom: 5px;
+      margin-bottom: 4px;
     }
     .vitals-grid {
       display: grid;
@@ -5226,56 +5233,59 @@ document.addEventListener('DOMContentLoaded', () => {
       gap: 6px;
     }
     .vital-box {
-      background: rgba(255, 255, 255, 0.55);
+      background: rgba(255, 255, 255, 0.75);
       border: 1px solid #cbd5e1;
-      border-radius: 8px;
-      padding: 6px 4px;
+      border-radius: 6px;
+      padding: 5px 4px;
       text-align: center;
     }
     .vital-box .v-lbl {
-      font-size: 0.62rem;
+      font-size: 9px;
       font-weight: 700;
       color: #64748b;
       text-transform: uppercase;
     }
     .vital-box .v-val {
-      font-size: 0.82rem;
+      font-size: 11px;
       font-weight: 800;
       color: #0f172a;
-      margin-top: 2px;
+      margin-top: 1px;
       white-space: nowrap;
     }
     .rounded-outline-box {
-      background: rgba(255, 255, 255, 0.55);
+      background: rgba(255, 255, 255, 0.75);
       border: 1px solid #cbd5e1;
-      border-radius: 8px;
-      padding: 8px 14px;
-      font-size: 0.82rem;
+      border-radius: 6px;
+      padding: 7px 10px;
+      font-size: 11px;
       color: #0f172a;
-      line-height: 1.4;
+      line-height: 1.35;
     }
     .rx-item-title {
-      font-size: 0.78rem;
+      font-size: 10.5px;
       font-weight: 800;
       color: #0f172a;
-      margin-bottom: 2px;
+      margin-bottom: 1px;
     }
     .rx-item-val {
-      font-size: 0.8rem;
+      font-size: 11px;
       color: #1e293b;
       margin-bottom: 4px;
+      line-height: 1.3;
       white-space: pre-wrap;
     }
     .slip-footer {
-      margin-top: 14px;
+      margin-top: 12px;
       display: flex;
       align-items: flex-end;
       justify-content: space-between;
-      gap: 16px;
+      gap: 14px;
       padding-top: 6px;
+      page-break-inside: avoid;
+      break-inside: avoid;
     }
     .footer-left {
-      font-size: 0.74rem;
+      font-size: 10.5px;
     }
     .footer-left .fl-title {
       font-weight: 800;
@@ -5289,34 +5299,34 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     .footer-sign-col {
       text-align: center;
-      min-width: 230px;
+      min-width: 210px;
     }
     .footer-sign-doctor {
-      font-size: 0.86rem;
+      font-size: 11.5px;
       font-weight: 800;
       color: #0f172a;
       margin-bottom: 2px;
       line-height: 1.2;
     }
     .footer-sign-line {
-      border-bottom: 1.6px solid #0f172a;
+      border-bottom: 1.5px solid #0f172a;
       width: 100%;
-      margin-bottom: 4px;
+      margin-bottom: 3px;
     }
     .footer-sign-role {
-      font-size: 0.76rem;
+      font-size: 10px;
       font-weight: 700;
       color: #0f172a;
     }
     .footer-sign-dept {
-      font-size: 0.72rem;
+      font-size: 9.5px;
       color: #64748b;
       margin-top: 1px;
     }
   </style>
 </head>
 <body>
-  <div class="slip-page-wrapper">
+  <div class="slip-page-wrapper print-sheet">
     <div class="watermark-bg" aria-hidden="true">
       <img src="/sdn/public/assets/mmwgh_logo.png" alt="MMWGH Seal Watermark">
     </div>
@@ -8042,25 +8052,28 @@ document.addEventListener('DOMContentLoaded', () => {
     const html = `<!doctype html>
 <html><head><meta charset="utf-8"><title>Queue Slip - ${escapeHtml(s.reference_no || s.patient_id)}</title>
 <style>
-  body { font-family: 'Segoe UI', system-ui, sans-serif; color: #0f172a; margin: 24px; background: #fff; }
-  .letterhead { display:flex; align-items:center; justify-content:space-between; gap:14px; border-bottom:2px solid #15803d; padding-bottom:12px; margin-bottom:18px; }
-  .lh-logo img { width:58px; height:58px; object-fit:contain; }
-  .lh-center { text-align:center; flex:1; }
-  .lh-republic, .lh-region, .lh-addr { font-size:11px; color:#475569; }
-  .lh-center h2 { margin:3px 0; font-size:15px; color:#14532d; text-transform:uppercase; }
-  .lh-dept { margin-top:4px; font-size:12px; font-weight:700; color:#15803d; letter-spacing:0.04em; text-transform:uppercase; }
-  .slip-wrap { max-width:520px; margin:0 auto; border:1.5px solid #cbd5e1; border-radius:12px; overflow:hidden; }
-  .slip-top { background:#f0fdf4; border-bottom:1px dashed #86efac; padding:16px 20px; display:flex; justify-content:space-between; align-items:center; }
-  .q-lbl { font-size:10px; text-transform:uppercase; letter-spacing:0.08em; color:#166534; font-weight:700; }
-  .q-num { font-size:26px; font-weight:800; color:#14532d; }
-  .ref-box { font-family:monospace; font-size:14px; font-weight:700; padding:6px 12px; border:1px solid #86efac; border-radius:6px; background:#fff; color:#166534; }
-  .grid { display:grid; grid-template-columns:1fr 1fr; gap:12px 18px; padding:18px 20px; }
+  @page { size: A4 portrait; margin: 10mm 12mm; }
+  * { box-sizing: border-box; }
+  html, body { font-family: 'Segoe UI', system-ui, sans-serif; color: #0f172a; margin: 0; padding: 0; font-size: 11px; line-height: 1.35; background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .print-sheet { max-width: 100%; page-break-inside: avoid; break-inside: avoid; }
+  .letterhead { display:flex; align-items:center; justify-content:space-between; gap:10px; border-bottom:1.5px solid #15803d; padding-bottom:8px; margin-bottom:10px; }
+  .lh-logo img { width:38px; height:38px; object-fit:contain; }
+  .lh-center { text-align:center; flex:1; line-height:1.2; }
+  .lh-republic, .lh-region, .lh-addr { font-size:9.5px; color:#475569; }
+  .lh-center h2 { margin:2px 0; font-size:13px; color:#14532d; text-transform:uppercase; line-height:1.2; }
+  .lh-dept { margin-top:3px; font-size:10px; font-weight:700; color:#15803d; letter-spacing:0.04em; text-transform:uppercase; }
+  .slip-wrap { max-width:520px; margin:0 auto; border:1px solid #cbd5e1; border-radius:8px; overflow:hidden; page-break-inside:avoid; break-inside:avoid; }
+  .slip-top { background:#f0fdf4; border-bottom:1px dashed #86efac; padding:10px 14px; display:flex; justify-content:space-between; align-items:center; }
+  .q-lbl { font-size:9.5px; text-transform:uppercase; letter-spacing:0.08em; color:#166534; font-weight:700; }
+  .q-num { font-size:20px; font-weight:800; color:#14532d; }
+  .ref-box { font-family:monospace; font-size:12px; font-weight:700; padding:4px 10px; border:1px solid #86efac; border-radius:6px; background:#fff; color:#166534; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:6px 14px; padding:10px 14px; }
   .full { grid-column:1 / -1; }
-  .k { font-size:10px; text-transform:uppercase; letter-spacing:0.05em; color:#64748b; font-weight:700; display:block; }
-  .v { font-size:13px; font-weight:600; color:#0f172a; margin-top:2px; display:block; }
-  .acct { margin:0 20px 16px; padding:10px 12px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; font-size:12px; }
-  .foot { padding:10px 20px 14px; border-top:1px solid #e2e8f0; font-size:11px; color:#64748b; display:flex; justify-content:space-between; }
-</style></head><body>
+  .k { font-size:9.5px; text-transform:uppercase; letter-spacing:0.05em; color:#64748b; font-weight:700; display:block; }
+  .v { font-size:11.5px; font-weight:600; color:#0f172a; margin-top:1px; display:block; }
+  .acct { margin:0 14px 10px; padding:7px 10px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:6px; font-size:11px; }
+  .foot { padding:8px 14px; border-top:1px solid #e2e8f0; font-size:9.5px; color:#64748b; display:flex; justify-content:space-between; }
+</style></head><body><div class="print-sheet">
   ${buildOfficialLetterheadHtml('OUTPATIENT DEPARTMENT · WALK-IN QUEUE CLAIM SLIP')}
   <div class="slip-wrap">
     <div class="slip-top">
@@ -8079,7 +8092,7 @@ document.addEventListener('DOMContentLoaded', () => {
     ${s.generated_username ? `<div class="acct"><strong>Online Booking Username:</strong> ${escapeHtml(s.generated_username)}</div>` : ''}
     <div class="foot"><span>Please present this slip at the OPD clinic nurse station.</span><span>Issued: ${escapeHtml(s.admitted_at || dateDisp)}</span></div>
   </div>
-</body></html>`;
+</div></body></html>`;
     openPrintWindow(html);
   };
 
@@ -9155,9 +9168,33 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  window.refreshWalkinsView = function () {
+    walkinSearch = '';
+    walkinStatus = 'all';
+    const wInput = document.getElementById('walkinsSearchInput');
+    if (wInput) wInput.value = '';
+    document.querySelectorAll('.walkin-pill-filter').forEach(p => {
+      p.classList.toggle('active', p.dataset.walkinStatus === 'all');
+    });
+    renderWalkins();
+    loadData();
+    showToast('Walk-in queue refreshed.');
+  };
+
   const btnRefresh = document.getElementById('btnRefreshConsult');
   if (btnRefresh) {
     btnRefresh.addEventListener('click', () => {
+      consultSearch = '';
+      consultStatus = 'all';
+      consultSort = 'schedule_asc';
+      const cInput = document.getElementById('consultSearchInput');
+      if (cInput) cInput.value = '';
+      const cSort = document.getElementById('consultSortSelect');
+      if (cSort) cSort.value = 'schedule_asc';
+      document.querySelectorAll('.consult-pill-filter').forEach(p => {
+        p.classList.toggle('active', p.dataset.status === 'all');
+      });
+      renderConsultations();
       loadData();
       showToast('Queue refreshed.');
     });

@@ -416,6 +416,104 @@ function enforcePortalSessionTimeout(?PDO $pdo, string $portal = 'admin'): bool 
     return false;
 }
 
+/**
+ * Pure check for whether a tab-close pending timestamp has exceeded the refresh grace window.
+ */
+function tabCloseGraceExpired(?int $pendingCloseAt, int $now, int $graceSeconds = 3): bool {
+    if ($pendingCloseAt === null || $pendingCloseAt <= 0) {
+        return false;
+    }
+    return ($now - $pendingCloseAt) > max(1, $graceSeconds);
+}
+
+/**
+ * Clear a single portal's session data without clobbering concurrent sessions from another portal.
+ */
+function clearPortalSessionData(?PDO $pdo, string $portal = 'staff'): void {
+    $p = strtolower(trim($portal));
+    if ($p === 'patient') {
+        unset(
+            $_SESSION['patient_logged_in'],
+            $_SESSION['patient_id'],
+            $_SESSION['patient_db_id'],
+            $_SESSION['patient_name'],
+            $_SESSION['patient_email'],
+            $_SESSION['patient_user_id'],
+            $_SESSION['patient_profile_image'],
+            $_SESSION['patient_last_activity'],
+            $_SESSION['pending_close_at_patient'],
+            $_SESSION['pending_close_at']
+        );
+        if (empty($_SESSION['user'])) {
+            unset($_SESSION['user_id'], $_SESSION['role'], $_SESSION['user_role']);
+        }
+        $rememberFile = __DIR__ . '/patient_remember.php';
+        if (is_file($rememberFile)) {
+            require_once $rememberFile;
+            if (function_exists('clearPatientRememberCookies')) {
+                clearPatientRememberCookies($pdo, false);
+            }
+        }
+        return;
+    }
+
+    unset(
+        $_SESSION['user'],
+        $_SESSION['user_id'],
+        $_SESSION['role'],
+        $_SESSION['full_name'],
+        $_SESSION['department'],
+        $_SESSION['profile_image'],
+        $_SESSION['last_activity'],
+        $_SESSION['pending_close_at_staff'],
+        $_SESSION['pending_close_at_admin'],
+        $_SESSION['pending_close_at']
+    );
+
+    if (empty($_SESSION['patient_logged_in'])) {
+        session_unset();
+        session_destroy();
+        if (PHP_SAPI !== 'cli' && !headers_sent()) {
+            $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+                || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+            setcookie(session_name(), '', [
+                'expires'  => time() - 3600,
+                'path'     => '/',
+                'secure'   => $isHttps,
+                'httponly' => true,
+                'samesite' => 'Lax',
+            ]);
+        }
+    }
+}
+
+/**
+ * Evaluate tab-close beacon grace window on page load.
+ * - Arriving within $graceSeconds (e.g. F5/Ctrl+R refresh) clears pending_close_at and keeps session alive.
+ * - Arriving after $graceSeconds (genuine tab close & later reopen) clears the portal session and returns true.
+ */
+function enforceTabCloseGraceWindow(?PDO $pdo, string $portal = 'staff', int $graceSeconds = 3): bool {
+    if (session_status() === PHP_SESSION_NONE) {
+        session_start();
+    }
+    $p = in_array(strtolower($portal), ['patient', 'staff', 'admin'], true) ? strtolower($portal) : 'staff';
+    $key = 'pending_close_at_' . $p;
+    $pendingAt = isset($_SESSION[$key]) ? (int)$_SESSION[$key] : (isset($_SESSION['pending_close_at']) ? (int)$_SESSION['pending_close_at'] : null);
+
+    if ($pendingAt === null || $pendingAt <= 0) {
+        return false;
+    }
+
+    if (tabCloseGraceExpired($pendingAt, time(), $graceSeconds)) {
+        clearPortalSessionData($pdo, $p);
+        return true;
+    }
+
+    // Request arrived within the 3-second refresh grace window: cancel pending close
+    unset($_SESSION[$key], $_SESSION['pending_close_at']);
+    return false;
+}
+
 function bookingFormatPeriod(?string $preferredSlot, ?string $scheduledTime): string {
     $slot = trim((string)$preferredSlot);
     if ($slot !== '') {

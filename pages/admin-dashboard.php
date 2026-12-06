@@ -1,18 +1,24 @@
 <?php
 require_once __DIR__ . '/../api/config/db.php';
 require_once __DIR__ . '/../api/config/assets.php';
+require_once __DIR__ . '/../api/config/settings_helper.php';
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 header('Pragma: no-cache');
 header('Expires: 0');
+if (enforceTabCloseGraceWindow($pdo ?? null, 'admin')) {
+    header('Location: /sdn/pages/portal@admin$staff_2026.php');
+    exit;
+}
 if (empty($_SESSION['user']) || $_SESSION['role'] !== 'admin') {
     header('Location: /sdn/pages/portal@admin$staff_2026.php');
     exit;
 }
+$adminTimeoutMins = 30;
 try {
-    require_once __DIR__ . '/../api/config/settings_helper.php';
+    $adminTimeoutMins = max(5, (int)getSettingValue($pdo ?? null, 'session_timeout_minutes', 30));
     if (enforcePortalSessionTimeout($pdo ?? null, 'admin')) {
         header('Location: /sdn/pages/portal@admin$staff_2026.php?timeout=1');
         exit;
@@ -92,6 +98,7 @@ $csrfToken = $_SESSION['csrf_token'];
     </style>
     <script src="<?= assetUrl('/sdn/public/js/btn-loading.js') ?>"></script>
     <script src="<?= assetUrl('/sdn/public/js/dialogs.js') ?>"></script>
+    <script src="<?= assetUrl('/sdn/public/js/session-guard.js') ?>" data-portal="admin" data-login="/sdn/pages/portal@admin$staff_2026.php" data-timeout-mins="<?= (int)$adminTimeoutMins ?>"></script>
 </head>
 <body class="portal-layout admin-portal-v2">
     <div class="admin-sidebar-backdrop" id="adminSidebarBackdrop" aria-hidden="true"></div>
@@ -811,7 +818,7 @@ $csrfToken = $_SESSION['csrf_token'];
                         </select>
                     </div>
                     <div class="repgen-filter-actions">
-                        <button type="button" id="btnRefreshReport" class="repgen-btn-refresh" onclick="generateCategoryReport(null, false, true)" title="Refresh report data" aria-label="Refresh report data">
+                        <button type="button" id="btnRefreshReport" class="repgen-btn-refresh" onclick="refreshCategoryReport()" title="Reset filters and refresh report" aria-label="Reset filters and refresh report">
                             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <polyline points="23 4 23 10 17 10"></polyline>
                                 <polyline points="1 20 1 14 7 14"></polyline>

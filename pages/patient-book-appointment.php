@@ -4,15 +4,23 @@
  * 4-Step Patient Appointment Booking Flow
  */
 
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
 require_once __DIR__ . '/../api/config/db.php';
 require_once __DIR__ . '/../api/config/settings_helper.php';
 require_once __DIR__ . '/../api/config/assets.php';
 require_once __DIR__ . '/../api/config/inquiry_helper.php';
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+header('Pragma: no-cache');
+header('Expires: 0');
+if (enforceTabCloseGraceWindow($pdo ?? null, 'patient')) {
+    header('Location: /sdn/pages/patient-login.php');
+    exit;
+}
 
 $bookingEnabled = isBookingEnabled($pdo ?? null);
+$patientTimeoutMins = max(5, (int)getSettingValue($pdo ?? null, 'patient_session_timeout_minutes', 60));
 
 $isLoggedIn       = !empty($_SESSION['patient_logged_in']) && (!empty($_SESSION['patient_id']) || !empty($_SESSION['patient_email']));
 $sessionPatientId = $_SESSION['patient_id'] ?? '';
@@ -235,6 +243,9 @@ $profileBootstrap = [
     <link rel="stylesheet" href="<?= assetUrl('/sdn/assets/css/book-appointment-v2.css') ?>" />
     <script src="<?= assetUrl('/sdn/public/js/btn-loading.js') ?>"></script>
   <script src="<?= assetUrl('/sdn/public/js/dialogs.js') ?>"></script>
+  <?php if ($isLoggedIn): ?>
+  <script src="<?= assetUrl('/sdn/public/js/session-guard.js') ?>" data-portal="patient" data-login="/sdn/pages/patient-login.php" data-timeout-mins="<?= (int)$patientTimeoutMins ?>"></script>
+  <?php endif; ?>
 </head>
   <body<?= $bookingEnabled ? ' class="ba-dpa-locked"' : '' ?>>
     <?php if ($bookingEnabled): ?>
