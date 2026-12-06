@@ -12913,6 +12913,12 @@ body.portal-layout.admin-portal-v2 .repgen-field > label,
   /* Staff Portal: Compact Controls & Filter Bars */
   .staff-main-wrap .view-header-actions {
     gap: 8px !important;
+    flex-wrap: wrap !important;
+  }
+
+  .staff-main-wrap #view-schedules .sched-summary-pills {
+    flex: 1 1 100% !important;
+    gap: 6px !important;
   }
 
   .staff-main-wrap .view-header-actions .btn-clean {
@@ -12924,11 +12930,28 @@ body.portal-layout.admin-portal-v2 .repgen-field > label,
 
   .staff-app-container .sched-filter-bar,
   .staff-app-container .fu-filter-bar {
-    display: flex !important;
-    flex-direction: column !important;
-    align-items: stretch !important;
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    align-items: center !important;
     gap: 8px !important;
-    padding: 12px !important;
+    padding: 0 !important;
+    margin-bottom: 12px !important;
+  }
+
+  .staff-app-container .sched-search-wrap,
+  .staff-app-container .fu-search-wrap {
+    grid-column: 1 / -1 !important;
+    flex: none !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    height: 36px !important;
+  }
+
+  .staff-app-container .sched-reset-btn {
+    grid-column: 1 / -1 !important;
+    border: 1px solid #cbd5e1 !important;
+    background: #ffffff !important;
+    color: #475569 !important;
   }
 
   .staff-app-container .sched-filter-input,
@@ -12941,9 +12964,33 @@ body.portal-layout.admin-portal-v2 .repgen-field > label,
   .staff-app-container .records-toolbar .select-filter,
   .staff-app-container .records-toolbar .records-export-btn {
     width: 100% !important;
+    min-width: 0 !important;
     min-height: 36px !important;
     height: 36px !important;
     font-size: 12.5px !important;
+  }
+
+  .staff-app-container .staff-cal-workspace {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 12px !important;
+  }
+
+  .staff-app-container .staff-cal-board,
+  .staff-app-container .staff-cal-panel {
+    min-width: 0 !important;
+    max-width: 100% !important;
+  }
+
+  .staff-app-container .staff-cal-cell {
+    min-height: 54px !important;
+    padding: 6px 4px !important;
+    gap: 4px !important;
+  }
+
+  .staff-app-container .staff-cal-doc-foot {
+    padding-left: 0 !important;
+    flex-wrap: wrap !important;
+    gap: 6px !important;
   }
 
   .staff-app-container .records-toolbar-actions {

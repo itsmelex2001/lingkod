@@ -525,9 +525,16 @@
       qrCodeUrl: d.qrCodeUrl || '',
       patientId: String(d.patientId || d.patient_id || d.referenceNo || d.reference_no || d.patient_code || '').trim(),
       patientName: d.patientName || '',
+      patientAge: d.patientAge || d.age || '',
+      patientGender: d.patientGender || d.gender || '',
+      patientAddress: d.patientAddress || d.address || '',
       patientType: formatPatientType(d.patientType),
+      appointmentDateDisplay: formatDateDisplay(d.appointmentDate || ''),
+      appointmentTimeDisplay: String(d.appointmentTime || '').trim(),
       apptDateTime: [formatDateDisplay(d.appointmentDate), d.appointmentTime].filter(Boolean).join(' '),
       specialty,
+      attendingDoctor: String(d.attendingDoctor || d.assigned_doctor || '').trim(),
+      doctorLicense: String(d.doctorLicense || '').trim(),
       consultType: d.consultType || '',
       remarks: d.remarks || '',
       encodedBy: d.encodedBy || '',
@@ -653,27 +660,183 @@
 
   function print(data) {
     if (isMissedAppointment(data)) return;
-    const slipType = resolveSlipType(data, data && data.slipType);
-    const meta = SLIP_META[slipType] || SLIP_META.appointment;
+    const n = normalizeData(data);
+    const { slipType, meta } = n;
+    const origin = (typeof window !== 'undefined' && window.location && window.location.origin) ? window.location.origin : '';
+    const toAbsUrl = (u) => (!u ? '' : (/^https?:\/\//i.test(u) ? u : `${origin}${u.startsWith('/') ? '' : '/'}${u}`));
+    const dohLogo = toAbsUrl(n.dohLogoUrl || '/sdn/public/assets/logos/doh%20logo.png');
+    const mmwghLogo = toAbsUrl(n.mmwghLogoUrl || '/sdn/public/assets/mmwgh_logo.png');
+    const bannerTitle = slipType === 'followUp'
+      ? 'OUTPATIENT FOLLOW-UP SLIP'
+      : (slipType === 'rescheduled' ? 'OUTPATIENT RESCHEDULED APPOINTMENT SLIP' : 'OUTPATIENT APPOINTMENT SLIP');
+
+    const primaryReturnDate = slipType === 'followUp'
+      ? (n.followUps.map((f) => f.date).filter(Boolean).join(' · ') || 'As advised by physician')
+      : (n.appointmentDateDisplay || n.apptDateTime || 'To be confirmed');
+    const timeWindow = n.appointmentTimeDisplay || (slipType === 'followUp' ? 'Morning (8:00 AM – 12:00 PM) / Per Clinic Schedule' : 'Per Scheduled Time Block');
+    const doctorDisplay = n.attendingDoctor || 'Attending Physician';
+    const licenseDisplay = n.doctorLicense || '________________';
+    const ageSex = (n.patientAge || n.patientGender)
+      ? [n.patientAge ? `${n.patientAge} y/o` : '—', n.patientGender || '—'].join(' / ')
+      : `${n.patientType || 'Outpatient'} Patient`;
+    const prepInstructions = slipType === 'followUp'
+      ? (n.followUpNotes || 'Bring previous laboratory results, active medication list, and this Follow-Up Slip.')
+      : (n.isTeleconsult
+          ? (n.teleconsultNotes || 'Ensure stable internet connection and check Patient Portal 15 minutes before schedule.')
+          : (n.remarks || 'Bring valid government-issued ID and any relevant prior medical/laboratory records.'));
+    const remindersList = n.isTeleconsult
+      ? 'Remote Teleconsultation — Please log in to the MMWGH LINGKOD Patient Portal at least 15 minutes before your scheduled window.'
+      : 'DALHIN SA ARAW NG KONSULTA. Please arrive at the MMWGH Outpatient Triage Desk 30 minutes prior to your scheduled clinic time with a valid ID and your Patient QR code.';
+    const qrHours = resolveQrExpiryHours(n.specialty);
+    const qrMatrix = n.qrCodeUrl ? null : buildQrMatrix(n.patientId);
+    const qrInner = n.qrCodeUrl
+      ? `<img src="${esc(toAbsUrl(n.qrCodeUrl))}" alt="Patient QR Code" style="width:92px;height:92px;object-fit:contain;display:block;margin:0 auto;" />`
+      : (qrMatrix ? `<div style="width:92px;height:92px;margin:0 auto;">${renderQrSvg(qrMatrix, 2)}</div>` : '');
+    const stamp = new Date().toLocaleString('en-US', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true });
+    const todayDate = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+
     const html = `<!doctype html>
-      <html>
-        <head>
-          <meta charset="UTF-8" />
-          <title>${esc(meta.title)} - MMWGH</title>
-          <style>
-            @page { size: A4 portrait; margin: 10mm 12mm; }
-            html, body { margin: 0; padding: 0; font-size: 11px; line-height: 1.35; color: #0f172a; background: #ffffff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-            .print-sheet { max-width: 100%; page-break-inside: avoid; break-inside: avoid; }
-            ${getSlipStyles()}
-            .mmwgh-slip-card { border-color: #000000; break-inside: avoid; page-break-inside: avoid; }
-            .mmwgh-slip-header { border-bottom-color: #000000; padding-bottom: 8px; margin-bottom: 8px; }
-            .mmwgh-slip-logo { width: 38px; height: 38px; }
-            .mmwgh-slip-qr-box { border-color: #000000; }
-          </style>
-        </head>
-        <body><div class="print-sheet">${renderHtml(data)}</div></body>
-      </html>`;
-    const w = window.open('', '_blank', 'width=560,height=720');
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>${esc(meta.title)} - MMWGH</title>
+  <style>
+    @page { size: A4 portrait; margin: 10mm 12mm; }
+    * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    html, body { margin: 0; padding: 0; font-family: 'Segoe UI', Arial, sans-serif; font-size: 11px; line-height: 1.4; color: #111827; background: #ffffff; }
+    .print-page { width: 100%; height: 273mm; max-height: 273mm; display: flex; flex-direction: column; justify-content: space-between; position: relative; overflow: hidden; page-break-after: avoid; page-break-inside: avoid; break-inside: avoid; box-sizing: border-box; font-family: 'Segoe UI', Arial, sans-serif; color: #111827; background: #ffffff; }
+    .watermark-logo { position: absolute; top: 52%; left: 50%; transform: translate(-50%, -50%); width: 320px; height: 320px; object-fit: contain; opacity: 0.055; pointer-events: none; z-index: 0; }
+    .doc-top, .doc-body, .doc-bottom { position: relative; z-index: 1; }
+    .letterhead { display: grid; grid-template-columns: 48px 1fr 48px; align-items: center; gap: 10px; }
+    .lh-logo { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; margin: 0 auto; }
+    .lh-logo img { width: 44px; height: 44px; object-fit: contain; display: block; }
+    .lh-center { text-align: center; line-height: 1.22; }
+    .lh-republic { font-size: 9.5px; color: #374151; font-weight: 500; }
+    .lh-doh { font-size: 10px; color: #1f2937; font-weight: 600; }
+    .lh-region { font-size: 9.5px; color: #374151; font-weight: 600; }
+    .lh-center h2 { margin: 2px 0 1px; font-size: 13.5px; font-weight: 800; color: #14532d; text-transform: uppercase; letter-spacing: 0.02em; line-height: 1.2; }
+    .lh-addr { font-size: 9.5px; color: #4b5563; }
+    .lh-double-rule { border-top: 2px solid #14532d; border-bottom: 1px solid #14532d; height: 3px; margin: 7px 0 8px; }
+    .doc-title-banner { text-align: center; background: #f8fafc; border: 1px solid #94a3b8; padding: 6px 10px; font-size: 12.5px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #14532d; margin-bottom: 10px; }
+    .hosp-table { border-collapse: collapse; width: 100%; border: 1px solid #94a3b8; background: rgba(255, 255, 255, 0.86); margin-bottom: 10px; }
+    .hosp-table th, .hosp-table td { border: 1px solid #94a3b8; padding: 6px 8px; vertical-align: top; text-align: left; }
+    .f-lbl { display: block; font-size: 8.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #475569; margin-bottom: 2px; }
+    .f-val { display: block; font-size: 11px; font-weight: 600; color: #111827; word-break: break-word; }
+    .f-val.is-strong { font-size: 11.5px; font-weight: 700; }
+    .f-val.is-id { font-family: Consolas, 'Courier New', monospace; font-weight: 700; color: #14532d; }
+    .doc-body { flex: 1 1 auto; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+    .sec-bar { background: #f1f5f9; border: 1px solid #94a3b8; border-bottom: 0; padding: 4px 8px; font-size: 9.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: #14532d; }
+    .clinical-section { display: flex; flex-direction: column; }
+    .clinical-section.is-grow { flex: 1 1 auto; }
+    .qr-cell { text-align: center !important; vertical-align: middle !important; width: 130px; background: #ffffff; }
+    .qr-code-id { font-family: Consolas, 'Courier New', monospace; font-size: 9.5px; font-weight: 700; color: #14532d; margin-top: 4px; display: block; }
+    .qr-code-exp { font-size: 8.5px; color: #64748b; display: block; margin-top: 1px; }
+    .doc-disclaimer { font-size: 9.5px; color: #374151; border: 1px solid #cbd5e1; background: #f8fafc; padding: 7px 10px; line-height: 1.45; }
+    .sig-wrap { display: flex; justify-content: flex-end; padding-top: 14px; margin-bottom: 10px; page-break-inside: avoid; break-inside: avoid; }
+    .sig-box { text-align: center; min-width: 245px; }
+    .sig-space { height: 26px; }
+    .sig-line { border-top: 1.5px solid #111827; padding-top: 5px; font-weight: 700; font-size: 12px; color: #111827; }
+    .sig-sub { font-size: 10px; color: #374151; margin-top: 2px; }
+    .doc-footer { padding-top: 6px; border-top: 1px solid #94a3b8; display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 9px; color: #4b5563; }
+  </style>
+</head>
+<body>
+  <div class="print-page print-sheet">
+    <img src="${esc(mmwghLogo)}" class="watermark-logo" alt="" aria-hidden="true" />
+    <div class="doc-top">
+      <header class="letterhead">
+        <div class="lh-logo"><img src="${esc(dohLogo)}" alt="DOH Seal" /></div>
+        <div class="lh-center">
+          <div class="lh-republic">Republic of the Philippines</div>
+          <div class="lh-doh">Department of Health</div>
+          <div class="lh-region">Central Luzon Center for Health Development</div>
+          <h2>${esc(liveSlipConfig.hospitalName)}</h2>
+          <div class="lh-addr">P. Monroe St., Poblacion, Mariveles, Bataan &middot; Tel. ${esc(liveSlipConfig.contactPhone || '(047) 935-4645')}</div>
+        </div>
+        <div class="lh-logo"><img src="${esc(mmwghLogo)}" alt="MMWGH Seal" /></div>
+      </header>
+      <div class="lh-double-rule"></div>
+      <div class="doc-title-banner">${esc(bannerTitle)}</div>
+    </div>
+
+    <main class="doc-body">
+      <table class="hosp-table">
+        <tbody>
+          <tr>
+            <td style="width: 44%;"><span class="f-lbl">Patient Name</span><span class="f-val is-strong">${esc(n.patientName || 'Patient')}</span></td>
+            <td style="width: 28%;"><span class="f-lbl">Patient ID</span><span class="f-val is-id">${esc(n.patientId || '—')}</span></td>
+            <td style="width: 28%;"><span class="f-lbl">Age / Sex</span><span class="f-val">${esc(ageSex)}</span></td>
+          </tr>
+          <tr>
+            <td><span class="f-lbl">Department / Clinic</span><span class="f-val">${esc(n.specialty || 'Outpatient Department')}</span></td>
+            <td><span class="f-lbl">Address</span><span class="f-val">${esc(n.patientAddress || 'Mariveles, Bataan')}</span></td>
+            <td><span class="f-lbl">Date Issued / Ref.</span><span class="f-val">${esc(todayDate)}</span></td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="clinical-section is-grow">
+        <div class="sec-bar">Appointment &amp; Return Visit Schedule</div>
+        <table class="hosp-table" style="margin-bottom:0;flex:1 1 auto;">
+          <tbody>
+            <tr>
+              <td style="width: 28%; background: #f8fafc;"><span class="f-lbl">${slipType === 'followUp' ? 'Return Visit Date' : 'Scheduled Date'}</span></td>
+              <td><span class="f-val is-strong" style="color:#14532d;font-size:12.5px;">${esc(primaryReturnDate)}</span></td>
+              ${qrInner ? `<td class="qr-cell" rowspan="4">${qrInner}<span class="qr-code-id">${esc(n.patientId || '')}</span><span class="qr-code-exp">QR Valid ${esc(qrHours)} hrs</span></td>` : ''}
+            </tr>
+            <tr>
+              <td style="background: #f8fafc;"><span class="f-lbl">Time Window</span></td>
+              <td><span class="f-val">${esc(timeWindow)}</span></td>
+            </tr>
+            <tr>
+              <td style="background: #f8fafc;"><span class="f-lbl">Department / Clinic</span></td>
+              <td><span class="f-val">${esc(n.specialty || 'Outpatient Department')} (${esc(n.consultationMode)})</span></td>
+            </tr>
+            <tr>
+              <td style="background: #f8fafc;"><span class="f-lbl">Attending Physician</span></td>
+              <td><span class="f-val">${esc(doctorDisplay)}${n.attendedDate ? ' · Last Visit: ' + esc(n.attendedDate) : ''}</span></td>
+            </tr>
+            <tr>
+              <td style="background: #f8fafc;"><span class="f-lbl">Diagnostic / Lab Preparation Instructions</span></td>
+              <td colspan="${qrInner ? 2 : 1}"><span class="f-val" style="font-weight:500;white-space:pre-wrap;line-height:1.5;">${esc(prepInstructions)}</span></td>
+            </tr>
+            <tr>
+              <td style="background: #f8fafc;"><span class="f-lbl">Patient Reminders</span></td>
+              <td colspan="${qrInner ? 2 : 1}"><span class="f-val" style="font-weight:500;line-height:1.5;">${esc(remindersList)}</span></td>
+            </tr>
+            ${n.isTeleconsult && n.teleconsultLink ? `
+            <tr>
+              <td style="background: #f8fafc;"><span class="f-lbl">Teleconsultation Link</span></td>
+              <td colspan="${qrInner ? 2 : 1}"><span class="f-val is-id" style="word-break:break-all;">${esc(n.teleconsultLink)}</span></td>
+            </tr>` : ''}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="doc-disclaimer">
+        <strong>OPU-MEDICAL REMINDER:</strong> ${slipType === 'appointment' && !n.isTeleconsult ? 'To HIMU for creation of chart. Please bring valid ID / Birth Certificate. ' : ''}For scheduling inquiries or rescheduling assistance, contact MMWGH Outpatient Department at <strong>${esc(liveSlipConfig.contactPhone || '(047) 935-4645')}</strong>. Encoded by: <strong>${esc(n.encodedBy || 'Medical Staff')}</strong>${n.encodedDate ? ' (' + esc(n.encodedDate) + ')' : ''}.
+      </div>
+    </main>
+
+    <div class="doc-bottom">
+      <div class="sig-wrap">
+        <div class="sig-box">
+          <div class="sig-space"></div>
+          <div class="sig-line">${esc(doctorDisplay)}</div>
+          <div class="sig-sub">Attending Physician &middot; ${esc(n.specialty || 'Outpatient Department')}</div>
+          <div class="sig-sub">PRC License No.: ${esc(licenseDisplay)}</div>
+          <div class="sig-sub">PTR No.: ______________________</div>
+        </div>
+      </div>
+      <footer class="doc-footer">
+        <span>MMWGH-OPU-FORM &middot; ${esc(meta.docCode)} &middot; Generated via MMWGH LINGKOD System</span>
+        <span>Printed: ${esc(stamp)} &middot; Tel. ${esc(liveSlipConfig.contactPhone || '(047) 935-4645')}</span>
+      </footer>
+    </div>
+  </div>
+</body>
+</html>`;
+    const w = window.open('', '_blank', 'width=860,height=920');
     if (!w) {
       window.print();
       return;

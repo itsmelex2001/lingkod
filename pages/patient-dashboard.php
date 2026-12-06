@@ -7400,133 +7400,173 @@ $initials  = count($nameParts) >= 2
         const mmwghLogo = `${origin}/sdn/public/assets/mmwgh_logo.png`;
         const patientName = visit.patient_name || prof.full_name || <?= json_encode($patientName) ?>;
         const refId = (visit.patient_code || visit.reference_no || prof.patient_id || <?= json_encode($patientId) ?> || 'N/A').trim();
-        const ageSex = [prof.age ? `${prof.age} yrs` : '', prof.gender || ''].filter(Boolean).join(' / ') || 'Outpatient';
+        const ageSex = [prof.age ? `${prof.age} y/o` : '—', prof.gender || '—'].join(' / ');
+        const address = prof.address || 'Mariveles, Bataan';
         const visitDate = visit.attended_date || visit.date || new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
         const docName = (visit.doctor && visit.doctor !== 'Pending assignment') ? visit.doctor : 'Attending Physician';
-        const deptName = visit.department || 'Outpatient';
+        const deptName = visit.department || 'Outpatient Department';
         const diag = (visit.diagnosis || '').trim() || 'Evaluated at Outpatient Department';
         const treat = (visit.treatment || '').trim() || 'Follow outpatient care instructions.';
         const rxText = (visit.prescription || '').trim();
         const meds = getStructuredVisitMeds(visit);
+        const stamp = new Date().toLocaleString('en-US', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true });
 
         const medItemsHtml = meds.length
-          ? meds.map((m, idx) => `
-              <div class="rx-row">
-                <div class="rx-med">${idx + 1}. ${escapeHtml(m.name || m.medicine_name || 'Medication')}${m.quantity ? ` <span class="rx-qty">#${escapeHtml(m.quantity)}</span>` : ''}</div>
-                <div class="rx-sig">Sig: ${escapeHtml(m.dosage || m.schedule || 'As directed')}</div>
-              </div>
-            `).join('')
-          : '';
-        const freeRxHtml = rxText ? `<div class="rx-notes">${escapeHtml(rxText)}</div>` : '';
+          ? `<div class="rx-list">${meds.map((m, idx) => `
+              <div class="rx-item">
+                <div class="rx-item-head">${idx + 1}. ${escapeHtml(m.name || m.medicine_name || 'Medication')}</div>
+                ${m.quantity ? `<div class="rx-item-disp">Dispense: #${escapeHtml(m.quantity)}</div>` : ''}
+                <div class="rx-item-sig">Sig: ${escapeHtml(m.dosage || m.schedule || 'Take as directed by attending physician')}</div>
+              </div>`).join('')}${rxText ? `<div class="rx-item"><div class="rx-item-head" style="font-size:10px;color:#475569;text-transform:uppercase;">Additional Instructions</div><div class="rx-free-text" style="margin-top:3px;font-weight:500;">${escapeHtml(rxText)}</div></div>` : ''}</div>`
+          : (rxText ? `<div class="rx-list"><div class="rx-free-text">${escapeHtml(rxText)}</div></div>` : '<div class="rx-list"><div class="rx-free-text" style="color:#64748b;font-weight:400;">No prescription items recorded for this consultation.</div></div>');
+
+        const demographicsTable = `
+          <table class="hosp-table">
+            <tbody>
+              <tr>
+                <td style="width:44%;"><span class="f-lbl">Patient Name</span><span class="f-val is-strong">${escapeHtml(patientName)}</span></td>
+                <td style="width:28%;"><span class="f-lbl">Patient / Reference ID</span><span class="f-val is-id">${escapeHtml(refId)}</span></td>
+                <td style="width:28%;"><span class="f-lbl">Age / Sex</span><span class="f-val">${escapeHtml(ageSex)}</span></td>
+              </tr>
+              <tr>
+                <td><span class="f-lbl">Department / Clinic</span><span class="f-val">${escapeHtml(deptName)}</span></td>
+                <td><span class="f-lbl">Address</span><span class="f-val">${escapeHtml(address)}</span></td>
+                <td><span class="f-lbl">Consultation Date</span><span class="f-val">${escapeHtml(visitDate)}</span></td>
+              </tr>
+            </tbody>
+          </table>`;
 
         let bodyContent = '';
         let docTitle = '';
+        let bannerTitle = '';
+        let formCode = '';
+        let sigExtra = 'PRC License No.: ______________ &nbsp;&middot;&nbsp; PTR No.: ______________';
+
         if (docType === 'summary') {
           docTitle = 'Visit Summary (Patient Reference Copy)';
+          bannerTitle = 'OUTPATIENT VISIT SUMMARY — PATIENT REFERENCE COPY';
+          formCode = 'MMWGH-OPU-VS-REF';
           bodyContent = `
-            <div class="doc-head-row">
-              <h1 class="doc-title-left">OUTPATIENT VISIT SUMMARY</h1>
-              <span class="ref-copy-pill">Patient Reference Copy</span>
+            ${demographicsTable}
+            <div class="clinical-section">
+              <div class="sec-bar">1. Diagnosis &amp; Clinical Impression</div>
+              <div class="clinical-panel" style="font-weight:700;">${escapeHtml(diag)}</div>
             </div>
-            <div class="rx-meta">
-              <div><strong>Patient:</strong> ${escapeHtml(patientName)} (${escapeHtml(ageSex)})</div>
-              <div><strong>Reference ID:</strong> <span class="mono">${escapeHtml(refId)}</span></div>
-              <div><strong>Department:</strong> ${escapeHtml(deptName)}</div>
-              <div><strong>Consultation Date:</strong> ${escapeHtml(visitDate)}</div>
-              <div style="grid-column:1 / -1;"><strong>Attending Physician:</strong> ${escapeHtml(docName)}</div>
+            <div class="clinical-section is-grow">
+              <div class="sec-bar">2. Treatment Plan &amp; Management</div>
+              <div class="clinical-panel">${escapeHtml(treat)}</div>
             </div>
-            <div class="box">
-              <div class="lbl">Diagnosis</div>
-              <div class="val">${escapeHtml(diag)}</div>
+            <div class="clinical-section is-grow">
+              <div class="sec-bar">3. Prescribed Medications (Rx)</div>
+              <div class="clinical-panel">${medItemsHtml}</div>
             </div>
-            <div class="box">
-              <div class="lbl">Treatment Plan</div>
-              <div class="val">${escapeHtml(treat)}</div>
+            <div class="doc-disclaimer">
+              <strong>PATIENT REFERENCE NOTICE:</strong> This electronic visit summary is for personal patient reference only and is not a dry-sealed Medical Certificate. Present Reference ID <span class="mono">${escapeHtml(refId)}</span> at the MMWGH Medical Records Section to request an official signed and dry-sealed Medical Certificate.
             </div>
-            <div class="box">
-              <div class="lbl">Prescribed Medications (Rx)</div>
-              ${medItemsHtml || freeRxHtml || '<div class="val" style="color:#64748b;">No prescription items recorded for this consultation.</div>'}
-              ${medItemsHtml && freeRxHtml ? `<div class="rx-notes" style="margin-top:8px;"><strong>Additional Instructions:</strong> ${escapeHtml(rxText)}</div>` : ''}
-            </div>
-            <p class="cert-foot"><strong>Note:</strong> This electronic summary is for personal patient reference only and is not a dry-sealed Medical Certificate. Present Reference ID <span class="mono">${escapeHtml(refId)}</span> at the MMWGH Medical Records Section to request an official Medical Certificate.</p>
           `;
         } else {
           docTitle = 'Prescription (Rx)';
+          bannerTitle = 'OUTPATIENT PRESCRIPTION (Rx) — PATIENT REFERENCE COPY';
+          formCode = 'MMWGH-OPU-RX-04';
+          sigExtra = 'PRC License No.: ______________ &nbsp;&middot;&nbsp; PTR No.: ______________ &nbsp;&middot;&nbsp; S2 No.: ____________';
           bodyContent = `
-            <div class="doc-head-row">
-              <div class="rx-banner"><span class="rx-symbol">&#8478;</span><span class="doc-title-inline">OUTPATIENT PRESCRIPTION</span></div>
-              <span class="ref-copy-pill">Patient Reference Copy</span>
+            ${demographicsTable}
+            <div class="rx-panel">
+              <div class="rx-symbol">&#8478;</div>
+              ${medItemsHtml}
             </div>
-            <div class="rx-meta">
-              <div><strong>Patient:</strong> ${escapeHtml(patientName)} (${escapeHtml(ageSex)})</div>
-              <div><strong>Reference ID:</strong> <span class="mono">${escapeHtml(refId)}</span></div>
-              <div><strong>Department:</strong> ${escapeHtml(deptName)}</div>
-              <div><strong>Consultation Date:</strong> ${escapeHtml(visitDate)}</div>
-              <div style="grid-column:1 / -1;"><strong>Attending Physician:</strong> ${escapeHtml(docName)}</div>
+            <div class="doc-disclaimer">
+              <strong>PHARMACY &amp; VALIDITY NOTICE:</strong> Valid for thirty (30) days from consultation date. Regulated / S2 medications require a physical signed prescription and valid PRC/S2 physician credentials at the dispensing hospital pharmacy.
             </div>
-            <div class="rx-body">
-              ${medItemsHtml || freeRxHtml || '<div class="rx-notes">No prescription items recorded for this consultation.</div>'}
-              ${medItemsHtml && freeRxHtml ? `<div class="rx-notes" style="margin-top:12px;"><strong>Additional Instructions:</strong> ${escapeHtml(rxText)}</div>` : ''}
-            </div>
-            <p class="cert-foot">Valid for 30 days from consultation date. Regulated / S2 medications require a physical signed prescription at the hospital pharmacy.</p>
           `;
         }
 
         const html = `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>${escapeHtml(docTitle)} - ${escapeHtml(patientName)}</title>
           <style>
             @page { size: A4 portrait; margin: 10mm 12mm; }
-            * { box-sizing: border-box; }
-            html, body { margin: 0; padding: 0; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 11px; line-height: 1.35; color: #0f172a; background: #ffffff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-            .print-sheet { max-width: 100%; page-break-inside: avoid; break-inside: avoid; }
-            .lh { display: flex; align-items: center; justify-content: space-between; gap: 10px; border-bottom: 1.5px solid #15803d; padding-bottom: 8px; margin-bottom: 10px; text-align: center; }
-            .lh img { width: 38px; height: 38px; object-fit: contain; flex-shrink: 0; }
-            .lh-mid { flex: 1; line-height: 1.2; }
-            .lh-sub { font-size: 9.5px; color: #475569; line-height: 1.2; }
-            .lh h2 { margin: 2px 0; font-size: 12.5px; font-weight: 700; color: #0f172a; line-height: 1.2; }
-            .doc-head-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0 8px; }
-            .doc-title-left { font-size: 13px; font-weight: 700; letter-spacing: 0.04em; margin: 0; color: #0f172a; }
-            .ref-copy-pill { font-size: 9px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: #475569; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
-            .rx-banner { display: flex; align-items: baseline; gap: 8px; }
-            .rx-symbol { font-size: 22px; font-weight: 700; color: #15803d; line-height: 1; }
-            .doc-title-inline { font-size: 12.5px; font-weight: 700; letter-spacing: 0.05em; color: #0f172a; }
-            .rx-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; padding: 8px 10px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; margin-bottom: 10px; font-size: 10.5px; line-height: 1.3; }
-            .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 600; color: #15803d; }
-            .box { border: 1px solid #e2e8f0; border-radius: 6px; padding: 7px 10px; margin: 0 0 7px; page-break-inside: avoid; break-inside: avoid; }
-            .lbl { font-size: 9.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #64748b; margin-bottom: 2px; }
-            .val { font-size: 11px; color: #0f172a; white-space: pre-line; line-height: 1.35; }
-            .rx-body { min-height: 64px; padding: 2px 0; }
-            .rx-row { margin-bottom: 6px; padding-bottom: 6px; border-bottom: 1px dashed #e2e8f0; page-break-inside: avoid; break-inside: avoid; }
-            .rx-row:last-child { border-bottom: 0; margin-bottom: 0; padding-bottom: 0; }
-            .rx-med { font-weight: 700; font-size: 11px; line-height: 1.3; margin: 1px 0; color: #0f172a; }
-            .rx-qty { font-weight: 600; color: #15803d; margin-left: 5px; }
-            .rx-sig { font-size: 11px; line-height: 1.3; color: #334155; margin: 1px 0; padding-left: 12px; }
-            .rx-notes { font-size: 11px; line-height: 1.35; color: #1e293b; white-space: pre-line; margin: 2px 0; }
-            .sig-block { margin-top: 16px; text-align: right; page-break-inside: avoid; break-inside: avoid; }
-            .sig-name { display: inline-block; min-width: 190px; border-top: 1px solid #334155; padding-top: 4px; font-weight: 700; font-size: 11.5px; text-align: center; }
-            .sig-role { font-size: 10px; color: #64748b; text-align: center; }
-            .cert-foot { font-size: 9.5px; color: #475569; margin: 8px 0 0; line-height: 1.35; }
-            .portal-footer { margin-top: 10px; padding-top: 6px; border-top: 1px solid #e2e8f0; text-align: center; font-size: 9.5px; color: #64748b; }
+            * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+            html, body { margin: 0; padding: 0; font-family: 'Segoe UI', Arial, sans-serif; font-size: 11px; line-height: 1.4; color: #111827; background: #ffffff; }
+            .print-page { width: 100%; height: 273mm; max-height: 273mm; display: flex; flex-direction: column; justify-content: space-between; position: relative; overflow: hidden; page-break-after: avoid; page-break-inside: avoid; break-inside: avoid; box-sizing: border-box; font-family: 'Segoe UI', Arial, sans-serif; color: #111827; background: #ffffff; }
+            .watermark-logo { position: absolute; top: 52%; left: 50%; transform: translate(-50%, -50%); width: 320px; height: 320px; object-fit: contain; opacity: 0.055; pointer-events: none; z-index: 0; }
+            .doc-top, .doc-body, .doc-bottom { position: relative; z-index: 1; }
+            .letterhead { display: grid; grid-template-columns: 48px 1fr 48px; align-items: center; gap: 10px; }
+            .lh-logo { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; margin: 0 auto; }
+            .lh-logo img { width: 44px; height: 44px; object-fit: contain; display: block; }
+            .lh-center { text-align: center; line-height: 1.22; }
+            .lh-republic { font-size: 9.5px; color: #374151; font-weight: 500; }
+            .lh-doh { font-size: 10px; color: #1f2937; font-weight: 600; }
+            .lh-region { font-size: 9.5px; color: #374151; font-weight: 600; }
+            .lh-center h2 { margin: 2px 0 1px; font-size: 13.5px; font-weight: 800; color: #14532d; text-transform: uppercase; letter-spacing: 0.02em; line-height: 1.2; }
+            .lh-addr { font-size: 9.5px; color: #4b5563; }
+            .lh-double-rule { border-top: 2px solid #14532d; border-bottom: 1px solid #14532d; height: 3px; margin: 7px 0 8px; }
+            .doc-title-banner { text-align: center; background: #f8fafc; border: 1px solid #94a3b8; padding: 6px 10px; font-size: 12px; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; color: #14532d; margin-bottom: 10px; }
+            .hosp-table { border-collapse: collapse; width: 100%; border: 1px solid #94a3b8; background: rgba(255, 255, 255, 0.86); margin-bottom: 10px; }
+            .hosp-table th, .hosp-table td { border: 1px solid #94a3b8; padding: 5px 8px; vertical-align: top; text-align: left; }
+            .f-lbl { display: block; font-size: 8.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #475569; margin-bottom: 2px; }
+            .f-val { display: block; font-size: 11px; font-weight: 600; color: #111827; word-break: break-word; }
+            .f-val.is-strong { font-size: 11.5px; font-weight: 700; }
+            .f-val.is-id, .mono { font-family: Consolas, 'Courier New', monospace; font-weight: 700; color: #14532d; }
+            .doc-body { flex: 1 1 auto; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+            .sec-bar { background: #f1f5f9; border: 1px solid #94a3b8; border-bottom: 0; padding: 4px 8px; font-size: 9.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: #14532d; }
+            .clinical-section { display: flex; flex-direction: column; }
+            .clinical-section.is-grow { flex: 1 1 auto; }
+            .clinical-panel { border: 1px solid #94a3b8; background: rgba(255, 255, 255, 0.86); padding: 8px 10px; font-size: 11px; color: #111827; line-height: 1.45; white-space: pre-wrap; }
+            .clinical-section.is-grow .clinical-panel { flex: 1 1 auto; }
+            .rx-panel { flex: 1 1 auto; border: 1px solid #94a3b8; background: rgba(255, 255, 255, 0.86); padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+            .rx-symbol { font-family: Georgia, 'Times New Roman', serif; font-size: 26px; font-weight: bold; color: #14532d; line-height: 1; }
+            .rx-list { display: flex; flex-direction: column; gap: 10px; flex: 1 1 auto; }
+            .rx-item { padding-bottom: 8px; border-bottom: 1px dashed #cbd5e1; }
+            .rx-item:last-child { border-bottom: 0; padding-bottom: 0; }
+            .rx-item-head { font-size: 12px; font-weight: 700; color: #111827; }
+            .rx-item-disp { font-size: 11px; font-weight: 600; color: #14532d; margin-top: 2px; }
+            .rx-item-sig { font-size: 11px; color: #1f2937; margin-top: 2px; padding-left: 12px; }
+            .rx-free-text { white-space: pre-wrap; font-size: 11.5px; line-height: 1.55; font-weight: 600; color: #111827; }
+            .doc-disclaimer { font-size: 9.5px; color: #374151; border: 1px solid #cbd5e1; background: #f8fafc; padding: 6px 9px; line-height: 1.4; }
+            .sig-wrap { display: flex; justify-content: flex-end; padding-top: 14px; margin-bottom: 10px; page-break-inside: avoid; break-inside: avoid; }
+            .sig-box { text-align: center; min-width: 245px; }
+            .sig-space { height: 24px; }
+            .sig-line { border-top: 1.5px solid #111827; padding-top: 5px; font-weight: 700; font-size: 12px; color: #111827; }
+            .sig-sub { font-size: 10px; color: #374151; margin-top: 2px; }
+            .doc-footer { padding-top: 6px; border-top: 1px solid #94a3b8; display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 9px; color: #4b5563; }
           </style></head><body>
-          <div class="print-sheet">
-            <div class="lh">
-              <img src="${escapeHtml(dohLogo)}" alt="DOH" />
-              <div class="lh-mid">
-                <div class="lh-sub">Republic of the Philippines &middot; Department of Health</div>
-                <h2>Mariveles Mental Wellness and General Hospital</h2>
-                <div class="lh-sub">P. Monroe St., Poblacion, Mariveles, Bataan &middot; Tel. (047) 935-4645</div>
+          <div class="print-page print-sheet">
+            <img src="${escapeHtml(mmwghLogo)}" class="watermark-logo" alt="" aria-hidden="true" />
+            <div class="doc-top">
+              <header class="letterhead">
+                <div class="lh-logo"><img src="${escapeHtml(dohLogo)}" alt="DOH Seal" /></div>
+                <div class="lh-center">
+                  <div class="lh-republic">Republic of the Philippines</div>
+                  <div class="lh-doh">Department of Health</div>
+                  <div class="lh-region">Central Luzon Center for Health Development</div>
+                  <h2>MARIVELES MENTAL WELLNESS AND GENERAL HOSPITAL</h2>
+                  <div class="lh-addr">P. Monroe St., Poblacion, Mariveles, Bataan &middot; Tel. (047) 935-4645</div>
+                </div>
+                <div class="lh-logo"><img src="${escapeHtml(mmwghLogo)}" alt="MMWGH Seal" /></div>
+              </header>
+              <div class="lh-double-rule"></div>
+              <div class="doc-title-banner">${escapeHtml(bannerTitle)}</div>
+            </div>
+            <main class="doc-body">
+              ${bodyContent}
+            </main>
+            <div class="doc-bottom">
+              <div class="sig-wrap">
+                <div class="sig-box">
+                  <div class="sig-space"></div>
+                  <div class="sig-line">${escapeHtml(docName)}</div>
+                  <div class="sig-sub">Attending Physician &middot; ${escapeHtml(deptName)}</div>
+                  <div class="sig-sub">${sigExtra}</div>
+                </div>
               </div>
-              <img src="${escapeHtml(mmwghLogo)}" alt="MMWGH" />
+              <footer class="doc-footer">
+                <span>${escapeHtml(formCode)} &middot; Generated via MMWGH LINGKOD Patient Portal &mdash; For Pharmacy / Patient Reference Only</span>
+                <span>Printed: ${escapeHtml(stamp)} &middot; Tel. (047) 935-4645</span>
+              </footer>
             </div>
-            ${bodyContent}
-            <div class="sig-block">
-              <div class="sig-name">${escapeHtml(docName)}</div>
-              <div class="sig-role">Attending Physician &middot; ${escapeHtml(deptName)}</div>
-            </div>
-            <div class="portal-footer">Generated via MMWGH LINGKOD Patient Portal &mdash; For Pharmacy / Patient Reference Only</div>
           </div>
         </body></html>`;
 
-        const w = window.open('', '_blank', 'width=760,height=880');
+        const w = window.open('', '_blank', 'width=860,height=920');
         if (!w) {
           showPortalToast('Pop-up Blocked', 'Please allow pop-ups in your browser to print this document.', 'warning');
           return;

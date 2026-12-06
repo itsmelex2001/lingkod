@@ -300,8 +300,8 @@ check(
         && str_contains($bookJsSrc, 'inquiryLimitReached')
 );
 check(
-    'printConsultationSlip reads vitals_json and renders all 6 vital boxes (BP, Temp, Pulse, RR, SpO2, Weight)',
-    str_contains($staffJsSrc, 'grid-template-columns: repeat(6, minmax(0, 1fr));')
+    'printConsultationSlip reads vitals_json and renders all 6 vital cells (BP, Temp, Pulse, RR, SpO2, Weight)',
+    str_contains($staffJsSrc, 'class="hosp-table vitals-table"')
         && str_contains($staffJsSrc, '${escapeHtml(vBp)}')
         && str_contains($staffJsSrc, '${escapeHtml(vTemp)}')
         && str_contains($staffJsSrc, '${escapeHtml(vPulse)}')
@@ -632,13 +632,22 @@ check(
 
 $slipJsSrc = file_get_contents($root . '/public/js/patient-slip.js') ?: '';
 check(
-    'All Patient, Staff, and Appointment Slip print templates enforce single-page A4 portrait layout',
+    'All Patient, Staff, and Follow-Up Slip print templates enforce single-page 273mm A4 official DOH/MMWGH layout with watermark',
     str_contains($patientDashSrc, '@page { size: A4 portrait; margin: 10mm 12mm; }')
-        && str_contains($patientDashSrc, '<div class="print-sheet">')
-        && substr_count($staffJsSrc, 'size: A4 portrait;') >= 4
-        && str_contains($staffJsSrc, '<div class="print-sheet">')
+        && str_contains($patientDashSrc, 'height: 273mm; max-height: 273mm;')
+        && str_contains($patientDashSrc, 'class="watermark-logo"')
+        && str_contains($patientDashSrc, 'opacity: 0.055;')
+        && str_contains($staffJsSrc, '@page { size: A4 portrait; margin: 10mm 12mm; }')
+        && str_contains($staffJsSrc, 'height: 273mm;')
+        && str_contains($staffJsSrc, 'max-height: 273mm;')
+        && str_contains($staffJsSrc, 'class="watermark-logo"')
+        && str_contains($staffJsSrc, 'OUTPATIENT CLINICAL CONSULTATION RECORD')
+        && str_contains($staffJsSrc, 'MEDICAL CERTIFICATE')
+        && str_contains($staffJsSrc, 'OUTPATIENT PRESCRIPTION (Rx)')
         && str_contains($slipJsSrc, '@page { size: A4 portrait; margin: 10mm 12mm; }')
-        && str_contains($slipJsSrc, '<div class="print-sheet">')
+        && str_contains($slipJsSrc, 'height: 273mm; max-height: 273mm;')
+        && str_contains($slipJsSrc, 'class="watermark-logo"')
+        && str_contains($slipJsSrc, 'OUTPATIENT FOLLOW-UP SLIP')
 );
 
 // 11. Tab-close auto-logout, 3s refresh grace window, and browser-close cookie policy
