@@ -21,6 +21,7 @@ $assetVer = static function (string $relPath): string {
     <link rel="stylesheet" href="/sdn/public/css/global.css?v=<?= $assetVer('/public/css/global.css') ?>" />
     <link rel="stylesheet" href="/sdn/public/css/navigation.css?v=<?= $assetVer('/public/css/navigation.css') ?>">
     <link rel="stylesheet" href="/sdn/public/css/landing.css?v=<?= $assetVer('/public/css/landing.css') ?>">
+    <link rel="stylesheet" href="/sdn/public/css/date-input-mobile.css?v=<?= $assetVer('/public/css/date-input-mobile.css') ?>">
     <script defer src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
     <!-- AOS Library for Scroll Animations (non-blocking) -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/aos@2.3.1/dist/aos.css" media="print" onload="this.media='all'">
@@ -180,5 +181,6 @@ $assetVer = static function (string $relPath): string {
       });
     </script>
     <script defer src="/sdn/public/js/search-no-retain.js?v=<?= $assetVer('/public/js/search-no-retain.js') ?>"></script>
+    <script defer src="/sdn/public/js/date-input-mobile.js?v=<?= $assetVer('/public/js/date-input-mobile.js') ?>"></script>
   </body>
 </html>

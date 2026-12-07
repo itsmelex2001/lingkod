@@ -13,6 +13,8 @@
     <link rel="stylesheet" href="<?= assetUrl('/sdn/public/css/modal-export.css') ?>" />
     <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
     <link rel="stylesheet" href="<?= assetUrl('/sdn/public/css/regis-psychiatry.css') ?>" />
+    <link rel="stylesheet" href="<?= assetUrl('/sdn/public/css/date-input-mobile.css') ?>" />
+    <script defer src="<?= assetUrl('/sdn/public/js/date-input-mobile.js') ?>"></script>
   </head>
   <body>
     <?php require_once __DIR__ . '/privacy-consent-modal.php'; ?>

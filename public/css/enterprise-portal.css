@@ -834,13 +834,18 @@ body.portal-layout .custom-table-header th {
   width: 100%;
   flex-wrap: nowrap !important;
   overflow-x: auto;
-  scrollbar-width: none;
+  overflow-y: hidden !important;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
   box-shadow: none !important;
 }
 
 .filter-pills-group::-webkit-scrollbar,
 .report-view-nav::-webkit-scrollbar {
-  display: none;
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
 }
 
 .filter-pill-btn,
@@ -853,7 +858,7 @@ body.portal-layout .custom-table-header th {
   color: var(--ep-meta) !important;
   font-weight: 500 !important;
   padding: 10px 12px !important;
-  margin-bottom: -1px;
+  margin-bottom: 0 !important;
   white-space: nowrap;
   flex-shrink: 0;
 }
@@ -6870,12 +6875,16 @@ body.portal-layout.admin-portal-v2 input[type="search"]:focus-visible,
   .filter-pills-group {
     flex-wrap: nowrap !important;
     overflow-x: auto;
+    overflow-y: hidden !important;
     -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
+    scrollbar-width: none !important;
+    -ms-overflow-style: none !important;
   }
 
   .filter-pills-group::-webkit-scrollbar {
-    display: none;
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
   }
 
   .filter-pill-btn {
@@ -6957,7 +6966,7 @@ body.portal-layout.admin-portal-v2 input[type="search"]:focus-visible,
 .repgen-tab {
   position: relative;
   padding: 10px 2px;
-  margin-bottom: -1px;
+  margin-bottom: 0;
   border: 0;
   border-bottom: 2px solid transparent;
   background: transparent;
@@ -8176,7 +8185,7 @@ body.portal-layout.admin-portal-v2 input[type="search"]:focus-visible,
 .repgen-tab {
   position: relative;
   padding: 10px 2px;
-  margin-bottom: -1px;
+  margin-bottom: 0;
   border: 0;
   border-bottom: 2px solid transparent;
   background: transparent;
@@ -8566,7 +8575,7 @@ body.portal-layout.admin-portal-v2 input[type="search"]:focus-visible,
 .repgen-tab {
   position: relative;
   padding: 10px 2px;
-  margin-bottom: -1px;
+  margin-bottom: 0;
   border: 0;
   border-bottom: 2px solid transparent;
   background: transparent;
@@ -11027,7 +11036,7 @@ body.portal-layout.admin-portal-v2 input[type="search"]:focus-visible,
   padding: 9px 6px;
   border: 0;
   border-bottom: 2px solid transparent;
-  margin-bottom: -1px;
+  margin-bottom: 0;
   background: transparent;
   font-size: 12px;
   font-weight: 500;
@@ -12351,6 +12360,33 @@ body.portal-layout.admin-portal-v2 .repgen-field > label,
   background: #64748b !important;
 }
 
+/* Status & Filter Tab Strips: horizontal touch scroll only, zero vertical overflow or scrollbar chrome */
+.filter-pills-group.mobile-scroll-x,
+.inq-split-tabs.mobile-scroll-x,
+.report-view-nav.mobile-scroll-x,
+.dept-category-tabs.mobile-scroll-x,
+.repgen-tabs.mobile-scroll-x,
+.settings-tabs.mobile-scroll-x,
+.um-dept-tabs.mobile-scroll-x {
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+
+.filter-pills-group.mobile-scroll-x::-webkit-scrollbar,
+.inq-split-tabs.mobile-scroll-x::-webkit-scrollbar,
+.report-view-nav.mobile-scroll-x::-webkit-scrollbar,
+.dept-category-tabs.mobile-scroll-x::-webkit-scrollbar,
+.repgen-tabs.mobile-scroll-x::-webkit-scrollbar,
+.settings-tabs.mobile-scroll-x::-webkit-scrollbar,
+.um-dept-tabs.mobile-scroll-x::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
 /* 2. Proportionate Mobile Layout & Clipping Fixes (< 768px) */
 @media (max-width: 767.98px) {
   html,
@@ -12737,11 +12773,15 @@ body.portal-layout.admin-portal-v2 .repgen-field > label,
     white-space: nowrap !important;
   }
 
-  /* Staff Portal: Horizontal Filter Strips with Visible Scrollbar */
+  /* Staff Portal: Horizontal Filter Strips (touch scroll, hidden scrollbar chrome) */
   .staff-app-container .filter-pills-group.mobile-scroll-x,
   .staff-app-container .inq-split-tabs.mobile-scroll-x {
     flex-wrap: nowrap !important;
-    padding-bottom: 6px !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    padding-bottom: 0 !important;
+    scrollbar-width: none !important;
+    -ms-overflow-style: none !important;
   }
 
   .staff-app-container .filter-pill-btn,

@@ -96,6 +96,8 @@ $csrfToken = $_SESSION['csrf_token'];
             cursor: pointer;
         }
     </style>
+    <link rel="stylesheet" href="<?= assetUrl('/sdn/public/css/date-input-mobile.css') ?>">
+    <script defer src="<?= assetUrl('/sdn/public/js/date-input-mobile.js') ?>"></script>
     <script src="<?= assetUrl('/sdn/public/js/btn-loading.js') ?>"></script>
     <script src="<?= assetUrl('/sdn/public/js/dialogs.js') ?>"></script>
     <script src="<?= assetUrl('/sdn/public/js/session-guard.js') ?>" data-portal="admin" data-login="/sdn/pages/portal@admin$staff_2026.php" data-timeout-mins="<?= (int)$adminTimeoutMins ?>"></script>

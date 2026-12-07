@@ -3796,6 +3796,8 @@ $initials  = count($nameParts) >= 2
       }
     </style>
       <link rel="stylesheet" href="<?= assetUrl('/sdn/assets/css/dashboard-mobile.css') ?>" />
+      <link rel="stylesheet" href="<?= assetUrl('/sdn/public/css/date-input-mobile.css') ?>" />
+      <script defer src="<?= assetUrl('/sdn/public/js/date-input-mobile.js') ?>"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
     <script src="<?= assetUrl('/sdn/public/js/btn-loading.js') ?>"></script>
     <script src="<?= assetUrl('/sdn/public/js/dialogs.js') ?>"></script>

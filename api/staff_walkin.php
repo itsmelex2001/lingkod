@@ -716,6 +716,7 @@ try {
     $hasGuardianNameCol = in_array('guardian_name', $pCols, true);
     $hasRelationshipCol = in_array('relationship_to_patient', $pCols, true);
     $hasWithCompanionCol = in_array('with_companion', $pCols, true);
+    $hasProfileImageCol = in_array('profile_image', $pCols, true);
     $guardianNoteSuffix = $guardianName !== null
         ? ' Guardian: ' . $guardianName . ($guardianRelationship ? " ({$guardianRelationship})" : '') . '.'
         : '';
@@ -744,6 +745,11 @@ try {
     if ($hasAssignedDateCol) {
         $cols[] = 'assigned_date';
         $vals[] = $today;
+    }
+    if ($hasProfileImageCol) {
+        // Walk-in records always use the default initials avatar (never inherit an online profile photo)
+        $cols[] = 'profile_image';
+        $vals[] = null;
     }
     if ($hasGuardianNameCol && $guardianName !== null) {
         $cols[] = 'guardian_name';

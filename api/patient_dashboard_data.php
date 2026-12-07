@@ -227,10 +227,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             [$whereSql, $whereParams] = buildPatientWhereClause($userId, $patientId, $patientEmail);
+            // Never read or overwrite profile_image on dependent ("Other Patient") or Walk-in records
+            $selfOnlyAvatarSql = "COALESCE(appointment_recipient, 'Patient (Me)') NOT IN ('Other Patient', 'Someone Else / Dependent') AND COALESCE(unscheduled_walkin, 0) = 0 AND LOWER(COALESCE(appointment_type, '')) <> 'walk-in'";
             $stmtCur = $pdo->prepare("
                 SELECT id, profile_image
                 FROM patients
-                WHERE {$whereSql}
+                WHERE ({$whereSql}) AND {$selfOnlyAvatarSql}
                 ORDER BY id DESC LIMIT 1
             ");
             $stmtCur->execute($whereParams);
@@ -256,7 +258,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $upd = $pdo->prepare("
                 UPDATE patients
                 SET profile_image = ?
-                WHERE {$whereSql}
+                WHERE ({$whereSql}) AND {$selfOnlyAvatarSql}
             ");
             $upd->execute(array_merge([$finalPath], $whereParams));
             if ($userId) {
@@ -475,7 +477,11 @@ try {
             $stmtAvatar = $pdo->prepare("
                 SELECT profile_image
                 FROM patients
-                WHERE ($profileSql) AND profile_image IS NOT NULL AND profile_image <> ''
+                WHERE ($profileSql)
+                  AND COALESCE(appointment_recipient, 'Patient (Me)') NOT IN ('Other Patient', 'Someone Else / Dependent')
+                  AND COALESCE(unscheduled_walkin, 0) = 0
+                  AND LOWER(COALESCE(appointment_type, '')) <> 'walk-in'
+                  AND profile_image IS NOT NULL AND profile_image <> ''
                 ORDER BY id DESC
                 LIMIT 1
             ");

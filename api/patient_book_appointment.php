@@ -620,6 +620,11 @@ try {
         $userId = $uStmt->fetchColumn() ?: null;
     }
 
+    $pColsBook = dbTableColumns($pdo, 'patients');
+    $hasBookProfileImgCol = in_array('profile_image', $pColsBook, true);
+    $bookImgColSql = $hasBookProfileImgCol ? ', profile_image' : '';
+    $bookImgValSql = $hasBookProfileImgCol ? ', ?' : '';
+
     $sql = "INSERT INTO patients (
         patient_id, user_id, department, full_name, first_name, last_name, middle_initial,
         gender, birthdate, age, contact_number, email, username, password, is_verified,
@@ -628,7 +633,7 @@ try {
         existing_medical_conditions, current_medications,
         patient_type, appointment_type, consultation_mode, appointment_date, scheduled_time, preferred_time_slot,
         referral_source, status, unscheduled_walkin, inquiry_only, mode_of_inquiry,
-        select_type, hrn, specialty
+        select_type, hrn, specialty{$bookImgColSql}
     ) VALUES (
         ?, ?, ?, ?, ?, ?, ?,
         ?, ?, ?, ?, ?, ?, ?, ?,
@@ -637,10 +642,10 @@ try {
         ?, ?,
         ?, ?, ?, ?, ?, ?,
         ?, ?, ?, ?, ?,
-        ?, ?, ?
+        ?, ?, ?{$bookImgValSql}
     )";
 
-    $insertedPatientRowId = dbInsertGetId($pdo, $sql, [
+    $bookInsertParams = [
         $newPatientId,
         $userId,
         $deptName,
@@ -679,7 +684,13 @@ try {
         'Scheduled',
         $hrn,
         $deptName . ' Consultation'
-    ]);
+    ];
+    if ($hasBookProfileImgCol) {
+        // Explicit NULL so "Other Patient" bookings never copy the account holder's photo
+        $bookInsertParams[] = null;
+    }
+
+    $insertedPatientRowId = dbInsertGetId($pdo, $sql, $bookInsertParams);
     $prefix = $inquiryOnly ? 'INQ' : 'APT';
     $referenceNo = sprintf('%s-%s-%04d', $prefix, date('Y'), $insertedPatientRowId);
 

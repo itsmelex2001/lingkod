@@ -27,6 +27,25 @@ if (!in_array($authRole, ['admin', 'superadmin', 'staff'], true)) {
     respondErr('Forbidden. Clinical staff or administrator access required.', 403);
 }
 
+/**
+ * Walk-in patients and "Other Patient" (dependent) bookings always display the
+ * default initials avatar rather than inheriting an online account holder's photo.
+ */
+function isNoPhotoPatientRow(array $r): bool
+{
+    $recip = strtolower(trim((string)($r['appointment_recipient'] ?? '')));
+    if ($recip === 'other patient' || $recip === 'someone else / dependent') {
+        return true;
+    }
+    if (!empty($r['unscheduled_walkin']) && (string)$r['unscheduled_walkin'] !== '0') {
+        return true;
+    }
+    if (strtolower(trim((string)($r['appointment_type'] ?? ''))) === 'walk-in') {
+        return true;
+    }
+    return false;
+}
+
 $method = $_SERVER['REQUEST_METHOD'];
 
 // ── GET ─────────────────────────────────────────────────────────────────────
@@ -87,7 +106,10 @@ if ($method === 'GET') {
             $extraHistCols = ($hasProfileImgCol ? ', profile_image' : '')
                 . ($hasRefNoColHist ? ', reference_no' : '')
                 . ($hasConsultModeCol ? ', consultation_mode' : '')
-                . ($hasPrefSlotCol ? ', preferred_time_slot' : '');
+                . ($hasPrefSlotCol ? ', preferred_time_slot' : '')
+                . (in_array('appointment_recipient', $pTableCols, true) ? ', appointment_recipient' : '')
+                . (in_array('unscheduled_walkin', $pTableCols, true) ? ', unscheduled_walkin' : '')
+                . (in_array('appointment_type', $pTableCols, true) ? ', appointment_type' : '');
 
             $histCols = $includeFullHistory
                 ? "id, user_id, patient_id, full_name, first_name, last_name, birthdate, email, hrn, status, department, appointment_date, scheduled_time, created_at, assigned_doctor, chief_complaints, medical_history_diagnosis, medical_history_treatment, medical_history_prescription, active_medications{$extraHistCols}"
@@ -218,11 +240,12 @@ if ($method === 'GET') {
             $priorList = [];
             $allVisitsList = [];
             $completedVisitsCount = 0;
-            $resolvedProfileImage = !empty($row['profile_image']) ? (string)$row['profile_image'] : '';
+            $rowHasNoPhoto = isNoPhotoPatientRow($row);
+            $resolvedProfileImage = (!$rowHasNoPhoto && !empty($row['profile_image'])) ? (string)$row['profile_image'] : '';
             $matchedUserId = !empty($row['user_id']) ? (int)$row['user_id'] : 0;
 
             foreach ($matchedMap as $cid => $crec) {
-                if (!empty($crec['profile_image'])) {
+                if (!$rowHasNoPhoto && !isNoPhotoPatientRow($crec) && !empty($crec['profile_image'])) {
                     $resolvedProfileImage = (string)$crec['profile_image'];
                 }
                 if (!$matchedUserId && !empty($crec['user_id'])) {
@@ -302,24 +325,28 @@ if ($method === 'GET') {
                 }
             }
 
-            if ($resolvedProfileImage === '' && $matchedUserId > 0) {
-                try {
-                    static $userAvatarCache = [];
-                    if (!array_key_exists($matchedUserId, $userAvatarCache)) {
-                        $uCols = dbTableColumns($pdo, 'users');
-                        if (in_array('profile_image', $uCols, true)) {
-                            $uImgSt = $pdo->prepare("SELECT profile_image FROM users WHERE id = ? LIMIT 1");
-                            $uImgSt->execute([$matchedUserId]);
-                            $userAvatarCache[$matchedUserId] = trim((string)($uImgSt->fetchColumn() ?: ''));
-                        } else {
-                            $userAvatarCache[$matchedUserId] = '';
+            if ($rowHasNoPhoto) {
+                $row['profile_image'] = null;
+            } else {
+                if ($resolvedProfileImage === '' && $matchedUserId > 0) {
+                    try {
+                        static $userAvatarCache = [];
+                        if (!array_key_exists($matchedUserId, $userAvatarCache)) {
+                            $uCols = dbTableColumns($pdo, 'users');
+                            if (in_array('profile_image', $uCols, true)) {
+                                $uImgSt = $pdo->prepare("SELECT profile_image FROM users WHERE id = ? LIMIT 1");
+                                $uImgSt->execute([$matchedUserId]);
+                                $userAvatarCache[$matchedUserId] = trim((string)($uImgSt->fetchColumn() ?: ''));
+                            } else {
+                                $userAvatarCache[$matchedUserId] = '';
+                            }
                         }
-                    }
-                    $resolvedProfileImage = $userAvatarCache[$matchedUserId];
-                } catch (Throwable $ignoreAvatar) {}
-            }
-            if ($resolvedProfileImage !== '') {
-                $row['profile_image'] = $resolvedProfileImage;
+                        $resolvedProfileImage = $userAvatarCache[$matchedUserId];
+                    } catch (Throwable $ignoreAvatar) {}
+                }
+                if ($resolvedProfileImage !== '') {
+                    $row['profile_image'] = $resolvedProfileImage;
+                }
             }
 
             // Reverse so most recent previous appointment is first
@@ -355,7 +382,8 @@ if ($method === 'GET') {
             $stmt = $pdo->prepare(
                 "SELECT id, user_id, patient_id, reference_no, hrn, full_name, first_name, last_name, middle_initial,
                         gender, birthdate, age, contact_number, email, address, department, status,
-                        appointment_date, preferred_time_slot, consultation_mode, patient_type, profile_image, created_at
+                        appointment_date, preferred_time_slot, consultation_mode, patient_type,
+                        appointment_recipient, unscheduled_walkin, appointment_type, profile_image, created_at
                  FROM patients
                  WHERE LOWER(COALESCE(full_name, '')) LIKE LOWER(?)
                     OR LOWER(CONCAT_WS(' ', first_name, middle_initial, last_name)) LIKE LOWER(?)
@@ -382,6 +410,9 @@ if ($method === 'GET') {
                 }
             }
             $r = $stripSensitiveFields($r);
+            if (isNoPhotoPatientRow($r)) {
+                $r['profile_image'] = null;
+            }
             $nameKey = strtolower(preg_replace('/\s+/', ' ', trim((string)($r['full_name'] ?? ''))));
             $birthKey = trim((string)($r['birthdate'] ?? ''));
             $emailKey = strtolower(trim((string)($r['email'] ?? '')));
@@ -394,14 +425,14 @@ if ($method === 'GET') {
             if (!isset($byKey[$key])) {
                 $byKey[$key] = $r;
             } else {
-                if (empty($byKey[$key]['profile_image']) && !empty($r['profile_image'])) {
+                if (!isNoPhotoPatientRow($byKey[$key]) && !isNoPhotoPatientRow($r) && empty($byKey[$key]['profile_image']) && !empty($r['profile_image'])) {
                     $byKey[$key]['profile_image'] = $r['profile_image'];
                 }
                 // Prefer a booked appointment row over an unbooked 'registered' stub when opening details
                 if (strtolower((string)($byKey[$key]['status'] ?? '')) === 'registered' && strtolower((string)($r['status'] ?? '')) !== 'registered') {
                     $keepImg = $byKey[$key]['profile_image'] ?? null;
                     $byKey[$key] = $r;
-                    if (empty($byKey[$key]['profile_image']) && !empty($keepImg)) {
+                    if (!isNoPhotoPatientRow($byKey[$key]) && empty($byKey[$key]['profile_image']) && !empty($keepImg)) {
                         $byKey[$key]['profile_image'] = $keepImg;
                     }
                 }
@@ -684,8 +715,11 @@ if ($method === 'GET') {
                     if (!empty($row['canonical_patient_id'])) {
                         $grouped[$key]['canonical_patient_id'] = $row['canonical_patient_id'];
                     }
-                    // Backfill missing demographics from earlier rows
+                    // Backfill missing demographics from earlier rows (never backfill profile_image onto Walk-in/Other Patient rows)
                     foreach ($backfillFields as $f) {
+                        if ($f === 'profile_image' && (isNoPhotoPatientRow($grouped[$key]) || isNoPhotoPatientRow($row))) {
+                            continue;
+                        }
                         $cur = trim((string)($grouped[$key][$f] ?? ''));
                         $alt = trim((string)($row[$f] ?? ''));
                         if (($cur === '' || $cur === '0000-00-00') && $alt !== '' && $alt !== '0000-00-00') {
@@ -1562,7 +1596,10 @@ if (!in_array($action, $unrestrictedStaffActions, true)) {
             $slotLabel,
             $sourcePatient['active_medications'] ?? null,
         ];
-        if ($hasProfImg) { $cols[] = 'profile_image'; $vals[] = $sourcePatient['profile_image'] ?? null; }
+        if ($hasProfImg) {
+            $cols[] = 'profile_image';
+            $vals[] = !isNoPhotoPatientRow($sourcePatient) ? ($sourcePatient['profile_image'] ?? null) : null;
+        }
         if ($hasFuMode)  { $cols[] = 'follow_up_mode'; $vals[] = $cleanMode; }
         if ($hasFuNotes) { $cols[] = 'follow_up_notes'; $vals[] = $followUpNote !== '' ? $followUpNote : null; }
 
@@ -2032,6 +2069,9 @@ if (!in_array($action, $unrestrictedStaffActions, true)) {
         $pCols = dbTableColumns($pdo, 'patients');
         $hasProfileImg = in_array('profile_image', $pCols, true);
         $imgCol = $hasProfileImg ? ', profile_image' : '';
+        $imgSelectExpr = $hasProfileImg
+            ? ", CASE WHEN COALESCE(appointment_recipient, 'Patient (Me)') IN ('Other Patient', 'Someone Else / Dependent') OR COALESCE(unscheduled_walkin, 0) = 1 OR LOWER(COALESCE(appointment_type, '')) = 'walk-in' THEN NULL ELSE profile_image END"
+            : '';
 
         $ins = $pdo->prepare(
             "INSERT INTO patients (
@@ -2051,7 +2091,7 @@ if (!in_array($action, $unrestrictedStaffActions, true)) {
                 existing_medical_conditions, current_medications,
                 'returning', 'online', ?, ?,
                 referral_source, ?, assigned_doctor, CURRENT_DATE, ?, 0, 0,
-                hrn, specialty, ?, ?, active_medications{$imgCol}
+                hrn, specialty, ?, ?, active_medications{$imgSelectExpr}
             FROM patients WHERE patient_id = ?"
         );
         $ins->execute([

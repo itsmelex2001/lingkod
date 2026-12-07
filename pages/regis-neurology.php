@@ -11,6 +11,8 @@
     <link rel="stylesheet" href="<?= assetUrl('/sdn/public/css/navigation.css') ?>" />
     <link rel="stylesheet" href="<?= assetUrl('/sdn/public/css/forms.css') ?>" />
     <link rel="stylesheet" href="<?= assetUrl('/sdn/public/css/modal-export.css') ?>" />
+    <link rel="stylesheet" href="<?= assetUrl('/sdn/public/css/date-input-mobile.css') ?>" />
+    <script defer src="<?= assetUrl('/sdn/public/js/date-input-mobile.js') ?>"></script>
     <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
   </head>
   <body>

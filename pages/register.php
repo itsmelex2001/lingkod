@@ -1147,6 +1147,8 @@ $maxBirthdate18 = (new DateTimeImmutable('today', new DateTimeZone('Asia/Manila'
       }
     }
   </style>
+  <link rel="stylesheet" href="<?= assetUrl('/sdn/public/css/date-input-mobile.css') ?>">
+  <script defer src="<?= assetUrl('/sdn/public/js/date-input-mobile.js') ?>"></script>
 </head>
 <body>
 

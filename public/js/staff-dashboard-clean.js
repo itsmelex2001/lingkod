@@ -134,6 +134,18 @@ document.addEventListener('DOMContentLoaded', () => {
     return `pid:${String(p.canonical_patient_id || p.patient_id || p.id || '')}`;
   }
 
+  function isOtherPatientRecord(p) {
+    if (!p) return false;
+    const recip = String(p.appointment_recipient || '').trim().toLowerCase();
+    return recip === 'other patient' || recip === 'someone else / dependent';
+  }
+
+  function getPatientDisplayPhoto(p) {
+    if (!p || !p.profile_image) return '';
+    if (isWalkinRecord(p) || isOtherPatientRecord(p)) return '';
+    return String(p.profile_image).trim();
+  }
+
   function renderPatientMiniAvatar(p, size = 34) {
     const name = String(p.full_name || 'Patient').trim();
     const parts = name.split(/\s+/).filter(Boolean);
@@ -141,8 +153,9 @@ document.addEventListener('DOMContentLoaded', () => {
       ? (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
       : (name.slice(0, 2) || 'PT').toUpperCase();
     const fs = Math.max(10, Math.round(size * 0.34));
-    if (p.profile_image) {
-      return `<span class="staff-patient-avatar has-photo" style="width:${size}px;height:${size}px;font-size:${fs}px;"><img src="${escapeHtml(p.profile_image)}" alt="" onerror="this.style.display='none';if(this.nextElementSibling){this.nextElementSibling.style.display='inline-flex';}"><span class="staff-patient-avatar-init" style="display:none;">${escapeHtml(initials)}</span></span>`;
+    const photoUrl = getPatientDisplayPhoto(p);
+    if (photoUrl) {
+      return `<span class="staff-patient-avatar has-photo" style="width:${size}px;height:${size}px;font-size:${fs}px;"><img src="${escapeHtml(photoUrl)}" alt="" onerror="this.style.display='none';if(this.nextElementSibling){this.nextElementSibling.style.display='inline-flex';}"><span class="staff-patient-avatar-init" style="display:none;">${escapeHtml(initials)}</span></span>`;
     }
     return `<span class="staff-patient-avatar" style="width:${size}px;height:${size}px;font-size:${fs}px;"><span class="staff-patient-avatar-init">${escapeHtml(initials)}</span></span>`;
   }
@@ -192,9 +205,13 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!existing) {
         byPerson.set(key, rec);
       } else {
-        if (!existing.profile_image && rec.profile_image) existing.profile_image = rec.profile_image;
+        const recPhoto = getPatientDisplayPhoto(rec);
+        const existingPhoto = getPatientDisplayPhoto(existing);
+        if (!existingPhoto && recPhoto && !isWalkinRecord(existing) && !isOtherPatientRecord(existing)) {
+          existing.profile_image = recPhoto;
+        }
         if (String(existing.status || '').toLowerCase() === 'registered' && String(rec.status || '').toLowerCase() !== 'registered') {
-          const keepImg = existing.profile_image || rec.profile_image || null;
+          const keepImg = (isWalkinRecord(rec) || isOtherPatientRecord(rec)) ? null : (existingPhoto || recPhoto || null);
           byPerson.set(key, Object.assign({}, rec, { profile_image: keepImg }));
         }
       }
@@ -6124,8 +6141,9 @@ document.addEventListener('DOMContentLoaded', () => {
       ? '<span class="pdr-kv-val is-muted">No clinic slot (Inquiry Only)</span>'
       : `<span class="pdr-kv-val"><span>${escapeHtml(dateParts.full)}</span><span class="pdr-kv-sub">${escapeHtml(timeLabel)}</span></span>`;
     const isDocUnassigned = !isInquiry && (!p.assigned_doctor || p.assigned_doctor === 'None');
-    const avatarHtml = p.profile_image
-      ? `<img src="${escapeHtml(p.profile_image)}" alt="" onerror="this.style.display='none';if(this.nextElementSibling){this.nextElementSibling.style.display='inline-flex';}"><span class="pdr-avatar-fallback" style="display:none;">${escapeHtml(initials)}</span>`
+    const detailPhoto = getPatientDisplayPhoto(p);
+    const avatarHtml = detailPhoto
+      ? `<img src="${escapeHtml(detailPhoto)}" alt="" onerror="this.style.display='none';if(this.nextElementSibling){this.nextElementSibling.style.display='inline-flex';}"><span class="pdr-avatar-fallback" style="display:none;">${escapeHtml(initials)}</span>`
       : `<span class="pdr-avatar-fallback">${escapeHtml(initials)}</span>`;
 
     const hasClinical = Boolean(p.medical_history_diagnosis || p.medical_history_treatment || p.medical_history_prescription);
@@ -6146,7 +6164,7 @@ document.addEventListener('DOMContentLoaded', () => {
       <!-- Sticky Patient Identity Header -->
       <div class="pdr-hero">
         <div class="pdr-hero-main">
-          <div class="pdr-avatar${p.profile_image ? ' has-photo' : ''}" aria-hidden="true">${avatarHtml}</div>
+          <div class="pdr-avatar${detailPhoto ? ' has-photo' : ''}" aria-hidden="true">${avatarHtml}</div>
           <div class="pdr-hero-identity">
             <div class="pdr-hero-name">${escapeHtml(p.full_name || 'Patient')}</div>
             <div class="pdr-hero-sub">${escapeHtml(demoParts.join(' · '))}</div>
@@ -6574,8 +6592,9 @@ document.addEventListener('DOMContentLoaded', () => {
       recipientSuffix || null
     ].filter(Boolean);
 
-    const avatarHtml = p.profile_image
-      ? `<img src="${escapeHtml(p.profile_image)}" alt="" onerror="this.style.display='none';if(this.nextElementSibling){this.nextElementSibling.style.display='inline-flex';}"><span class="pdr-avatar-fallback" style="display:none;">${escapeHtml(initials)}</span>`
+    const ehrPhoto = getPatientDisplayPhoto(p);
+    const avatarHtml = ehrPhoto
+      ? `<img src="${escapeHtml(ehrPhoto)}" alt="" onerror="this.style.display='none';if(this.nextElementSibling){this.nextElementSibling.style.display='inline-flex';}"><span class="pdr-avatar-fallback" style="display:none;">${escapeHtml(initials)}</span>`
       : `<span class="pdr-avatar-fallback">${escapeHtml(initials)}</span>`;
 
     const existingCond = String(p.existing_medical_conditions || '').trim();
@@ -6657,7 +6676,7 @@ document.addEventListener('DOMContentLoaded', () => {
       <!-- 1. Unified Clinical Chart Header Strip -->
       <header class="rec-ehr-banner">
         <div class="rec-ehr-banner-left">
-          <div class="rec-ehr-avatar${p.profile_image ? ' has-photo' : ''}" aria-hidden="true">${avatarHtml}</div>
+          <div class="rec-ehr-avatar${ehrPhoto ? ' has-photo' : ''}" aria-hidden="true">${avatarHtml}</div>
           <div class="rec-ehr-identity">
             <h2 class="rec-ehr-name">${escapeHtml(p.full_name || 'Patient')}</h2>
             <div class="rec-ehr-demo">
@@ -6958,8 +6977,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const nameParts = String(p.full_name || 'PT').trim().split(/\s+/).filter(Boolean);
     const initials = (nameParts.slice(0, 2).map(w => w[0]).join('') || 'PT').toUpperCase();
-    const avatarHtml = p.profile_image
-      ? `<img src="${escapeHtml(p.profile_image)}" alt="" onerror="this.style.display='none';if(this.nextElementSibling){this.nextElementSibling.style.display='inline-flex';}"><span class="pdr-avatar-fallback" style="display:none;">${escapeHtml(initials)}</span>`
+    const revPhoto = getPatientDisplayPhoto(p);
+    const avatarHtml = revPhoto
+      ? `<img src="${escapeHtml(revPhoto)}" alt="" onerror="this.style.display='none';if(this.nextElementSibling){this.nextElementSibling.style.display='inline-flex';}"><span class="pdr-avatar-fallback" style="display:none;">${escapeHtml(initials)}</span>`
       : `<span class="pdr-avatar-fallback">${escapeHtml(initials)}</span>`;
 
     const demoParts = [
@@ -7008,7 +7028,7 @@ document.addEventListener('DOMContentLoaded', () => {
     bodyEl.innerHTML = `
       <div class="rev-patient-strip">
         <div class="rev-patient-left">
-          <div class="pdr-avatar rev-avatar${p.profile_image ? ' has-photo' : ''}" aria-hidden="true">${avatarHtml}</div>
+          <div class="pdr-avatar rev-avatar${revPhoto ? ' has-photo' : ''}" aria-hidden="true">${avatarHtml}</div>
           <div class="rev-patient-meta">
             <div class="rev-patient-name">${escapeHtml(p.full_name || 'Patient')}</div>
             <div class="rev-patient-sub">${escapeHtml(demoParts.join(' · '))}</div>
@@ -9050,8 +9070,9 @@ document.addEventListener('DOMContentLoaded', () => {
       ? (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
       : name.slice(0, 2).toUpperCase();
 
-    const avatarHtml = p.profile_image
-      ? `<img src="${escapeHtml(p.profile_image)}" alt="${escapeHtml(name)}" style="width:72px;height:72px;border-radius:50%;object-fit:cover;border:2px solid #d1fae5;flex-shrink:0;" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';"><div style="display:none;width:72px;height:72px;border-radius:50%;background:#10b981;color:#fff;font-weight:700;font-size:22px;align-items:center;justify-content:center;flex-shrink:0;">${escapeHtml(initials)}</div>`
+    const qrPhoto = getPatientDisplayPhoto(p);
+    const avatarHtml = qrPhoto
+      ? `<img src="${escapeHtml(qrPhoto)}" alt="${escapeHtml(name)}" style="width:72px;height:72px;border-radius:50%;object-fit:cover;border:2px solid #d1fae5;flex-shrink:0;" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';"><div style="display:none;width:72px;height:72px;border-radius:50%;background:#10b981;color:#fff;font-weight:700;font-size:22px;align-items:center;justify-content:center;flex-shrink:0;">${escapeHtml(initials)}</div>`
       : `<div style="display:flex;width:72px;height:72px;border-radius:50%;background:#10b981;color:#fff;font-weight:700;font-size:22px;align-items:center;justify-content:center;flex-shrink:0;">${escapeHtml(initials)}</div>`;
 
     const genderAge = [p.gender, p.age ? `${p.age} yrs old` : ''].filter(Boolean).join(', ') || '—';
@@ -9099,8 +9120,9 @@ document.addEventListener('DOMContentLoaded', () => {
       const initials = parts.length >= 2
         ? (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
         : name.slice(0, 2).toUpperCase();
-      const avatarHtml = p.profile_image
-        ? `<img src="${escapeHtml(p.profile_image)}" alt="${escapeHtml(name)}" style="width:40px;height:40px;border-radius:50%;object-fit:cover;border:1px solid #d1fae5;flex-shrink:0;" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';"><div style="display:none;width:40px;height:40px;border-radius:50%;background:#15803d;color:#fff;font-weight:700;font-size:13px;align-items:center;justify-content:center;flex-shrink:0;">${escapeHtml(initials)}</div>`
+      const matchPhoto = getPatientDisplayPhoto(p);
+      const avatarHtml = matchPhoto
+        ? `<img src="${escapeHtml(matchPhoto)}" alt="${escapeHtml(name)}" style="width:40px;height:40px;border-radius:50%;object-fit:cover;border:1px solid #d1fae5;flex-shrink:0;" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';"><div style="display:none;width:40px;height:40px;border-radius:50%;background:#15803d;color:#fff;font-weight:700;font-size:13px;align-items:center;justify-content:center;flex-shrink:0;">${escapeHtml(initials)}</div>`
         : `<div style="display:flex;width:40px;height:40px;border-radius:50%;background:#15803d;color:#fff;font-weight:700;font-size:13px;align-items:center;justify-content:center;flex-shrink:0;">${escapeHtml(initials)}</div>`;
       const meta = [pid, p.birthdate || '', p.department || ''].filter(Boolean).join(' · ');
 
