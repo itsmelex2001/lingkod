@@ -120,7 +120,7 @@
                     <span class="font-semibold text-[#15803d]" id="nav-time">1 min walk</span>
                   </div>
                 </div>
-                <button type="button" id="btn-clear-route" class="text-slate-400 hover:text-slate-700 hover:bg-slate-100 p-1 rounded border border-transparent hover:border-slate-200 transition-colors shrink-0" title="Clear route selection" aria-label="Clear route selection">
+                <button type="button" id="btn-clear-route" class="text-slate-400 hover:text-slate-700 hover:bg-slate-100 p-1 rounded border border-transparent hover:border-slate-200 transition-colors shrink-0" title="Hide route card" aria-label="Hide route card">
                   <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
                 </button>
               </div>
@@ -137,6 +137,11 @@
                 <button type="button" id="btn-fit-route" class="shrink-0 whitespace-nowrap text-[11px] text-[#15803d] font-semibold hover:underline cursor-pointer">Fit Route</button>
               </div>
             </div>
+
+            <!-- Compact Reopen Pill (shown in upper-right when route card is hidden while route stays drawn) -->
+            <button type="button" id="btn-reopen-route" class="sitemap-reopen-route-btn absolute top-4 right-4 md:right-16 bg-white border border-slate-200 rounded-md px-2.5 py-1.5 shadow-sm text-xs font-semibold text-[#15803d] hover:bg-[#f8fafc] transition-colors cursor-pointer pointer-events-auto items-center gap-1.5" style="z-index: 550; display: none;" aria-label="Show walking route details">
+              <span id="reopen-route-label" class="max-w-[180px] truncate">Show Route</span>
+            </button>
 
             <!-- Leaflet Map Container -->
             <div id="inline-map-container" class="absolute inset-0" style="z-index: 1;"></div>
@@ -527,6 +532,20 @@
     max-width: calc(100% - 140px);
   }
 
+  #btn-reopen-route {
+    top: 16px;
+    right: 16px;
+    left: auto;
+    max-width: calc(100% - 92px);
+  }
+
+  .sitemap-modal-holder-inline #btn-reopen-route {
+    top: 16px;
+    right: 64px;
+    left: auto;
+    max-width: calc(100% - 140px);
+  }
+
   /* Bottom-right Leaflet zoom stack: flat institutional style, clear of upper-right route card & top-left compass */
   #inline-map-container .leaflet-bottom.leaflet-right {
     bottom: 14px;
@@ -654,6 +673,18 @@
       width: 215px;
       max-width: calc(100% - 108px);
       padding: 0.55rem 0.65rem;
+    }
+
+    #btn-reopen-route {
+      top: 10px;
+      right: 10px;
+      max-width: calc(100% - 68px);
+    }
+
+    .sitemap-modal-holder-inline #btn-reopen-route {
+      top: 10px;
+      right: 50px;
+      max-width: calc(100% - 108px);
     }
 
     #inline-map-container .leaflet-bottom.leaflet-right {
@@ -1231,10 +1262,14 @@
 
           // 6. Update Upper-Right Floating Route Info Panel
           const hud = document.getElementById('map-nav-hud');
+          const reopenBtn = document.getElementById('btn-reopen-route');
+          const reopenLabel = document.getElementById('reopen-route-label');
           const destTitle = `${loc.id > 99 ? '' : loc.id + ' - '}${loc.name}`;
           document.getElementById('nav-destination-title').textContent = destTitle;
           document.getElementById('nav-dist').textContent = `${meters} meters`;
           document.getElementById('nav-time').textContent = `${minutes} ${minutes === 1 ? 'min' : 'mins'} walk`;
+          if (reopenLabel) reopenLabel.textContent = `${destTitle} · ${minutes} ${minutes === 1 ? 'min' : 'mins'}`;
+          if (reopenBtn) reopenBtn.style.display = 'none';
           hud.style.display = 'block';
 
           // 7. Highlight in Sidebars (inline + modal directory)
@@ -1256,6 +1291,8 @@
           clearRouteLayers();
           activeDestinationId = null;
           document.getElementById('map-nav-hud').style.display = 'none';
+          const reopenBtn = document.getElementById('btn-reopen-route');
+          if (reopenBtn) reopenBtn.style.display = 'none';
           document.querySelectorAll('#inline-directory-list li').forEach(el => {
               el.classList.remove('active-dir-item');
           });
@@ -1284,10 +1321,20 @@
           });
       }
 
-      // HUD Button Events
+      // HUD Button Events: X hides the route card while retaining the drawn walking route on the map
       document.getElementById('btn-clear-route').addEventListener('click', (e) => {
           e.stopPropagation();
-          clearRoute();
+          document.getElementById('map-nav-hud').style.display = 'none';
+          const reopenBtn = document.getElementById('btn-reopen-route');
+          if (reopenBtn && activeDestinationId) reopenBtn.style.display = 'inline-flex';
+      });
+      document.getElementById('btn-reopen-route')?.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const reopenBtn = document.getElementById('btn-reopen-route');
+          if (reopenBtn) reopenBtn.style.display = 'none';
+          if (activeDestinationId) {
+              document.getElementById('map-nav-hud').style.display = 'block';
+          }
       });
       document.getElementById('btn-fit-route').addEventListener('click', () => {
           if (currentRouteLayers.length > 1) {
@@ -1530,7 +1577,7 @@
       cardFrame.addEventListener('click', (e) => {
           if (isSitemapModalOpen) return;
           // Don't trigger modal open if clicking HUD clear/fit buttons, zoom controls, directory, or pins while zoomed in
-          if (e.target && e.target.closest && e.target.closest('#map-nav-hud, #modal-directory-sidebar, .leaflet-control-zoom, #btn-close-sitemap-modal')) {
+          if (e.target && e.target.closest && e.target.closest('#map-nav-hud, #btn-reopen-route, #modal-directory-sidebar, .leaflet-control-zoom, #btn-close-sitemap-modal')) {
               return;
           }
           if (isZoomedIn() && e.target && e.target.closest && e.target.closest('.custom-number-marker')) {

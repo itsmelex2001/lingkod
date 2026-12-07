@@ -347,7 +347,10 @@
 
               <!-- Default Title Content (Visible when cursor is out) -->
               <div class="tile-content-inline">
-                <h4 class="tile-title-inline"><?= $dept['name'] ?></h4>
+                <div class="tile-title-row-inline">
+                  <h4 class="tile-title-inline"><?= $dept['name'] ?></h4>
+                  <svg class="tile-arrow-inline" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+                </div>
                 <?php if (!empty($dept['subname'])): ?>
                   <p class="tile-subtitle-inline"><?= $dept['subname'] ?></p>
                 <?php endif; ?>
@@ -968,6 +971,96 @@
     margin-top: 0.35rem;
   }
 
+  .tile-arrow-inline { display: none; }
+
+  /* Desktop/tablet modern box cards (mobile <768px keeps mobile-refine.css layout) */
+  @media (min-width: 768px) {
+    .dept-tile-inline {
+      height: auto;
+      aspect-ratio: 4 / 3;
+      border-radius: 12px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+      justify-content: flex-end;
+      align-items: stretch;
+      text-align: left;
+    }
+    .dept-tile-inline:hover {
+      transform: none;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12);
+    }
+    .tile-bg-img-inline {
+      transition: filter 0.5s ease, transform 0.5s ease;
+    }
+    .dept-tile-inline:hover .tile-bg-img-inline {
+      transform: scale(1.05);
+    }
+    .tile-overlay-inline {
+      background: linear-gradient(to top, rgba(15, 23, 42, 0.9) 0%, rgba(15, 23, 42, 0.3) 50%, rgba(15, 23, 42, 0) 100%);
+    }
+    .dept-tile-inline:hover .tile-overlay-inline {
+      background: linear-gradient(to top, rgba(15, 23, 42, 0.92) 0%, rgba(15, 23, 42, 0.72) 100%);
+    }
+    .tile-content-inline {
+      padding: 1.25rem 1.5rem 1.4rem;
+      text-align: left;
+    }
+    .dept-tile-inline:hover .tile-content-inline {
+      opacity: 1;
+      transform: none;
+    }
+    .tile-title-row-inline {
+      display: flex;
+      align-items: flex-end;
+      gap: 0.6rem;
+    }
+    .tile-title-inline {
+      font-size: clamp(1.5rem, 2.2vw, 2.1rem);
+      line-height: 1.05;
+      text-shadow: none;
+    }
+    .tile-title-inline br { display: none; }
+    .tile-arrow-inline {
+      display: block;
+      flex-shrink: 0;
+      color: #ffffff;
+      margin-bottom: 0.3rem;
+      opacity: 0.7;
+      transition: transform 0.3s ease, opacity 0.3s ease;
+    }
+    .dept-tile-inline:hover .tile-arrow-inline {
+      opacity: 1;
+      transform: translateX(6px);
+    }
+    .tile-hover-services-inline {
+      inset: 0 0 auto 0;
+      justify-content: flex-start;
+      padding: 1.4rem 1.5rem 0;
+      backdrop-filter: none;
+    }
+    .tile-hover-header-inline { display: none; }
+    .tile-services-ul-inline {
+      gap: 0.4rem;
+      text-align: left;
+    }
+    .tile-service-li-inline {
+      justify-content: flex-start;
+      padding: 0;
+      font-size: 0.85rem;
+      font-weight: 500;
+      text-shadow: none;
+    }
+    .tile-services-more-inline {
+      text-align: left;
+      margin-top: 0.4rem;
+      text-shadow: none;
+    }
+  }
+
+  /* Cards too short for the hover service list below 1200px: hover shows zoom + arrow only */
+  @media (min-width: 768px) and (max-width: 1199px) {
+    .tile-hover-services-inline { display: none; }
+  }
+
   @media (max-width: 1160px) {
     .step-circle { width: 170px; height: 170px; }
     .step-svg { width: 142px; height: 142px; }
@@ -979,7 +1072,6 @@
     .howto-stepper-section { min-height: auto; padding: 3.25rem 1.5rem 3.5rem; }
     .howto-stepper-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2rem; }
     .howto-stepper-connector { display: none; }
-    .tiles-grid-inline { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
     .services-header-band-inline { padding: 2.25rem 1.5rem 2rem; }
     .services-cards-area-inline { padding: 1rem 1.5rem 4rem; }
   }

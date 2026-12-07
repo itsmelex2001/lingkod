@@ -2252,12 +2252,16 @@ $maxBirthdate18 = (new DateTimeImmutable('today', new DateTimeZone('Asia/Manila'
     }
 
     const REG_DRAFT_KEY = 'sdn_patient_register_draft_v1';
+    const REG_COMPLETED_FLAG = 'sdn_patient_register_just_completed';
     const REG_DRAFT_FIELDS = [
       'firstName', 'lastName', 'middleInitial', 'nameSuffix',
       'gender', 'birthdate',
       'contactNumber', 'email', 'address', 'regUsername'
     ];
     let registrationCompleted = false;
+
+    // Purge any legacy localStorage registration PII from earlier visits
+    try { localStorage.removeItem(REG_DRAFT_KEY); } catch (_) {}
 
     function saveRegisterDraft() {
       if (registrationCompleted) return;
@@ -2283,17 +2287,19 @@ $maxBirthdate18 = (new DateTimeImmutable('today', new DateTimeZone('Asia/Manila'
           step: typeof currentStep === 'number' ? currentStep : 1,
           savedAt: Date.now()
         };
-        localStorage.setItem(REG_DRAFT_KEY, JSON.stringify(draft));
+        sessionStorage.setItem(REG_DRAFT_KEY, JSON.stringify(draft));
       } catch (_) {}
     }
 
     function clearRegisterDraft() {
       try { localStorage.removeItem(REG_DRAFT_KEY); } catch (_) {}
+      try { sessionStorage.removeItem(REG_DRAFT_KEY); } catch (_) {}
     }
 
     function resetRegistrationFormToStep1() {
       registrationCompleted = true;
       clearRegisterDraft();
+      try { sessionStorage.setItem(REG_COMPLETED_FLAG, '1'); } catch (_) {}
 
       clearTimeout(regAvailState.phone.timer);
       clearTimeout(regAvailState.email.timer);
@@ -2348,13 +2354,18 @@ $maxBirthdate18 = (new DateTimeImmutable('today', new DateTimeZone('Asia/Manila'
 
     function restoreRegisterDraft() {
       try {
-        const raw = localStorage.getItem(REG_DRAFT_KEY);
-        if (!raw) return;
-        const draft = JSON.parse(raw);
-        if (!draft || typeof draft !== 'object') return;
-        if (draft.savedAt && (Date.now() - draft.savedAt) > 7 * 24 * 60 * 60 * 1000) {
+        if (sessionStorage.getItem(REG_COMPLETED_FLAG) === '1') {
           clearRegisterDraft();
-          return;
+          sessionStorage.removeItem(REG_COMPLETED_FLAG);
+          return false;
+        }
+        const raw = sessionStorage.getItem(REG_DRAFT_KEY);
+        if (!raw) return false;
+        const draft = JSON.parse(raw);
+        if (!draft || typeof draft !== 'object') return false;
+        if (draft.savedAt && (Date.now() - draft.savedAt) > 2 * 60 * 60 * 1000) {
+          clearRegisterDraft();
+          return false;
         }
         const fields = draft.fields || {};
         REG_DRAFT_FIELDS.forEach((id) => {
@@ -2375,7 +2386,10 @@ $maxBirthdate18 = (new DateTimeImmutable('today', new DateTimeZone('Asia/Manila'
           if (refEl) refEl.textContent = emailVal;
           currentStep = 2;
         }
-      } catch (_) {}
+        return true;
+      } catch (_) {
+        return false;
+      }
     }
 
     const origUpdateWizardUI = typeof updateWizardUI === 'function' ? updateWizardUI : null;
@@ -2392,6 +2406,7 @@ $maxBirthdate18 = (new DateTimeImmutable('today', new DateTimeZone('Asia/Manila'
       if (!el) return;
       const onUserEdit = () => {
         registrationCompleted = false;
+        try { sessionStorage.removeItem(REG_COMPLETED_FLAG); } catch (_) {}
         saveRegisterDraft();
       };
       el.addEventListener('input', onUserEdit);
@@ -2399,28 +2414,35 @@ $maxBirthdate18 = (new DateTimeImmutable('today', new DateTimeZone('Asia/Manila'
     });
     document.getElementById('chkTerms')?.addEventListener('change', () => {
       registrationCompleted = false;
+      try { sessionStorage.removeItem(REG_COMPLETED_FLAG); } catch (_) {}
       saveRegisterDraft();
     });
     window.addEventListener('beforeunload', saveRegisterDraft);
     window.addEventListener('pageshow', (e) => {
-      if (e.persisted && registrationCompleted) {
+      const justCompleted = (() => {
+        try { return sessionStorage.getItem(REG_COMPLETED_FLAG) === '1'; } catch (_) { return false; }
+      })();
+      if (e.persisted && (registrationCompleted || justCompleted)) {
         resetRegistrationFormToStep1();
+        try { sessionStorage.removeItem(REG_COMPLETED_FLAG); } catch (_) {}
         const modal = document.getElementById('regSuccessModal');
         if (modal) modal.style.display = 'none';
       }
     });
 
-    restoreRegisterDraft();
+    const restoredDraft = restoreRegisterDraft();
     regDraftReady = true;
     updateWizardUI();
-    {
+    if (restoredDraft) {
       const hasPhone = Boolean(normalizeStep1PhoneForCheck(document.getElementById('contactNumber')?.value));
       const hasEmail = Boolean(normalizeStep1EmailForCheck(document.getElementById('email')?.value));
       if (hasPhone || hasEmail) {
         checkStep1Availability({ checkPhone: hasPhone, checkEmail: hasEmail, force: true }).then((avail) => {
-          if (currentStep > 1 && (avail.phone_taken || avail.email_taken)) {
-            currentStep = 1;
-            updateWizardUI();
+          if (avail.phone_taken || avail.email_taken) {
+            // Draft belongs to an already-created account; wipe it so the form starts clean
+            resetRegistrationFormToStep1();
+            registrationCompleted = false;
+            try { sessionStorage.removeItem(REG_COMPLETED_FLAG); } catch (_) {}
           }
         });
       }
