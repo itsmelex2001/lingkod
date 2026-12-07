@@ -52,10 +52,13 @@ $isPortalActive = match ($portal) {
     default   => false,
 };
 
-if ($isPortalActive) {
-    if ($mode === 'timeout' || $mode === 'immediate') {
-        clearPortalSessionData($pdo ?? null, $portal);
-    } elseif ($mode === 'cancel') {
+if ($mode === 'timeout' || $mode === 'immediate') {
+    clearPortalSessionData($pdo ?? null, $portal !== '' ? $portal : 'staff');
+    if (function_exists('clearLingkodSessionCookie')) {
+        clearLingkodSessionCookie($portal !== '' ? $portal : null);
+    }
+} elseif ($isPortalActive) {
+    if ($mode === 'cancel') {
         unset($_SESSION['pending_close_at_' . $portal], $_SESSION['pending_close_at']);
         $_SESSION['portal_page_loaded_at_' . $portal] = time();
     } else {

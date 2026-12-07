@@ -568,8 +568,9 @@ function getDoctorBookedOnDate(docName, isoDate) {
     if (!docKey || !isoDate) return 0;
     return (cachedPMIPatients || []).filter(p => {
         const st = (p.status || '').toLowerCase().trim();
-        if (['cancelled', 'rejected', 'no-show', 'transferred'].includes(st)) return false;
-        const pDate = String(p.appointment_date || p.created_at || '').split(' ')[0];
+        if (['cancelled', 'rejected', 'no-show', 'transferred', 'registered'].includes(st)) return false;
+        if (Number(p.total_visits ?? p.visit_count ?? 0) === 0 && !p.appointment_date) return false;
+        const pDate = String(p.appointment_date || '').split(' ')[0];
         if (pDate !== isoDate) return false;
         return normalizeDocNameKey(p.assigned_doctor) === docKey;
     }).length;
@@ -775,7 +776,7 @@ function getAppointmentsForCalendarDate(isoDate) {
     if (!isoDate) return [];
     return (cachedPMIPatients || []).filter(p => {
         const st = String(p.status || '').toLowerCase().trim();
-        if (['cancelled', 'rejected', 'no-show', 'transferred'].includes(st)) return false;
+        if (['cancelled', 'rejected', 'no-show', 'transferred', 'registered'].includes(st)) return false;
         const pDate = String(p.appointment_date || '').split(' ')[0];
         if (pDate !== isoDate) return false;
         return matchesCalDeptFilter(p.department);
@@ -2320,10 +2321,12 @@ function filterPMITable() {
         });
     }
 
-    // 2. Filter by status (aligned with current consultation flow)
+    // 2. Filter by status (aligned with current consultation flow + registered 0-visit accounts)
     if (statusFilter !== 'all') {
         const normSt = p => (p.status || '').toLowerCase().trim();
-        if (statusFilter === 'inquiry') {
+        if (statusFilter === 'registered') {
+            list = list.filter(p => normSt(p) === 'registered' || Number(p.total_visits ?? p.visit_count ?? 0) === 0);
+        } else if (statusFilter === 'inquiry') {
             list = list.filter(p => p.inquiry_only == 1 || p.inquiry_only === true || p.inquiry_only === '1' || p.consultation_nature === 'General Inquiry');
         } else if (statusFilter === 'for_approval') {
             list = list.filter(p => ['for_approval', 'for_processing', 'pending', 'for approval'].includes(normSt(p)) || Number(p.has_pending_approval) === 1);
@@ -2347,18 +2350,20 @@ function filterPMITable() {
             ((p.hrn || '').toLowerCase().includes(searchQuery)) ||
             ((p.reference_no || '').toLowerCase().includes(searchQuery)) ||
             ((p.contact_number || '').toLowerCase().includes(searchQuery)) ||
+            ((p.email || '').toLowerCase().includes(searchQuery)) ||
             ((p.appointment_recipient || '').toLowerCase().includes(searchQuery)) ||
             ((p.relationship_to_patient || '').toLowerCase().includes(searchQuery))
         );
     }
 
-    // Keep PMI KPI cards accurate and synchronized with the displayed table rows
+    // Keep PMI KPI cards accurate and synchronized with the displayed table rows (preserve 0 visits)
+    const getVisitCount = p => Number(p.total_visits ?? p.visit_count ?? 0);
     const elPts = document.getElementById('pmi-stat-patients');
     const elRet = document.getElementById('pmi-stat-returning');
     const elApp = document.getElementById('pmi-stat-appointments');
     if (elPts) elPts.innerText = list.length;
-    if (elRet) elRet.innerText = list.filter(p => Number(p.total_visits || p.visit_count || 1) >= 2).length;
-    if (elApp) elApp.innerText = list.reduce((sum, p) => sum + Number(p.total_visits || p.visit_count || 1), 0);
+    if (elRet) elRet.innerText = list.filter(p => getVisitCount(p) >= 2).length;
+    if (elApp) elApp.innerText = list.reduce((sum, p) => sum + getVisitCount(p), 0);
 
     if (list.length === 0) {
         tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:35px; color:var(--muted);">No matching patients found.</td></tr>';
@@ -2379,9 +2384,16 @@ function filterPMITable() {
             : (p.patient_id || p.id || '');
         const rowDepartment = showPendingVisit ? (p.pending_department || p.department) : p.department;
         const rowInquiry = showPendingVisit ? p.pending_inquiry_only : p.inquiry_only;
+        const totalVisits = getVisitCount(p);
+        const isZeroVisits = st === 'registered' || totalVisits === 0;
         let b = 'badge-yellow';
+        let statusStyle = '';
         let statusLabel = titleStatus(st);
-        if (st === 'approved' || st === 'confirmed') {
+        if (isZeroVisits) {
+            b = '';
+            statusStyle = 'background:#f1f5f9; color:#475569; border:1px solid #cbd5e1;';
+            statusLabel = 'Registered';
+        } else if (st === 'approved' || st === 'confirmed') {
             b = 'badge-green';
             statusLabel = 'Confirmed';
         } else if (st === 'arrived') {
@@ -2427,19 +2439,20 @@ function filterPMITable() {
             ? `<div style="font-size:0.74rem; color:#64748b; margin-top:2px;">${escapeHtml(demoParts.join(' · '))}</div>`
             : '';
 
-        const totalVisits = Number(p.total_visits || p.visit_count || 1);
         const visitsPillStyle = totalVisits >= 2
             ? 'background:#f0fdf4; color:#166534; border:1px solid #bbf7d0;'
             : 'background:#f8fafc; color:#475569; border:1px solid #e2e8f0;';
         const visitsPill = `<span style="display:inline-flex; align-items:center; padding:1px 8px; border-radius:999px; font-size:0.71rem; font-weight:600; ${visitsPillStyle}">${totalVisits} ${totalVisits === 1 ? 'visit' : 'visits'}</span>`;
-        const safeDept = escapeHtml(cleanDeptLabel(rowDepartment));
+        const safeDept = rowDepartment ? escapeHtml(cleanDeptLabel(rowDepartment)) : '';
         const pendingDateRaw = showPendingVisit ? String(p.pending_appointment_date || '').split(' ')[0] : '';
         const pendingDateLabel = pendingDateRaw
             ? new Date(pendingDateRaw + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
             : '';
-        const lastVisitText = showPendingVisit
-            ? (pendingDateLabel ? `${escapeHtml(pendingDateLabel)} · ${safeDept}` : safeDept)
-            : (p.last_visit_date ? `${escapeHtml(p.last_visit_date)} · ${safeDept}` : safeDept);
+        const lastVisitText = isZeroVisits
+            ? '<span style="color:#64748b;">No visits yet</span>'
+            : (showPendingVisit
+                ? (pendingDateLabel ? `${escapeHtml(pendingDateLabel)}${safeDept ? ' · ' + safeDept : ''}` : safeDept)
+                : (p.last_visit_date ? `${escapeHtml(p.last_visit_date)}${safeDept ? ' · ' + safeDept : ''}` : (safeDept || '<span style="color:#64748b;">No visits yet</span>')));
         const safeStatus = escapeHtml(statusLabel);
 
         return `
@@ -2455,7 +2468,7 @@ function filterPMITable() {
                 <div>${visitsPill}</div>
                 <div style="font-size:0.75rem; color:#475569; margin-top:3px;">${lastVisitText}</div>
             </td>
-            <td><span class="badge ${b}">${safeStatus}</span></td>
+            <td><span class="badge ${b}"${statusStyle ? ` style="${statusStyle}"` : ''}>${safeStatus}</span></td>
             <td>
                 <button type="button" class="btn-table-action btn-table-details" onclick="event.stopPropagation(); openPatientDetailsModal('${lookupId}')" title="View Details">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
@@ -2524,28 +2537,36 @@ function findCachedPMIPatient(patient_id) {
 
 function renderAdminPatientDetails(p, body, actions) {
         const phone = p.contact_number || 'None';
-        const isPending = (p.status === 'pending' || p.status === 'for_approval' || p.status === 'for_processing');
+        const stLower = String(p.status || '').toLowerCase().trim();
+        const isPending = (stLower === 'pending' || stLower === 'for_approval' || stLower === 'for_processing');
         const isInquiry = p.inquiry_only == 1 || p.inquiry_only === true || p.inquiry_only === '1';
-        const deptFormatted = cleanDeptLabel(p.department || 'N/A');
+        const isRegisteredOnly = stLower === 'registered' && !p.appointment_date && Number(p.total_visits ?? p.visit_count ?? 0) === 0;
+        const isNoPhoto = ['other patient', 'someone else / dependent'].includes(String(p.appointment_recipient || '').trim().toLowerCase())
+            || Boolean(p.unscheduled_walkin && String(p.unscheduled_walkin) !== '0')
+            || String(p.appointment_type || '').trim().toLowerCase() === 'walk-in';
+        const deptFormatted = isRegisteredOnly ? 'Registered Account' : cleanDeptLabel(p.department || 'N/A');
 
         const modalTitle = document.querySelector('#patientDetailsModal .modal-header h2');
         if (modalTitle) {
-            modalTitle.innerText = isInquiry ? 'Patient Inquiry Details' : 'Patient Details';
+            modalTitle.innerText = isInquiry ? 'Patient Inquiry Details' : (isRegisteredOnly ? 'Registered Patient Profile' : 'Patient Details');
         }
 
         const nameParts = String(p.full_name || 'P').trim().split(/\s+/).filter(Boolean);
         const initials = nameParts.length > 1
             ? (nameParts[0].charAt(0) + nameParts[nameParts.length - 1].charAt(0)).toUpperCase()
             : (nameParts[0] || 'P').charAt(0).toUpperCase();
+        const avatarInner = (!isNoPhoto && p.profile_image)
+            ? `<img src="${escapeHtml(p.profile_image)}" alt="${escapeHtml(p.full_name || 'Patient')}" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;" onerror="this.remove();">`
+            : escapeHtml(initials);
         const summaryBarHtml = `
             <div class="pv-summary-bar">
                 <div class="pv-summary-left">
-                    <div class="pv-avatar" aria-hidden="true">${escapeHtml(initials)}</div>
+                    <div class="pv-avatar" aria-hidden="true">${avatarInner}</div>
                     <div class="pv-summary-identity">
                         <div class="pv-patient-name">${escapeHtml(p.full_name || 'Unnamed Patient')}</div>
                         <div class="pv-id-chips">
-                            <span class="pv-id-chip">Ref: <strong>${escapeHtml(p.reference_no || p.patient_id)}</strong></span>
-                            ${p.patient_id && p.reference_no && p.patient_id !== p.reference_no ? `<span class="pv-id-chip">ID: <strong>${escapeHtml(p.patient_id)}</strong></span>` : ''}
+                            <span class="pv-id-chip">ID: <strong>${escapeHtml(p.canonical_patient_id || p.reference_no || p.patient_id)}</strong></span>
+                            ${p.patient_id && p.reference_no && p.patient_id !== p.reference_no && !isRegisteredOnly ? `<span class="pv-id-chip">Ref: <strong>${escapeHtml(p.reference_no)}</strong></span>` : ''}
                         </div>
                     </div>
                 </div>
@@ -2554,6 +2575,81 @@ function renderAdminPatientDetails(p, body, actions) {
                 </div>
             </div>
         `;
+
+        if (isRegisteredOnly) {
+            const regDateStr = p.created_at
+                ? new Date(String(p.created_at).replace(' ', 'T')).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+                : 'N/A';
+            body.innerHTML = `
+                ${summaryBarHtml}
+                <div class="pv-grid">
+                    <div class="pv-card">
+                        <div class="pv-card-title">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+                            <span>Personal Information</span>
+                        </div>
+                        <div class="pv-kv-grid">
+                            <div class="pv-kv">
+                                <span class="pv-kv-label">Gender &amp; Age</span>
+                                <span class="pv-kv-val">${escapeHtml(p.gender || 'N/A')} &bull; ${escapeHtml(p.age || 'N/A')} yrs</span>
+                            </div>
+                            <div class="pv-kv">
+                                <span class="pv-kv-label">Birthdate</span>
+                                <span class="pv-kv-val">${escapeHtml(p.birthdate || 'N/A')}</span>
+                            </div>
+                            <div class="pv-kv">
+                                <span class="pv-kv-label">Contact Number</span>
+                                <span class="pv-kv-val">${escapeHtml(phone)}</span>
+                            </div>
+                            <div class="pv-kv">
+                                <span class="pv-kv-label">HRN</span>
+                                <span class="pv-kv-val">${escapeHtml(p.hrn || 'Pending first visit')}</span>
+                            </div>
+                            <div class="pv-kv pv-kv-full">
+                                <span class="pv-kv-label">Email Address</span>
+                                <span class="pv-kv-val">${escapeHtml(p.email || 'None')}</span>
+                            </div>
+                            <div class="pv-kv pv-kv-full">
+                                <span class="pv-kv-label">Home Address</span>
+                                <span class="pv-kv-val">${escapeHtml(p.address || 'None provided')}</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="pv-card">
+                        <div class="pv-card-title">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+                            <span>Registry &amp; Visit Status</span>
+                        </div>
+                        <div class="pv-kv-grid">
+                            <div class="pv-kv">
+                                <span class="pv-kv-label">Registry Status</span>
+                                <span class="pv-kv-val pv-kv-strong">Registered (No Visits Yet)</span>
+                            </div>
+                            <div class="pv-kv">
+                                <span class="pv-kv-label">Registered On</span>
+                                <span class="pv-kv-val">${escapeHtml(regDateStr)}</span>
+                            </div>
+                            <div class="pv-kv pv-kv-full">
+                                <span class="pv-kv-label">Total Appointments</span>
+                                <span class="pv-kv-val">0 visits &middot; Patient has not booked an outpatient consultation yet.</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+            if (actions) {
+                window._lastAdminDetailPatient = p;
+                actions.innerHTML = `
+                    <div class="patient-modal-status-col">
+                        <span class="badge" style="background:#f1f5f9; color:#475569; border:1px solid #cbd5e1;">REGISTERED</span>
+                    </div>
+                    <div class="patient-modal-btn-group">
+                        <button type="button" class="btn btn-outline" onclick="closePatientDetailsModal()">Close</button>
+                    </div>
+                `;
+            }
+            return;
+        }
 
         if (isInquiry) {
             body.innerHTML = `
@@ -3835,6 +3931,94 @@ async function loadAudit() {
             filterAndSortAuditTable(false);
         }
     } catch (e) { console.error('Error loading audit trail:', e); }
+}
+
+let allAdminSmsLogs = [];
+
+function switchAdminLogTab(tab, btn) {
+    const auditPanel = document.getElementById('adminAuditLogPanel');
+    const smsPanel = document.getElementById('adminSmsLogPanel');
+    document.querySelectorAll('.admin-log-subtab').forEach(b => b.classList.toggle('active', b === btn));
+    if (tab === 'sms') {
+        if (auditPanel) auditPanel.style.display = 'none';
+        if (smsPanel) smsPanel.style.display = '';
+        loadAdminSmsLogs();
+    } else {
+        if (auditPanel) auditPanel.style.display = '';
+        if (smsPanel) smsPanel.style.display = 'none';
+        loadAudit();
+    }
+}
+
+async function loadAdminSmsLogs() {
+    const tbody = document.getElementById('admin-sms-tbody');
+    if (!tbody) return;
+    const dept = document.getElementById('adminSmsDeptFilter')?.value || 'all';
+    try {
+        const url = `/sdn/api/sms-reminder.php?logs_only=1&department=${encodeURIComponent(dept)}&_=${Date.now()}`;
+        const res = await fetch(url, { credentials: 'same-origin', cache: 'no-store' }).then(r => r.json());
+        if (!res || !res.success) {
+            tbody.innerHTML = '<tr><td colspan="6" class="audit-empty-cell">Unable to load SMS transmission logs.</td></tr>';
+            return;
+        }
+        const gw = res.gateway || {};
+        const gwLabel = document.getElementById('adminSmsGatewayLabel');
+        const gwPill = document.getElementById('adminSmsGatewayPill');
+        if (gwLabel) gwLabel.textContent = `Gateway Status: ${gw.label || 'Ready (Simulation / Outbox Mode)'}`;
+        if (gwPill && gw.tooltip) gwPill.setAttribute('title', gw.tooltip);
+        allAdminSmsLogs = Array.isArray(res.logs) ? res.logs : [];
+        renderAdminSmsLogsTable();
+    } catch (e) {
+        tbody.innerHTML = '<tr><td colspan="6" class="audit-empty-cell">Network error loading SMS logs.</td></tr>';
+    }
+}
+
+function renderAdminSmsLogsTable() {
+    const tbody = document.getElementById('admin-sms-tbody');
+    const countEl = document.getElementById('adminSmsFooterCount');
+    if (!tbody) return;
+    const q = (document.getElementById('adminSmsSearchInput')?.value || '').toLowerCase().trim();
+    const rows = (allAdminSmsLogs || []).filter(lg => {
+        if (!q) return true;
+        const hay = `${lg.recipient_name || ''} ${lg.mobile_number || ''} ${lg.reference_no || ''} ${lg.department || ''} ${lg.sent_by_name || ''} ${lg.message_body || ''} ${lg.status || ''}`.toLowerCase();
+        return hay.includes(q);
+    });
+    if (countEl) {
+        countEl.textContent = `Showing ${rows.length} ${rows.length === 1 ? 'transmission' : 'transmissions'}`;
+    }
+    if (!rows.length) {
+        tbody.innerHTML = '<tr><td colspan="6" class="audit-empty-cell">No SMS reminder transmissions logged.</td></tr>';
+        return;
+    }
+    tbody.innerHTML = rows.map(lg => {
+        const stLower = String(lg.status || '').toLowerCase();
+        const stCls = stLower.includes('fail') ? 'is-failed' : (stLower.includes('queue') ? 'is-pending' : 'is-sent');
+        return `
+            <tr>
+                <td class="sms-mono" style="white-space:nowrap;">${escapeHtml(lg.sent_at_label || lg.sent_at || '')}</td>
+                <td>
+                    <div class="sms-patient-cell">
+                        <span class="sms-patient-name">${escapeHtml(lg.recipient_name || 'Patient')}</span>
+                        <span class="sms-mono" style="font-size:12px; color:#475569;">${escapeHtml(lg.mobile_number || '—')}</span>
+                    </div>
+                </td>
+                <td>
+                    <div class="sms-patient-cell">
+                        <span class="sms-mono" style="font-weight:600; color:#0f172a;">${escapeHtml(lg.appointment_date_formatted || '—')}</span>
+                        <span style="font-size:12px; color:#475569;">${escapeHtml(lg.department || '')}${lg.reference_no ? ' &middot; ' + escapeHtml(lg.reference_no) : ''}</span>
+                    </div>
+                </td>
+                <td><div class="sms-msg-preview">${escapeHtml(lg.message_body || '')}</div></td>
+                <td>
+                    <div class="sms-patient-cell">
+                        <span class="sms-status-pill ${stCls}">${escapeHtml(lg.status || 'Sent')}</span>
+                        <span style="font-size:11px; color:#64748b; margin-top:2px;">${escapeHtml(lg.gateway_mode || 'SIMULATION')}</span>
+                    </div>
+                </td>
+                <td style="white-space:nowrap;">${escapeHtml(lg.sent_by_name || 'Staff')}</td>
+            </tr>
+        `;
+    }).join('');
 }
 function togglePasswordVisibility(inputId) {
     const input = document.getElementById(inputId);

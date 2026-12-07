@@ -32,6 +32,9 @@ require_once __DIR__ . '/config/inquiry_helper.php';
 
 function inqResolveStaffContext(PDO $pdo): ?array
 {
+    if (empty($_SESSION['user']) && function_exists('restoreSessionFromSignedCookie')) {
+        restoreSessionFromSignedCookie($pdo, 'staff_or_admin');
+    }
     $role = strtolower(trim((string)($_SESSION['role'] ?? '')));
     if (empty($_SESSION['user']) || !in_array($role, ['staff', 'admin', 'superadmin'], true)) {
         return null;

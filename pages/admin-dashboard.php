@@ -13,8 +13,16 @@ if (enforceTabCloseGraceWindow($pdo ?? null, 'admin')) {
     exit;
 }
 if (empty($_SESSION['user']) || $_SESSION['role'] !== 'admin') {
+    restoreSessionFromSignedCookie($pdo ?? null, 'admin');
+}
+if (empty($_SESSION['user']) || $_SESSION['role'] !== 'admin') {
     header('Location: /sdn/pages/portal@admin$staff_2026.php');
     exit;
+}
+ensureLingkodSessionCookieForActiveSession('admin');
+$adminFreshLogin = !empty($_SESSION['portal_fresh_login']);
+if ($adminFreshLogin) {
+    unset($_SESSION['portal_fresh_login']);
 }
 $adminTimeoutMins = 30;
 try {
@@ -100,7 +108,7 @@ $csrfToken = $_SESSION['csrf_token'];
     <script defer src="<?= assetUrl('/sdn/public/js/date-input-mobile.js') ?>"></script>
     <script src="<?= assetUrl('/sdn/public/js/btn-loading.js') ?>"></script>
     <script src="<?= assetUrl('/sdn/public/js/dialogs.js') ?>"></script>
-    <script src="<?= assetUrl('/sdn/public/js/session-guard.js') ?>" data-portal="admin" data-login="/sdn/pages/portal@admin$staff_2026.php" data-timeout-mins="<?= (int)$adminTimeoutMins ?>"></script>
+    <script src="<?= assetUrl('/sdn/public/js/session-guard.js') ?>" data-portal="admin" data-login="/sdn/pages/portal@admin$staff_2026.php" data-timeout-mins="<?= (int)$adminTimeoutMins ?>" data-fresh-login="<?= $adminFreshLogin ? '1' : '0' ?>"></script>
 </head>
 <body class="portal-layout admin-portal-v2">
     <div class="admin-sidebar-backdrop" id="adminSidebarBackdrop" aria-hidden="true"></div>
@@ -663,6 +671,7 @@ $csrfToken = $_SESSION['csrf_token'];
                         <label for="pmiStatusFilter" class="toolbar-label">Status:</label>
                         <select id="pmiStatusFilter" class="form-control pmi-select" onchange="filterPMITable()">
                             <option value="all">All Statuses</option>
+                            <option value="registered">Registered (No Visits)</option>
                             <option value="for_approval">For Approval</option>
                             <option value="inquiry">Inquiries</option>
                             <option value="approved">Confirmed</option>
@@ -885,13 +894,18 @@ $csrfToken = $_SESSION['csrf_token'];
 
         <!-- Audit Log -->
         <section id="view-audit" class="view-section">
-            <div class="header-flex">
+            <div class="header-flex" style="align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px;">
                 <div>
-                    <h1>Audit Trail Log</h1>
-                    <p>System actions, security events, and administrative modifications.</p>
+                    <h1>Audit Trail &amp; SMS Logs</h1>
+                    <p>System actions, security events, and MMWGH SMS reminder transmissions.</p>
+                </div>
+                <div class="admin-log-subtabs" role="tablist" aria-label="Audit and SMS logs">
+                    <button type="button" class="admin-log-subtab active" id="btnAdminTabAudit" onclick="switchAdminLogTab('audit', this)">System Audit Log</button>
+                    <button type="button" class="admin-log-subtab" id="btnAdminTabSms" onclick="switchAdminLogTab('sms', this)">SMS Reminder Logs</button>
                 </div>
             </div>
 
+            <div id="adminAuditLogPanel">
             <!-- Unified Single-Row Audit Filter Toolbar -->
             <div class="audit-toolbar">
                 <div class="audit-search-wrap">
@@ -944,6 +958,56 @@ $csrfToken = $_SESSION['csrf_token'];
                         <button type="button" class="audit-page-btn" id="auditPrevBtn" onclick="changeAuditPage(-1)">Prev</button>
                         <span class="audit-page-info" id="auditPageInfo">Page 1 of 1</span>
                         <button type="button" class="audit-page-btn" id="auditNextBtn" onclick="changeAuditPage(1)">Next</button>
+                    </div>
+                </div>
+            </div>
+            </div>
+
+            <!-- Admin SMS Transmission Logs Panel -->
+            <div id="adminSmsLogPanel" style="display:none;">
+                <div class="audit-toolbar">
+                    <div class="audit-search-wrap">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                        <input type="search" id="adminSmsSearchInput" class="audit-search-input" placeholder="Search recipient, mobile (+639...), ref ID, or staff..." aria-label="Search SMS logs" oninput="renderAdminSmsLogsTable()" autocomplete="off" data-no-retain="1" readonly onfocus="this.removeAttribute('readonly')">
+                    </div>
+                    <div class="audit-controls-wrap">
+                        <span id="adminSmsGatewayPill" class="sms-gateway-pill" tabindex="0" title="Hardware-ready simulation outbox. Physical USB GSM modem or SMS API can be plugged into sendViaGateway().">
+                            <span class="sms-gateway-dot" aria-hidden="true"></span>
+                            <span id="adminSmsGatewayLabel">Gateway Status: Ready (Simulation / Outbox Mode)</span>
+                        </span>
+                        <select id="adminSmsDeptFilter" class="audit-select" aria-label="Filter SMS logs by department" onchange="loadAdminSmsLogs()">
+                            <option value="all">All Departments</option>
+                            <option value="General Medical">General Medical</option>
+                            <option value="Neurology">Neurology</option>
+                            <option value="Psychiatry">Psychiatry</option>
+                        </select>
+                        <button type="button" class="audit-refresh-btn" onclick="loadAdminSmsLogs()" title="Refresh SMS Logs" aria-label="Refresh SMS Logs">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 2v6h6M21.5 22v-6h-6"/><path d="M22 11.5A10 10 0 0 0 3.2 7.2M2 12.5a10 10 0 0 0 18.8 4.3"/></svg>
+                            <span>Refresh</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="custom-table-card audit-table-card">
+                    <div class="audit-table-scroll mobile-scroll-x">
+                        <table class="data-table audit-data-table sms-table">
+                            <thead>
+                                <tr>
+                                    <th>Timestamp</th>
+                                    <th>Recipient &amp; Mobile No.</th>
+                                    <th>Schedule &amp; Dept</th>
+                                    <th>Message</th>
+                                    <th>Status &amp; Gateway</th>
+                                    <th>Sent By</th>
+                                </tr>
+                            </thead>
+                            <tbody id="admin-sms-tbody">
+                                <tr><td colspan="6" class="audit-empty-cell">Loading SMS transmission logs...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="audit-table-footer">
+                        <div class="audit-footer-count" id="adminSmsFooterCount">Showing 0 transmissions</div>
                     </div>
                 </div>
             </div>

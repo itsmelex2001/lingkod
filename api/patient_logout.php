@@ -7,8 +7,10 @@ session_start();
 
 require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/config/patient_remember.php';
+require_once __DIR__ . '/config/session_token.php';
 
 clearPatientRememberCookies($pdo ?? null, false);
+clearLingkodSessionCookie('patient');
 
 $hasStaffOrAdmin = !empty($_SESSION['user'])
     && in_array(strtolower(trim((string)($_SESSION['role'] ?? ''))), ['admin', 'superadmin', 'staff'], true);

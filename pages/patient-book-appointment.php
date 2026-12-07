@@ -18,6 +18,12 @@ if (enforceTabCloseGraceWindow($pdo ?? null, 'patient')) {
     header('Location: /sdn/pages/patient-login.php');
     exit;
 }
+if (empty($_SESSION['patient_logged_in']) && isset($pdo)) {
+    restoreSessionFromSignedCookie($pdo, 'patient');
+}
+if (!empty($_SESSION['patient_logged_in'])) {
+    ensureLingkodSessionCookieForActiveSession('patient');
+}
 
 $bookingEnabled = isBookingEnabled($pdo ?? null);
 $patientTimeoutMins = max(5, (int)getSettingValue($pdo ?? null, 'patient_session_timeout_minutes', 60));

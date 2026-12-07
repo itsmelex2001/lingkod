@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../api/config/db.php';
+require_once __DIR__ . '/../api/config/session_token.php';
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
@@ -21,6 +22,7 @@ $hasStaffOrAdmin = !empty($_SESSION['user'])
 $hasPatient = !empty($_SESSION['patient_logged_in']);
 
 if ($isPatientPortal && $hasStaffOrAdmin) {
+    clearLingkodSessionCookie('patient');
     // Only clear patient session keys so an active staff/admin tab stays authenticated
     unset(
         $_SESSION['patient_logged_in'],
@@ -33,6 +35,7 @@ if ($isPatientPortal && $hasStaffOrAdmin) {
         $_SESSION['patient_last_activity']
     );
 } elseif (!$isPatientPortal && $hasPatient) {
+    clearLingkodSessionCookie($sessionRole === 'staff' ? 'staff' : 'admin');
     // Only clear staff/admin session keys so an active patient tab stays authenticated
     unset(
         $_SESSION['user'],
@@ -51,6 +54,7 @@ if ($isPatientPortal && $hasStaffOrAdmin) {
         unset($_SESSION['user_id']);
     }
 } else {
+    clearLingkodSessionCookie();
     $_SESSION = [];
     if (ini_get('session.use_cookies')) {
         $params = session_get_cookie_params();

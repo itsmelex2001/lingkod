@@ -14,8 +14,16 @@ if (enforceTabCloseGraceWindow($pdo ?? null, 'staff')) {
     exit;
 }
 if (empty($_SESSION['user']) || $_SESSION['role'] !== 'staff') {
+    restoreSessionFromSignedCookie($pdo ?? null, 'staff');
+}
+if (empty($_SESSION['user']) || $_SESSION['role'] !== 'staff') {
     header('Location: /sdn/pages/portal@admin$staff_2026.php');
     exit;
+}
+ensureLingkodSessionCookieForActiveSession('staff');
+$staffFreshLogin = !empty($_SESSION['portal_fresh_login']);
+if ($staffFreshLogin) {
+    unset($_SESSION['portal_fresh_login']);
 }
 $staffTimeoutMins = 30;
 try {
@@ -119,7 +127,7 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
     <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
     <script src="<?= assetUrl('/sdn/public/js/btn-loading.js') ?>"></script>
     <script src="<?= assetUrl('/sdn/public/js/dialogs.js') ?>"></script>
-    <script src="<?= assetUrl('/sdn/public/js/session-guard.js') ?>" data-portal="staff" data-login="/sdn/pages/portal@admin$staff_2026.php" data-timeout-mins="<?= (int)$staffTimeoutMins ?>"></script>
+    <script src="<?= assetUrl('/sdn/public/js/session-guard.js') ?>" data-portal="staff" data-login="/sdn/pages/portal@admin$staff_2026.php" data-timeout-mins="<?= (int)$staffTimeoutMins ?>" data-fresh-login="<?= $staffFreshLogin ? '1' : '0' ?>"></script>
 </head>
 <body>
     <div class="staff-app-container">
@@ -199,6 +207,11 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h6"></path><path d="M16 2v4"></path><path d="M8 2v4"></path><path d="M3 10h18"></path><path d="M21 14v4h-4"></path><path d="M16 14a5 5 0 0 1 5 4"></path><path d="M13 20v-4h4"></path><path d="M18 20a5 5 0 0 1-5-4"></path></svg>
                             <span>Follow-up</span>
                             <span class="nav-badge" id="navFollowupsBadge" style="display:none;">0</span>
+                        </button>
+                        <button type="button" class="sidebar-nav-item" data-view="sms-reminders" data-tooltip="SMS Reminders" aria-label="SMS Reminders">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>
+                            <span>SMS Reminders</span>
+                            <span class="nav-badge" id="navSmsBadge" style="display:none;">0</span>
                         </button>
                     </div>
                 </nav>
@@ -1129,6 +1142,124 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                     </div>
                 </section>
 
+                <!-- ═════════ VIEW 2E: SMS APPOINTMENT REMINDERS ═════════ -->
+                <section id="view-sms-reminders" class="view-panel">
+                    <div class="view-header">
+                        <div>
+                            <div class="sms-header-title-row">
+                                <h1>SMS Appointment Reminders</h1>
+                                <span
+                                    id="staffSmsGatewayPill"
+                                    class="sms-gateway-pill"
+                                    tabindex="0"
+                                    title="Hardware-ready simulation outbox. Physical USB GSM modem or SMS API can be plugged into sendViaGateway() without changing UI or database code."
+                                >
+                                    <span class="sms-gateway-dot" aria-hidden="true"></span>
+                                    <span id="staffSmsGatewayLabel">Gateway Status: Ready (Simulation / Outbox Mode)</span>
+                                </span>
+                            </div>
+                            <p>Dispatch standardized MMWGH outpatient appointment reminders to confirmed patients with recorded Philippine mobile numbers.</p>
+                        </div>
+                        <div class="view-header-actions">
+                            <button type="button" class="btn-clean outline" id="btnRefreshSmsView" onclick="loadSmsRemindersView(true)">Refresh</button>
+                            <button type="button" class="btn-clean primary" id="btnSendBulkTomorrowSms" onclick="sendBulkTomorrowSmsReminders()">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+                                <span id="btnSendBulkTomorrowLabel">Send Tomorrow's Reminders</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="sms-kpi-strip">
+                        <div class="sms-kpi-card">
+                            <span class="sms-kpi-label">Tomorrow Unreminded</span>
+                            <span class="sms-kpi-value" id="smsKpiTomorrow">0</span>
+                            <span class="sms-kpi-sub">Confirmed visits scheduled tomorrow</span>
+                        </div>
+                        <div class="sms-kpi-card">
+                            <span class="sms-kpi-label">Upcoming Pending</span>
+                            <span class="sms-kpi-value" id="smsKpiPending">0</span>
+                            <span class="sms-kpi-sub">All confirmed visits awaiting reminder</span>
+                        </div>
+                        <div class="sms-kpi-card">
+                            <span class="sms-kpi-label">Sent Today</span>
+                            <span class="sms-kpi-value is-green" id="smsKpiSentToday">0</span>
+                            <span class="sms-kpi-sub">Logged in SMS outbox today</span>
+                        </div>
+                    </div>
+
+                    <!-- Card 1: Upcoming Confirmed Appointments Ready for Reminder -->
+                    <div class="sms-card">
+                        <div class="sms-card-head">
+                            <div>
+                                <h2 class="sms-card-title">Upcoming Confirmed Appointments Ready for Reminder</h2>
+                                <p class="sms-card-sub">Dependents automatically resolve the primary account holder's recorded +639XXXXXXXXX mobile number when no separate phone is on file.</p>
+                            </div>
+                            <div class="sms-toolbar">
+                                <div class="sms-filter-pills" role="tablist" aria-label="Filter reminder queue">
+                                    <button type="button" class="sms-pill active" data-sms-scope="upcoming" onclick="setSmsScopeFilter('upcoming', this)">All Upcoming</button>
+                                    <button type="button" class="sms-pill" data-sms-scope="tomorrow" onclick="setSmsScopeFilter('tomorrow', this)">Tomorrow</button>
+                                    <button type="button" class="sms-pill" data-sms-scope="pending" onclick="setSmsScopeFilter('pending', this)">Pending</button>
+                                    <button type="button" class="sms-pill" data-sms-scope="reminded" onclick="setSmsScopeFilter('reminded', this)">Reminded</button>
+                                </div>
+                                <div class="sms-search-box">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                                    <input type="search" id="smsQueueSearchInput" placeholder="Search patient, ref ID, or mobile..." aria-label="Search reminder queue" autocomplete="off" data-no-retain="1" readonly onfocus="this.removeAttribute('readonly')" oninput="renderSmsRemindersTables()">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="table-wrap mobile-scroll-x">
+                            <table class="clean-table sms-table">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Patient &amp; Mobile No.</th>
+                                        <th scope="col">Visit Schedule &amp; Dept</th>
+                                        <th scope="col">Reminder Status</th>
+                                        <th scope="col" class="sms-col-actions">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="smsQueueTableBody">
+                                    <tr><td colspan="4" class="table-empty-row">Loading confirmed appointments...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Card 2: SMS Transmission History Log -->
+                    <div class="sms-card">
+                        <div class="sms-card-head">
+                            <div>
+                                <h2 class="sms-card-title">SMS Transmission History Log</h2>
+                                <p class="sms-card-sub">Auditable record of dispatched and simulated appointment reminders for this department.</p>
+                            </div>
+                            <div class="sms-toolbar">
+                                <div class="sms-search-box">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                                    <input type="search" id="smsLogSearchInput" placeholder="Search recipient, mobile, staff, or message..." aria-label="Search SMS transmission logs" autocomplete="off" data-no-retain="1" readonly onfocus="this.removeAttribute('readonly')" oninput="renderSmsHistoryLogTable()">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="table-wrap mobile-scroll-x">
+                            <table class="clean-table sms-table sms-log-table">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Timestamp</th>
+                                        <th scope="col">Recipient &amp; Mobile No.</th>
+                                        <th scope="col">Schedule &amp; Dept</th>
+                                        <th scope="col">Message</th>
+                                        <th scope="col">Status</th>
+                                        <th scope="col">Sent By</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="smsLogsTableBody">
+                                    <tr><td colspan="6" class="table-empty-row">Loading SMS transmission history...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
                 <!-- ═════════ VIEW 3: ACCOUNT SETTINGS (Minimalist, No Profile Image) ═════════ -->
                 <section id="view-settings" class="view-panel">
                     <div class="view-header">
@@ -2053,6 +2184,62 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                     <button type="submit" class="btn-clean primary" id="btnSubmitFollowUpModal">Save Follow-up</button>
                 </div>
             </form>
+        </div>
+    </div>
+
+    <!-- Standardized SMS Reminder Preview & Send Modal -->
+    <div id="smsReminderPreviewModal" class="clean-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="smsPreviewTitle" onclick="if(event.target===this) closeSmsReminderModal()">
+        <div class="clean-modal-box" style="max-width:540px;">
+            <div class="clean-modal-header">
+                <div>
+                    <h3 id="smsPreviewTitle">Preview &amp; Send SMS Reminder</h3>
+                    <p style="font-size:0.78rem; color:#64748b; margin-top:2px;">Review or lightly customize the official MMWGH reminder message before dispatch.</p>
+                </div>
+                <button type="button" class="clean-modal-close" onclick="closeSmsReminderModal()" aria-label="Close SMS preview modal">&times;</button>
+            </div>
+            <div class="clean-modal-body" style="display:flex; flex-direction:column; gap:14px;">
+                <input type="hidden" id="smsPreviewApptId">
+                <div class="sms-preview-meta-grid">
+                    <div class="sms-preview-meta-item">
+                        <span class="sms-preview-meta-lbl">Patient</span>
+                        <span class="sms-preview-meta-val" id="smsPreviewPatient">—</span>
+                    </div>
+                    <div class="sms-preview-meta-item">
+                        <span class="sms-preview-meta-lbl">Mobile Number</span>
+                        <span class="sms-preview-meta-val sms-mono" id="smsPreviewMobile">—</span>
+                    </div>
+                    <div class="sms-preview-meta-item">
+                        <span class="sms-preview-meta-lbl">Department &amp; Ref</span>
+                        <span class="sms-preview-meta-val sms-mono" id="smsPreviewDeptRef">—</span>
+                    </div>
+                    <div class="sms-preview-meta-item">
+                        <span class="sms-preview-meta-lbl">Visit Schedule</span>
+                        <span class="sms-preview-meta-val sms-mono" id="smsPreviewSchedule">—</span>
+                    </div>
+                </div>
+                <div id="smsPreviewGuardianNote" class="sms-guardian-note" style="display:none;"></div>
+                <div class="form-group-clean">
+                    <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                        <label for="smsPreviewMessageBody">MMWGH Reminder Message</label>
+                        <button type="button" class="sms-reset-tpl-btn" onclick="resetSmsPreviewTemplate()">Reset Template</button>
+                    </div>
+                    <textarea id="smsPreviewMessageBody" class="form-control-clean" rows="4" maxlength="600" oninput="syncSmsPreviewCharCount()"></textarea>
+                    <div class="sms-char-row">
+                        <span id="smsPreviewGatewayHint">Gateway: Ready (Simulation / Outbox Mode)</span>
+                        <span id="smsPreviewCharCount" class="sms-mono">0 / 160 chars (1 SMS)</span>
+                    </div>
+                </div>
+            </div>
+            <div class="clean-modal-footer" style="justify-content:space-between; flex-wrap:wrap; gap:8px;">
+                <a id="smsPreviewNativeLink" href="#" class="btn-clean outline sm" style="text-decoration:none; display:inline-flex; align-items:center; gap:5px;">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>
+                    <span>Open in Phone SMS</span>
+                </a>
+                <div style="display:inline-flex; align-items:center; gap:8px;">
+                    <button type="button" class="btn-clean outline" onclick="closeSmsReminderModal()">Cancel</button>
+                    <button type="button" class="btn-clean primary" id="btnConfirmSendSmsModal" onclick="confirmSendSmsFromModal()">Send Reminder</button>
+                </div>
+            </div>
         </div>
     </div>
 

@@ -10,6 +10,7 @@
  */
 
 require_once __DIR__ . '/config/db.php';
+require_once __DIR__ . '/config/session_token.php';
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
@@ -22,6 +23,9 @@ $ip = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
 
 // ── CHECK SESSION ────────────────────────────────────────────────────────────
 if ($action === 'check') {
+    if (empty($_SESSION['user'])) {
+        restoreSessionFromSignedCookie($pdo ?? null, 'staff_or_admin');
+    }
     if (!empty($_SESSION['user'])) {
         $_SESSION['last_activity'] = time();
         respondOk([
@@ -56,7 +60,8 @@ if ($action === 'logout') {
         error_log('[auth.php logout] login_history update failed: ' . $e->getMessage());
     }
     
-    // Destroy session completely
+    // Destroy session completely and expire signed fallback cookie
+    clearLingkodSessionCookie();
     session_unset();
     session_destroy();
     
@@ -228,7 +233,14 @@ if ($method === 'POST') {
         $_SESSION['full_name'] = $user['full_name'];
         $_SESSION['department'] = $user['department'];
         $_SESSION['profile_image'] = $user['profile_image'] ?? null;
+        $_SESSION['portal_fresh_login'] = true;
         $_SESSION['last_activity'] = time();
+
+        issueLingkodSessionCookie([
+            'user_id'  => (int)$user['id'],
+            'role'     => (string)$user['role'],
+            'username' => (string)$user['username'],
+        ]);
 
         // Update user's last_login and login_count
         $updateStmt = $pdo->prepare(

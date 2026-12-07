@@ -107,6 +107,13 @@ function respondErr(string $message, int $code = 400): void {
 function requireAuth(): void {
     if (session_status() === PHP_SESSION_NONE) session_start();
     if (empty($_SESSION['user'])) {
+        $tokenHelper = __DIR__ . '/session_token.php';
+        if (is_file($tokenHelper)) {
+            require_once $tokenHelper;
+            restoreSessionFromSignedCookie($GLOBALS['pdo'] ?? null, 'staff_or_admin');
+        }
+    }
+    if (empty($_SESSION['user'])) {
         respondErr('Unauthorised. Please log in.', 401);
     }
 

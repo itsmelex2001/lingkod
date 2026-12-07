@@ -4,6 +4,8 @@
  * Persistent "Remember me" token helpers for the Patient Portal.
  */
 
+require_once __DIR__ . '/session_token.php';
+
 const LINGKOD_REMEMBER_COOKIE = 'lingkod_patient_remember';
 const LINGKOD_REMEMBER_EMAIL_COOKIE = 'lingkod_remember_email';
 const LINGKOD_REMEMBER_TTL = 2592000; // 30 days
@@ -86,6 +88,16 @@ function setPatientLoginSession(array $patient, ?int $userId = null): void {
     $_SESSION['user_role']                      = 'patient';
     if (!$hasStaffOrAdmin) {
         $_SESSION['role']                       = 'patient';
+    }
+    if (function_exists('issueLingkodSessionCookie')) {
+        issueLingkodSessionCookie([
+            'user_id'       => $userId ?? 0,
+            'role'          => 'patient',
+            'username'      => (string)($patient['username'] ?? $patient['patient_id'] ?? $patient['email'] ?? ''),
+            'patient_db_id' => (int)($patient['id'] ?? 0),
+            'patient_id'    => (string)($patient['patient_id'] ?? ''),
+            'email'         => (string)($patient['email'] ?? ''),
+        ]);
     }
 }
 

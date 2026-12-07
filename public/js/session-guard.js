@@ -17,12 +17,29 @@
   if (!portal) return;
 
   const ENDPOINT = '/sdn/api/auto-logout.php';
+  const RELOAD_STORAGE_KEY = 'lingkod_is_reloading';
   const CLOSE_STORAGE_KEY = 'lingkod_close_beacon_' + portal;
   const TAB_ALIVE_KEY = 'lingkod_tab_alive_' + portal;
+  const INTERNAL_NAV_KEY = 'lingkod_internal_nav_' + portal;
   const pageLoadedAt = Math.floor(Date.now() / 1000);
   let isInternalNavigation = false;
   let internalNavTimer = null;
   let closeBeaconSent = false;
+  let reloadCancelSent = false;
+
+  function safeSessionGet(key) {
+    try { return sessionStorage.getItem(key); } catch (_) { return null; }
+  }
+  function safeSessionSet(key, val) {
+    try { sessionStorage.setItem(key, val); } catch (_) {}
+  }
+  function safeSessionRemove(key) {
+    try { sessionStorage.removeItem(key); } catch (_) {}
+  }
+
+  function isReloadingFlagSet() {
+    return safeSessionGet(RELOAD_STORAGE_KEY) === '1';
+  }
 
   function getNavigationType() {
     try {
@@ -49,6 +66,7 @@
 
   function markInternalNavigation(durationMs) {
     isInternalNavigation = true;
+    safeSessionSet(INTERNAL_NAV_KEY, String(Date.now()));
     if (internalNavTimer) clearTimeout(internalNavTimer);
     internalNavTimer = setTimeout(function () {
       isInternalNavigation = false;
@@ -93,8 +111,6 @@
       internalNavTimer = null;
     }
   }
-
-  document.addEventListener('DOMContentLoaded', resetNavigationFlags);
 
   function isInternalNavButtonEl(el) {
     const node = resolveElementNode(el);
@@ -155,43 +171,64 @@
     } catch (_) {}
   }
 
-  // Tab-lifetime guard for patient portal:
-  // - Reloads (toolbar button, F5, Ctrl+R) and same-tab internal navigation keep sessionStorage intact -> stay logged in.
-  // - Closing the tab and reopening in a new tab (empty sessionStorage) or Ctrl+Shift+T (stale close marker) -> immediate logout.
-  if (portal === 'patient') {
+  // Tab-lifetime & reload guard across all portals (patient, staff, admin):
+  // - Reloads (F5, Ctrl+R, Cmd+R, toolbar reload) and same-origin portal navigation preserve the active session.
+  // - Genuine tab close + reopening in a new tab (empty sessionStorage) or Ctrl+Shift+T (stale close marker) logs out immediately.
+  (function initTabLifetimeState() {
     const navType = getNavigationType();
-    let hasTabAlive = false;
-    let hasCloseMarker = false;
-    try {
-      hasTabAlive = sessionStorage.getItem(TAB_ALIVE_KEY) === '1';
-      hasCloseMarker = Boolean(sessionStorage.getItem(CLOSE_STORAGE_KEY));
-    } catch (_) {}
+    const hasTabAlive = safeSessionGet(TAB_ALIVE_KEY) === '1';
+    const hasCloseMarker = Boolean(safeSessionGet(CLOSE_STORAGE_KEY));
+    const hasReloadFlag = isReloadingFlagSet();
+    const internalNavTs = parseInt(safeSessionGet(INTERNAL_NAV_KEY) || '0', 10) || 0;
+    const hasRecentInternalNav = internalNavTs > 0 && (Date.now() - internalNavTs) < 15000;
 
-    if (isFreshLogin || navType === 'reload') {
-      try {
-        sessionStorage.setItem(TAB_ALIVE_KEY, '1');
-        sessionStorage.removeItem(CLOSE_STORAGE_KEY);
-      } catch (_) {}
-      if (navType === 'reload') {
+    if (isFreshLogin || navType === 'reload' || hasReloadFlag) {
+      safeSessionSet(TAB_ALIVE_KEY, '1');
+      safeSessionRemove(RELOAD_STORAGE_KEY);
+      safeSessionRemove(CLOSE_STORAGE_KEY);
+      safeSessionRemove(INTERNAL_NAV_KEY);
+      if (navType === 'reload' || hasReloadFlag || hasCloseMarker) {
+        reloadCancelSent = true;
         sendLogoutBeacon('cancel');
       }
-    } else if (hasCloseMarker || (!hasTabAlive && !hasSameOriginReferrer())) {
+      return;
+    }
+
+    if ((hasCloseMarker && !hasRecentInternalNav) || (!hasTabAlive && !hasSameOriginReferrer() && !hasRecentInternalNav)) {
       try {
         if (document.documentElement) document.documentElement.style.visibility = 'hidden';
-        sessionStorage.removeItem(CLOSE_STORAGE_KEY);
-        sessionStorage.removeItem(TAB_ALIVE_KEY);
       } catch (_) {}
+      safeSessionRemove(CLOSE_STORAGE_KEY);
+      safeSessionRemove(TAB_ALIVE_KEY);
+      safeSessionRemove(RELOAD_STORAGE_KEY);
+      safeSessionRemove(INTERNAL_NAV_KEY);
       markInternalNavigation(5000);
       sendLogoutBeacon('immediate');
       window.location.replace(loginUrl);
+      closeBeaconSent = true;
       return;
-    } else {
-      try {
-        sessionStorage.setItem(TAB_ALIVE_KEY, '1');
-        sessionStorage.removeItem(CLOSE_STORAGE_KEY);
-      } catch (_) {}
     }
-  }
+
+    safeSessionSet(TAB_ALIVE_KEY, '1');
+    safeSessionRemove(CLOSE_STORAGE_KEY);
+    safeSessionRemove(RELOAD_STORAGE_KEY);
+    safeSessionRemove(INTERNAL_NAV_KEY);
+  })();
+  if (closeBeaconSent) return;
+
+  document.addEventListener('DOMContentLoaded', function () {
+    resetNavigationFlags();
+    const navType = getNavigationType();
+    const hadReloadFlag = isReloadingFlagSet();
+    safeSessionSet(TAB_ALIVE_KEY, '1');
+    safeSessionRemove(RELOAD_STORAGE_KEY);
+    safeSessionRemove(CLOSE_STORAGE_KEY);
+    safeSessionRemove(INTERNAL_NAV_KEY);
+    if ((navType === 'reload' || hadReloadFlag) && !reloadCancelSent) {
+      reloadCancelSent = true;
+      sendLogoutBeacon('cancel');
+    }
+  });
 
   // Guard 1: Same-origin internal link clicks & navigation buttons (exclude external links, new tabs, logout)
   document.addEventListener('click', function (e) {
@@ -226,13 +263,17 @@
     } catch (_) {}
   }
 
-  // Guard 4: Keyboard refresh, browser Back/Forward shortcuts, and Enter on internal links
+  // Guard 4: Keyboard refresh (F5 / Ctrl+R / Cmd+R), Back/Forward shortcuts, and Enter on internal links
   document.addEventListener('keydown', function (e) {
     const key = (e.key || '').toLowerCase();
+    const isReloadShortcut = e.key === 'F5' || ((e.ctrlKey || e.metaKey) && key === 'r');
+    if (isReloadShortcut) {
+      safeSessionSet(RELOAD_STORAGE_KEY, '1');
+      markInternalNavigation(10000);
+      return;
+    }
     if (
-      e.key === 'F5'
-      || ((e.ctrlKey || e.metaKey) && key === 'r')
-      || (e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight'))
+      (e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight'))
       || (e.key === 'Enter' && (isInternalLinkEl(e.target) || isInternalNavButtonEl(e.target)))
     ) {
       markInternalNavigation(10000);
@@ -258,27 +299,33 @@
     markInternalNavigation(3000);
   });
 
-  // Tab / window close auto-logout (fires immediately when !isInternalNavigation)
-  function handleTabUnload(e) {
+  // Never fire logout beacons from beforeunload (fires on every refresh/reload before navigation type is known)
+  global.addEventListener('beforeunload', function () {
+    if (isInternalNavigation) {
+      safeSessionSet(INTERNAL_NAV_KEY, String(Date.now()));
+    }
+  });
+
+  // Genuine tab / window close auto-logout (only fires on pagehide when not persisted, not reloading, and not internal nav)
+  global.addEventListener('pagehide', function (e) {
     if (e && e.persisted) return;
-    if (isInternalNavigation || closeBeaconSent) return;
+    if (isInternalNavigation || closeBeaconSent || isReloadingFlagSet()) return;
     closeBeaconSent = true;
-    try { sessionStorage.setItem(CLOSE_STORAGE_KEY, String(Date.now())); } catch (_) {}
+    safeSessionSet(CLOSE_STORAGE_KEY, String(Date.now()));
     sendLogoutBeacon('close');
-  }
-  global.addEventListener('pagehide', handleTabUnload);
-  global.addEventListener('beforeunload', handleTabUnload);
+  });
+
   global.addEventListener('pageshow', function (e) {
     resetNavigationFlags();
     const navType = getNavigationType();
-    let hadPendingClose = false;
-    try {
-      if (sessionStorage.getItem(CLOSE_STORAGE_KEY)) {
-        hadPendingClose = true;
-        sessionStorage.removeItem(CLOSE_STORAGE_KEY);
-      }
-    } catch (_) {}
-    if ((e && e.persisted) || hadPendingClose || navType === 'reload' || navType === 'back_forward') {
+    const hadPendingClose = Boolean(safeSessionGet(CLOSE_STORAGE_KEY));
+    const hadReloadFlag = isReloadingFlagSet();
+    safeSessionSet(TAB_ALIVE_KEY, '1');
+    safeSessionRemove(RELOAD_STORAGE_KEY);
+    safeSessionRemove(CLOSE_STORAGE_KEY);
+    safeSessionRemove(INTERNAL_NAV_KEY);
+    if ((e && e.persisted) || hadPendingClose || hadReloadFlag || navType === 'reload' || navType === 'back_forward') {
+      reloadCancelSent = true;
       sendLogoutBeacon('cancel');
     }
   });

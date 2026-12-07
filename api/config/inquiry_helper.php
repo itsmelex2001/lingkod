@@ -208,6 +208,9 @@ if (!function_exists('inqPreview')) {
 if (!function_exists('inqResolvePatientContext')) {
     function inqResolvePatientContext(PDO $pdo): ?array
     {
+        if (empty($_SESSION['patient_logged_in']) && function_exists('restoreSessionFromSignedCookie')) {
+            restoreSessionFromSignedCookie($pdo, 'patient');
+        }
         if (empty($_SESSION['patient_logged_in']) && !empty($_COOKIE['lingkod_patient_remember']) && function_exists('tryAutoLoginPatientFromCookie')) {
             tryAutoLoginPatientFromCookie($pdo);
         }

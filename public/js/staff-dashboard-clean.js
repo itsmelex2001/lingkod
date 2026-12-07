@@ -58,16 +58,17 @@ document.addEventListener('DOMContentLoaded', () => {
   const viewRecords = document.getElementById('view-records');
   const viewSchedules = document.getElementById('view-schedules');
   const viewFollowups = document.getElementById('view-followups');
+  const viewSmsReminders = document.getElementById('view-sms-reminders');
   const viewSettings = document.getElementById('view-settings');
   const toastEl = document.getElementById('cleanToast');
 
   // Clear browser-autofilled credentials (e.g. "admin") from search inputs
-  ['globalStaffSearchInput', 'consultSearchInput', 'walkinsSearchInput', 'inquiriesSearchInput', 'ccPatientSearch', 'recordsSearchInput', 'schedSearchInput', 'fuSearchInput', 'manualQrPatientId'].forEach(id => {
+  ['globalStaffSearchInput', 'consultSearchInput', 'walkinsSearchInput', 'inquiriesSearchInput', 'ccPatientSearch', 'recordsSearchInput', 'schedSearchInput', 'fuSearchInput', 'smsQueueSearchInput', 'smsLogSearchInput', 'manualQrPatientId'].forEach(id => {
     const el = document.getElementById(id);
     if (el && el.value) el.value = '';
   });
   setTimeout(() => {
-    ['globalStaffSearchInput', 'consultSearchInput', 'walkinsSearchInput', 'inquiriesSearchInput', 'recordsSearchInput', 'schedSearchInput', 'fuSearchInput'].forEach(id => {
+    ['globalStaffSearchInput', 'consultSearchInput', 'walkinsSearchInput', 'inquiriesSearchInput', 'recordsSearchInput', 'schedSearchInput', 'fuSearchInput', 'smsQueueSearchInput', 'smsLogSearchInput'].forEach(id => {
       const el = document.getElementById(id);
       if (el && el.value && el.value.toLowerCase() === (window.STAFF_USERNAME || 'admin').toLowerCase()) {
         el.value = '';
@@ -491,6 +492,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (viewRecords) viewRecords.classList.toggle('active', viewName === 'records');
     if (viewSchedules) viewSchedules.classList.toggle('active', viewName === 'schedules');
     if (viewFollowups) viewFollowups.classList.toggle('active', viewName === 'followups');
+    if (viewSmsReminders) viewSmsReminders.classList.toggle('active', viewName === 'sms-reminders');
     if (viewSettings) viewSettings.classList.toggle('active', viewName === 'settings');
 
     closeStaffNotif();
@@ -513,6 +515,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     if (viewName === 'schedules') renderDoctorSchedules();
     if (viewName === 'followups') renderFollowUps();
+    if (viewName === 'sms-reminders') loadSmsRemindersView(false);
     if (viewName !== 'settings' && typeof stopStaffQrScanner === 'function') stopStaffQrScanner();
   }
   window.switchView = switchView;
@@ -585,6 +588,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (currentView === 'records') renderRecords();
     if (currentView === 'schedules') renderDoctorSchedules();
     if (currentView === 'followups') renderFollowUps();
+    if (currentView === 'sms-reminders') loadSmsRemindersView(false);
+    updateSmsNavBadgeFromPatients();
   }
 
   let patientsSyncTimer = null;
@@ -2057,7 +2062,8 @@ document.addEventListener('DOMContentLoaded', () => {
         primaryAction = `<button type="button" class="btn-clean primary sm" onclick="handleApprove('${escapeHtml(p.patient_id)}', this)">Approve</button>`;
         menuItems = `<button type="button" class="row-menu-item danger" onclick="handleReject('${escapeHtml(p.patient_id)}')">Decline</button>`;
       } else if (statusNorm === 'approved' || statusNorm === 'confirmed') {
-        primaryAction = `<button type="button" class="btn-clean primary sm" onclick="handleCheckIn('${escapeHtml(p.patient_id)}', this)">Check in</button>`;
+        primaryAction = `<button type="button" class="btn-clean primary sm" onclick="handleCheckIn('${escapeHtml(p.patient_id)}', this)">Check in</button>`
+          + `<button type="button" class="btn-clean outline sm" title="Preview &amp; Send SMS Reminder" onclick="openSmsPreviewForPatient('${escapeHtml(p.patient_id)}', ${Number(p.id) || 0})">Send SMS</button>`;
         menuItems = `<button type="button" class="row-menu-item danger" onclick="handleReject('${escapeHtml(p.patient_id)}')">Cancel</button>`;
       } else if (statusNorm === 'arrived' || statusNorm === 'ongoing') {
         menuItems = `<button type="button" class="row-menu-item" onclick="openConsultationWorkspace('${escapeHtml(p.patient_id)}')">Open in Consultation</button>`
@@ -2201,20 +2207,30 @@ document.addEventListener('DOMContentLoaded', () => {
         ? (p.assigned_doctor.startsWith('Dr.') ? p.assigned_doctor : 'Dr. ' + p.assigned_doctor)
         : 'Unassigned';
 
-      let primaryAction = '';
-      if (isConfirmedStatus(statusNorm) || inApprovalStatus(statusNorm)) {
-        primaryAction = `<button type="button" class="btn-clean primary sm" onclick="handleCheckIn('${escapeHtml(p.patient_id)}', this)">Check in</button>`;
-      } else if (isInClinicStatus(statusNorm)) {
-        primaryAction = `<button type="button" class="btn-clean primary sm" onclick="openConsultationWorkspace('${escapeHtml(p.patient_id)}')">Consult</button>`;
-      }
+      const safePid = escapeHtml(p.patient_id);
+      const safeRef = escapeHtml(p.reference_no || p.patient_id);
+      const isCancelled = isCancelledStatus(statusNorm);
 
-      let menuItems = `<button type="button" class="row-menu-item" onclick="openWalkinSlipForRecord('${escapeHtml(p.patient_id)}')">Digital Queue Slip</button>`;
-      menuItems += `<button type="button" class="row-menu-item" onclick="openPatientDetailsModal('${escapeHtml(p.patient_id)}')">View Record</button>`;
-      if (!isLockedDoc) {
-        if (!isInClinicStatus(statusNorm)) {
-          menuItems += `<button type="button" class="row-menu-item" onclick="openTransferModal('${escapeHtml(p.patient_id)}')">Transfer Department</button>`;
-        }
-        menuItems += `<button type="button" class="row-menu-item danger" onclick="handleReject('${escapeHtml(p.patient_id)}')">Cancel</button>`;
+      let inlineButtons = '';
+      if (isConfirmedStatus(statusNorm) || inApprovalStatus(statusNorm)) {
+        inlineButtons =
+          `<button type="button" class="btn-clean primary sm" onclick="handleCheckIn('${safePid}', this)">Check in</button>` +
+          `<button type="button" class="btn-clean outline sm" onclick="openWalkinSlipForRecord('${safePid}')">Queue Slip</button>` +
+          `<button type="button" class="btn-clean outline sm" onclick="openPatientDetailsModal('${safePid}')">View</button>` +
+          `<button type="button" class="btn-clean danger-outline sm" onclick="handleReject('${safePid}')">Cancel</button>`;
+      } else if (isInClinicStatus(statusNorm)) {
+        inlineButtons =
+          `<button type="button" class="btn-clean primary sm" onclick="openConsultationWorkspace('${safePid}')">Consult</button>` +
+          `<button type="button" class="btn-clean outline sm" onclick="openWalkinSlipForRecord('${safePid}')">Queue Slip</button>` +
+          `<button type="button" class="btn-clean danger-outline sm" onclick="handleReject('${safePid}')">Cancel</button>`;
+      } else if (isCancelled) {
+        inlineButtons =
+          `<button type="button" class="btn-clean outline sm" onclick="openWalkinSlipForRecord('${safePid}')">Queue Slip</button>` +
+          `<button type="button" class="btn-clean danger-outline sm px-2.5 py-1.5 text-xs font-medium text-rose-600 bg-white border border-rose-200 rounded-md hover:bg-rose-50" onclick="removeCancelledWalkin('${safePid}', '${safeRef}', this)">Remove</button>`;
+      } else {
+        inlineButtons =
+          `<button type="button" class="btn-clean outline sm" onclick="openWalkinSlipForRecord('${safePid}')">Queue Slip</button>` +
+          `<button type="button" class="btn-clean outline sm" onclick="openPatientDetailsModal('${safePid}')">View Record</button>`;
       }
 
       const complaintText = p.chief_complaints || 'OPD Walk-in consultation';
@@ -2229,7 +2245,7 @@ document.addEventListener('DOMContentLoaded', () => {
                   <span class="aq-tag is-walkin">Walk-in</span>${priorityBadge}
                 </div>
                 <div class="aq-meta-line">
-                  <span class="aq-ref-code">${escapeHtml(p.reference_no || p.patient_id)}</span>
+                  <span class="aq-ref-code">${safeRef}</span>
                   ${p.contact_number ? `<span aria-hidden="true">&middot;</span><span>${escapeHtml(p.contact_number)}</span>` : ''}
                 </div>
               </div>
@@ -2249,21 +2265,51 @@ document.addEventListener('DOMContentLoaded', () => {
           </td>
           <td><span class="aq-doc-name${hasDoc ? '' : ' is-muted'}" title="${escapeHtml(assignedName)}">${escapeHtml(assignedName)}</span></td>
           <td>${statusPill}</td>
-          <td>
-            <div class="row-actions">
-              ${primaryAction || `<button type="button" class="btn-clean outline sm" onclick="openWalkinSlipForRecord('${escapeHtml(p.patient_id)}')">Queue Slip</button>`}
-              <div class="row-menu">
-                <button type="button" class="row-menu-btn" aria-label="More walk-in actions" onclick="toggleRowMenu(event, this)">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg>
-                </button>
-                <div class="row-menu-pop">${menuItems}</div>
-              </div>
+          <td style="text-align:right; white-space:nowrap;">
+            <div class="row-actions inline-flex items-center justify-end gap-1.5 whitespace-nowrap" style="display:inline-flex; align-items:center; justify-content:flex-end; gap:6px; white-space:nowrap;">
+              ${inlineButtons}
             </div>
           </td>
         </tr>
       `;
     }).join('');
   }
+
+  window.removeCancelledWalkin = async function (patientId, refLabel, triggerBtn) {
+    if (!patientId) return;
+    const accepted = await showConfirm({
+      title: 'Remove Cancelled Walk-in',
+      message: 'Permanently remove this cancelled walk-in entry from the Walk-in Patients list?',
+      confirmText: 'Remove',
+      cancelText: 'Cancel',
+      danger: true
+    });
+    if (!accepted) return;
+
+    if (triggerBtn) setButtonLoading(triggerBtn, true, 'Removing...');
+    try {
+      const res = await fetch('/sdn/api/patients.php', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'delete_cancelled_walkin', patient_id: patientId })
+      }).then(r => r.json());
+      if (!res || !res.success) {
+        showToast((res && res.message) || 'Could not remove cancelled walk-in entry.', 3200, 'error');
+        return;
+      }
+      allPatients = (allPatients || []).filter(p => String(p.patient_id) !== String(patientId));
+      patientDetailsCache.delete(patientId);
+      refreshActiveViews();
+      syncStaffLiveBaseline();
+      showToast(res.message || `Cancelled walk-in ${refLabel || patientId} removed.`);
+      schedulePatientsSync();
+    } catch (e) {
+      showToast('Network error removing walk-in entry.', 3200, 'error');
+    } finally {
+      if (triggerBtn && triggerBtn.isConnected) setButtonLoading(triggerBtn, false);
+    }
+  };
 
   // ── 6C. Dedicated Inquiries View Renderer (Minimal Two-Pane Split Inbox) ──
   let activeStaffInqKey = null; // 'ticket:<id>' | 'legacy:<patient_id>'
@@ -10776,6 +10822,387 @@ document.addEventListener('DOMContentLoaded', () => {
         if (btnConfirm.isConnected) setButtonLoading(btnConfirm, false);
       }
     });
+  };
+
+  // ── 16. Hardware-Ready SMS Appointment Reminder Module ──
+  let smsReminderData = {
+    gateway: { mode: 'SIMULATION', label: 'Ready (Simulation / Outbox Mode)', tooltip: '' },
+    counts: { total_confirmed: 0, tomorrow_unreminded: 0, pending_count: 0, reminded_count: 0, sent_today: 0 },
+    appointments: [],
+    logs: []
+  };
+  let smsScopeFilter = 'upcoming';
+  let activeSmsPreviewItem = null;
+
+  function updateSmsNavBadgeFromPatients() {
+    const badge = document.getElementById('navSmsBadge');
+    if (!badge) return;
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    const tomorrowYmd = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, '0')}-${String(tomorrow.getDate()).padStart(2, '0')}`;
+    const count = (allPatients || []).filter(p => {
+      if (isInquiryRecord(p)) return false;
+      const st = String(p.status || '').toLowerCase().trim();
+      if (!['approved', 'confirmed', 'scheduled', 'rescheduled'].includes(st)) return false;
+      const dt = String(p.appointment_date || '').slice(0, 10);
+      if (dt !== tomorrowYmd) return false;
+      return String(p.reminder_status || '').toLowerCase() !== 'sent';
+    }).length;
+    badge.textContent = String(count);
+    badge.style.display = count > 0 ? '' : 'none';
+  }
+
+  function syncSmsHeaderAndKpis() {
+    const gw = smsReminderData.gateway || {};
+    const counts = smsReminderData.counts || {};
+    const gwLabel = document.getElementById('staffSmsGatewayLabel');
+    const gwPill = document.getElementById('staffSmsGatewayPill');
+    const gwHint = document.getElementById('smsPreviewGatewayHint');
+    const text = `Gateway Status: ${gw.label || 'Ready (Simulation / Outbox Mode)'}`;
+    if (gwLabel) gwLabel.textContent = text;
+    if (gwPill && gw.tooltip) gwPill.setAttribute('title', gw.tooltip);
+    if (gwHint) gwHint.textContent = text;
+
+    setElText('smsKpiTomorrow', Number(counts.tomorrow_unreminded || 0));
+    setElText('smsKpiPending', Number(counts.pending_count || 0));
+    setElText('smsKpiSentToday', Number(counts.sent_today || 0));
+
+    const navBadge = document.getElementById('navSmsBadge');
+    if (navBadge) {
+      const tom = Number(counts.tomorrow_unreminded || 0);
+      navBadge.textContent = String(tom);
+      navBadge.style.display = tom > 0 ? '' : 'none';
+    }
+
+    const bulkLbl = document.getElementById('btnSendBulkTomorrowLabel');
+    const bulkBtn = document.getElementById('btnSendBulkTomorrowSms');
+    const tomCount = Number(counts.tomorrow_unreminded || 0);
+    if (bulkLbl) {
+      bulkLbl.textContent = tomCount > 0
+        ? `Send Tomorrow's Reminders (${tomCount})`
+        : "Send Tomorrow's Reminders";
+    }
+    if (bulkBtn) {
+      bulkBtn.disabled = tomCount === 0;
+    }
+  }
+
+  function buildSmsUri(mobile, body) {
+    if (!mobile) return '#';
+    return `sms:${mobile}?body=${encodeURIComponent(body || '')}`;
+  }
+
+  function renderSmsRemindersTables() {
+    const tbody = document.getElementById('smsQueueTableBody');
+    if (!tbody) return;
+    const q = (document.getElementById('smsQueueSearchInput')?.value || '').toLowerCase().trim();
+    const list = (smsReminderData.appointments || []).filter(item => {
+      if (smsScopeFilter === 'tomorrow' && !item.is_tomorrow) return false;
+      if (smsScopeFilter === 'pending' && item.is_reminded) return false;
+      if (smsScopeFilter === 'reminded' && !item.is_reminded) return false;
+      if (q) {
+        const hay = `${item.patient_name || ''} ${item.reference_no || ''} ${item.patient_id || ''} ${item.mobile_number || ''} ${item.department || ''} ${item.appointment_date_formatted || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    if (!list.length) {
+      tbody.innerHTML = '<tr><td colspan="4" class="table-empty-row">No confirmed appointments match the selected reminder filter.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = list.map(item => {
+      const hasPhone = Boolean(item.mobile_number);
+      const guardianBadge = item.contact_source === 'guardian'
+        ? `<span class="sms-tag is-guardian" title="Resolved from primary account holder">Guardian${item.guardian_name ? ': ' + escapeHtml(item.guardian_name) : ''}</span>`
+        : (item.is_other_patient ? '<span class="sms-tag">Dependent</span>' : '');
+      const mobileHtml = hasPhone
+        ? `<span class="sms-mono">${escapeHtml(item.mobile_number)}</span>${guardianBadge}`
+        : '<span class="sms-mobile-missing">No valid +639 mobile on file</span>';
+      const tomorrowTag = item.is_tomorrow ? '<span class="sms-tag is-tomorrow">Tomorrow</span>' : '';
+      const statusHtml = item.is_reminded
+        ? `<span class="sms-status-pill is-sent">Reminded${item.last_reminded_label ? ' &middot; ' + escapeHtml(item.last_reminded_label) : ''}</span>`
+        : '<span class="sms-status-pill is-pending">Pending Reminder</span>';
+
+      const smsHref = hasPhone ? escapeHtml(buildSmsUri(item.mobile_number, item.default_message)) : '#';
+      const actionsHtml = hasPhone
+        ? `<div class="sms-row-actions">
+            <button type="button" class="btn-clean outline sm" onclick="openSmsReminderModal(${Number(item.appointment_id)})">Preview &amp; Send</button>
+            <button type="button" class="btn-clean primary sm" onclick="sendSingleSmsReminder(${Number(item.appointment_id)}, null, this)">Send Now</button>
+            <a href="${smsHref}" class="btn-clean outline sm" style="text-decoration:none;" title="Open in native mobile SMS app">Open in Phone SMS</a>
+          </div>`
+        : '<span style="font-size:12px; color:#94a3b8;">Unavailable</span>';
+
+      return `
+        <tr>
+          <td>
+            <div class="sms-patient-cell">
+              <div class="sms-patient-name">${escapeHtml(item.patient_name || 'Patient')}</div>
+              <div class="sms-mobile-line">
+                <span class="sms-tag sms-mono">${escapeHtml(item.reference_no || item.patient_id)}</span>
+                ${mobileHtml}
+              </div>
+            </div>
+          </td>
+          <td>
+            <div class="sms-patient-cell">
+              <div class="sms-mobile-line">
+                <strong class="sms-mono" style="color:#0f172a;">${escapeHtml(item.appointment_date_formatted || item.appointment_date)}</strong>
+                ${tomorrowTag}
+              </div>
+              <div style="font-size:12px; color:#475569;">${escapeHtml(item.time_slot || '')} &middot; ${escapeHtml(item.department || '')} (${escapeHtml(item.consultation_mode || 'Face-to-Face')})</div>
+            </div>
+          </td>
+          <td>${statusHtml}</td>
+          <td class="sms-col-actions">${actionsHtml}</td>
+        </tr>
+      `;
+    }).join('');
+  }
+  window.renderSmsRemindersTables = renderSmsRemindersTables;
+
+  function renderSmsHistoryLogTable() {
+    const tbody = document.getElementById('smsLogsTableBody');
+    if (!tbody) return;
+    const q = (document.getElementById('smsLogSearchInput')?.value || '').toLowerCase().trim();
+    const rows = (smsReminderData.logs || []).filter(lg => {
+      if (!q) return true;
+      const hay = `${lg.recipient_name || ''} ${lg.mobile_number || ''} ${lg.reference_no || ''} ${lg.department || ''} ${lg.sent_by_name || ''} ${lg.message_body || ''} ${lg.status || ''}`.toLowerCase();
+      return hay.includes(q);
+    });
+
+    if (!rows.length) {
+      tbody.innerHTML = '<tr><td colspan="6" class="table-empty-row">No SMS reminders logged yet.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = rows.map(lg => {
+      const stLower = String(lg.status || '').toLowerCase();
+      const stCls = stLower.includes('fail') ? 'is-failed' : (stLower.includes('queue') ? 'is-pending' : 'is-sent');
+      return `
+        <tr>
+          <td class="sms-mono" style="white-space:nowrap; font-size:12.5px; color:#334155;">${escapeHtml(lg.sent_at_label || lg.sent_at)}</td>
+          <td>
+            <div class="sms-patient-cell">
+              <span class="sms-patient-name">${escapeHtml(lg.recipient_name || 'Patient')}</span>
+              <span class="sms-mono" style="font-size:12px; color:#475569;">${escapeHtml(lg.mobile_number || '—')}</span>
+            </div>
+          </td>
+          <td>
+            <div class="sms-patient-cell">
+              <span class="sms-mono" style="font-size:12.5px; font-weight:600; color:#0f172a;">${escapeHtml(lg.appointment_date_formatted || '—')}</span>
+              <span style="font-size:12px; color:#475569;">${escapeHtml(lg.department || '')}${lg.reference_no ? ' &middot; ' + escapeHtml(lg.reference_no) : ''}</span>
+            </div>
+          </td>
+          <td><div class="sms-msg-preview">${escapeHtml(lg.message_body || '')}</div></td>
+          <td>
+            <div class="sms-patient-cell">
+              <span class="sms-status-pill ${stCls}">${escapeHtml(lg.status || 'Sent')}</span>
+              <span style="font-size:11px; color:#64748b; margin-top:2px;">${escapeHtml(lg.gateway_mode || 'SIMULATION')}</span>
+            </div>
+          </td>
+          <td style="font-size:12.5px; color:#334155; white-space:nowrap;">${escapeHtml(lg.sent_by_name || 'Staff')}</td>
+        </tr>
+      `;
+    }).join('');
+  }
+  window.renderSmsHistoryLogTable = renderSmsHistoryLogTable;
+
+  window.setSmsScopeFilter = function (scope, btn) {
+    smsScopeFilter = scope || 'upcoming';
+    document.querySelectorAll('#view-sms-reminders .sms-pill').forEach(p => {
+      p.classList.toggle('active', p === btn);
+    });
+    renderSmsRemindersTables();
+  };
+
+  async function loadSmsRemindersView(showFeedback = false) {
+    try {
+      const res = await fetch('/sdn/api/sms-reminder.php?scope=upcoming&_=' + Date.now(), {
+        credentials: 'same-origin',
+        cache: 'no-store'
+      }).then(r => r.json());
+      if (!res || !res.success) {
+        if (showFeedback) showToast((res && res.message) || 'Could not load SMS reminders.', 3000, 'error');
+        return null;
+      }
+      smsReminderData = {
+        gateway: res.gateway || smsReminderData.gateway,
+        counts: res.counts || smsReminderData.counts,
+        appointments: Array.isArray(res.appointments) ? res.appointments : [],
+        logs: Array.isArray(res.logs) ? res.logs : []
+      };
+      syncSmsHeaderAndKpis();
+      renderSmsRemindersTables();
+      renderSmsHistoryLogTable();
+      if (showFeedback) showToast('SMS reminders refreshed.');
+      return smsReminderData;
+    } catch (e) {
+      if (showFeedback) showToast('Network error loading SMS reminders.', 3000, 'error');
+      return null;
+    }
+  }
+  window.loadSmsRemindersView = loadSmsRemindersView;
+
+  function syncSmsPreviewCharCount() {
+    const ta = document.getElementById('smsPreviewMessageBody');
+    const counter = document.getElementById('smsPreviewCharCount');
+    const nativeLink = document.getElementById('smsPreviewNativeLink');
+    const text = ta ? ta.value : '';
+    const len = text.length;
+    const segments = Math.max(1, Math.ceil(len / 160));
+    if (counter) counter.textContent = `${len} / 160 chars (${segments} SMS)`;
+    if (nativeLink && activeSmsPreviewItem && activeSmsPreviewItem.mobile_number) {
+      nativeLink.href = buildSmsUri(activeSmsPreviewItem.mobile_number, text);
+    }
+  }
+  window.syncSmsPreviewCharCount = syncSmsPreviewCharCount;
+
+  function openSmsModalWithItem(item) {
+    if (!item) return;
+    if (!item.mobile_number) {
+      showToast('No valid Philippine mobile number (+639XXXXXXXXX) on file for this patient or guardian.', 3400, 'error');
+      return;
+    }
+    activeSmsPreviewItem = item;
+    const modal = document.getElementById('smsReminderPreviewModal');
+    const idInp = document.getElementById('smsPreviewApptId');
+    const ta = document.getElementById('smsPreviewMessageBody');
+    const guardianNote = document.getElementById('smsPreviewGuardianNote');
+    const nativeLink = document.getElementById('smsPreviewNativeLink');
+
+    if (idInp) idInp.value = String(item.appointment_id || '');
+    setElText('smsPreviewPatient', item.patient_name || 'Patient');
+    setElText('smsPreviewMobile', item.mobile_number || '—');
+    setElText('smsPreviewDeptRef', `${item.department || ''} · ${item.reference_no || item.patient_id || ''}`);
+    setElText('smsPreviewSchedule', `${item.appointment_date_formatted || item.appointment_date || ''} · ${item.time_slot || ''}`);
+    if (guardianNote) {
+      if (item.contact_source === 'guardian') {
+        guardianNote.style.display = 'block';
+        guardianNote.textContent = `Dependent appointment: sending to primary account holder (${item.guardian_name || 'Guardian'}) at ${item.mobile_number}.`;
+      } else {
+        guardianNote.style.display = 'none';
+      }
+    }
+    if (ta) ta.value = item.default_message || '';
+    if (nativeLink) nativeLink.href = buildSmsUri(item.mobile_number, item.default_message || '');
+    syncSmsPreviewCharCount();
+    modal?.classList.add('open');
+  }
+
+  window.openSmsReminderModal = function (appointmentId) {
+    const item = (smsReminderData.appointments || []).find(a => Number(a.appointment_id) === Number(appointmentId));
+    if (item) {
+      openSmsModalWithItem(item);
+    }
+  };
+
+  window.openSmsPreviewForPatient = async function (patientId, appointmentId) {
+    const data = await loadSmsRemindersView(false);
+    const list = (data && data.appointments) ? data.appointments : (smsReminderData.appointments || []);
+    const item = list.find(a =>
+      (appointmentId && Number(a.appointment_id) === Number(appointmentId))
+      || (patientId && String(a.patient_id) === String(patientId))
+    );
+    if (!item) {
+      showToast('No upcoming confirmed appointment found for SMS reminder.', 3200, 'error');
+      return;
+    }
+    openSmsModalWithItem(item);
+  };
+
+  window.closeSmsReminderModal = function () {
+    document.getElementById('smsReminderPreviewModal')?.classList.remove('open');
+    activeSmsPreviewItem = null;
+  };
+
+  window.resetSmsPreviewTemplate = function () {
+    if (!activeSmsPreviewItem) return;
+    const ta = document.getElementById('smsPreviewMessageBody');
+    if (ta) ta.value = activeSmsPreviewItem.default_message || '';
+    syncSmsPreviewCharCount();
+  };
+
+  window.sendSingleSmsReminder = async function (appointmentId, customMessage = null, triggerBtn = null) {
+    if (!appointmentId) return false;
+    if (triggerBtn) setButtonLoading(triggerBtn, true, 'Sending...');
+    try {
+      const payload = { action: 'send_single', appointment_id: Number(appointmentId) };
+      if (customMessage !== null && String(customMessage).trim() !== '') {
+        payload.message_body = String(customMessage).trim();
+      }
+      const res = await fetch('/sdn/api/sms-reminder.php', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      }).then(r => r.json());
+      if (!res || !res.success) {
+        showToast((res && res.message) || 'Failed to send SMS reminder.', 3400, 'error');
+        return false;
+      }
+      showToast(res.message || 'SMS reminder sent.');
+      await loadSmsRemindersView(false);
+      schedulePatientsSync();
+      return true;
+    } catch (e) {
+      showToast('Network error sending SMS reminder.', 3200, 'error');
+      return false;
+    } finally {
+      if (triggerBtn) setButtonLoading(triggerBtn, false);
+    }
+  };
+
+  window.confirmSendSmsFromModal = async function () {
+    const apptId = Number(document.getElementById('smsPreviewApptId')?.value || 0);
+    const msg = (document.getElementById('smsPreviewMessageBody')?.value || '').trim();
+    if (!apptId) return;
+    if (!msg) {
+      showToast('Please enter a reminder message before sending.', 3000, 'error');
+      return;
+    }
+    const btn = document.getElementById('btnConfirmSendSmsModal');
+    const ok = await window.sendSingleSmsReminder(apptId, msg, btn);
+    if (ok) closeSmsReminderModal();
+  };
+
+  window.sendBulkTomorrowSmsReminders = async function () {
+    const count = Number(smsReminderData.counts?.tomorrow_unreminded || 0);
+    if (count <= 0) {
+      showToast('All confirmed appointments for tomorrow have already been reminded.', 3000);
+      return;
+    }
+    const accepted = await showConfirm({
+      title: "Send Tomorrow's SMS Reminders",
+      message: `Dispatch standardized MMWGH SMS reminders to ${count} unreminded confirmed patient${count === 1 ? '' : 's'} scheduled tomorrow? Already-reminded patients will be skipped automatically.`,
+      confirmText: `Send ${count} Reminder${count === 1 ? '' : 's'}`,
+      cancelText: 'Cancel',
+      danger: false
+    });
+    if (!accepted) return;
+
+    const btn = document.getElementById('btnSendBulkTomorrowSms');
+    setButtonLoading(btn, true, 'Sending...');
+    try {
+      const res = await fetch('/sdn/api/sms-reminder.php', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'send_bulk_tomorrow' })
+      }).then(r => r.json());
+      if (!res || !res.success) {
+        showToast((res && res.message) || 'Could not dispatch bulk SMS reminders.', 3400, 'error');
+        return;
+      }
+      showToast(res.message || 'Bulk SMS reminders dispatched.');
+      await loadSmsRemindersView(false);
+      schedulePatientsSync();
+    } catch (e) {
+      showToast('Network error dispatching bulk reminders.', 3200, 'error');
+    } finally {
+      setButtonLoading(btn, false);
+    }
   };
 });
 

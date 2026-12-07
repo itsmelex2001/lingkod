@@ -18,6 +18,9 @@ if (enforceTabCloseGraceWindow($pdo ?? null, 'patient')) {
     header('Location: /sdn/pages/patient-login.php');
     exit;
 }
+if (empty($_SESSION['patient_logged_in']) && isset($pdo)) {
+    restoreSessionFromSignedCookie($pdo, 'patient');
+}
 if (empty($_SESSION['patient_logged_in']) && !empty($_COOKIE['lingkod_patient_remember']) && isset($pdo)) {
     tryAutoLoginPatientFromCookie($pdo);
 }
@@ -25,6 +28,7 @@ if (empty($_SESSION['patient_logged_in']) || (empty($_SESSION['patient_id']) && 
     header('Location: /sdn/pages/patient-login.php');
     exit;
 }
+ensureLingkodSessionCookieForActiveSession('patient');
 if (empty($_SESSION['csrf_token'])) {
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 }

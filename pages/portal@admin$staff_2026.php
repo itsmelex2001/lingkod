@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../api/config/db.php';
 require_once __DIR__ . '/../api/config/assets.php';
+require_once __DIR__ . '/../api/config/session_token.php';
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
@@ -17,6 +18,7 @@ header('Expires: 0');
 
 $notice = '';
 if (isset($_GET['logout']) || isset($_GET['force'])) {
+    clearLingkodSessionCookie();
     $_SESSION = [];
     if (session_status() === PHP_SESSION_ACTIVE) {
         session_regenerate_id(true);
@@ -25,11 +27,14 @@ if (isset($_GET['logout']) || isset($_GET['force'])) {
         $notice = 'You have been securely signed out.';
     }
 } elseif (isset($_GET['timeout'])) {
+    clearLingkodSessionCookie();
     $_SESSION = [];
     if (session_status() === PHP_SESSION_ACTIVE) {
         session_regenerate_id(true);
     }
     $notice = 'Your session timed out due to inactivity. Please sign in again.';
+} elseif (empty($_SESSION['user'])) {
+    restoreSessionFromSignedCookie($pdo ?? null, 'staff_or_admin');
 }
 
 // Redirect already logged-in staff/admins directly to their respective dashboards
@@ -108,7 +113,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $_SESSION['role']        = $user['role'];
                     $_SESSION['department']  = $user['department'] ?? '';
                     $_SESSION['staff_auth']  = true;
+                    $_SESSION['portal_fresh_login'] = true;
                     $_SESSION['last_activity'] = time();
+
+                    issueLingkodSessionCookie([
+                        'user_id'  => (int)$user['id'],
+                        'role'     => (string)$user['role'],
+                        'username' => (string)$user['username'],
+                    ]);
 
                     $dest = strtolower(trim($user['role'] ?? '')) === 'admin'
                         ? '/sdn/pages/admin-dashboard.php'

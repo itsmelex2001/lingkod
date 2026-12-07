@@ -6,6 +6,7 @@ declare(strict_types=1);
  * Shared runtime reader & rule enforcer for LINGKOD System Settings.
  * Used by booking, registration, OTP auth, session timeout guards, footer/modals, and backups.
  */
+require_once __DIR__ . '/session_token.php';
 
 function defaultRuntimeSettings(): array {
     return [
@@ -431,6 +432,9 @@ function tabCloseGraceExpired(?int $pendingCloseAt, int $now, int $graceSeconds 
  */
 function clearPortalSessionData(?PDO $pdo, string $portal = 'staff'): void {
     $p = strtolower(trim($portal));
+    if (function_exists('clearLingkodSessionCookie')) {
+        clearLingkodSessionCookie($p);
+    }
     if ($p === 'patient') {
         unset(
             $_SESSION['patient_logged_in'],
@@ -535,7 +539,7 @@ function isSameHostInternalPortalReferer(?string $referer = null, ?string $host 
  * - Same-host internal portal navigation or arrival within $graceSeconds (5s) clears pending_close_at and stays logged in.
  * - Arriving after $graceSeconds without an internal portal Referer (genuine tab close & reopen) clears the portal session.
  */
-function enforceTabCloseGraceWindow(?PDO $pdo, string $portal = 'staff', int $graceSeconds = 5): bool {
+function enforceTabCloseGraceWindow(?PDO $pdo, string $portal = 'staff', int $graceSeconds = 15): bool {
     if (session_status() === PHP_SESSION_NONE) {
         session_start();
     }

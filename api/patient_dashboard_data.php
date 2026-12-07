@@ -21,6 +21,9 @@ require_once __DIR__ . '/config/cors.php';
 require_once __DIR__ . '/config/patient_otp.php';
 require_once __DIR__ . '/config/patient_remember.php';
 
+if (empty($_SESSION['patient_logged_in']) && isset($pdo) && function_exists('restoreSessionFromSignedCookie')) {
+    restoreSessionFromSignedCookie($pdo, 'patient');
+}
 if (empty($_SESSION['patient_logged_in']) && !empty($_COOKIE['lingkod_patient_remember']) && isset($pdo)) {
     tryAutoLoginPatientFromCookie($pdo);
 }

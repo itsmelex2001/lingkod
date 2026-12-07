@@ -588,7 +588,8 @@ if ($method === 'GET') {
     };
 
     if (in_array(strtolower((string)$role), ['admin', 'superadmin'], true)) {
-        $filterSql = "AND $bookedOnlySql";
+        $isPmiGlobal = !empty($_GET['deduplicate']);
+        $filterSql = $isPmiGlobal ? '' : "AND $bookedOnlySql";
         if ($filter === 'week') {
             $filterSql .= " AND {$pCreatedDateExpr} BETWEEN '{$pWeekStart}' AND '{$pWeekEnd}'";
         } elseif ($filter === 'month') {
@@ -599,8 +600,12 @@ if ($method === 'GET') {
 
         $opt = $buildOptionalSelects($pdo);
         $listLimit = isset($_GET['limit']) && is_numeric($_GET['limit'])
-            ? max(1, min(1000, (int)$_GET['limit']))
-            : (!empty($_GET['deduplicate']) ? 1000 : 500);
+            ? max(1, min(2000, (int)$_GET['limit']))
+            : ($isPmiGlobal ? 2000 : 500);
+        // For PMI global registry, order booked encounters before 'registered' account stubs so latest real visit leads
+        $orderSql = $isPmiGlobal
+            ? "ORDER BY CASE WHEN ({$bookedOnlySql}) THEN 0 ELSE 1 END ASC, p.created_at DESC, p.id DESC"
+            : "ORDER BY p.created_at DESC";
         try {
             $stmt = $pdo->prepare(
                 "SELECT p.id, p.user_id, p.patient_id, {$opt['ref']} {$opt['img']} p.department, p.full_name, p.first_name, p.last_name, p.middle_initial,
@@ -621,7 +626,7 @@ if ($method === 'GET') {
                  FROM patients p
                  LEFT JOIN doctors d ON (p.assigned_doctor = d.name OR p.assigned_doctor = CONCAT('Dr. ', d.name) OR REPLACE(p.assigned_doctor, 'Dr. ', '') = REPLACE(d.name, 'Dr. ', ''))
                  WHERE 1=1 $filterSql
-                 ORDER BY p.created_at DESC
+                 {$orderSql}
                  LIMIT {$listLimit}"
             );
             $stmt->execute();
@@ -632,19 +637,46 @@ if ($method === 'GET') {
             respondErr('Unable to fetch patient records.', 500);
         }
 
-        if (!empty($_GET['deduplicate'])) {
-            $totalEncounters = count($rows);
+        if ($isPmiGlobal) {
+            $totalEncounters = 0;
             $grouped = [];
             $keyAliases = [];
             $backfillFields = ['hrn', 'gender', 'age', 'birthdate', 'contact_number', 'email', 'address', 'profile_image'];
 
             foreach ($rows as $row) {
+                $rowStatus = strtolower(trim((string)($row['status'] ?? '')));
+                $hasDate   = !empty($row['appointment_date']) && $row['appointment_date'] !== '0000-00-00';
+                $hasDept   = trim((string)($row['department'] ?? '')) !== '';
+                $hasComp   = trim((string)($row['chief_complaints'] ?? '')) !== '';
+                $hasNat    = trim((string)($row['consultation_nature'] ?? '')) !== '';
+                $isWalkin  = !empty($row['unscheduled_walkin']) && (string)$row['unscheduled_walkin'] !== '0';
+                $isBookedEncounter = ($rowStatus !== 'registered') && ($hasDate || $hasDept || $hasComp || $hasNat || $isWalkin);
+
+                $isInqRow = !empty($row['inquiry_only'])
+                    || str_starts_with(strtoupper(trim((string)($row['patient_id'] ?? ''))), 'INQ-')
+                    || strtolower(trim((string)($row['appointment_type'] ?? ''))) === 'inquiry';
+                $isCountedAppt = $isBookedEncounter && !$isInqRow;
+
+                $isOtherRecip = in_array(
+                    strtolower(trim((string)($row['appointment_recipient'] ?? ''))),
+                    ['other patient', 'someone else / dependent'],
+                    true
+                );
+                $noPhoto = isNoPhotoPatientRow($row);
+                if ($noPhoto) {
+                    $row['profile_image'] = null;
+                }
+
                 $nameNorm  = strtolower(preg_replace('/\s+/', ' ', trim((string)($row['full_name'] ?? ''))));
                 $birthVal  = trim((string)($row['birthdate'] ?? ''));
                 $emailNorm = strtolower(trim((string)($row['email'] ?? '')));
                 $genderVal = strtolower(trim((string)($row['gender'] ?? '')));
+                $uidVal    = !empty($row['user_id']) ? (int)$row['user_id'] : 0;
 
                 $candidates = [];
+                if (!$isOtherRecip && !$isWalkin && $uidVal > 0) {
+                    $candidates[] = 'uid:' . $uidVal;
+                }
                 if ($nameNorm !== '' && $birthVal !== '' && $birthVal !== '0000-00-00') {
                     $candidates[] = 'nb:' . $nameNorm . '|' . $birthVal;
                 }
@@ -675,32 +707,56 @@ if ($method === 'GET') {
                     $keyAliases[$cand] = $key;
                 }
 
-                $rowDateRaw = !empty($row['appointment_date']) && $row['appointment_date'] !== '0000-00-00'
+                $rowDateRaw = $hasDate
                     ? $row['appointment_date']
-                    : substr((string)($row['created_at'] ?? ''), 0, 10);
+                    : ($isBookedEncounter ? substr((string)($row['created_at'] ?? ''), 0, 10) : '');
 
                 $approvalStatuses = ['pending', 'for_approval', 'for_processing', 'for approval'];
-                $rowStatus = strtolower(trim((string)($row['status'] ?? '')));
-                $rowIsPending = in_array($rowStatus, $approvalStatuses, true);
+                $rowIsPending = $isBookedEncounter && in_array($rowStatus, $approvalStatuses, true);
+
+                if ($isCountedAppt) {
+                    $totalEncounters++;
+                }
 
                 if (!isset($grouped[$key])) {
-                    $row['total_visits']     = 1;
-                    $row['completed_visits'] = $rowStatus === 'completed' ? 1 : 0;
-                    $row['last_visit_date']  = $rowDateRaw !== '' ? date('M j, Y', strtotime($rowDateRaw)) : null;
-                    $row['last_visit_raw']   = $rowDateRaw ?: null;
-                    $row['has_pending_approval'] = $rowIsPending ? 1 : 0;
-                    if ($rowIsPending) {
-                        $row['pending_patient_id'] = $row['patient_id'] ?? $row['id'] ?? null;
-                        $row['pending_status'] = $row['status'];
-                        $row['pending_department'] = $row['department'] ?? null;
-                        $row['pending_appointment_date'] = $rowDateRaw ?: null;
-                        $row['pending_inquiry_only'] = $row['inquiry_only'] ?? 0;
+                    if ($isBookedEncounter) {
+                        $initVisits = $isCountedAppt ? 1 : 0;
+                        $row['total_visits']     = $initVisits;
+                        $row['visit_count']      = $initVisits;
+                        $row['completed_visits'] = ($isCountedAppt && $rowStatus === 'completed') ? 1 : 0;
+                        $row['last_visit_date']  = $rowDateRaw !== '' ? date('M j, Y', strtotime($rowDateRaw)) : null;
+                        $row['last_visit_raw']   = $rowDateRaw ?: null;
+                        $row['has_pending_approval'] = $rowIsPending ? 1 : 0;
+                        if ($rowIsPending) {
+                            $row['pending_patient_id'] = $row['patient_id'] ?? $row['id'] ?? null;
+                            $row['pending_status'] = $row['status'];
+                            $row['pending_department'] = $row['department'] ?? null;
+                            $row['pending_appointment_date'] = $rowDateRaw ?: null;
+                            $row['pending_inquiry_only'] = $row['inquiry_only'] ?? 0;
+                        }
+                    } else {
+                        // Registered patient account with 0 appointments yet
+                        $row['total_visits']     = 0;
+                        $row['visit_count']      = 0;
+                        $row['completed_visits'] = 0;
+                        $row['last_visit_date']  = null;
+                        $row['last_visit_raw']   = null;
+                        $row['department']       = null;
+                        $row['appointment_date'] = null;
+                        $row['status']           = 'registered';
+                        $row['has_pending_approval'] = 0;
+                        if (empty($row['canonical_patient_id']) && !empty($row['patient_id'])) {
+                            $row['canonical_patient_id'] = $row['patient_id'];
+                        }
                     }
                     $grouped[$key] = $row;
                 } else {
-                    $grouped[$key]['total_visits']++;
-                    if ($rowStatus === 'completed') {
-                        $grouped[$key]['completed_visits']++;
+                    if ($isCountedAppt) {
+                        $grouped[$key]['total_visits'] = (int)($grouped[$key]['total_visits'] ?? 0) + 1;
+                        $grouped[$key]['visit_count']  = $grouped[$key]['total_visits'];
+                        if ($rowStatus === 'completed') {
+                            $grouped[$key]['completed_visits'] = (int)($grouped[$key]['completed_visits'] ?? 0) + 1;
+                        }
                     }
                     // A newer visit can hide an older booking that still needs approval.
                     if ($rowIsPending && empty($grouped[$key]['pending_patient_id'])) {
@@ -711,13 +767,15 @@ if ($method === 'GET') {
                         $grouped[$key]['pending_appointment_date'] = $rowDateRaw ?: null;
                         $grouped[$key]['pending_inquiry_only'] = $row['inquiry_only'] ?? 0;
                     }
-                    // Preserve canonical earliest PT-... ID
-                    if (!empty($row['canonical_patient_id'])) {
+                    // Preserve canonical earliest PT-... ID (prefer permanent registration account ID)
+                    if (!$isBookedEncounter && !empty($row['patient_id']) && stripos((string)$row['patient_id'], 'PT-') === 0) {
+                        $grouped[$key]['canonical_patient_id'] = $row['patient_id'];
+                    } elseif (!empty($row['canonical_patient_id'])) {
                         $grouped[$key]['canonical_patient_id'] = $row['canonical_patient_id'];
                     }
-                    // Backfill missing demographics from earlier rows (never backfill profile_image onto Walk-in/Other Patient rows)
+                    // Backfill missing demographics from earlier/registration rows (never backfill profile_image onto Walk-in/Other Patient rows)
                     foreach ($backfillFields as $f) {
-                        if ($f === 'profile_image' && (isNoPhotoPatientRow($grouped[$key]) || isNoPhotoPatientRow($row))) {
+                        if ($f === 'profile_image' && (isNoPhotoPatientRow($grouped[$key]) || $noPhoto)) {
                             continue;
                         }
                         $cur = trim((string)($grouped[$key][$f] ?? ''));
@@ -729,13 +787,18 @@ if ($method === 'GET') {
                 }
             }
 
+            // Enforce no-photo rule on Walk-in and Other Patient rows and sort: active visits first, then registered accounts
             $deduped = array_values($grouped);
             $returningCount = 0;
-            foreach ($deduped as $d) {
-                if ((int)($d['total_visits'] ?? 1) >= 2) {
+            foreach ($deduped as &$d) {
+                if (isNoPhotoPatientRow($d)) {
+                    $d['profile_image'] = null;
+                }
+                if ((int)($d['total_visits'] ?? 0) >= 2) {
                     $returningCount++;
                 }
             }
+            unset($d);
 
             respondOk([
                 'data'    => $deduped,
@@ -2279,6 +2342,70 @@ if (!in_array($action, $unrestrictedStaffActions, true)) {
         }
 
         exit;
+    }
+
+    // ── Remove Cancelled Walk-in Record (strictly limited to cancelled walk-ins) ──
+    if ($action === 'delete_cancelled_walkin') {
+        $isWalkinRow = !empty($patient['unscheduled_walkin'])
+            || strtolower(trim((string)($patient['appointment_type'] ?? ''))) === 'walk-in';
+        $stLower = strtolower(trim((string)($patient['status'] ?? '')));
+        $isCancelledRow = in_array($stLower, ['cancelled', 'canceled', 'cancelled_by_patient', 'rejected', 'declined', 'no-show', 'no_show'], true);
+
+        if (!$isWalkinRow) {
+            respondErr('Only walk-in entries can be removed here.', 422);
+        }
+        if (!$isCancelledRow) {
+            respondErr('Only cancelled walk-in entries can be removed. Active and completed records are preserved for audit history.', 422);
+        }
+
+        $rowId  = (int)($patient['id'] ?? 0);
+        $refNo  = trim((string)($patient['reference_no'] ?? ''));
+        $refLbl = $refNo !== '' ? $refNo : $patientId;
+
+        $pdo->beginTransaction();
+        try {
+            try {
+                if ($refNo !== '') {
+                    $pdo->prepare("DELETE FROM appointments WHERE patient_id = ? OR reference_no = ?")->execute([$patientId, $refNo]);
+                } else {
+                    $pdo->prepare("DELETE FROM appointments WHERE patient_id = ?")->execute([$patientId]);
+                }
+            } catch (Throwable $ignoreApptDel) {}
+            try {
+                $pdo->prepare("DELETE FROM progress_notes WHERE patient_id = ?")->execute([$patientId]);
+            } catch (Throwable $ignoreNotesDel) {}
+            try {
+                if ($rowId > 0) {
+                    $pdo->prepare("DELETE FROM sms_logs WHERE appointment_id = ? OR patient_id = ?")->execute([$rowId, $patientId]);
+                } else {
+                    $pdo->prepare("DELETE FROM sms_logs WHERE patient_id = ?")->execute([$patientId]);
+                }
+            } catch (Throwable $ignoreSmsDel) {}
+
+            if ($rowId > 0) {
+                $pdo->prepare("DELETE FROM patients WHERE id = ?")->execute([$rowId]);
+            } else {
+                $pdo->prepare("DELETE FROM patients WHERE patient_id = ?")->execute([$patientId]);
+            }
+            $pdo->commit();
+        } catch (Throwable $delErr) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            error_log('[patients.php delete_cancelled_walkin] ' . $delErr->getMessage());
+            respondErr('Unable to remove cancelled walk-in entry.', 500);
+        }
+
+        addLog(
+            $pdo,
+            'warning',
+            'Cancelled Walk-in Removed',
+            $actor,
+            "Permanently removed cancelled walk-in {$refLbl} ({$name}) from Walk-in Patients."
+        );
+        respondOk([
+            'message'    => "Cancelled walk-in {$refLbl} ({$name}) removed.",
+            'patient_id' => $patientId,
+            'id'         => $rowId,
+        ]);
     }
 
     // ── Hard deletion disabled per clinical data retention requirement ──
