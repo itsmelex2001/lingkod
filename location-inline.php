@@ -883,28 +883,49 @@
           L.imageOverlay('/sdn/public/assets/MMWGH-site-map.png', imageBounds).addTo(map);
       });
 
+      function getBaseFitZoom() {
+          return map.getBoundsZoom(imageBounds, false, L.point(16, 16));
+      }
+
+      function isZoomedIn() {
+          return map.getZoom() > getBaseFitZoom() + 0.05;
+      }
+
       function fitWholeSiteMap(animate = false) {
           map.invalidateSize();
+          map.setMinZoom(-2.5);
           map.fitBounds(imageBounds, { padding: [8, 8], animate: animate });
+          map.setMinZoom(getBaseFitZoom() - 0.15);
       }
 
       // Fit the entire site map inside the box on load, resize, and when scrolled into view
       fitWholeSiteMap(false);
       setTimeout(() => {
-          fitWholeSiteMap(false);
-          map.setMinZoom(map.getZoom() - 0.15);
+          if (!isZoomedIn()) {
+              fitWholeSiteMap(false);
+          }
       }, 150);
       setTimeout(() => {
-          fitWholeSiteMap(false);
+          if (!isZoomedIn()) {
+              fitWholeSiteMap(false);
+          }
       }, 500);
-      window.addEventListener('resize', () => fitWholeSiteMap(false));
+      window.addEventListener('resize', () => {
+          if (isZoomedIn()) {
+              map.invalidateSize({ pan: false });
+          } else {
+              fitWholeSiteMap(false);
+          }
+      });
 
       const locSection = document.getElementById('location-new');
       if (locSection && 'IntersectionObserver' in window) {
           const io = new IntersectionObserver((entries) => {
               entries.forEach(entry => {
-                  if (entry.isIntersecting && !activeDestinationId) {
-                      setTimeout(() => fitWholeSiteMap(false), 50);
+                  if (entry.isIntersecting && !activeDestinationId && !isZoomedIn()) {
+                      setTimeout(() => {
+                          if (!isZoomedIn()) fitWholeSiteMap(false);
+                      }, 50);
                   }
               });
           }, { threshold: 0.2 });
@@ -1269,8 +1290,16 @@
           // 7. Highlight in Sidebar
           highlightSidebarItem(loc.id);
 
-          // 8. Keep the whole site map visible so the user can see the route across the full campus
-          fitWholeSiteMap(true);
+          // 8. Preserve current zoom when zoomed in and pan smoothly to center the clicked building; otherwise keep full map view
+          if (isZoomedIn()) {
+              map.panTo([loc.y_coordinate, loc.x_coordinate], {
+                  animate: true,
+                  duration: 0.45,
+                  easeLinearity: 0.25
+              });
+          } else {
+              fitWholeSiteMap(true);
+          }
       }
 
       function clearRoute() {
@@ -1477,7 +1506,9 @@
               fitWholeSiteMap(false);
           }, 60);
           setTimeout(() => {
-              fitWholeSiteMap(false);
+              if (!isZoomedIn()) {
+                  fitWholeSiteMap(false);
+              }
           }, 320);
       }
 
@@ -1500,8 +1531,11 @@
 
       cardFrame.addEventListener('click', (e) => {
           if (isSitemapModalOpen) return;
-          // Don't trigger modal open if clicking HUD clear/fit buttons or zoom controls directly
+          // Don't trigger modal open if clicking HUD clear/fit buttons, zoom controls, or pins while zoomed in
           if (e.target && e.target.closest && e.target.closest('#map-nav-hud, #btn-reopen-route, .leaflet-control-zoom, #btn-close-sitemap-modal, #modal-map-hint')) {
+              return;
+          }
+          if (isZoomedIn() && e.target && e.target.closest && e.target.closest('.custom-number-marker')) {
               return;
           }
           openSitemapModal();
