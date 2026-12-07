@@ -982,25 +982,18 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                                 </div>
 
                                 <div class="rec-ehr-v3-profile-actions" role="group" aria-label="Clinical documents and print actions">
-                                    <button type="button" id="inlineRecRxBtn" class="rec-ehr-doc-btn is-primary" style="display:none;" onclick="triggerInlinePrintAction('rx', this)">
-                                        <span>Prescription (Rx)</span>
+                                    <button type="button" id="inlineRecRxBtn" class="rec-ehr-icon-btn is-rx" style="display:none;" title="Print Prescription (Rx)" aria-label="Print Prescription (Rx)" data-tooltip="Print Prescription (Rx)" onclick="triggerInlinePrintAction('rx', this)">
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"></path><path d="m8.5 8.5 7 7"></path></svg>
                                     </button>
-                                    <div class="rec-ehr-more-wrap" id="inlineRecMoreFormsWrap" style="display:none;">
-                                        <button type="button" id="inlineRecMoreFormsBtn" class="rec-ehr-v3-kebab-btn" aria-label="More clinical forms" aria-expanded="false" aria-haspopup="menu" title="More clinical forms" onclick="toggleInlineMoreFormsMenu(event)">
-                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5" r="1"></circle><circle cx="12" cy="12" r="1"></circle><circle cx="12" cy="19" r="1"></circle></svg>
-                                        </button>
-                                        <div id="inlineRecMoreFormsMenu" class="rec-ehr-more-menu" role="menu" aria-label="Additional clinical forms" hidden>
-                                            <button type="button" id="inlineRecConsultFormBtn" class="rec-ehr-more-item" role="menuitem" style="display:none;" onclick="closeInlineMoreFormsMenu(); triggerInlinePrintAction('consult', this)">
-                                                <span>Consultation Form</span>
-                                            </button>
-                                            <button type="button" id="inlineRecSlipBtn" class="rec-ehr-more-item" role="menuitem" style="display:none;" onclick="closeInlineMoreFormsMenu(); triggerInlinePrintAction('slip', this)">
-                                                <span id="inlineRecSlipBtnLabel">Follow-Up Slip</span>
-                                            </button>
-                                            <button type="button" id="inlineRecMedCertBtn" class="rec-ehr-more-item" role="menuitem" style="display:none;" onclick="closeInlineMoreFormsMenu(); triggerInlinePrintAction('medcert', this)">
-                                                <span>Medical Certificate</span>
-                                            </button>
-                                        </div>
-                                    </div>
+                                    <button type="button" id="inlineRecConsultFormBtn" class="rec-ehr-icon-btn" style="display:none;" title="Print Consultation Form" aria-label="Print Consultation Form" data-tooltip="Print Consultation Form" onclick="triggerInlinePrintAction('consult', this)">
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect><line x1="8" y1="11" x2="16" y2="11"></line><line x1="8" y1="15" x2="13" y2="15"></line></svg>
+                                    </button>
+                                    <button type="button" id="inlineRecSlipBtn" class="rec-ehr-icon-btn" style="display:none;" title="Print Follow-Up Slip" aria-label="Print Follow-Up Slip" data-tooltip="Print Follow-Up Slip" onclick="triggerInlinePrintAction('slip', this)">
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line><path d="m9 16 2 2 4-4"></path></svg>
+                                    </button>
+                                    <button type="button" id="inlineRecMedCertBtn" class="rec-ehr-icon-btn" style="display:none;" title="Print Medical Certificate" aria-label="Print Medical Certificate" data-tooltip="Print Medical Certificate" onclick="triggerInlinePrintAction('medcert', this)">
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="6"></circle><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"></path></svg>
+                                    </button>
                                 </div>
                             </div>
 

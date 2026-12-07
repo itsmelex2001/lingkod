@@ -4993,7 +4993,9 @@ document.addEventListener('DOMContentLoaded', () => {
       btnEl.dataset.printing = '1';
       btnEl.disabled = true;
       btnEl.classList.add('is-loading');
-      btnEl.innerHTML = '<span class="rec-ehr-btn-spinner" aria-hidden="true"></span><span>Generating...</span>';
+      btnEl.innerHTML = btnEl.classList.contains('rec-ehr-icon-btn')
+        ? '<span class="rec-ehr-btn-spinner" aria-hidden="true"></span>'
+        : '<span class="rec-ehr-btn-spinner" aria-hidden="true"></span><span>Generating...</span>';
     }
 
     try {
@@ -5874,29 +5876,19 @@ document.addEventListener('DOMContentLoaded', () => {
       return '<div class="rec-ehr-muted-note">No medications prescribed.</div>';
     }
 
-    const tableHtml = rows.length ? `
-      <div class="rec-ehr-med-table-wrap">
-        <table class="rec-ehr-med-table">
-          <thead>
-            <tr>
-              <th scope="col">MEDICATION</th>
-              <th scope="col">INSTRUCTIONS</th>
-              <th scope="col" class="is-qty">QTY</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${rows.map(r => `
-              <tr>
-                <td class="rec-ehr-med-col-name">
-                  <div class="rec-ehr-med-name">${escapeHtml(r.name)}</div>
-                  ${r.form ? `<div class="rec-ehr-med-form">${escapeHtml(r.form)}</div>` : ''}
-                </td>
-                <td class="rec-ehr-med-col-sig">${escapeHtml(r.sig)}</td>
-                <td class="rec-ehr-med-col-qty">${escapeHtml(r.qty)}</td>
-              </tr>
-            `).join('')}
-          </tbody>
-        </table>
+    const listHtml = rows.length ? `
+      <div class="rec-ehr-rx-stack">
+        ${rows.map(r => {
+          const metaParts = [r.form, r.qty && r.qty !== '—' ? r.qty : ''].filter(Boolean);
+          return `
+          <div class="rec-ehr-rx-stack-item">
+            <div class="rec-ehr-rx-stack-head">
+              <div class="rec-ehr-rx-stack-name">${escapeHtml(r.name)}</div>
+              ${metaParts.length ? `<span class="rec-ehr-rx-meta-pill rec-ehr-tabular">${escapeHtml(metaParts.join(' · '))}</span>` : ''}
+            </div>
+            <div class="rec-ehr-rx-stack-sig">${escapeHtml(r.sig)}</div>
+          </div>`;
+        }).join('')}
       </div>
     ` : '';
 
@@ -5904,7 +5896,7 @@ document.addEventListener('DOMContentLoaded', () => {
       ? `<div class="rec-ehr-rx-extra-notes">${escapeHtml(extraNotes)}</div>`
       : '';
 
-    return tableHtml + notesHtml;
+    return listHtml + notesHtml;
   }
 
   function syncInlineRecordTopbar(p) {
@@ -5914,9 +5906,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const avatarEl = document.getElementById('inlineRecAvatar');
     const pillEl = document.getElementById('inlineRecClinicalPill');
     const consultBtn = document.getElementById('inlineRecConsultFormBtn');
-    const moreWrap = document.getElementById('inlineRecMoreFormsWrap');
     const slipBtn = document.getElementById('inlineRecSlipBtn');
-    const slipLabel = document.getElementById('inlineRecSlipBtnLabel');
     const medCertBtn = document.getElementById('inlineRecMedCertBtn');
     const rxBtn = document.getElementById('inlineRecRxBtn');
 
@@ -5962,8 +5952,6 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     }
 
-    window.closeInlineMoreFormsMenu();
-
     const vis = getRecordPrintVisibility(p);
     const setInlineVisible = (el, visible) => {
       if (!el) return;
@@ -5975,10 +5963,12 @@ document.addEventListener('DOMContentLoaded', () => {
     setInlineVisible(consultBtn, vis.showConsultForm);
     setInlineVisible(slipBtn, vis.showSlip);
     setInlineVisible(medCertBtn, vis.showMedCert);
-    if (vis.showSlip && slipLabel) {
-      slipLabel.textContent = vis.slipLabel;
+    if (vis.showSlip && slipBtn && vis.slipLabel) {
+      const tip = `Print ${vis.slipLabel}`;
+      slipBtn.setAttribute('title', tip);
+      slipBtn.setAttribute('aria-label', tip);
+      slipBtn.setAttribute('data-tooltip', tip);
     }
-    setInlineVisible(moreWrap, Boolean(vis.showConsultForm || vis.showSlip || vis.showMedCert));
   }
 
   function formatInlineNoteTimestamp(rawTs) {
@@ -6068,10 +6058,13 @@ document.addEventListener('DOMContentLoaded', () => {
       const cleaned = stripRe ? s.replace(stripRe, '').trim() : s;
       return { val: cleaned || s, empty: false };
     };
-    const hasAnyVital = Boolean(vitals && (vitals.bp || vitals.temp || vitals.pulse || vitals.rr || vitals.spo2 || vitals.weight));
+    const rawBpCombined = (vitals && vitals.bp)
+      ? vitals.bp
+      : ((vitals && vitals.bp_systolic && vitals.bp_diastolic) ? `${vitals.bp_systolic}/${vitals.bp_diastolic}` : '');
+    const hasAnyVital = Boolean(vitals && (rawBpCombined || vitals.temp || vitals.pulse || vitals.rr || vitals.spo2 || vitals.weight));
     const showVitalsSection = !isInquiry && (hasAnyVital || statusNorm === 'completed');
     const vitalCells = showVitalsSection ? [
-      Object.assign({ label: 'BP', unit: 'mmHg' }, cleanVitalNum(vitals?.bp, /\s*mmhg$/i)),
+      Object.assign({ label: 'BP', unit: 'mmHg' }, cleanVitalNum(rawBpCombined, /\s*mmhg$/i)),
       Object.assign({ label: 'Temp', unit: '°C' }, cleanVitalNum(vitals?.temp, /\s*°?\s*c$/i)),
       Object.assign({ label: 'Pulse', unit: 'bpm' }, cleanVitalNum(vitals?.pulse, /\s*bpm$/i)),
       Object.assign({ label: 'Resp. rate', unit: '/min' }, cleanVitalNum(vitals?.rr, /\s*(?:\/min|cpm|breaths\/min)$/i)),
@@ -6206,7 +6199,8 @@ document.addEventListener('DOMContentLoaded', () => {
                   </div>
                   <div class="rec-ehr-tl-col">
                     <span class="rec-ehr-tl-lbl">MODE &amp; REF</span>
-                    <span class="rec-ehr-tl-val rec-ehr-tabular">${escapeHtml(item._modeLabel || consultModeDisplay)} &middot; ${escapeHtml(item.reference_no || item.patient_id || '')}</span>
+                    <span class="rec-ehr-tl-val">${escapeHtml(item._modeLabel || consultModeDisplay)}</span>
+                    <span class="rec-ehr-tl-ref rec-ehr-tabular">Ref: ${escapeHtml(item.reference_no || item.patient_id || '')}</span>
                   </div>
                   <div class="rec-ehr-tl-col">
                     <span class="rec-ehr-tl-lbl">PHYSICIAN</span>
