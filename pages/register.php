@@ -2189,8 +2189,8 @@ $maxBirthdate18 = (new DateTimeImmutable('today', new DateTimeZone('Asia/Manila'
         const data = await res.json();
 
         if (res.ok && data.success) {
-          clearRegisterDraft();
           const userEmail = data.email || payload.email;
+          resetRegistrationFormToStep1();
           document.getElementById('regModalEmailBadge').textContent = userEmail;
 
           const emailBtn = document.getElementById('regModalEmailBtn');
@@ -2257,18 +2257,29 @@ $maxBirthdate18 = (new DateTimeImmutable('today', new DateTimeZone('Asia/Manila'
       'gender', 'birthdate',
       'contactNumber', 'email', 'address', 'regUsername'
     ];
+    let registrationCompleted = false;
 
     function saveRegisterDraft() {
+      if (registrationCompleted) return;
       try {
         const fields = {};
+        let hasAnyValue = false;
         REG_DRAFT_FIELDS.forEach((id) => {
           const el = document.getElementById(id);
-          if (el) fields[id] = el.value;
+          if (el) {
+            fields[id] = el.value;
+            if (String(el.value || '').trim() !== '') hasAnyValue = true;
+          }
         });
         const chk = document.getElementById('chkTerms');
+        const termsChecked = Boolean(chk && chk.checked);
+        if (!hasAnyValue && !termsChecked) {
+          clearRegisterDraft();
+          return;
+        }
         const draft = {
           fields,
-          chkTerms: Boolean(chk && chk.checked),
+          chkTerms: termsChecked,
           step: typeof currentStep === 'number' ? currentStep : 1,
           savedAt: Date.now()
         };
@@ -2278,6 +2289,61 @@ $maxBirthdate18 = (new DateTimeImmutable('today', new DateTimeZone('Asia/Manila'
 
     function clearRegisterDraft() {
       try { localStorage.removeItem(REG_DRAFT_KEY); } catch (_) {}
+    }
+
+    function resetRegistrationFormToStep1() {
+      registrationCompleted = true;
+      clearRegisterDraft();
+
+      clearTimeout(regAvailState.phone.timer);
+      clearTimeout(regAvailState.email.timer);
+      regAvailState.phone.key = '';
+      regAvailState.phone.taken = false;
+      regAvailState.phone.seq++;
+      regAvailState.email.key = '';
+      regAvailState.email.taken = false;
+      regAvailState.email.seq++;
+
+      document.getElementById('newPatientForm')?.reset();
+      [
+        'firstName', 'lastName', 'middleInitial', 'nameSuffix',
+        'gender', 'birthdate', 'age', 'contactNumber', 'email', 'address',
+        'regUsername', 'regPassword', 'regConfirmPassword'
+      ].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.value = '';
+      });
+      const chk = document.getElementById('chkTerms');
+      if (chk) chk.checked = false;
+
+      [
+        'accountRefEmail', 'revFullName', 'revGenderAge', 'revBirthdate',
+        'revContact', 'revEmail', 'revNoticeEmail', 'revAddress', 'revUsername'
+      ].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = '';
+      });
+
+      const errContactEl = document.getElementById('errContact');
+      const errEmailEl = document.getElementById('errEmail');
+      if (errContactEl) errContactEl.textContent = DEFAULT_CONTACT_ERR;
+      if (errEmailEl) errEmailEl.textContent = DEFAULT_EMAIL_ERR;
+
+      clearPhaseErrors('phase1');
+      clearPhaseErrors('phase2');
+      clearPhaseErrors('phase3');
+      setMinorNoticeVisible(false);
+      const errTerms = document.getElementById('errTerms');
+      if (errTerms) errTerms.style.display = 'none';
+      const errBanner = document.getElementById('submitErrorBanner');
+      if (errBanner) {
+        errBanner.style.display = 'none';
+        errBanner.innerHTML = '';
+      }
+      updatePasswordFeedback();
+
+      currentStep = 1;
+      updateWizardUI();
     }
 
     function restoreRegisterDraft() {
@@ -2324,11 +2390,25 @@ $maxBirthdate18 = (new DateTimeImmutable('today', new DateTimeZone('Asia/Manila'
     REG_DRAFT_FIELDS.forEach((id) => {
       const el = document.getElementById(id);
       if (!el) return;
-      el.addEventListener('input', saveRegisterDraft);
-      el.addEventListener('change', saveRegisterDraft);
+      const onUserEdit = () => {
+        registrationCompleted = false;
+        saveRegisterDraft();
+      };
+      el.addEventListener('input', onUserEdit);
+      el.addEventListener('change', onUserEdit);
     });
-    document.getElementById('chkTerms')?.addEventListener('change', saveRegisterDraft);
+    document.getElementById('chkTerms')?.addEventListener('change', () => {
+      registrationCompleted = false;
+      saveRegisterDraft();
+    });
     window.addEventListener('beforeunload', saveRegisterDraft);
+    window.addEventListener('pageshow', (e) => {
+      if (e.persisted && registrationCompleted) {
+        resetRegistrationFormToStep1();
+        const modal = document.getElementById('regSuccessModal');
+        if (modal) modal.style.display = 'none';
+      }
+    });
 
     restoreRegisterDraft();
     regDraftReady = true;

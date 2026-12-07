@@ -5760,10 +5760,11 @@ document.addEventListener('DOMContentLoaded', () => {
     detailsReturnFocus = null;
   };
 
-  // ── 11A-2. Inline Patient Consultation Record View (Sticky Profile + 3-Tab Workspace) ──
+  // ── 11A-2. Inline Patient Consultation Record View (Modern 4-Tab EHR + Timeline) ──
   let inlineRecordAbortCtrl = null;
   let currentInlineRecordId = null;
-  let inlineRecordActiveTab = 'summary'; // 'summary' | 'notes' | 'history'
+  let inlineRecordActiveTab = 'medical'; // 'info' | 'history' | 'followup' | 'medical'
+  let inlineRecordModeFilter = 'all'; // 'all' | 'f2f' | 'tele'
 
   function scrollRecordsWorkspaceTop() {
     const scroller = document.querySelector('.staff-main-content');
@@ -5807,23 +5808,111 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   window.setInlineRecordTab = function (tabKey) {
-    const nextTab = ['summary', 'notes', 'history'].includes(tabKey) ? tabKey : 'summary';
+    const nextTab = ['info', 'history', 'followup', 'medical'].includes(tabKey) ? tabKey : 'medical';
     inlineRecordActiveTab = nextTab;
-    const bodyEl = document.getElementById('recordsDetailBody');
-    if (!bodyEl) return;
-    bodyEl.querySelectorAll('.rec-ehr-tab-btn').forEach(btn => {
+    const viewEl = document.getElementById('recordsDetailView');
+    if (!viewEl) return;
+    viewEl.querySelectorAll('.rec-ehr-v3-tab').forEach(btn => {
       const isAct = btn.getAttribute('data-rec-tab') === nextTab;
       btn.classList.toggle('active', isAct);
       btn.setAttribute('aria-selected', isAct ? 'true' : 'false');
     });
-    bodyEl.querySelectorAll('.rec-ehr-tab-panel').forEach(panel => {
+    viewEl.querySelectorAll('.rec-ehr-tab-panel').forEach(panel => {
       const isAct = panel.getAttribute('data-rec-panel') === nextTab;
       panel.hidden = !isAct;
     });
   };
 
+  window.setInlineRecordModeFilter = function (modeKey) {
+    inlineRecordModeFilter = ['all', 'f2f', 'tele'].includes(modeKey) ? modeKey : 'all';
+    if (currentDetailsRecord && currentInlineRecordId === currentDetailsRecord.patient_id) {
+      renderInlinePatientRecord(currentDetailsRecord, false);
+    }
+  };
+
+  function renderEhrMedicationsBlock(rawRx, activeMedsRaw) {
+    let structMeds = [];
+    if (Array.isArray(activeMedsRaw)) {
+      structMeds = activeMedsRaw;
+    } else if (activeMedsRaw && typeof activeMedsRaw === 'object') {
+      structMeds = [activeMedsRaw];
+    } else if (typeof activeMedsRaw === 'string') {
+      const t = activeMedsRaw.trim();
+      if (t.startsWith('[') || t.startsWith('{')) {
+        try {
+          const parsed = JSON.parse(t);
+          if (Array.isArray(parsed)) structMeds = parsed;
+          else if (parsed && typeof parsed === 'object') structMeds = [parsed];
+        } catch (_) {}
+      }
+    }
+
+    const rows = [];
+    let extraNotes = '';
+    const cleanedStruct = structMeds.filter(m => m && typeof m === 'object' && String(m.medicine_name || m.name || m.medicine || '').trim());
+
+    if (cleanedStruct.length) {
+      cleanedStruct.forEach(m => {
+        const name = String(m.medicine_name || m.name || m.medicine || '').trim();
+        const form = String(m.dosage_form || '').trim();
+        const sig = String(m.sig || m.instructions || m.dosage || m.schedule || '').trim() || 'Take as directed by attending physician';
+        const qty = String(m.quantity || m.qty || '').trim() || '—';
+        rows.push({ name, form, sig, qty });
+      });
+      const freeText = String(rawRx || '').trim();
+      if (freeText && freeText !== 'None prescribed.') {
+        extraNotes = freeText;
+      }
+    } else {
+      const parsedLegacy = parsePrescriptionRows(rawRx, null);
+      parsedLegacy.forEach(r => {
+        rows.push({ name: r.med, form: '', sig: r.sig, qty: r.qty });
+      });
+    }
+
+    if (!rows.length && !extraNotes) {
+      return '<div class="rec-ehr-muted-note">No medications prescribed.</div>';
+    }
+
+    const tableHtml = rows.length ? `
+      <div class="rec-ehr-med-table-wrap">
+        <table class="rec-ehr-med-table">
+          <thead>
+            <tr>
+              <th scope="col">MEDICATION</th>
+              <th scope="col">INSTRUCTIONS</th>
+              <th scope="col" class="is-qty">QTY</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rows.map(r => `
+              <tr>
+                <td class="rec-ehr-med-col-name">
+                  <div class="rec-ehr-med-name">${escapeHtml(r.name)}</div>
+                  ${r.form ? `<div class="rec-ehr-med-form">${escapeHtml(r.form)}</div>` : ''}
+                </td>
+                <td class="rec-ehr-med-col-sig">${escapeHtml(r.sig)}</td>
+                <td class="rec-ehr-med-col-qty">${escapeHtml(r.qty)}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    ` : '';
+
+    const notesHtml = extraNotes
+      ? `<div class="rec-ehr-rx-extra-notes">${escapeHtml(extraNotes)}</div>`
+      : '';
+
+    return tableHtml + notesHtml;
+  }
+
   function syncInlineRecordTopbar(p) {
     const crumbName = document.getElementById('inlineRecBreadcrumbName');
+    const nameEl = document.getElementById('inlineRecPatientName');
+    const metaEl = document.getElementById('inlineRecPatientMeta');
+    const avatarEl = document.getElementById('inlineRecAvatar');
+    const pillEl = document.getElementById('inlineRecClinicalPill');
     const consultBtn = document.getElementById('inlineRecConsultFormBtn');
     const moreWrap = document.getElementById('inlineRecMoreFormsWrap');
     const slipBtn = document.getElementById('inlineRecSlipBtn');
@@ -5831,7 +5920,48 @@ document.addEventListener('DOMContentLoaded', () => {
     const medCertBtn = document.getElementById('inlineRecMedCertBtn');
     const rxBtn = document.getElementById('inlineRecRxBtn');
 
-    if (crumbName) crumbName.textContent = p.full_name || 'Patient Record';
+    const fullName = p.full_name || 'Patient Record';
+    const displayPtId = p.canonical_patient_id || p.patient_id || '';
+    const deptDisplay = formatDeptLabel(p.department);
+    const metaTokens = [
+      displayPtId || null,
+      p.age != null && p.age !== '' ? `${p.age} yrs` : null,
+      p.gender || null,
+      deptDisplay || null
+    ].filter(Boolean);
+
+    if (crumbName) crumbName.textContent = fullName;
+    if (nameEl) nameEl.textContent = fullName;
+    if (metaEl) metaEl.textContent = metaTokens.join(' · ');
+
+    if (avatarEl) {
+      const nameParts = String(fullName).trim().split(/\s+/).filter(Boolean);
+      const initials = (nameParts.slice(0, 2).map(w => w[0]).join('') || 'PT').toUpperCase();
+      const ehrPhoto = getPatientDisplayPhoto(p);
+      avatarEl.classList.toggle('has-photo', Boolean(ehrPhoto));
+      avatarEl.innerHTML = ehrPhoto
+        ? `<img src="${escapeHtml(ehrPhoto)}" alt="" onerror="this.style.display='none';if(this.nextElementSibling){this.nextElementSibling.style.display='inline-flex';}"><span class="pdr-avatar-fallback" style="display:none;">${escapeHtml(initials)}</span>`
+        : `<span class="pdr-avatar-fallback">${escapeHtml(initials)}</span>`;
+    }
+
+    if (pillEl) {
+      const allergies = String(p.allergies || p.known_allergies || '').trim();
+      const hasAllergies = Boolean(allergies && !/^none(\s+reported)?$/i.test(allergies));
+      const existingCond = String(p.existing_medical_conditions || '').trim();
+      const hasCond = Boolean(existingCond && !/^none(\s+reported)?$/i.test(existingCond));
+      const complaint = String(p.chief_complaints || '').trim();
+      const pillText = hasAllergies
+        ? `Allergies: ${allergies}`
+        : (hasCond ? existingCond : complaint);
+      if (pillText) {
+        pillEl.style.display = 'inline-flex';
+        pillEl.classList.toggle('is-allergy', hasAllergies);
+        pillEl.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg><span>${escapeHtml(pillText)}</span>`;
+      } else {
+        pillEl.style.display = 'none';
+      }
+    }
+
     window.closeInlineMoreFormsMenu();
 
     const vis = getRecordPrintVisibility(p);
@@ -5848,7 +5978,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (vis.showSlip && slipLabel) {
       slipLabel.textContent = vis.slipLabel;
     }
-    setInlineVisible(moreWrap, Boolean(vis.showSlip || vis.showMedCert));
+    setInlineVisible(moreWrap, Boolean(vis.showConsultForm || vis.showSlip || vis.showMedCert));
   }
 
   function formatInlineNoteTimestamp(rawTs) {
@@ -5903,35 +6033,25 @@ document.addEventListener('DOMContentLoaded', () => {
     const initials = (nameParts.slice(0, 2).map(w => w[0]).join('') || 'PT').toUpperCase();
     const displayPtId = p.canonical_patient_id || p.patient_id;
     const apptRef = p.reference_no || p.patient_id;
-    const patientTypeLabel = p.patient_type
-      ? `${String(p.patient_type).charAt(0).toUpperCase()}${String(p.patient_type).slice(1)} Patient`
-      : 'Outpatient';
-    const recipientSuffix = (p.relationship_to_patient && String(p.relationship_to_patient).trim())
-      ? `${recipientLabel} (${p.relationship_to_patient})`
-      : (recipientLabel !== 'Patient (Me)' ? recipientLabel : '');
-
-    const ageSex = [
+    const patientTypeShort = p.patient_type
+      ? (String(p.patient_type).toLowerCase() === 'old' ? 'Returning' : `${String(p.patient_type).charAt(0).toUpperCase()}${String(p.patient_type).slice(1)}`)
+      : (historyEntriesCountHint(p) > 1 ? 'Returning' : 'New');
+    const profileMetaTokens = [
       p.age != null && p.age !== '' ? `${p.age} yrs` : null,
-      p.gender || null
-    ].filter(Boolean).join(' · ');
-    const bdayClean = (p.birthdate && p.birthdate !== '0000-00-00') ? p.birthdate : null;
-    const demoTokens = [
-      ageSex || null,
-      bdayClean ? `DOB ${bdayClean}` : null,
-      patientTypeLabel,
-      recipientSuffix || null
+      p.gender || null,
+      patientTypeShort
     ].filter(Boolean);
 
+    const bdayClean = (p.birthdate && p.birthdate !== '0000-00-00') ? p.birthdate : '';
     const ehrPhoto = getPatientDisplayPhoto(p);
     const avatarHtml = ehrPhoto
       ? `<img src="${escapeHtml(ehrPhoto)}" alt="" onerror="this.style.display='none';if(this.nextElementSibling){this.nextElementSibling.style.display='inline-flex';}"><span class="pdr-avatar-fallback" style="display:none;">${escapeHtml(initials)}</span>`
       : `<span class="pdr-avatar-fallback">${escapeHtml(initials)}</span>`;
 
     const existingCond = String(p.existing_medical_conditions || '').trim();
-    const currentMeds = formatMedicationsReadable(p.current_medications) || formatMedicationsReadable(p.active_medications) || '';
+    const currentMeds = formatMedicationsReadable(p.current_medications) || '';
     const allergiesText = String(p.allergies || p.known_allergies || '').trim();
     const hasAllergies = Boolean(allergiesText && !/^none(\s+reported)?$/i.test(allergiesText));
-    const referralSrc = String(p.referral_source || '').trim();
 
     const rawTeleLink = String(p.teleconsult_link || '').trim();
     const safeTeleLink = /^https?:\/\/\S+$/i.test(rawTeleLink) ? rawTeleLink : '';
@@ -5949,20 +6069,19 @@ document.addEventListener('DOMContentLoaded', () => {
       return { val: cleaned || s, empty: false };
     };
     const hasAnyVital = Boolean(vitals && (vitals.bp || vitals.temp || vitals.pulse || vitals.rr || vitals.spo2 || vitals.weight));
-    const showVitalsCard = !isInquiry && (hasAnyVital || statusNorm === 'completed');
-    const vitalCells = showVitalsCard ? [
+    const showVitalsSection = !isInquiry && (hasAnyVital || statusNorm === 'completed');
+    const vitalCells = showVitalsSection ? [
       Object.assign({ label: 'BP', unit: 'mmHg' }, cleanVitalNum(vitals?.bp, /\s*mmhg$/i)),
-      Object.assign({ label: 'TEMP', unit: '°C' }, cleanVitalNum(vitals?.temp, /\s*°?\s*c$/i)),
-      Object.assign({ label: 'PULSE', unit: 'bpm' }, cleanVitalNum(vitals?.pulse, /\s*bpm$/i)),
-      Object.assign({ label: 'RR', unit: '/min' }, cleanVitalNum(vitals?.rr, /\s*(?:\/min|cpm|breaths\/min)$/i)),
-      Object.assign({ label: 'SPO2', unit: '%' }, cleanVitalNum(vitals?.spo2, /\s*%$/i)),
-      Object.assign({ label: 'WEIGHT', unit: 'kg' }, cleanVitalNum(vitals?.weight, /\s*kg$/i))
+      Object.assign({ label: 'Temp', unit: '°C' }, cleanVitalNum(vitals?.temp, /\s*°?\s*c$/i)),
+      Object.assign({ label: 'Pulse', unit: 'bpm' }, cleanVitalNum(vitals?.pulse, /\s*bpm$/i)),
+      Object.assign({ label: 'Resp. rate', unit: '/min' }, cleanVitalNum(vitals?.rr, /\s*(?:\/min|cpm|breaths\/min)$/i)),
+      Object.assign({ label: 'SpO2', unit: '%' }, cleanVitalNum(vitals?.spo2, /\s*%$/i)),
+      Object.assign({ label: 'Weight', unit: 'kg' }, cleanVitalNum(vitals?.weight, /\s*kg$/i))
     ] : [];
 
     const hasDiagnosis = Boolean((p.medical_history_diagnosis || '').trim());
     const hasTreatment = Boolean((p.medical_history_treatment || '').trim());
     const hasPrescription = Boolean((p.medical_history_prescription || '').trim() || formatMedicationsReadable(p.active_medications));
-    const hasClinical = hasDiagnosis || hasTreatment || hasPrescription;
     const hasFollowUp = Boolean(p.next_visit_date || p.follow_up_notes);
 
     const rawNotesArr = (Array.isArray(p.progress_notes) && p.progress_notes.length)
@@ -6001,206 +6120,290 @@ document.addEventListener('DOMContentLoaded', () => {
       }).join('')
       : '<div class="rec-ehr-hist-empty">No prior consultations recorded for this patient.</div>';
 
-    const activeTab = ['summary', 'notes', 'history'].includes(inlineRecordActiveTab) ? inlineRecordActiveTab : 'summary';
+    const activeTab = ['info', 'history', 'followup', 'medical'].includes(inlineRecordActiveTab) ? inlineRecordActiveTab : 'medical';
+
+    const histCntEl = document.getElementById('inlineRecTabHistCnt');
+    const noteCntEl = document.getElementById('inlineRecTabNoteCnt');
+    if (histCntEl) histCntEl.textContent = String(historyEntries.length);
+    if (noteCntEl) noteCntEl.textContent = String(notesList.length);
+
+    const viewEl = document.getElementById('recordsDetailView');
+    if (viewEl) {
+      viewEl.querySelectorAll('.rec-ehr-v3-tab').forEach(btn => {
+        const isAct = btn.getAttribute('data-rec-tab') === activeTab;
+        btn.classList.toggle('active', isAct);
+        btn.setAttribute('aria-selected', isAct ? 'true' : 'false');
+      });
+    }
+
+    // Build chronological timeline entries for Medical Record tab (fallback to active visit if history hasn't hydrated)
+    const baseTimelineItems = historyEntries.length ? historyEntries : [{
+      patient_id: p.patient_id,
+      reference_no: apptRef,
+      department: deptDisplay,
+      appointment_date: p.appointment_date || p.created_at,
+      date_formatted: dateParts.full,
+      time_formatted: timeLabel,
+      status: statusNorm || 'completed',
+      assigned_doctor: docDisplay,
+      chief_complaints: p.chief_complaints || '',
+      diagnosis: p.medical_history_diagnosis || '',
+      treatment: p.medical_history_treatment || '',
+      prescription: p.medical_history_prescription || '',
+      medications: p.active_medications || null,
+      _modeKey: isTele ? 'teleconsultation' : 'face-to-face',
+      _modeLabel: consultModeDisplay,
+      is_current: true
+    }];
+
+    const filteredTimelineItems = baseTimelineItems.filter(item => {
+      if (inlineRecordModeFilter === 'f2f') return item._modeKey !== 'teleconsultation';
+      if (inlineRecordModeFilter === 'tele') return item._modeKey === 'teleconsultation';
+      return true;
+    });
+
+    const formatTimelineStatus = (stRaw) => {
+      const s = String(stRaw || '').toLowerCase().trim();
+      if (s === 'completed' || s === 'done') {
+        return '<span class="rec-ehr-tl-status is-done"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg><span>Completed</span></span>';
+      }
+      if (s === 'cancelled' || s === 'rejected' || s === 'no-show') {
+        return `<span class="rec-ehr-tl-status is-danger">${escapeHtml(s.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()))}</span>`;
+      }
+      return `<span class="rec-ehr-tl-status is-pending">${escapeHtml(s ? s.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()) : 'Pending')}</span>`;
+    };
+
+    const timelineHtml = filteredTimelineItems.length
+      ? filteredTimelineItems.map(item => {
+        const isCurrent = Boolean(item.is_current || item.patient_id === p.patient_id);
+        const dp = formatDateBadge(item.appointment_date || item.date_formatted);
+        const dxVal = String(item.diagnosis || (isCurrent ? p.medical_history_diagnosis : '') || '').trim();
+        const trVal = String(item.treatment || (isCurrent ? p.medical_history_treatment : '') || '').trim();
+        const ccVal = String(item.chief_complaints || (isCurrent ? p.chief_complaints : '') || '').trim();
+        const docVal = String(item.assigned_doctor || docDisplay || 'Attending Physician').trim();
+        const rxSummary = formatMedicationsReadable(item.medications || (isCurrent ? p.active_medications : null))
+          || String(item.prescription || (isCurrent ? p.medical_history_prescription : '') || '').trim();
+        const noteText = trVal || rxSummary || '';
+        const itemPid = escapeHtml(item.patient_id || '');
+        const clickAttr = (!isCurrent && itemPid)
+          ? ` role="button" tabindex="0" onclick="openInlinePatientRecord('${itemPid}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openInlinePatientRecord('${itemPid}');}"`
+          : '';
+        return `
+          <div class="rec-ehr-tl-row${isCurrent ? ' is-current' : ''}">
+            <div class="rec-ehr-tl-rail" aria-hidden="true">
+              <span class="rec-ehr-tl-dot${isCurrent ? ' is-current' : ''}"></span>
+            </div>
+            <div class="rec-ehr-tl-card${isCurrent ? ' is-current' : ' is-clickable'}"${clickAttr}>
+              <div class="rec-ehr-tl-top">
+                <div class="rec-ehr-tl-date rec-ehr-tabular">
+                  <span class="rec-ehr-tl-month">${escapeHtml(dp.month || '---')}</span>
+                  <span class="rec-ehr-tl-day">${escapeHtml(dp.day || '--')}</span>
+                </div>
+                <div class="rec-ehr-tl-cols">
+                  <div class="rec-ehr-tl-col">
+                    <span class="rec-ehr-tl-lbl">DIAGNOSIS</span>
+                    <span class="rec-ehr-tl-val${dxVal ? ' is-strong' : ' is-muted'}">${escapeHtml(dxVal || 'Clinical evaluation')}</span>
+                  </div>
+                  <div class="rec-ehr-tl-col">
+                    <span class="rec-ehr-tl-lbl">MODE &amp; REF</span>
+                    <span class="rec-ehr-tl-val rec-ehr-tabular">${escapeHtml(item._modeLabel || consultModeDisplay)} &middot; ${escapeHtml(item.reference_no || item.patient_id || '')}</span>
+                  </div>
+                  <div class="rec-ehr-tl-col">
+                    <span class="rec-ehr-tl-lbl">PHYSICIAN</span>
+                    <span class="rec-ehr-tl-val">${escapeHtml(docVal)}</span>
+                  </div>
+                </div>
+                <div class="rec-ehr-tl-status-wrap">
+                  ${formatTimelineStatus(item.status)}
+                </div>
+              </div>
+
+              ${ccVal ? `
+              <div class="rec-ehr-tl-reason">
+                <strong>Chief Complaint:</strong> ${escapeHtml(ccVal)}
+              </div>` : ''}
+
+              ${noteText ? `
+              <div class="rec-ehr-tl-note-box">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
+                <div class="rec-ehr-tl-note-text">${escapeHtml(noteText)}${rxSummary && trVal && rxSummary !== trVal ? `<div class="rec-ehr-tl-note-rx"><strong>Rx:</strong> ${escapeHtml(rxSummary)}</div>` : ''}</div>
+              </div>` : ''}
+            </div>
+          </div>
+        `;
+      }).join('')
+      : '<div class="rec-ehr-hist-empty">No clinical records match the selected consultation filter.</div>';
+
+    const followUpInlineParts = [];
+    if (p.next_visit_date) followUpInlineParts.push(`<strong>${escapeHtml(formatDateBadge(p.next_visit_date).full)}</strong>`);
+    if (p.follow_up_mode) followUpInlineParts.push(escapeHtml(p.follow_up_mode));
+    if (p.follow_up_notes) followUpInlineParts.push(escapeHtml(p.follow_up_notes));
 
     bodyEl.innerHTML = `
-      <!-- 1. Compact Patient Identity Banner -->
-      <header class="rec-ehr-banner">
-        <div class="rec-ehr-banner-left">
-          <div class="rec-ehr-avatar${ehrPhoto ? ' has-photo' : ''}" aria-hidden="true">${avatarHtml}</div>
-          <div class="rec-ehr-identity">
-            <h2 class="rec-ehr-name">${escapeHtml(p.full_name || 'Patient')}</h2>
-            <div class="rec-ehr-demo">
-              <span class="rec-ehr-pid-mono">${escapeHtml(displayPtId)}</span>${demoTokens.length ? `<span class="rec-ehr-demo-sep" aria-hidden="true">&middot;</span><span>${escapeHtml(demoTokens.join(' · '))}</span>` : ''}
-            </div>
+      <!-- TAB 4 (DEFAULT): MEDICAL RECORD (Segmented Filter + 2-Column Split Card with Vertical Timeline) -->
+      <div class="rec-ehr-tab-panel" data-rec-panel="medical" role="tabpanel"${activeTab === 'medical' ? '' : ' hidden'}>
+        <div class="rec-ehr-seg-bar">
+          <span class="rec-ehr-seg-label">Consultation</span>
+          <div class="rec-ehr-seg-group" role="group" aria-label="Filter consultations by mode">
+            <button type="button" class="rec-ehr-seg-btn${inlineRecordModeFilter === 'all' ? ' active' : ''}" onclick="setInlineRecordModeFilter('all')">All</button>
+            <button type="button" class="rec-ehr-seg-btn${inlineRecordModeFilter === 'f2f' ? ' active' : ''}" onclick="setInlineRecordModeFilter('f2f')">Face-to-Face</button>
+            <button type="button" class="rec-ehr-seg-btn${inlineRecordModeFilter === 'tele' ? ' active' : ''}" onclick="setInlineRecordModeFilter('tele')">Teleconsultation</button>
           </div>
         </div>
-        <div class="rec-ehr-banner-right">
-          <div class="rec-ehr-badge-row">
-            ${renderOverviewStatusPill(statusNorm)}
-            <span class="rec-ehr-dept-label">${escapeHtml(deptDisplay)}</span>
-          </div>
-          <div class="rec-ehr-route-meta">
-            <span>${escapeHtml(consultModeDisplay)}</span>
-            <span class="rec-ehr-demo-sep" aria-hidden="true">&middot;</span>
-            <span class="rec-ehr-ref-mono">Ref: ${escapeHtml(apptRef)}</span>
-          </div>
-        </div>
-      </header>
 
-      <!-- 2. Asymmetric 2-Column Sticky Profile + Tabbed Clinical Workspace -->
-      <div class="rec-ehr-grid">
-        <!-- Left Sticky Column (4/12): Vitals 2x3 + Patient Snapshot -->
-        <aside class="rec-ehr-col-left">
-          ${showVitalsCard ? `
-          <section class="rec-ehr-vitals-card" aria-label="Triage Vital Signs">
-            <div class="rec-ehr-card-head">
-              <h3 class="rec-ehr-section-title" style="margin:0;">Triage Vitals</h3>
-            </div>
-            <div class="rec-ehr-vitals-grid-2x3">
-              ${vitalCells.map(v => `
-                <div class="rec-ehr-vital-cell">
-                  <span class="rec-ehr-vital-lbl">${escapeHtml(v.label)}</span>
-                  <div class="rec-ehr-vital-val-row">
-                    <span class="rec-ehr-vital-val${v.empty ? ' is-empty' : ''}">${escapeHtml(v.val)}</span>
-                    ${!v.empty ? `<span class="rec-ehr-vital-unit">${escapeHtml(v.unit)}</span>` : ''}
-                  </div>
-                </div>
-              `).join('')}
-            </div>
-          </section>` : ''}
-
-          <div class="rec-ehr-dossier-card">
-            <section class="rec-ehr-section">
-              <h3 class="rec-ehr-section-title">Patient Details</h3>
-              <div class="rec-ehr-kv-list">
-                <div class="rec-ehr-kv">
-                  <span class="rec-ehr-kv-label">Mobile Number</span>
-                  <span class="rec-ehr-kv-val rec-ehr-tabular${p.contact_number ? '' : ' is-muted'}">${escapeHtml(p.contact_number || 'Not provided')}</span>
-                </div>
-                <div class="rec-ehr-kv">
-                  <span class="rec-ehr-kv-label">Email</span>
-                  <span class="rec-ehr-kv-val${p.email ? '' : ' is-muted'}">${escapeHtml(p.email || 'Not provided')}</span>
-                </div>
-                <div class="rec-ehr-kv">
-                  <span class="rec-ehr-kv-label">Address</span>
-                  <span class="rec-ehr-kv-val${p.address ? '' : ' is-muted'}">${escapeHtml(p.address || 'Not specified')}</span>
-                </div>
-                ${referralSrc && referralSrc.toLowerCase() !== 'none' ? `
-                <div class="rec-ehr-kv">
-                  <span class="rec-ehr-kv-label">Referral Source</span>
-                  <span class="rec-ehr-kv-val">${escapeHtml(referralSrc)}</span>
-                </div>` : ''}
+        <div class="rec-ehr-split-card">
+          <!-- Left Clinical Snapshot Column (34%): Vitals + Active Rx -->
+          <aside class="rec-ehr-split-left">
+            ${showVitalsSection ? `
+            <section class="rec-ehr-split-sec" aria-label="Triage Vital Signs">
+              <div class="rec-ehr-split-sec-head">
+                <h3 class="rec-ehr-kicker" style="margin:0;">TRIAGE VITALS</h3>
+                <span class="rec-ehr-split-date rec-ehr-tabular">${escapeHtml(dateParts.full)}</span>
               </div>
+              <div class="rec-ehr-vitals-open-grid">
+                ${vitalCells.map(v => `
+                  <div class="rec-ehr-vital-open-item">
+                    <span class="rec-ehr-vital-open-lbl">${escapeHtml(v.label)}</span>
+                    <div class="rec-ehr-vital-open-row">
+                      <span class="rec-ehr-vital-open-val${v.empty ? ' is-empty' : ''}">${escapeHtml(v.val)}</span>
+                      ${!v.empty ? `<span class="rec-ehr-vital-open-unit">${escapeHtml(v.unit)}</span>` : ''}
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            </section>` : ''}
+
+            <section class="rec-ehr-split-sec">
+              <h3 class="rec-ehr-kicker">PRESCRIBED MEDICATIONS (Rx)</h3>
+              ${renderEhrMedicationsBlock(p.medical_history_prescription, p.active_medications)}
             </section>
 
-            <section class="rec-ehr-section">
-              <h3 class="rec-ehr-section-title">Medical Background</h3>
-              <div class="rec-ehr-kv-list">
-                <div class="rec-ehr-kv">
-                  <span class="rec-ehr-kv-label">Existing Conditions</span>
-                  <span class="rec-ehr-kv-val${!existingCond || /^none$/i.test(existingCond) ? ' is-muted' : ''}">${escapeHtml(!existingCond || /^none$/i.test(existingCond) ? 'None reported' : existingCond)}</span>
-                </div>
-                <div class="rec-ehr-kv">
-                  <span class="rec-ehr-kv-label">Allergies</span>
-                  <span class="rec-ehr-kv-val${hasAllergies ? '' : ' is-muted'}">
-                    ${hasAllergies ? `<span class="rec-ehr-allergy-alert">${escapeHtml(allergiesText)}</span>` : 'None reported'}
-                  </span>
-                </div>
-                <div class="rec-ehr-kv">
-                  <span class="rec-ehr-kv-label">Current Medications</span>
-                  <span class="rec-ehr-kv-val${!currentMeds || /^none$/i.test(currentMeds) ? ' is-muted' : ''}">${escapeHtml(!currentMeds || /^none$/i.test(currentMeds) ? 'None reported' : currentMeds)}</span>
-                </div>
-              </div>
-            </section>
-          </div>
-        </aside>
+            ${!isInquiry && hasFollowUp ? `
+            <section class="rec-ehr-split-sec">
+              <h3 class="rec-ehr-kicker">NEXT FOLLOW-UP</h3>
+              <div class="rec-ehr-footer-fu-val rec-ehr-tabular">${followUpInlineParts.join(' &middot; ')}</div>
+            </section>` : ''}
+          </aside>
 
-        <!-- Right Tabbed Clinical Workspace (8/12) -->
-        <div class="rec-ehr-col-right">
-          <div class="rec-ehr-tab-shell">
-            <div class="rec-ehr-tabbar" role="tablist" aria-label="Patient record sections">
-              <button type="button" class="rec-ehr-tab-btn${activeTab === 'summary' ? ' active' : ''}" data-rec-tab="summary" role="tab" aria-selected="${activeTab === 'summary' ? 'true' : 'false'}" onclick="setInlineRecordTab('summary')">
-                <span>Clinical Summary</span>
-              </button>
-              <button type="button" class="rec-ehr-tab-btn${activeTab === 'notes' ? ' active' : ''}" data-rec-tab="notes" role="tab" aria-selected="${activeTab === 'notes' ? 'true' : 'false'}" onclick="setInlineRecordTab('notes')">
-                <span>Progress Notes</span>
-                <span class="rec-ehr-tab-count">${notesList.length}</span>
-              </button>
-              <button type="button" class="rec-ehr-tab-btn${activeTab === 'history' ? ' active' : ''}" data-rec-tab="history" role="tab" aria-selected="${activeTab === 'history' ? 'true' : 'false'}" onclick="setInlineRecordTab('history')">
-                <span>Visit History</span>
-                <span class="rec-ehr-tab-count">${historyEntries.length}</span>
-              </button>
+          <!-- Right Chronological Clinical Timeline Column (66%) -->
+          <div class="rec-ehr-split-right">
+            <div class="rec-ehr-tl-header">
+              <span class="rec-ehr-tl-dept-badge">${escapeHtml(deptDisplay)}</span>
+              <h3 class="rec-ehr-tl-title">${escapeHtml(hasDiagnosis ? p.medical_history_diagnosis : (isInquiry ? 'Outpatient Inquiry Record' : 'Outpatient Consultation Record'))}</h3>
             </div>
 
-            <!-- Tab 1: Clinical Summary -->
-            <div class="rec-ehr-tab-panel" data-rec-panel="summary" role="tabpanel"${activeTab === 'summary' ? '' : ' hidden'}>
-              <section class="rec-ehr-section rec-ehr-visit-strip">
-                <div class="rec-ehr-visit-meta-grid">
-                  <div class="rec-ehr-kv">
-                    <span class="rec-ehr-kv-label">Date &amp; Time</span>
-                    <span class="rec-ehr-kv-val rec-ehr-tabular">${isInquiry ? '<span class="is-muted">Inquiry Only</span>' : `${escapeHtml(dateParts.full)} &middot; ${escapeHtml(timeLabel)}`}</span>
-                  </div>
-                  <div class="rec-ehr-kv">
-                    <span class="rec-ehr-kv-label">Attending Physician</span>
-                    <span class="rec-ehr-kv-val${docDisplay === 'Unassigned' ? ' is-muted' : ''}">${escapeHtml(docDisplay)}</span>
-                  </div>
-                  <div class="rec-ehr-kv">
-                    <span class="rec-ehr-kv-label">Mode</span>
-                    <span class="rec-ehr-kv-val">${escapeHtml(consultModeDisplay)}${!isTele && !isInquiry ? ` &middot; Companion: ${companionLabel}` : ''}</span>
-                  </div>
-                </div>
-                ${isTele && (telePlatform || safeTeleLink || teleNotes) ? `
-                <div class="rec-ehr-tele-block" style="margin-top:10px;">
-                  ${telePlatform ? `<div class="rec-ehr-kv"><span class="rec-ehr-kv-label">Teleconsult Channel</span><span class="rec-ehr-kv-val">${escapeHtml(telePlatform)}</span></div>` : ''}
-                  ${safeTeleLink ? `<div class="rec-ehr-kv"><span class="rec-ehr-kv-label">Meeting Link</span><span class="rec-ehr-kv-val"><a href="${escapeHtml(safeTeleLink)}" target="_blank" rel="noopener noreferrer">${escapeHtml(safeTeleLink)}</a></span></div>` : ''}
-                  ${teleNotes ? `<div class="rec-ehr-kv"><span class="rec-ehr-kv-label">Teleconsult Notes</span><span class="rec-ehr-kv-val">${escapeHtml(teleNotes)}</span></div>` : ''}
-                </div>` : ''}
-                <div class="rec-ehr-complaint-block">
-                  <div class="rec-ehr-micro-lbl">${isInquiry ? 'Inquiry Question / Concern' : 'Chief Complaint / Reason for Consultation'}</div>
-                  <div class="rec-ehr-complaint-val">${escapeHtml(p.chief_complaints || 'General consultation')}</div>
-                </div>
-              </section>
-
-              ${(hasClinical || statusNorm === 'completed') ? `
-              <section class="rec-ehr-section rec-ehr-dx-card">
-                <h3 class="rec-ehr-section-title">Diagnosis &amp; Treatment Plan</h3>
-                <div class="rec-ehr-dx-stack">
-                  <div class="rec-ehr-assess-col">
-                    <div class="rec-ehr-micro-lbl">Diagnosis / Impression</div>
-                    <div class="rec-ehr-dx-val${hasDiagnosis ? ' is-dx' : ' is-muted'}">${escapeHtml(hasDiagnosis ? p.medical_history_diagnosis : 'No diagnosis recorded.')}</div>
-                  </div>
-                  <div class="rec-ehr-assess-col">
-                    <div class="rec-ehr-micro-lbl">Treatment Plan / Clinical Management</div>
-                    <div class="rec-ehr-dx-val${hasTreatment ? '' : ' is-muted'}">${escapeHtml(hasTreatment ? p.medical_history_treatment : 'No treatment plan recorded.')}</div>
-                  </div>
-                </div>
-              </section>` : ''}
-
-              ${(hasPrescription || statusNorm === 'completed') ? `
-              <section class="rec-ehr-section">
-                <h3 class="rec-ehr-section-title">Prescribed Medications (Rx)</h3>
-                ${renderStructuredPrescriptionTableHtml(p.medical_history_prescription, p.active_medications)}
-              </section>` : ''}
-
-              ${!isInquiry ? `
-              <footer class="rec-ehr-followup-strip">
-                <span class="rec-ehr-followup-lbl">Follow-Up Disposition</span>
-                <div class="rec-ehr-followup-body">
-                  ${hasFollowUp
-                    ? `${p.next_visit_date ? `<strong class="rec-ehr-followup-date rec-ehr-tabular">${escapeHtml(formatDateBadge(p.next_visit_date).full)}</strong>` : ''}${p.follow_up_mode ? `<span class="rec-ehr-mode-tag">${escapeHtml(p.follow_up_mode)}</span>` : ''}${p.follow_up_notes ? `<span class="rec-ehr-followup-note">${escapeHtml(p.follow_up_notes)}</span>` : ''}`
-                    : '<span class="rec-ehr-muted-note">No follow-up scheduled</span>'}
-                </div>
-              </footer>` : ''}
-            </div>
-
-            <!-- Tab 2: Progress Notes -->
-            <div class="rec-ehr-tab-panel" data-rec-panel="notes" role="tabpanel"${activeTab === 'notes' ? '' : ' hidden'}>
-              ${isHydrating && !notesList.length ? '<div class="pdr-hydrating-hint" style="padding:18px 16px;">Loading progress notes&hellip;</div>' : (
-                notesList.length
-                  ? `<div class="rec-ehr-note-list">${notesList.map(n => `
-                      <article class="rec-ehr-note-item">
-                        <div class="rec-ehr-note-head">
-                          <span class="rec-ehr-note-author">${escapeHtml(n.heading)}</span>
-                          ${n.timestamp ? `<span class="rec-ehr-note-time rec-ehr-tabular">${escapeHtml(n.timestamp)}</span>` : ''}
-                        </div>
-                        <div class="rec-ehr-prose">${escapeHtml(n.text)}</div>
-                      </article>
-                    `).join('')}</div>`
-                  : '<div class="rec-ehr-hist-empty">No progress notes recorded for this visit.</div>'
-              )}
-            </div>
-
-            <!-- Tab 3: Visit History -->
-            <div class="rec-ehr-tab-panel" data-rec-panel="history" role="tabpanel"${activeTab === 'history' ? '' : ' hidden'}>
-              <div class="rec-ehr-hist-list">
-                ${isHydrating ? '<div class="pdr-hydrating-hint" style="padding:18px 16px;">Loading full visit history&hellip;</div>' : historyTimelineHtml}
-              </div>
+            <div class="rec-ehr-timeline">
+              ${isHydrating && !historyEntries.length ? '<div class="pdr-hydrating-hint" style="padding:16px 0;">Loading clinical timeline&hellip;</div>' : timelineHtml}
             </div>
           </div>
         </div>
       </div>
+
+      <!-- TAB 1: PATIENT INFORMATION -->
+      <div class="rec-ehr-tab-panel" data-rec-panel="info" role="tabpanel"${activeTab === 'info' ? '' : ' hidden'}>
+        <div class="rec-ehr-info-card">
+          <div class="rec-ehr-info-grid">
+            <section class="rec-ehr-info-sec">
+              <h3 class="rec-ehr-kicker">PERSONAL &amp; CONTACT DETAILS</h3>
+              <div class="rec-ehr-detail-stack">
+                <div class="rec-ehr-detail-row">
+                  <span class="rec-ehr-detail-lbl">Patient ID</span>
+                  <span class="rec-ehr-detail-val rec-ehr-tabular">${escapeHtml(displayPtId)}</span>
+                </div>
+                <div class="rec-ehr-detail-row">
+                  <span class="rec-ehr-detail-lbl">Date of birth</span>
+                  <span class="rec-ehr-detail-val rec-ehr-tabular${bdayClean ? '' : ' is-muted'}">${escapeHtml(bdayClean || 'Not provided')}</span>
+                </div>
+                <div class="rec-ehr-detail-row">
+                  <span class="rec-ehr-detail-lbl">Age &amp; Gender</span>
+                  <span class="rec-ehr-detail-val">${escapeHtml(profileMetaTokens.join(' · ') || 'Not specified')}</span>
+                </div>
+                <div class="rec-ehr-detail-row">
+                  <span class="rec-ehr-detail-lbl">Mobile Number</span>
+                  <span class="rec-ehr-detail-val rec-ehr-tabular${p.contact_number ? '' : ' is-muted'}">${escapeHtml(p.contact_number || 'Not provided')}</span>
+                </div>
+                <div class="rec-ehr-detail-row">
+                  <span class="rec-ehr-detail-lbl">Email Address</span>
+                  <span class="rec-ehr-detail-val${p.email ? '' : ' is-muted'}">${escapeHtml(p.email || 'Not provided')}</span>
+                </div>
+                <div class="rec-ehr-detail-row">
+                  <span class="rec-ehr-detail-lbl">Home Address</span>
+                  <span class="rec-ehr-detail-val${p.address ? '' : ' is-muted'}">${escapeHtml(p.address || 'Not specified')}</span>
+                </div>
+              </div>
+            </section>
+
+            <section class="rec-ehr-info-sec">
+              <h3 class="rec-ehr-kicker">MEDICAL BACKGROUND</h3>
+              <div class="rec-ehr-detail-stack">
+                <div class="rec-ehr-detail-row">
+                  <span class="rec-ehr-detail-lbl">Existing Conditions</span>
+                  <span class="rec-ehr-detail-val${!existingCond || /^none$/i.test(existingCond) ? ' is-muted' : ''}">${escapeHtml(!existingCond || /^none$/i.test(existingCond) ? 'None reported' : existingCond)}</span>
+                </div>
+                <div class="rec-ehr-detail-row">
+                  <span class="rec-ehr-detail-lbl">Allergies</span>
+                  <span class="rec-ehr-detail-val${hasAllergies ? '' : ' is-muted'}">${hasAllergies ? `<span class="rec-ehr-allergy-alert">${escapeHtml(allergiesText)}</span>` : 'None reported'}</span>
+                </div>
+                <div class="rec-ehr-detail-row">
+                  <span class="rec-ehr-detail-lbl">Current Medications</span>
+                  <span class="rec-ehr-detail-val${!currentMeds || /^none$/i.test(currentMeds) ? ' is-muted' : ''}">${escapeHtml(!currentMeds || /^none$/i.test(currentMeds) ? 'None reported' : currentMeds)}</span>
+                </div>
+                <div class="rec-ehr-detail-row">
+                  <span class="rec-ehr-detail-lbl">Active Visit Schedule</span>
+                  <span class="rec-ehr-detail-val rec-ehr-tabular">${isInquiry ? 'Inquiry Only' : `${escapeHtml(dateParts.full)} · ${escapeHtml(timeLabel)} (${escapeHtml(consultModeDisplay)})`}</span>
+                </div>
+                <div class="rec-ehr-detail-row">
+                  <span class="rec-ehr-detail-lbl">Attending Physician</span>
+                  <span class="rec-ehr-detail-val">${escapeHtml(docDisplay)}</span>
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: APPOINTMENT HISTORY -->
+      <div class="rec-ehr-tab-panel" data-rec-panel="history" role="tabpanel"${activeTab === 'history' ? '' : ' hidden'}>
+        <div class="rec-ehr-chart-card">
+          <div class="rec-ehr-hist-list">
+            ${isHydrating ? '<div class="pdr-hydrating-hint" style="padding:20px 22px;">Loading full appointment history&hellip;</div>' : historyTimelineHtml}
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: FOLLOW-UP & NOTES -->
+      <div class="rec-ehr-tab-panel" data-rec-panel="followup" role="tabpanel"${activeTab === 'followup' ? '' : ' hidden'}>
+        <div class="rec-ehr-chart-card">
+          ${!isInquiry ? `
+          <div class="rec-ehr-fu-banner">
+            <h3 class="rec-ehr-kicker">SCHEDULED FOLLOW-UP DISPOSITION</h3>
+            <div class="rec-ehr-footer-fu-val rec-ehr-tabular">
+              ${hasFollowUp ? followUpInlineParts.join(' &middot; ') : '<span class="is-muted">No follow-up visit scheduled for this consultation.</span>'}
+            </div>
+          </div>` : ''}
+          <div class="rec-ehr-subview-bar">
+            <span class="rec-ehr-kicker" style="margin:0;">CLINICAL PROGRESS NOTES (${notesList.length})</span>
+          </div>
+          ${isHydrating && !notesList.length ? '<div class="pdr-hydrating-hint" style="padding:20px 22px;">Loading progress notes&hellip;</div>' : (
+            notesList.length
+              ? `<div class="rec-ehr-note-list">${notesList.map(n => `
+                  <article class="rec-ehr-note-item">
+                    <div class="rec-ehr-note-head">
+                      <span class="rec-ehr-note-author">${escapeHtml(n.heading)}</span>
+                      ${n.timestamp ? `<span class="rec-ehr-note-time rec-ehr-tabular">${escapeHtml(n.timestamp)}</span>` : ''}
+                    </div>
+                    <div class="rec-ehr-prose">${escapeHtml(n.text)}</div>
+                  </article>
+                `).join('')}</div>`
+              : '<div class="rec-ehr-hist-empty">No progress notes recorded for this visit.</div>'
+          )}
+        </div>
+      </div>
     `;
+  }
+
+  function historyEntriesCountHint(p) {
+    return Math.max(1, Number(p?._completedCount || p?.completed_visit_count || 1));
   }
 
   window.openInlinePatientRecord = async function (patientId) {
@@ -6214,7 +6417,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     if (currentInlineRecordId !== patientId) {
-      inlineRecordActiveTab = 'summary';
+      inlineRecordActiveTab = 'medical';
+      inlineRecordModeFilter = 'all';
     }
     currentInlineRecordId = patientId;
     currentDetailsPatientId = patientId;

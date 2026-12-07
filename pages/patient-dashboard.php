@@ -4263,21 +4263,6 @@ $initials  = count($nameParts) >= 2
               </div>
               <div class="card-item-list" id="followUpsPageList"></div>
             </div>
-
-            <div id="followUpsCompletedNotice" class="section-card" style="display:none; margin-top:1rem; padding:1rem 1.25rem; flex-direction:row; align-items:center; justify-content:space-between; gap:1rem; flex-wrap:wrap; background:#f0fdf4; border-color:#bbf7d0;">
-              <div style="display:flex; align-items:center; gap:10px; min-width:0;">
-                <span style="width:32px; height:32px; border-radius:8px; background:#dcfce7; color:#15803d; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
-                </span>
-                <div style="min-width:0;">
-                  <div style="font-size:0.88rem; font-weight:600; color:#14532d;" id="followUpsCompletedNoticeTitle">Completed follow-up appointments</div>
-                  <div style="font-size:0.78rem; color:#166534;">Completed follow-up visits are kept under Appointments &rarr; Completed.</div>
-                </div>
-              </div>
-              <button type="button" class="btn-outline-sm" onclick="openCompletedAppointments()" style="border-color:#86efac; color:#14532d; background:#ffffff;">
-                Go to Completed &rarr;
-              </button>
-            </div>
           </section>
 
           <section id="view-inquiries" class="view-section">
@@ -5366,8 +5351,6 @@ $initials  = count($nameParts) >= 2
       function renderFollowUpsView() {
         const list = document.getElementById('followUpsPageList');
         const metaSub = document.getElementById('followUpsMetaSub');
-        const completedNotice = document.getElementById('followUpsCompletedNotice');
-        const completedTitle = document.getElementById('followUpsCompletedNoticeTitle');
         if (!list) return;
 
         const { active, completed } = partitionFollowUps();
@@ -5388,17 +5371,6 @@ $initials  = count($nameParts) >= 2
           </div>`;
         } else {
           list.innerHTML = active.map(renderFollowUpCardRow).join('');
-        }
-
-        if (completedNotice) {
-          if (completed.length > 0) {
-            completedNotice.style.display = 'flex';
-            if (completedTitle) {
-              completedTitle.textContent = `${completed.length} completed follow-up ${completed.length === 1 ? 'appointment' : 'appointments'} in Visit History`;
-            }
-          } else {
-            completedNotice.style.display = 'none';
-          }
         }
       }
 

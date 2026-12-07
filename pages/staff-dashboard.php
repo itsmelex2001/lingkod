@@ -958,49 +958,61 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                         </div>
                     </div>
 
-                    <!-- State B: Inline Patient Consultation Record View -->
-                    <div id="recordsDetailView" class="rec-ehr-view" hidden>
-                        <div class="rec-ehr-topbar">
-                            <div class="rec-ehr-topbar-left">
-                                <button type="button" class="rec-ehr-back-btn" onclick="closeInlinePatientRecord()">
-                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
-                                    <span>Back to Patient Records</span>
-                                </button>
-                                <nav class="rec-ehr-breadcrumb" aria-label="Breadcrumb">
-                                    <span class="rec-ehr-crumb-muted">Patient Records</span>
-                                    <span class="rec-ehr-crumb-sep" aria-hidden="true">/</span>
-                                    <span class="rec-ehr-crumb-current" id="inlineRecBreadcrumbName">Patient Record</span>
-                                </nav>
-                            </div>
-                            <div class="rec-ehr-topbar-right">
-                                <div class="rec-ehr-print-group" role="group" aria-label="Documents and Print">
+                    <!-- State B: Inline Patient Consultation Record View (Modern Tabbed EHR) -->
+                    <div id="recordsDetailView" class="rec-ehr-view rec-ehr-v3" hidden>
+                        <div class="rec-ehr-v3-header-shell">
+                            <!-- Breadcrumb Bar -->
+                            <nav class="rec-ehr-v3-crumbbar" aria-label="Breadcrumb">
+                                <button type="button" class="rec-ehr-v3-crumb-back" onclick="closeInlinePatientRecord()">Patient Records</button>
+                                <span class="rec-ehr-v3-crumb-sep" aria-hidden="true">&rsaquo;</span>
+                                <span class="rec-ehr-v3-crumb-current" id="inlineRecBreadcrumbName">Patient Detail</span>
+                            </nav>
+
+                            <!-- Profile Header Row -->
+                            <div class="rec-ehr-v3-profile-row">
+                                <div class="rec-ehr-v3-profile-left">
+                                    <div id="inlineRecAvatar" class="rec-ehr-v3-avatar" aria-hidden="true">PT</div>
+                                    <div class="rec-ehr-v3-ident">
+                                        <div class="rec-ehr-v3-name-line">
+                                            <h2 id="inlineRecPatientName" class="rec-ehr-v3-name">Patient Record</h2>
+                                            <span id="inlineRecPatientMeta" class="rec-ehr-v3-meta rec-ehr-tabular"></span>
+                                        </div>
+                                        <div id="inlineRecClinicalPill" class="rec-ehr-v3-note-pill" style="display:none;"></div>
+                                    </div>
+                                </div>
+
+                                <div class="rec-ehr-v3-profile-actions" role="group" aria-label="Clinical documents and print actions">
                                     <button type="button" id="inlineRecRxBtn" class="rec-ehr-doc-btn is-primary" style="display:none;" onclick="triggerInlinePrintAction('rx', this)">
-                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
                                         <span>Prescription (Rx)</span>
                                     </button>
-                                    <button type="button" id="inlineRecConsultFormBtn" class="rec-ehr-doc-btn" style="display:none;" onclick="triggerInlinePrintAction('consult', this)">
-                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
-                                        <span>Consultation Form</span>
-                                    </button>
                                     <div class="rec-ehr-more-wrap" id="inlineRecMoreFormsWrap" style="display:none;">
-                                        <button type="button" id="inlineRecMoreFormsBtn" class="rec-ehr-doc-btn" aria-expanded="false" aria-haspopup="menu" onclick="toggleInlineMoreFormsMenu(event)">
-                                            <span>More Forms</span>
-                                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                        <button type="button" id="inlineRecMoreFormsBtn" class="rec-ehr-v3-kebab-btn" aria-label="More clinical forms" aria-expanded="false" aria-haspopup="menu" title="More clinical forms" onclick="toggleInlineMoreFormsMenu(event)">
+                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5" r="1"></circle><circle cx="12" cy="12" r="1"></circle><circle cx="12" cy="19" r="1"></circle></svg>
                                         </button>
                                         <div id="inlineRecMoreFormsMenu" class="rec-ehr-more-menu" role="menu" aria-label="Additional clinical forms" hidden>
+                                            <button type="button" id="inlineRecConsultFormBtn" class="rec-ehr-more-item" role="menuitem" style="display:none;" onclick="closeInlineMoreFormsMenu(); triggerInlinePrintAction('consult', this)">
+                                                <span>Consultation Form</span>
+                                            </button>
                                             <button type="button" id="inlineRecSlipBtn" class="rec-ehr-more-item" role="menuitem" style="display:none;" onclick="closeInlineMoreFormsMenu(); triggerInlinePrintAction('slip', this)">
-                                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
                                                 <span id="inlineRecSlipBtnLabel">Follow-Up Slip</span>
                                             </button>
                                             <button type="button" id="inlineRecMedCertBtn" class="rec-ehr-more-item" role="menuitem" style="display:none;" onclick="closeInlineMoreFormsMenu(); triggerInlinePrintAction('medcert', this)">
-                                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
                                                 <span>Medical Certificate</span>
                                             </button>
                                         </div>
                                     </div>
                                 </div>
                             </div>
+
+                            <!-- 4 Full-Width Underline Tabs -->
+                            <div class="rec-ehr-v3-tabs" role="tablist" aria-label="Patient record sections">
+                                <button type="button" class="rec-ehr-v3-tab" data-rec-tab="info" role="tab" aria-selected="false" onclick="setInlineRecordTab('info')">Patient Information</button>
+                                <button type="button" class="rec-ehr-v3-tab" data-rec-tab="history" role="tab" aria-selected="false" onclick="setInlineRecordTab('history')">Appointment History <span class="rec-ehr-v3-tab-cnt" id="inlineRecTabHistCnt">0</span></button>
+                                <button type="button" class="rec-ehr-v3-tab" data-rec-tab="followup" role="tab" aria-selected="false" onclick="setInlineRecordTab('followup')">Follow-Up &amp; Notes <span class="rec-ehr-v3-tab-cnt" id="inlineRecTabNoteCnt">0</span></button>
+                                <button type="button" class="rec-ehr-v3-tab active" data-rec-tab="medical" role="tab" aria-selected="true" onclick="setInlineRecordTab('medical')">Medical Record</button>
+                            </div>
                         </div>
+
                         <div id="recordsDetailBody" class="rec-ehr-body"></div>
                     </div>
                 </section>
