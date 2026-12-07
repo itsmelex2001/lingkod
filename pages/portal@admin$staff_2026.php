@@ -17,6 +17,7 @@ header('Pragma: no-cache');
 header('Expires: 0');
 
 $notice = '';
+$noticeType = 'info';
 if (isset($_GET['logout']) || isset($_GET['force'])) {
     clearLingkodSessionCookie();
     $_SESSION = [];
@@ -25,6 +26,7 @@ if (isset($_GET['logout']) || isset($_GET['force'])) {
     }
     if (isset($_GET['logout'])) {
         $notice = 'You have been securely signed out.';
+        $noticeType = 'info';
     }
 } elseif (isset($_GET['timeout'])) {
     clearLingkodSessionCookie();
@@ -33,6 +35,7 @@ if (isset($_GET['logout']) || isset($_GET['force'])) {
         session_regenerate_id(true);
     }
     $notice = 'Your session timed out due to inactivity. Please sign in again.';
+    $noticeType = 'warning';
 } elseif (empty($_SESSION['user'])) {
     restoreSessionFromSignedCookie($pdo ?? null, 'staff_or_admin');
 }
@@ -298,6 +301,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         color: #166534;
       }
 
+      .auth-alert-warning {
+        background: #fffbeb;
+        border: 1px solid #fde68a;
+        color: #92400e;
+      }
+
       .auth-alert-icon {
         flex-shrink: 0;
         width: 16px;
@@ -539,12 +548,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         </header>
 
         <?php if ($notice !== '' && $error === ''): ?>
-          <div class="auth-alert auth-alert-info" role="status" aria-live="polite">
+          <div class="auth-alert <?= $noticeType === 'warning' ? 'auth-alert-warning' : 'auth-alert-info' ?>" role="status" aria-live="polite">
             <span class="auth-alert-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="12" cy="12" r="10"></circle>
-                <polyline points="9 12 11.2 14.2 15.5 9.5"></polyline>
-              </svg>
+              <?php if ($noticeType === 'warning'): ?>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <polyline points="12 6 12 12 16 14"></polyline>
+                </svg>
+              <?php else: ?>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <polyline points="9 12 11.2 14.2 15.5 9.5"></polyline>
+                </svg>
+              <?php endif; ?>
             </span>
             <span><?= htmlspecialchars($notice) ?></span>
           </div>
@@ -580,10 +596,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 class="form-input"
                 placeholder="Enter your username"
                 value="<?= htmlspecialchars($postedUser) ?>"
-                autocomplete="username"
+                autocomplete="off"
                 autocapitalize="none"
                 autocorrect="off"
                 spellcheck="false"
+                <?php if ($postedUser === ''): ?>readonly onfocus="this.removeAttribute('readonly')"<?php endif; ?>
                 required
               />
             </div>
@@ -604,7 +621,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 name="loginPass"
                 class="form-input"
                 placeholder="Enter your password"
-                autocomplete="current-password"
+                autocomplete="new-password"
                 required
               />
               <button type="button" class="toggle-pass-btn" id="togglePass" aria-label="Show password" title="Show password">
@@ -650,6 +667,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
           clips[clipIndex].classList.add('active');
         }, 7000);
       }
+
+      // Keep URL clean after logout/timeout redirect and clear any stale browser autofill on fresh GET loads
+      if (window.location.search && /(?:^|[?&])(?:logout|timeout|force)=/i.test(window.location.search)) {
+        try { window.history.replaceState(null, '', window.location.pathname); } catch (_) {}
+      }
+      <?php if ($postedUser === ''): ?>
+      window.addEventListener('pageshow', () => {
+        const u = document.getElementById('loginUser');
+        const p = document.getElementById('loginPass');
+        if (u && u.hasAttribute('readonly')) u.value = '';
+        if (p) p.value = '';
+      });
+      <?php endif; ?>
 
       const eyeSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>';
       const eyeOffSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>';

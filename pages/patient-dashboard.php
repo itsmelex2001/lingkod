@@ -434,9 +434,74 @@ $initials  = count($nameParts) >= 2
         color: #be123c;
         border-color: #fda4af;
       }
+      .btn-row-act.is-icon {
+        width: 36px;
+        height: 36px;
+        padding: 0;
+        border-radius: 8px;
+        justify-content: center;
+        gap: 0;
+        border: 1px solid #e2e8f0;
+        transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+      }
+      .btn-row-act.is-icon svg {
+        width: 17px;
+        height: 17px;
+        flex-shrink: 0;
+      }
+      .btn-row-act.is-icon.is-summary {
+        border-color: #e2e8f0;
+        background: #ffffff;
+        color: #475569;
+      }
+      .btn-row-act.is-icon.is-summary:hover {
+        background: #f8fafc;
+        color: #0f172a;
+        border-color: #cbd5e1;
+      }
+      .btn-row-act.is-icon.is-rx {
+        border-color: rgba(21, 128, 61, 0.3);
+        background: rgba(21, 128, 61, 0.05);
+        color: #15803d;
+      }
+      .btn-row-act.is-icon.is-rx:hover {
+        background: rgba(21, 128, 61, 0.1);
+        border-color: rgba(21, 128, 61, 0.5);
+        color: #15803d;
+      }
+      .btn-row-act.is-icon.is-resched {
+        border-color: #e2e8f0;
+        background: #ffffff;
+        color: #334155;
+      }
+      .btn-row-act.is-icon.is-resched:hover {
+        background: #f8fafc;
+        color: #2563eb;
+        border-color: #bfdbfe;
+      }
+      .btn-row-act.is-icon.is-cancel {
+        border-color: #ffe4e6;
+        background: #ffffff;
+        color: #f43f5e;
+      }
+      .btn-row-act.is-icon.is-cancel:hover {
+        background: #fff1f2;
+        color: #e11d48;
+        border-color: #fecdd3;
+      }
+      .btn-row-act.is-icon.is-slip {
+        border-color: rgba(21, 128, 61, 0.3);
+        background: #ffffff;
+        color: #15803d;
+      }
+      .btn-row-act.is-icon.is-slip:hover {
+        background: rgba(21, 128, 61, 0.05);
+        border-color: rgba(21, 128, 61, 0.5);
+        color: #15803d;
+      }
       .btn-row-act:focus-visible {
         outline: 2px solid #15803d;
-        outline-offset: 2px;
+        outline-offset: 1px;
       }
       .appt-action-empty {
         color: #94a3b8;
@@ -2090,7 +2155,7 @@ $initials  = count($nameParts) >= 2
       .visit-table thead th.col-consult { min-width: 220px; }
       .visit-table thead th.col-schedule { min-width: 210px; }
       .visit-table thead th.col-status { text-align: left; padding-right: 16px; }
-      .visit-table thead th.col-actions { min-width: 190px; text-align: right; white-space: nowrap; padding-left: 16px; }
+      .visit-table thead th.col-actions { min-width: 120px; text-align: right; white-space: nowrap; padding-left: 16px; }
       .th-sort {
         display: inline-flex;
         align-items: center;
@@ -2156,11 +2221,10 @@ $initials  = count($nameParts) >= 2
       #fullApptsList td.col-actions {
         text-align: right;
         white-space: nowrap;
-        min-width: 190px;
+        min-width: 120px;
         padding-left: 16px;
       }
-      #dashUpcomingList td.col-actions .appt-actions-cell,
-      #fullApptsList td.col-actions .appt-actions-cell {
+      .appt-actions-cell {
         display: inline-flex;
         align-items: center;
         justify-content: flex-end;
@@ -5276,10 +5340,10 @@ $initials  = count($nameParts) >= 2
           ? `<span class="appt-sched-sub">Encoded ${escapeHtml(item.encoded_date)}${item.encoded_by ? ' &middot; ' + escapeHtml(item.encoded_by) : ''}</span>`
           : '';
         const notesInfo = item.follow_up_notes ? `<span class="teleconsult-session-note">Instructions: ${escapeHtml(item.follow_up_notes)}</span>` : '';
-        const docIcon = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>';
+        const slipIcon = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line><path d="m9 16 2 2 4-4"></path></svg>';
         const rightControlsHtml = isBookedAppt
-          ? `<div class="status-pill ${getStatusBadgeClass(item.status)}"><span class="status-dot" aria-hidden="true"></span><span>${escapeHtml(item.status || 'Confirmed')}</span></div>${renderRowInlineActions(item)}`
-          : `<button type="button" class="btn-row-act is-emerald" title="View Follow-Up Slip" aria-label="View Follow-Up Slip" onclick="event.stopPropagation(); openPatientSlipById(${Number(item.id)}, 'followUp')">${docIcon}<span>Follow-Up Slip</span></button>`;
+          ? `<div class="status-pill ${getStatusBadgeClass(item.status)}"><span class="status-dot" aria-hidden="true"></span><span>${escapeHtml(item.status || 'Confirmed')}</span></div><div class="appt-actions-cell inline-flex items-center justify-end gap-1.5 whitespace-nowrap">${renderRowInlineActions(item)}</div>`
+          : `<button type="button" class="btn-row-act is-icon is-slip" title="View Slip" aria-label="View Slip" onclick="event.stopPropagation(); openPatientSlipById(${Number(item.id)}, 'followUp')">${slipIcon}</button>`;
 
         return `<div class="item-row" style="cursor:default;">
           <div class="appt-info-left">
@@ -5900,10 +5964,14 @@ $initials  = count($nameParts) >= 2
         const isResched = Boolean(item.is_rescheduled || item.moved_by_staff);
         const btns = [];
 
-        const docIcon = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>';
+        const summaryIcon = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>';
+        const rxIcon = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"></path><path d="m8.5 8.5 7 7"></path></svg>';
+        const reschedIcon = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><polyline points="12 7 12 12 15.5 14"></polyline></svg>';
+        const cancelIcon = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>';
+        const slipIcon = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line><path d="m9 16 2 2 4-4"></path></svg>';
 
         if (item._isImminentFollowUp) {
-          btns.push(`<button type="button" class="btn-row-act is-emerald" onclick="event.stopPropagation(); openPatientSlipById(${id}, 'followUp')">${docIcon}<span>Follow-Up Slip</span></button>`);
+          btns.push(`<button type="button" class="btn-row-act is-icon is-slip" title="View Slip" aria-label="View Follow-Up Slip" onclick="event.stopPropagation(); openPatientSlipById(${id}, 'followUp')">${slipIcon}</button>`);
           return btns.join('');
         }
 
@@ -5917,32 +5985,32 @@ $initials  = count($nameParts) >= 2
         );
 
         if (isCompleted) {
-          btns.push(`<button type="button" class="btn-row-act is-slate" onclick="event.stopPropagation(); openVisitSummaryModal(${id})">${docIcon}<span>View Summary</span></button>`);
-          btns.push(`<button type="button" class="btn-row-act is-emerald" onclick="event.stopPropagation(); openPatientPostConsultDoc(${id}, 'rx')">${docIcon}<span>Prescription (Rx)</span></button>`);
+          btns.push(`<button type="button" class="btn-row-act is-icon is-summary" title="View Summary" aria-label="View Summary" onclick="event.stopPropagation(); openVisitSummaryModal(${id})">${summaryIcon}</button>`);
+          btns.push(`<button type="button" class="btn-row-act is-icon is-rx" title="Print Prescription (Rx)" aria-label="Print Prescription (Rx)" onclick="event.stopPropagation(); openPatientPostConsultDoc(${id}, 'rx')">${rxIcon}</button>`);
         } else if (isPending) {
           if (item.can_reschedule) {
-            btns.push(`<button type="button" class="btn-row-act is-slate" onclick="event.stopPropagation(); openRescheduleModal(${id})"><span>Reschedule</span></button>`);
+            btns.push(`<button type="button" class="btn-row-act is-icon is-resched" title="Reschedule Appointment" aria-label="Reschedule Appointment" onclick="event.stopPropagation(); openRescheduleModal(${id})">${reschedIcon}</button>`);
           }
           if (item.can_cancel) {
-            btns.push(`<button type="button" class="btn-row-act is-rose" onclick="event.stopPropagation(); openCancelModal(${id})"><span>Cancel</span></button>`);
+            btns.push(`<button type="button" class="btn-row-act is-icon is-cancel" title="Cancel Appointment" aria-label="Cancel Appointment" onclick="event.stopPropagation(); openCancelModal(${id})">${cancelIcon}</button>`);
           }
         } else if (isConfirmedLike) {
           if (isFollowUpAppointment(item) && window.PatientSlip && window.PatientSlip.canGenerateSlip(item, 'followUp')) {
-            btns.push(`<button type="button" class="btn-row-act is-emerald" title="View Follow-Up Slip" onclick="event.stopPropagation(); openPatientSlipById(${id}, 'followUp')">${docIcon}<span>Follow-Up Slip</span></button>`);
+            btns.push(`<button type="button" class="btn-row-act is-icon is-slip" title="View Slip" aria-label="View Follow-Up Slip" onclick="event.stopPropagation(); openPatientSlipById(${id}, 'followUp')">${slipIcon}</button>`);
           } else if (isResched && window.PatientSlip && window.PatientSlip.canGenerateSlip(item, 'rescheduled')) {
-            btns.push(`<button type="button" class="btn-row-act is-emerald" title="View Rescheduled Slip" onclick="event.stopPropagation(); openPatientSlipById(${id}, 'rescheduled')">${docIcon}<span>Rescheduled Slip</span></button>`);
+            btns.push(`<button type="button" class="btn-row-act is-icon is-slip" title="View Slip" aria-label="View Rescheduled Slip" onclick="event.stopPropagation(); openPatientSlipById(${id}, 'rescheduled')">${slipIcon}</button>`);
           } else if (window.PatientSlip && window.PatientSlip.canGenerateSlip(item, 'appointment')) {
-            btns.push(`<button type="button" class="btn-row-act is-emerald" title="View Appointment Slip" onclick="event.stopPropagation(); openPatientSlipById(${id}, 'appointment')">${docIcon}<span>Appointment Slip</span></button>`);
+            btns.push(`<button type="button" class="btn-row-act is-icon is-slip" title="View Slip" aria-label="View Appointment Slip" onclick="event.stopPropagation(); openPatientSlipById(${id}, 'appointment')">${slipIcon}</button>`);
           }
           if (item.can_reschedule) {
-            btns.push(`<button type="button" class="btn-row-act is-slate" onclick="event.stopPropagation(); openRescheduleModal(${id})"><span>Reschedule</span></button>`);
+            btns.push(`<button type="button" class="btn-row-act is-icon is-resched" title="Reschedule Appointment" aria-label="Reschedule Appointment" onclick="event.stopPropagation(); openRescheduleModal(${id})">${reschedIcon}</button>`);
           }
           if (item.can_cancel) {
-            btns.push(`<button type="button" class="btn-row-act is-rose" onclick="event.stopPropagation(); openCancelModal(${id})"><span>Cancel</span></button>`);
+            btns.push(`<button type="button" class="btn-row-act is-icon is-cancel" title="Cancel Appointment" aria-label="Cancel Appointment" onclick="event.stopPropagation(); openCancelModal(${id})">${cancelIcon}</button>`);
           }
         } else if (isCancelledOrMissed) {
           if (isResched && window.PatientSlip && window.PatientSlip.canGenerateSlip(item, 'rescheduled')) {
-            btns.push(`<button type="button" class="btn-row-act is-slate" title="View Rescheduled Slip" onclick="event.stopPropagation(); openPatientSlipById(${id}, 'rescheduled')">${docIcon}<span>Rescheduled Slip</span></button>`);
+            btns.push(`<button type="button" class="btn-row-act is-icon is-slip" title="View Slip" aria-label="View Rescheduled Slip" onclick="event.stopPropagation(); openPatientSlipById(${id}, 'rescheduled')">${slipIcon}</button>`);
           }
         }
 

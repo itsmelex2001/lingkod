@@ -11076,13 +11076,7 @@ body.portal-layout.admin-portal-v2 input[type="search"]:focus-visible,
   #recordsDetailView .rec-ehr-tab-panel[data-rec-panel="info"] .rec-ehr-info-card,
   #recordsDetailView .rec-ehr-tab-panel[data-rec-panel="history"] .rec-ehr-chart-card,
   #recordsDetailView .rec-ehr-tab-panel[data-rec-panel="followup"] .rec-ehr-chart-card {
-    min-height: calc(100dvh - 252px);
-    display: flex;
-    flex-direction: column;
-  }
-
-  #recordsDetailView .rec-ehr-tab-panel[data-rec-panel="info"] .rec-ehr-info-grid {
-    flex: 1 1 auto;
+    min-height: 0;
   }
 }
 
@@ -11812,17 +11806,63 @@ body.portal-layout.admin-portal-v2 input[type="search"]:focus-visible,
 }
 
 .rec-ehr-info-sec {
-  padding: 22px 24px;
+  padding: 18px 20px;
 }
 
 .rec-ehr-info-sec:first-child {
-  border-right: 1px solid #f1f5f9;
+  border-right: 1px solid #e2e8f0;
+}
+
+.rec-ehr-info-sec .rec-ehr-detail-stack {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
+}
+
+.rec-ehr-info-sec .rec-ehr-detail-row {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 9px 12px;
+  gap: 3px;
+}
+
+.rec-ehr-info-sec .rec-ehr-detail-row.is-wide {
+  grid-column: 1 / -1;
+}
+
+.rec-ehr-fu-layout {
+  display: grid;
+  grid-template-columns: minmax(270px, 330px) minmax(0, 1fr);
+  align-items: stretch;
+}
+
+.rec-ehr-fu-layout.is-single-col {
+  grid-template-columns: 1fr;
 }
 
 .rec-ehr-fu-banner {
-  padding: 18px 24px;
-  border-bottom: 1px solid #f1f5f9;
+  padding: 18px 20px;
+  border-right: 1px solid #e2e8f0;
+  border-bottom: 0;
   background: #f8fafc;
+}
+
+.rec-ehr-fu-notes-col {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+@media (max-width: 1023px) {
+  .rec-ehr-fu-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .rec-ehr-fu-banner {
+    border-right: 0;
+    border-bottom: 1px solid #e2e8f0;
+  }
 }
 
 @media (max-width: 768px) {
@@ -11836,6 +11876,7 @@ body.portal-layout.admin-portal-v2 input[type="search"]:focus-visible,
   }
 
   .rec-ehr-info-grid,
+  .rec-ehr-info-sec .rec-ehr-detail-stack,
   .rec-ehr-tl-cols {
     grid-template-columns: 1fr;
   }

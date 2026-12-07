@@ -6435,7 +6435,7 @@ document.addEventListener('DOMContentLoaded', () => {
                   <span class="rec-ehr-detail-lbl">Email Address</span>
                   <span class="rec-ehr-detail-val${p.email ? '' : ' is-muted'}">${escapeHtml(p.email || 'Not provided')}</span>
                 </div>
-                <div class="rec-ehr-detail-row">
+                <div class="rec-ehr-detail-row is-wide">
                   <span class="rec-ehr-detail-lbl">Home Address</span>
                   <span class="rec-ehr-detail-val${p.address ? '' : ' is-muted'}">${escapeHtml(p.address || 'Not specified')}</span>
                 </div>
@@ -6457,7 +6457,7 @@ document.addEventListener('DOMContentLoaded', () => {
                   <span class="rec-ehr-detail-lbl">Current Medications</span>
                   <span class="rec-ehr-detail-val${!currentMeds || /^none$/i.test(currentMeds) ? ' is-muted' : ''}">${escapeHtml(!currentMeds || /^none$/i.test(currentMeds) ? 'None reported' : currentMeds)}</span>
                 </div>
-                <div class="rec-ehr-detail-row">
+                <div class="rec-ehr-detail-row is-wide">
                   <span class="rec-ehr-detail-lbl">Active Visit Schedule</span>
                   <span class="rec-ehr-detail-val rec-ehr-tabular">${isInquiry ? 'Inquiry Only' : `${escapeHtml(dateParts.full)} · ${escapeHtml(timeLabel)} (${escapeHtml(consultModeDisplay)})`}</span>
                 </div>
@@ -6482,7 +6482,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
       <!-- TAB 3: FOLLOW-UP & NOTES -->
       <div class="rec-ehr-tab-panel" data-rec-panel="followup" role="tabpanel"${activeTab === 'followup' ? '' : ' hidden'}>
-        <div class="rec-ehr-chart-card">
+        <div class="rec-ehr-chart-card rec-ehr-fu-layout${isInquiry ? ' is-single-col' : ''}">
           ${!isInquiry ? `
           <div class="rec-ehr-fu-banner">
             <h3 class="rec-ehr-kicker">SCHEDULED FOLLOW-UP DISPOSITION</h3>
@@ -6490,22 +6490,24 @@ document.addEventListener('DOMContentLoaded', () => {
               ${hasFollowUp ? followUpInlineParts.join(' &middot; ') : '<span class="is-muted">No follow-up visit scheduled for this consultation.</span>'}
             </div>
           </div>` : ''}
-          <div class="rec-ehr-subview-bar">
-            <span class="rec-ehr-kicker" style="margin:0;">CLINICAL PROGRESS NOTES (${notesList.length})</span>
+          <div class="rec-ehr-fu-notes-col">
+            <div class="rec-ehr-subview-bar">
+              <span class="rec-ehr-kicker" style="margin:0;">CLINICAL PROGRESS NOTES (${notesList.length})</span>
+            </div>
+            ${isHydrating && !notesList.length ? '<div class="pdr-hydrating-hint" style="padding:20px 22px;">Loading progress notes&hellip;</div>' : (
+              notesList.length
+                ? `<div class="rec-ehr-note-list">${notesList.map(n => `
+                    <article class="rec-ehr-note-item">
+                      <div class="rec-ehr-note-head">
+                        <span class="rec-ehr-note-author">${escapeHtml(n.heading)}</span>
+                        ${n.timestamp ? `<span class="rec-ehr-note-time rec-ehr-tabular">${escapeHtml(n.timestamp)}</span>` : ''}
+                      </div>
+                      <div class="rec-ehr-prose">${escapeHtml(n.text)}</div>
+                    </article>
+                  `).join('')}</div>`
+                : '<div class="rec-ehr-hist-empty">No progress notes recorded for this visit.</div>'
+            )}
           </div>
-          ${isHydrating && !notesList.length ? '<div class="pdr-hydrating-hint" style="padding:20px 22px;">Loading progress notes&hellip;</div>' : (
-            notesList.length
-              ? `<div class="rec-ehr-note-list">${notesList.map(n => `
-                  <article class="rec-ehr-note-item">
-                    <div class="rec-ehr-note-head">
-                      <span class="rec-ehr-note-author">${escapeHtml(n.heading)}</span>
-                      ${n.timestamp ? `<span class="rec-ehr-note-time rec-ehr-tabular">${escapeHtml(n.timestamp)}</span>` : ''}
-                    </div>
-                    <div class="rec-ehr-prose">${escapeHtml(n.text)}</div>
-                  </article>
-                `).join('')}</div>`
-              : '<div class="rec-ehr-hist-empty">No progress notes recorded for this visit.</div>'
-          )}
         </div>
       </div>
     `;
@@ -7472,9 +7474,12 @@ document.addEventListener('DOMContentLoaded', () => {
     renderWalkinSelectedPatientCard();
   };
 
+  let walkinSearchSeq = 0;
+
   async function runWalkinPatientSearch(query) {
     const resultsEl = document.getElementById('wkSearchResults');
     if (!resultsEl) return;
+    const seq = ++walkinSearchSeq;
     const q = String(query || '').trim();
     if (q.length < 2) {
       walkinSearchCache = [];
@@ -7484,6 +7489,7 @@ document.addEventListener('DOMContentLoaded', () => {
     resultsEl.innerHTML = '<div class="wk-search-empty">Searching patient records...</div>';
     try {
       const res = await fetch(`/sdn/api/staff_walkin.php?action=search&q=${encodeURIComponent(q)}&_=${Date.now()}`).then(r => r.json());
+      if (seq !== walkinSearchSeq) return;
       const rows = (res && res.success && Array.isArray(res.patients)) ? res.patients : [];
       walkinSearchCache = rows;
       if (!rows.length) {

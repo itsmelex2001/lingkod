@@ -397,6 +397,9 @@ function enforcePortalSessionTimeout(?PDO $pdo, string $portal = 'admin'): bool 
     $tsKey = ($portal === 'patient') ? 'patient_last_activity' : 'last_activity';
     if (isset($_SESSION[$tsKey]) && (time() - (int)$_SESSION[$tsKey] > $ttl)) {
         if ($portal === 'patient') {
+            if (function_exists('clearLingkodSessionCookie')) {
+                clearLingkodSessionCookie('patient');
+            }
             unset(
                 $_SESSION['patient_logged_in'],
                 $_SESSION['patient_id'],
@@ -408,6 +411,9 @@ function enforcePortalSessionTimeout(?PDO $pdo, string $portal = 'admin'): bool 
                 $_SESSION['patient_last_activity']
             );
         } else {
+            if (function_exists('clearLingkodSessionCookie')) {
+                clearLingkodSessionCookie($portal === 'staff' ? 'staff' : 'admin');
+            }
             session_unset();
             session_destroy();
         }

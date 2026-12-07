@@ -145,6 +145,135 @@ function walkinComputeQuota(int $dailyCap, ?int $amCap, ?int $pmCap, int $totalU
     ];
 }
 
+function walkinDeduplicatePatientRows(array $rows): array
+{
+    $grouped = [];
+    $keyAliases = [];
+    $backfillFields = ['hrn', 'username', 'gender', 'birthdate', 'contact_number', 'email', 'address', 'first_name', 'last_name', 'middle_initial'];
+
+    foreach ($rows as $r) {
+        $rawFull = trim((string)($r['full_name'] ?? ''));
+        $first = trim((string)($r['first_name'] ?? ''));
+        $last = trim((string)($r['last_name'] ?? ''));
+        $mi = trim((string)($r['middle_initial'] ?? ''));
+        if ($rawFull === '') {
+            $rawFull = trim(implode(' ', array_filter([$first, $mi !== '' ? rtrim($mi, '.') . '.' : '', $last])));
+        }
+        $nameNorm = strtolower(preg_replace('/\s+/', ' ', $rawFull));
+        $firstNorm = strtolower(preg_replace('/\s+/', ' ', $first));
+        $lastNorm = strtolower(preg_replace('/\s+/', ' ', $last));
+        $dobVal = trim((string)($r['birthdate'] ?? ''));
+        if ($dobVal === '0000-00-00') $dobVal = '';
+        $uVal = strtolower(trim((string)($r['username'] ?? '')));
+        $hrnVal = strtolower(trim((string)($r['hrn'] ?? '')));
+        $emailVal = strtolower(trim((string)($r['email'] ?? '')));
+        $uidVal = (int)($r['user_id'] ?? 0);
+
+        $aliases = [];
+        if ($uidVal > 0) $aliases[] = 'uid:' . $uidVal;
+        if ($uVal !== '') $aliases[] = 'usr:' . $uVal;
+        if ($hrnVal !== '') $aliases[] = 'hrn:' . $hrnVal;
+        if ($emailVal !== '') $aliases[] = 'eml:' . $emailVal;
+        if ($nameNorm !== '' && $dobVal !== '') $aliases[] = 'nb:' . $nameNorm . '|' . $dobVal;
+        if ($firstNorm !== '' && $lastNorm !== '' && $dobVal !== '') {
+            $aliases[] = 'flb:' . $firstNorm . '|' . $lastNorm . '|' . $dobVal;
+        }
+        if (empty($aliases)) {
+            $aliases[] = 'row:' . (string)($r['id'] ?? $r['patient_id'] ?? count($grouped));
+        }
+
+        // Resolve all existing canonical buckets referenced by any alias of this row
+        $matchedKeys = [];
+        foreach ($aliases as $a) {
+            if (isset($keyAliases[$a]) && isset($grouped[$keyAliases[$a]])) {
+                $matchedKeys[$keyAliases[$a]] = true;
+            }
+        }
+        $matchedList = array_keys($matchedKeys);
+        $canonicalKey = !empty($matchedList) ? $matchedList[0] : $aliases[0];
+
+        // If this row bridges multiple previously separate buckets, merge them into $canonicalKey
+        if (count($matchedList) > 1) {
+            for ($i = 1, $n = count($matchedList); $i < $n; $i++) {
+                $mergeKey = $matchedList[$i];
+                if (!isset($grouped[$mergeKey])) continue;
+                $src = $grouped[$mergeKey];
+                $grouped[$canonicalKey]['visit_count'] += (int)$src['visit_count'];
+                if (!empty($src['last_visit']) && (empty($grouped[$canonicalKey]['last_visit']) || $src['last_visit'] > $grouped[$canonicalKey]['last_visit'])) {
+                    $grouped[$canonicalKey]['last_visit'] = $src['last_visit'];
+                }
+                foreach ($backfillFields as $f) {
+                    if (empty($grouped[$canonicalKey][$f]) && !empty($src[$f])) {
+                        $grouped[$canonicalKey][$f] = $src[$f];
+                    }
+                }
+                if (empty($grouped[$canonicalKey]['user_id']) && !empty($src['user_id'])) {
+                    $grouped[$canonicalKey]['user_id'] = $src['user_id'];
+                }
+                if ($grouped[$canonicalKey]['age'] === null && $src['age'] !== null) {
+                    $grouped[$canonicalKey]['age'] = $src['age'];
+                }
+                foreach ($keyAliases as $ak => $av) {
+                    if ($av === $mergeKey) {
+                        $keyAliases[$ak] = $canonicalKey;
+                    }
+                }
+                unset($grouped[$mergeKey]);
+            }
+        }
+
+        foreach ($aliases as $a) {
+            $keyAliases[$a] = $canonicalKey;
+        }
+
+        $stLower = strtolower(trim((string)($r['status'] ?? '')));
+        $isRealVisit = !in_array($stLower, ['registered', 'cancelled', 'canceled', 'rejected', 'declined', 'cancelled_by_patient'], true)
+            && !empty($r['appointment_date'])
+            && $r['appointment_date'] !== '0000-00-00';
+
+        if (!isset($grouped[$canonicalKey])) {
+            $grouped[$canonicalKey] = [
+                'patient_id'     => $r['patient_id'] ?? '',
+                'user_id'        => $uidVal > 0 ? $uidVal : null,
+                'hrn'            => !empty($r['hrn']) ? $r['hrn'] : null,
+                'username'       => !empty($r['username']) ? $r['username'] : null,
+                'full_name'      => $rawFull,
+                'first_name'     => $first,
+                'last_name'      => $last,
+                'middle_initial' => $mi,
+                'gender'         => !empty($r['gender']) ? $r['gender'] : '',
+                'birthdate'      => $dobVal,
+                'age'            => isset($r['age']) && $r['age'] !== null ? (int)$r['age'] : null,
+                'contact_number' => !empty($r['contact_number']) ? $r['contact_number'] : '',
+                'email'          => !empty($r['email']) ? $r['email'] : '',
+                'address'        => !empty($r['address']) ? $r['address'] : '',
+                'visit_count'    => $isRealVisit ? 1 : 0,
+                'last_visit'     => $isRealVisit ? $r['appointment_date'] : null,
+            ];
+        } else {
+            if ($isRealVisit) {
+                $grouped[$canonicalKey]['visit_count']++;
+                if (empty($grouped[$canonicalKey]['last_visit']) || $r['appointment_date'] > $grouped[$canonicalKey]['last_visit']) {
+                    $grouped[$canonicalKey]['last_visit'] = $r['appointment_date'];
+                }
+            }
+            foreach ($backfillFields as $f) {
+                if (empty($grouped[$canonicalKey][$f]) && !empty($r[$f]) && $r[$f] !== '0000-00-00') {
+                    $grouped[$canonicalKey][$f] = $r[$f];
+                }
+            }
+            if (empty($grouped[$canonicalKey]['user_id']) && $uidVal > 0) {
+                $grouped[$canonicalKey]['user_id'] = $uidVal;
+            }
+            if ($grouped[$canonicalKey]['age'] === null && isset($r['age']) && $r['age'] !== null) {
+                $grouped[$canonicalKey]['age'] = (int)$r['age'];
+            }
+        }
+    }
+
+    return array_values($grouped);
+}
+
 // Allow CLI self-test harnesses to require this file without running HTTP routing
 if (defined('WALKIN_API_LIBRARY_ONLY') && WALKIN_API_LIBRARY_ONLY === true) {
     return;
@@ -418,71 +547,16 @@ if ($method === 'GET') {
                       OR COALESCE(contact_number, '') LIKE ?
                   )
                 ORDER BY id DESC
-                LIMIT 60
+                LIMIT 250
             ");
             $stmt->execute([$like, $like, $like, $like, '%' . $q . '%']);
             $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-            $grouped = [];
-            foreach ($rows as $r) {
-                $nameNorm = strtolower(preg_replace('/\s+/', ' ', trim((string)($r['full_name'] ?? ''))));
-                $dobVal = trim((string)($r['birthdate'] ?? ''));
-                $uVal = strtolower(trim((string)($r['username'] ?? '')));
-                $uidVal = (int)($r['user_id'] ?? 0);
-
-                if ($uidVal > 0) {
-                    $key = 'uid:' . $uidVal;
-                } elseif ($uVal !== '') {
-                    $key = 'usr:' . $uVal;
-                } elseif ($nameNorm !== '' && $dobVal !== '' && $dobVal !== '0000-00-00') {
-                    $key = 'nb:' . $nameNorm . '|' . $dobVal;
-                } else {
-                    $key = 'row:' . $r['id'];
-                }
-
-                $isRealVisit = !in_array(strtolower((string)($r['status'] ?? '')), ['registered', 'cancelled', 'rejected', 'cancelled_by_patient'], true)
-                    && !empty($r['appointment_date']);
-
-                if (!isset($grouped[$key])) {
-                    $grouped[$key] = [
-                        'patient_id'     => $r['patient_id'],
-                        'user_id'        => $uidVal > 0 ? $uidVal : null,
-                        'hrn'            => $r['hrn'] ?: null,
-                        'username'       => $r['username'] ?: null,
-                        'full_name'      => $r['full_name'] ?: trim(($r['first_name'] ?? '') . ' ' . ($r['last_name'] ?? '')),
-                        'first_name'     => $r['first_name'] ?: '',
-                        'last_name'      => $r['last_name'] ?: '',
-                        'middle_initial' => $r['middle_initial'] ?: '',
-                        'gender'         => $r['gender'] ?: '',
-                        'birthdate'      => ($dobVal !== '' && $dobVal !== '0000-00-00') ? $dobVal : '',
-                        'age'            => $r['age'] !== null ? (int)$r['age'] : null,
-                        'contact_number' => $r['contact_number'] ?: '',
-                        'email'          => $r['email'] ?: '',
-                        'address'        => $r['address'] ?: '',
-                        'visit_count'    => $isRealVisit ? 1 : 0,
-                        'last_visit'     => $isRealVisit ? $r['appointment_date'] : null,
-                    ];
-                } else {
-                    if ($isRealVisit) {
-                        $grouped[$key]['visit_count']++;
-                        if (!$grouped[$key]['last_visit'] && !empty($r['appointment_date'])) {
-                            $grouped[$key]['last_visit'] = $r['appointment_date'];
-                        }
-                    }
-                    foreach (['hrn', 'username', 'gender', 'birthdate', 'contact_number', 'email', 'address', 'first_name', 'last_name', 'middle_initial'] as $f) {
-                        if (empty($grouped[$key][$f]) && !empty($r[$f]) && $r[$f] !== '0000-00-00') {
-                            $grouped[$key][$f] = $r[$f];
-                        }
-                    }
-                    if (!$grouped[$key]['user_id'] && $uidVal > 0) {
-                        $grouped[$key]['user_id'] = $uidVal;
-                    }
-                }
-            }
+            $deduped = walkinDeduplicatePatientRows($rows);
 
             walkinJson([
                 'success'  => true,
-                'patients' => array_slice(array_values($grouped), 0, 12),
+                'patients' => array_slice($deduped, 0, 12),
             ]);
         } catch (Throwable $e) {
             error_log('[staff_walkin.php search] ' . $e->getMessage());
