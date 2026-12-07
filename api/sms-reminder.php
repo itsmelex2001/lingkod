@@ -756,6 +756,67 @@ try {
             ]);
         }
 
+        if ($action === 'send_selected') {
+            $rawIds = $body['appointment_ids'] ?? [];
+            if (!is_array($rawIds)) $rawIds = [];
+            $apptIds = array_values(array_unique(array_filter(array_map('intval', $rawIds), static fn($v) => $v > 0)));
+            if (empty($apptIds)) {
+                respondErr('Select at least one confirmed appointment to send reminders.', 422);
+            }
+            if (count($apptIds) > 100) {
+                $apptIds = array_slice($apptIds, 0, 100);
+            }
+
+            $placeholders = implode(',', array_fill(0, count($apptIds), '?'));
+            $stmt = $pdo->prepare("SELECT * FROM patients WHERE id IN ({$placeholders}) ORDER BY appointment_date ASC, scheduled_time ASC, id ASC");
+            $stmt->execute($apptIds);
+            $rows = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+
+            if ($actor['role'] === 'staff' && $actor['dept_bucket'] !== '') {
+                $rows = array_values(array_filter(
+                    $rows,
+                    static fn($r) => smsResolveDeptBucket((string)($r['department'] ?? '')) === $actor['dept_bucket']
+                ));
+            }
+            $rows = array_values(array_filter(
+                $rows,
+                static fn($r) => in_array(strtolower(trim((string)($r['status'] ?? ''))), ['approved', 'confirmed', 'scheduled', 'rescheduled'], true)
+            ));
+
+            $guardianLookup = smsResolveGuardianContacts($pdo, $rows);
+            $sentCount = 0;
+            $skippedNoPhone = 0;
+            $failedCount = 0;
+            $dispatched = [];
+
+            foreach ($rows as $row) {
+                $contact = smsResolveRowMobile($row, $guardianLookup);
+                if ($contact['mobile'] === null) {
+                    $skippedNoPhone++;
+                    continue;
+                }
+                $res = smsRecordAndSend($pdo, $row, $guardianLookup, $actor, null);
+                if ($res['ok']) {
+                    $sentCount++;
+                    $dispatched[] = $res;
+                } else {
+                    $failedCount++;
+                }
+            }
+
+            $summaryMsg = $sentCount > 0
+                ? "Dispatched {$sentCount} selected SMS reminder" . ($sentCount === 1 ? '' : 's') . '.'
+                : 'No reminders dispatched. Ensure selected patients have valid +639XXXXXXXXX mobile numbers.';
+
+            respondOk([
+                'message'          => $summaryMsg,
+                'sent_count'       => $sentCount,
+                'skipped_no_phone' => $skippedNoPhone,
+                'failed_count'     => $failedCount,
+                'dispatched'       => $dispatched,
+            ]);
+        }
+
         if ($action === 'send_bulk_tomorrow' || $action === 'send_bulk') {
             $pCols = dbTableColumns($pdo, 'patients');
             $hasInquiryOnly = in_array('inquiry_only', $pCols, true);

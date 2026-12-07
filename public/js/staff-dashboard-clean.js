@@ -63,12 +63,12 @@ document.addEventListener('DOMContentLoaded', () => {
   const toastEl = document.getElementById('cleanToast');
 
   // Clear browser-autofilled credentials (e.g. "admin") from search inputs
-  ['globalStaffSearchInput', 'consultSearchInput', 'walkinsSearchInput', 'inquiriesSearchInput', 'ccPatientSearch', 'recordsSearchInput', 'schedSearchInput', 'fuSearchInput', 'smsQueueSearchInput', 'smsLogSearchInput', 'manualQrPatientId'].forEach(id => {
+  ['globalStaffSearchInput', 'consultSearchInput', 'walkinsSearchInput', 'inquiriesSearchInput', 'ccPatientSearch', 'recordsSearchInput', 'schedSearchInput', 'fuSearchInput', 'smsMailSearchInput', 'manualQrPatientId'].forEach(id => {
     const el = document.getElementById(id);
     if (el && el.value) el.value = '';
   });
   setTimeout(() => {
-    ['globalStaffSearchInput', 'consultSearchInput', 'walkinsSearchInput', 'inquiriesSearchInput', 'recordsSearchInput', 'schedSearchInput', 'fuSearchInput', 'smsQueueSearchInput', 'smsLogSearchInput'].forEach(id => {
+    ['globalStaffSearchInput', 'consultSearchInput', 'walkinsSearchInput', 'inquiriesSearchInput', 'recordsSearchInput', 'schedSearchInput', 'fuSearchInput', 'smsMailSearchInput'].forEach(id => {
       const el = document.getElementById(id);
       if (el && el.value && el.value.toLowerCase() === (window.STAFF_USERNAME || 'admin').toLowerCase()) {
         el.value = '';
@@ -10824,15 +10824,24 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   };
 
-  // ── 16. Hardware-Ready SMS Appointment Reminder Module ──
+  // ── 16. Hardware-Ready SMS Appointment Reminder Module (Gmail-Style Inbox) ──
   let smsReminderData = {
     gateway: { mode: 'SIMULATION', label: 'Ready (Simulation / Outbox Mode)', tooltip: '' },
     counts: { total_confirmed: 0, tomorrow_unreminded: 0, pending_count: 0, reminded_count: 0, sent_today: 0 },
     appointments: [],
     logs: []
   };
-  let smsScopeFilter = 'upcoming';
+  let smsActiveFolder = 'pending'; // 'pending' | 'tomorrow' | 'sent' | 'all'
+  const smsSelectedIds = new Set();
+  let smsDetailState = null; // null | { mode: 'appointment'|'compose'|'log', appointmentId?, logId?, item?, log?, dirty: boolean }
   let activeSmsPreviewItem = null;
+
+  const SMS_FOLDER_TITLES = {
+    pending: 'Inbox · Pending',
+    tomorrow: "Tomorrow's Visits",
+    sent: 'Sent & Outbox',
+    all: 'All Confirmed'
+  };
 
   function updateSmsNavBadgeFromPatients() {
     const badge = document.getElementById('navSmsBadge');
@@ -10855,17 +10864,29 @@ document.addEventListener('DOMContentLoaded', () => {
   function syncSmsHeaderAndKpis() {
     const gw = smsReminderData.gateway || {};
     const counts = smsReminderData.counts || {};
+    const appts = smsReminderData.appointments || [];
+    const logs = smsReminderData.logs || [];
+
     const gwLabel = document.getElementById('staffSmsGatewayLabel');
     const gwPill = document.getElementById('staffSmsGatewayPill');
     const gwHint = document.getElementById('smsPreviewGatewayHint');
-    const text = `Gateway Status: ${gw.label || 'Ready (Simulation / Outbox Mode)'}`;
+    const detailGwHint = document.getElementById('smsDetailGatewayHint');
+    const detailGwText = document.getElementById('smsDetailGatewayText');
+    const gwShort = gw.label || 'Ready (Simulation / Outbox Mode)';
+    const text = `Gateway Status: ${gwShort}`;
     if (gwLabel) gwLabel.textContent = text;
     if (gwPill && gw.tooltip) gwPill.setAttribute('title', gw.tooltip);
     if (gwHint) gwHint.textContent = text;
+    if (detailGwHint) detailGwHint.textContent = text;
+    if (detailGwText) detailGwText.textContent = gwShort.replace(/^Ready\s*\((.+)\)$/i, '$1');
 
-    setElText('smsKpiTomorrow', Number(counts.tomorrow_unreminded || 0));
-    setElText('smsKpiPending', Number(counts.pending_count || 0));
-    setElText('smsKpiSentToday', Number(counts.sent_today || 0));
+    const pendingCount = appts.filter(a => !a.is_reminded).length;
+    const tomorrowCount = appts.filter(a => Boolean(a.is_tomorrow)).length;
+    setElText('smsFolderCountPending', pendingCount);
+    setElText('smsFolderCountTomorrow', tomorrowCount);
+    setElText('smsFolderCountSent', logs.length);
+    setElText('smsFolderCountAll', appts.length);
+    setElText('smsRailSentToday', Number(counts.sent_today || 0));
 
     const navBadge = document.getElementById('navSmsBadge');
     if (navBadge) {
@@ -10892,129 +10913,504 @@ document.addEventListener('DOMContentLoaded', () => {
     return `sms:${mobile}?body=${encodeURIComponent(body || '')}`;
   }
 
-  function renderSmsRemindersTables() {
-    const tbody = document.getElementById('smsQueueTableBody');
-    if (!tbody) return;
-    const q = (document.getElementById('smsQueueSearchInput')?.value || '').toLowerCase().trim();
-    const list = (smsReminderData.appointments || []).filter(item => {
-      if (smsScopeFilter === 'tomorrow' && !item.is_tomorrow) return false;
-      if (smsScopeFilter === 'pending' && item.is_reminded) return false;
-      if (smsScopeFilter === 'reminded' && !item.is_reminded) return false;
+  function getSmsVisibleItems() {
+    const q = (document.getElementById('smsMailSearchInput')?.value || '').toLowerCase().trim();
+    if (smsActiveFolder === 'sent') {
+      return (smsReminderData.logs || []).filter(lg => {
+        if (!q) return true;
+        const hay = `${lg.recipient_name || ''} ${lg.mobile_number || ''} ${lg.reference_no || ''} ${lg.department || ''} ${lg.sent_by_name || ''} ${lg.message_body || ''} ${lg.status || ''}`.toLowerCase();
+        return hay.includes(q);
+      });
+    }
+    return (smsReminderData.appointments || []).filter(item => {
+      if (smsActiveFolder === 'pending' && item.is_reminded) return false;
+      if (smsActiveFolder === 'tomorrow' && !item.is_tomorrow) return false;
       if (q) {
-        const hay = `${item.patient_name || ''} ${item.reference_no || ''} ${item.patient_id || ''} ${item.mobile_number || ''} ${item.department || ''} ${item.appointment_date_formatted || ''}`.toLowerCase();
+        const hay = `${item.patient_name || ''} ${item.reference_no || ''} ${item.patient_id || ''} ${item.mobile_number || ''} ${item.guardian_name || ''} ${item.department || ''} ${item.appointment_date_formatted || ''} ${item.default_message || ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
+  }
 
-    if (!list.length) {
-      tbody.innerHTML = '<tr><td colspan="4" class="table-empty-row">No confirmed appointments match the selected reminder filter.</td></tr>';
+  function syncSmsSelectionToolbar(visibleItems) {
+    const isSentFolder = smsActiveFolder === 'sent';
+    const selectAllWrap = document.getElementById('smsSelectAllWrap');
+    const selectAllCb = document.getElementById('smsSelectAllCheckbox');
+    const sendSelBtn = document.getElementById('btnSendSelectedSms');
+    const sendSelLbl = document.getElementById('btnSendSelectedSmsLabel');
+    const clearBtn = document.getElementById('btnClearSmsSelection');
+    const folderHeading = document.getElementById('smsActiveFolderTitle');
+
+    if (folderHeading) {
+      folderHeading.textContent = SMS_FOLDER_TITLES[smsActiveFolder] || 'Inbox · Pending';
+    }
+    if (selectAllWrap) {
+      selectAllWrap.style.display = isSentFolder ? 'none' : 'inline-flex';
+    }
+
+    if (isSentFolder) {
+      if (sendSelBtn) sendSelBtn.style.display = 'none';
+      if (clearBtn) clearBtn.style.display = 'none';
       return;
     }
 
-    tbody.innerHTML = list.map(item => {
-      const hasPhone = Boolean(item.mobile_number);
-      const guardianBadge = item.contact_source === 'guardian'
-        ? `<span class="sms-tag is-guardian" title="Resolved from primary account holder">Guardian${item.guardian_name ? ': ' + escapeHtml(item.guardian_name) : ''}</span>`
-        : (item.is_other_patient ? '<span class="sms-tag">Dependent</span>' : '');
-      const mobileHtml = hasPhone
-        ? `<span class="sms-mono">${escapeHtml(item.mobile_number)}</span>${guardianBadge}`
-        : '<span class="sms-mobile-missing">No valid +639 mobile on file</span>';
-      const tomorrowTag = item.is_tomorrow ? '<span class="sms-tag is-tomorrow">Tomorrow</span>' : '';
-      const statusHtml = item.is_reminded
-        ? `<span class="sms-status-pill is-sent">Reminded${item.last_reminded_label ? ' &middot; ' + escapeHtml(item.last_reminded_label) : ''}</span>`
-        : '<span class="sms-status-pill is-pending">Pending Reminder</span>';
-
-      const smsHref = hasPhone ? escapeHtml(buildSmsUri(item.mobile_number, item.default_message)) : '#';
-      const actionsHtml = hasPhone
-        ? `<div class="sms-row-actions">
-            <button type="button" class="btn-clean outline sm" onclick="openSmsReminderModal(${Number(item.appointment_id)})">Preview &amp; Send</button>
-            <button type="button" class="btn-clean primary sm" onclick="sendSingleSmsReminder(${Number(item.appointment_id)}, null, this)">Send Now</button>
-            <a href="${smsHref}" class="btn-clean outline sm" style="text-decoration:none;" title="Open in native mobile SMS app">Open in Phone SMS</a>
-          </div>`
-        : '<span style="font-size:12px; color:#94a3b8;">Unavailable</span>';
-
-      return `
-        <tr>
-          <td>
-            <div class="sms-patient-cell">
-              <div class="sms-patient-name">${escapeHtml(item.patient_name || 'Patient')}</div>
-              <div class="sms-mobile-line">
-                <span class="sms-tag sms-mono">${escapeHtml(item.reference_no || item.patient_id)}</span>
-                ${mobileHtml}
-              </div>
-            </div>
-          </td>
-          <td>
-            <div class="sms-patient-cell">
-              <div class="sms-mobile-line">
-                <strong class="sms-mono" style="color:#0f172a;">${escapeHtml(item.appointment_date_formatted || item.appointment_date)}</strong>
-                ${tomorrowTag}
-              </div>
-              <div style="font-size:12px; color:#475569;">${escapeHtml(item.time_slot || '')} &middot; ${escapeHtml(item.department || '')} (${escapeHtml(item.consultation_mode || 'Face-to-Face')})</div>
-            </div>
-          </td>
-          <td>${statusHtml}</td>
-          <td class="sms-col-actions">${actionsHtml}</td>
-        </tr>
-      `;
-    }).join('');
-  }
-  window.renderSmsRemindersTables = renderSmsRemindersTables;
-
-  function renderSmsHistoryLogTable() {
-    const tbody = document.getElementById('smsLogsTableBody');
-    if (!tbody) return;
-    const q = (document.getElementById('smsLogSearchInput')?.value || '').toLowerCase().trim();
-    const rows = (smsReminderData.logs || []).filter(lg => {
-      if (!q) return true;
-      const hay = `${lg.recipient_name || ''} ${lg.mobile_number || ''} ${lg.reference_no || ''} ${lg.department || ''} ${lg.sent_by_name || ''} ${lg.message_body || ''} ${lg.status || ''}`.toLowerCase();
-      return hay.includes(q);
+    // Prune stale selections not in current confirmed appointments
+    const validPhoneIds = new Set(
+      (smsReminderData.appointments || []).filter(a => Boolean(a.mobile_number)).map(a => Number(a.appointment_id))
+    );
+    Array.from(smsSelectedIds).forEach(id => {
+      if (!validPhoneIds.has(id)) smsSelectedIds.delete(id);
     });
 
-    if (!rows.length) {
-      tbody.innerHTML = '<tr><td colspan="6" class="table-empty-row">No SMS reminders logged yet.</td></tr>';
+    const selectableVisible = (visibleItems || []).filter(a => Boolean(a.mobile_number)).map(a => Number(a.appointment_id));
+    const checkedVisibleCount = selectableVisible.filter(id => smsSelectedIds.has(id)).length;
+
+    if (selectAllCb) {
+      selectAllCb.disabled = selectableVisible.length === 0;
+      selectAllCb.checked = selectableVisible.length > 0 && checkedVisibleCount === selectableVisible.length;
+      selectAllCb.indeterminate = checkedVisibleCount > 0 && checkedVisibleCount < selectableVisible.length;
+    }
+
+    const totalSel = smsSelectedIds.size;
+    if (sendSelBtn) {
+      sendSelBtn.style.display = totalSel > 0 ? 'inline-flex' : 'none';
+      sendSelBtn.disabled = totalSel === 0;
+    }
+    if (sendSelLbl) {
+      sendSelLbl.textContent = totalSel > 0 ? `Send Selected (${totalSel})` : 'Send Selected';
+    }
+    if (clearBtn) {
+      clearBtn.style.display = totalSel > 0 ? 'inline-block' : 'none';
+    }
+    if (folderHeading) {
+      folderHeading.style.display = totalSel > 0 ? 'none' : 'inline';
+    }
+  }
+
+  function renderSmsMailbox() {
+    const listPane = document.getElementById('smsMailListPane');
+    const detailPane = document.getElementById('smsMailDetailPane');
+    const toolbar = document.getElementById('smsMailToolbar');
+    const rangeLbl = document.getElementById('smsMailRangeLabel');
+    if (!listPane) return;
+
+    const isDetailOpen = Boolean(smsDetailState);
+    if (detailPane) detailPane.style.display = isDetailOpen ? 'flex' : 'none';
+    listPane.style.display = isDetailOpen ? 'none' : 'flex';
+    if (toolbar) toolbar.style.display = isDetailOpen ? 'none' : 'flex';
+
+    const items = getSmsVisibleItems();
+    syncSmsSelectionToolbar(items);
+
+    const total = items.length;
+    if (rangeLbl) {
+      rangeLbl.textContent = total > 0 ? `1–${total} of ${total}` : '0 of 0';
+    }
+
+    if (!total) {
+      const emptyMsg = smsActiveFolder === 'sent'
+        ? 'No SMS reminders have been logged yet.'
+        : (smsActiveFolder === 'tomorrow'
+          ? 'No confirmed appointments scheduled for tomorrow.'
+          : (smsActiveFolder === 'pending'
+            ? 'Inbox clear — all upcoming confirmed appointments have been reminded.'
+            : 'No upcoming confirmed appointments match your search.'));
+      listPane.innerHTML = `<div class="sms-mail-empty">${escapeHtml(emptyMsg)}</div>`;
       return;
     }
 
-    tbody.innerHTML = rows.map(lg => {
-      const stLower = String(lg.status || '').toLowerCase();
-      const stCls = stLower.includes('fail') ? 'is-failed' : (stLower.includes('queue') ? 'is-pending' : 'is-sent');
-      return `
-        <tr>
-          <td class="sms-mono" style="white-space:nowrap; font-size:12.5px; color:#334155;">${escapeHtml(lg.sent_at_label || lg.sent_at)}</td>
-          <td>
-            <div class="sms-patient-cell">
-              <span class="sms-patient-name">${escapeHtml(lg.recipient_name || 'Patient')}</span>
-              <span class="sms-mono" style="font-size:12px; color:#475569;">${escapeHtml(lg.mobile_number || '—')}</span>
+    if (smsActiveFolder === 'sent') {
+      listPane.innerHTML = items.map(lg => {
+        const stLower = String(lg.status || '').toLowerCase();
+        const isFailed = stLower.includes('fail');
+        const isQueued = stLower.includes('queue');
+        const stCls = isFailed ? 'is-failed' : (isQueued ? 'is-pending' : 'is-sent');
+        const iconCls = isFailed ? 'is-failed-icon' : 'is-sent-icon';
+        const iconSvg = isFailed
+          ? '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>'
+          : '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+        const subject = `${lg.department || 'Outpatient'} · ${lg.reference_no || lg.patient_id || 'SMS'}`;
+        return `
+          <div class="sms-mail-row is-read" role="listitem" tabindex="0" onclick="openSmsDetailLog(${Number(lg.id)})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openSmsDetailLog(${Number(lg.id)});}">
+            <div class="sms-row-leading">
+              <span class="sms-row-star ${iconCls}" title="${escapeHtml(lg.status || 'Sent')}">${iconSvg}</span>
             </div>
-          </td>
-          <td>
-            <div class="sms-patient-cell">
-              <span class="sms-mono" style="font-size:12.5px; font-weight:600; color:#0f172a;">${escapeHtml(lg.appointment_date_formatted || '—')}</span>
-              <span style="font-size:12px; color:#475569;">${escapeHtml(lg.department || '')}${lg.reference_no ? ' &middot; ' + escapeHtml(lg.reference_no) : ''}</span>
+            <div class="sms-row-sender">
+              <span class="sms-row-sender-name">${escapeHtml(lg.recipient_name || 'Patient')}</span>
+              <span class="sms-row-sender-sub">${escapeHtml(lg.mobile_number || '—')}</span>
             </div>
-          </td>
-          <td><div class="sms-msg-preview">${escapeHtml(lg.message_body || '')}</div></td>
-          <td>
-            <div class="sms-patient-cell">
+            <div class="sms-row-subject">
+              <span class="sms-row-subject-bold">${escapeHtml(subject)}</span>
+              <span class="sms-row-snippet"> — ${escapeHtml(lg.message_body || '')}</span>
+            </div>
+            <div class="sms-row-meta">
               <span class="sms-status-pill ${stCls}">${escapeHtml(lg.status || 'Sent')}</span>
-              <span style="font-size:11px; color:#64748b; margin-top:2px;">${escapeHtml(lg.gateway_mode || 'SIMULATION')}</span>
+              <span class="sms-row-date">${escapeHtml(lg.sent_at_label || lg.sent_at || '—')}</span>
             </div>
-          </td>
-          <td style="font-size:12.5px; color:#334155; white-space:nowrap;">${escapeHtml(lg.sent_by_name || 'Staff')}</td>
-        </tr>
+          </div>
+        `;
+      }).join('');
+      return;
+    }
+
+    listPane.innerHTML = items.map(item => {
+      const apptId = Number(item.appointment_id);
+      const hasPhone = Boolean(item.mobile_number);
+      const isChecked = hasPhone && smsSelectedIds.has(apptId);
+      const rowStateCls = `${item.is_reminded ? 'is-read' : 'is-unread'}${isChecked ? ' is-selected' : ''}`;
+      const guardianPill = item.contact_source === 'guardian'
+        ? '<span class="sms-tag is-guardian" title="Resolved from primary account holder">Guardian</span>'
+        : '';
+      const subLine = hasPhone
+        ? `${escapeHtml(item.mobile_number)}${guardianPill}`
+        : '<span class="sms-mobile-missing">No +639 mobile</span>';
+      const starSvg = item.is_tomorrow
+        ? '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>'
+        : '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>';
+      const subject = `${item.department || 'Outpatient'} · ${item.reference_no || item.patient_id || ''}`;
+      const statusPill = item.is_reminded
+        ? '<span class="sms-status-pill is-sent">Sent</span>'
+        : '<span class="sms-status-pill is-pending">Pending</span>';
+
+      return `
+        <div class="sms-mail-row ${rowStateCls}" role="listitem" tabindex="0" onclick="openSmsDetailAppointment(${apptId})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openSmsDetailAppointment(${apptId});}">
+          <div class="sms-row-leading">
+            <label class="sms-row-check" onclick="event.stopPropagation()">
+              <input type="checkbox" ${isChecked ? 'checked' : ''} ${hasPhone ? '' : 'disabled'} aria-label="Select ${escapeHtml(item.patient_name || 'patient')}" onchange="toggleSmsRowSelect(${apptId}, this.checked)">
+            </label>
+            <span class="sms-row-star ${item.is_tomorrow ? 'is-tomorrow' : ''}" title="${item.is_tomorrow ? "Tomorrow's visit" : 'Upcoming visit'}">${starSvg}</span>
+          </div>
+          <div class="sms-row-sender">
+            <span class="sms-row-sender-name">${escapeHtml(item.patient_name || 'Patient')}</span>
+            <span class="sms-row-sender-sub">${subLine}</span>
+          </div>
+          <div class="sms-row-subject">
+            <span class="sms-row-subject-bold">${escapeHtml(subject)}</span>
+            <span class="sms-row-snippet"> — ${escapeHtml(item.default_message || '')}</span>
+          </div>
+          <div class="sms-row-meta">
+            ${statusPill}
+            <span class="sms-row-date">${escapeHtml(item.appointment_date_formatted || item.appointment_date || '—')}</span>
+          </div>
+        </div>
       `;
     }).join('');
   }
-  window.renderSmsHistoryLogTable = renderSmsHistoryLogTable;
+  window.renderSmsMailbox = renderSmsMailbox;
+  window.renderSmsRemindersTables = renderSmsMailbox;
 
-  window.setSmsScopeFilter = function (scope, btn) {
-    smsScopeFilter = scope || 'upcoming';
-    document.querySelectorAll('#view-sms-reminders .sms-pill').forEach(p => {
-      p.classList.toggle('active', p === btn);
+  window.setSmsFolder = function (folder) {
+    smsActiveFolder = SMS_FOLDER_TITLES[folder] ? folder : 'pending';
+    smsSelectedIds.clear();
+    smsDetailState = null;
+    document.querySelectorAll('#view-sms-reminders .sms-folder-item').forEach(btn => {
+      const isAct = btn.getAttribute('data-sms-folder') === smsActiveFolder;
+      btn.classList.toggle('active', isAct);
+      btn.setAttribute('aria-selected', isAct ? 'true' : 'false');
     });
-    renderSmsRemindersTables();
+    renderSmsMailbox();
+  };
+
+  window.toggleSmsRowSelect = function (appointmentId, checked) {
+    const id = Number(appointmentId);
+    if (!id) return;
+    if (checked) smsSelectedIds.add(id);
+    else smsSelectedIds.delete(id);
+    renderSmsMailbox();
+  };
+
+  window.toggleSmsSelectAll = function (checked) {
+    const visible = getSmsVisibleItems().filter(a => Boolean(a.mobile_number));
+    visible.forEach(a => {
+      const id = Number(a.appointment_id);
+      if (checked) smsSelectedIds.add(id);
+      else smsSelectedIds.delete(id);
+    });
+    renderSmsMailbox();
+  };
+
+  window.clearSmsSelection = function () {
+    smsSelectedIds.clear();
+    renderSmsMailbox();
+  };
+
+  function syncSmsDetailCharCount() {
+    const ta = document.getElementById('smsDetailMessageBody');
+    const counter = document.getElementById('smsDetailCharCount');
+    const nativeLink = document.getElementById('smsDetailNativeLink');
+    const text = ta ? ta.value : '';
+    const len = text.length;
+    const segments = Math.max(1, Math.ceil(len / 160));
+    if (counter) counter.textContent = `${len} / 160 chars (${segments} SMS)`;
+    const mobile = smsDetailState && smsDetailState.item
+      ? smsDetailState.item.mobile_number
+      : (smsDetailState && smsDetailState.log ? smsDetailState.log.mobile_number : '');
+    if (nativeLink) {
+      if (mobile) {
+        nativeLink.href = buildSmsUri(mobile, text);
+        nativeLink.style.display = 'inline-flex';
+      } else {
+        nativeLink.href = '#';
+        nativeLink.style.display = 'none';
+      }
+    }
+  }
+
+  window.onSmsDetailMessageInput = function () {
+    if (smsDetailState) smsDetailState.dirty = true;
+    syncSmsDetailCharCount();
+  };
+
+  function populateSmsDetailForAppointment(item, isComposeMode) {
+    const statusPill = document.getElementById('smsDetailStatusPill');
+    const recipientWrap = document.getElementById('smsComposeRecipientWrap');
+    const auditRow = document.getElementById('smsDetailAuditRow');
+    const guardianNote = document.getElementById('smsDetailGuardianNote');
+    const missingBanner = document.getElementById('smsDetailMissingPhone');
+    const composerWrap = document.getElementById('smsDetailComposerWrap');
+    const auditBox = document.getElementById('smsDetailAuditBox');
+    const ta = document.getElementById('smsDetailMessageBody');
+    const sendBtn = document.getElementById('btnSmsDetailSend');
+    const followUpBtn = document.getElementById('btnSmsDetailFollowUp');
+    const cancelBtn = document.getElementById('btnSmsDetailCancel');
+
+    if (recipientWrap) recipientWrap.style.display = isComposeMode ? 'flex' : 'none';
+    if (auditRow) auditRow.style.display = 'none';
+    if (auditBox) auditBox.style.display = 'none';
+    if (composerWrap) composerWrap.style.display = 'flex';
+    if (followUpBtn) followUpBtn.style.display = 'none';
+    if (cancelBtn) cancelBtn.textContent = 'Cancel';
+
+    if (!item) {
+      setElText('smsDetailTo', 'No confirmed appointments available');
+      setElText('smsDetailDeptSched', '—');
+      setElText('smsDetailRef', '—');
+      if (statusPill) {
+        statusPill.className = 'sms-status-pill is-pending';
+        statusPill.textContent = 'Draft';
+      }
+      if (guardianNote) guardianNote.style.display = 'none';
+      if (missingBanner) missingBanner.style.display = 'none';
+      if (ta) ta.value = '';
+      if (sendBtn) {
+        sendBtn.style.display = 'inline-flex';
+        sendBtn.disabled = true;
+      }
+      syncSmsDetailCharCount();
+      return;
+    }
+
+    const hasPhone = Boolean(item.mobile_number);
+    setElText('smsDetailTo', `${item.patient_name || 'Patient'}${hasPhone ? ' (' + item.mobile_number + ')' : ''}`);
+    setElText('smsDetailDeptSched', `${item.department || ''} · ${item.appointment_date_formatted || item.appointment_date || ''} · ${item.time_slot || ''}`);
+    setElText('smsDetailRef', item.reference_no || item.patient_id || '—');
+
+    if (statusPill) {
+      if (item.is_reminded) {
+        statusPill.className = 'sms-status-pill is-sent';
+        statusPill.textContent = item.last_reminded_label ? `Sent · ${item.last_reminded_label}` : 'Sent';
+      } else {
+        statusPill.className = 'sms-status-pill is-pending';
+        statusPill.textContent = item.is_tomorrow ? 'Pending · Tomorrow' : 'Pending';
+      }
+    }
+
+    if (guardianNote) {
+      if (item.contact_source === 'guardian' && hasPhone) {
+        guardianNote.style.display = 'block';
+        guardianNote.textContent = `Dependent appointment: automatically sending to primary account holder (${item.guardian_name || 'Guardian'}) at ${item.mobile_number}.`;
+      } else {
+        guardianNote.style.display = 'none';
+      }
+    }
+    if (missingBanner) {
+      missingBanner.style.display = hasPhone ? 'none' : 'block';
+    }
+    if (ta) {
+      ta.value = item.default_message || '';
+      ta.disabled = !hasPhone;
+    }
+    if (sendBtn) {
+      sendBtn.style.display = 'inline-flex';
+      sendBtn.disabled = !hasPhone;
+    }
+    syncSmsDetailCharCount();
+  }
+
+  window.openSmsDetailAppointment = function (appointmentId) {
+    const item = (smsReminderData.appointments || []).find(a => Number(a.appointment_id) === Number(appointmentId));
+    if (!item) return;
+    smsDetailState = { mode: 'appointment', appointmentId: Number(item.appointment_id), item, dirty: false };
+    populateSmsDetailForAppointment(item, false);
+    renderSmsMailbox();
+  };
+
+  window.openSmsComposePane = function () {
+    const appts = (smsReminderData.appointments || []).slice().sort((a, b) => {
+      if (a.is_reminded !== b.is_reminded) return a.is_reminded ? 1 : -1;
+      if (a.is_tomorrow !== b.is_tomorrow) return a.is_tomorrow ? -1 : 1;
+      return String(a.appointment_date || '').localeCompare(String(b.appointment_date || ''));
+    });
+
+    const selectEl = document.getElementById('smsComposeRecipientSelect');
+    if (selectEl) {
+      if (!appts.length) {
+        selectEl.innerHTML = '<option value="">No upcoming confirmed appointments available</option>';
+      } else {
+        selectEl.innerHTML = appts.map(a => {
+          const phoneLbl = a.mobile_number || 'No mobile';
+          const tag = a.is_reminded ? 'Sent' : (a.is_tomorrow ? 'Tomorrow' : 'Pending');
+          return `<option value="${Number(a.appointment_id)}">${escapeHtml(a.patient_name || 'Patient')} (${escapeHtml(phoneLbl)}) · ${escapeHtml(a.department || '')} · ${escapeHtml(a.appointment_date_formatted || '')} · ${escapeHtml(a.reference_no || '')} [${tag}]</option>`;
+        }).join('');
+      }
+    }
+
+    const first = appts[0] || null;
+    smsDetailState = { mode: 'compose', appointmentId: first ? Number(first.appointment_id) : 0, item: first, dirty: false };
+    populateSmsDetailForAppointment(first, true);
+    renderSmsMailbox();
+  };
+
+  window.onSmsComposeRecipientChange = function (apptIdStr) {
+    const item = (smsReminderData.appointments || []).find(a => Number(a.appointment_id) === Number(apptIdStr)) || null;
+    smsDetailState = { mode: 'compose', appointmentId: item ? Number(item.appointment_id) : 0, item, dirty: false };
+    populateSmsDetailForAppointment(item, true);
+  };
+
+  window.openSmsDetailLog = function (logId) {
+    const lg = (smsReminderData.logs || []).find(x => Number(x.id) === Number(logId));
+    if (!lg) return;
+    const matchingAppt = (smsReminderData.appointments || []).find(a =>
+      (lg.appointment_id && Number(a.appointment_id) === Number(lg.appointment_id))
+      || (lg.patient_id && String(a.patient_id) === String(lg.patient_id))
+    ) || null;
+
+    smsDetailState = { mode: 'log', logId: Number(lg.id), log: lg, item: matchingAppt, dirty: false };
+
+    const statusPill = document.getElementById('smsDetailStatusPill');
+    const recipientWrap = document.getElementById('smsComposeRecipientWrap');
+    const auditRow = document.getElementById('smsDetailAuditRow');
+    const guardianNote = document.getElementById('smsDetailGuardianNote');
+    const missingBanner = document.getElementById('smsDetailMissingPhone');
+    const composerWrap = document.getElementById('smsDetailComposerWrap');
+    const auditBox = document.getElementById('smsDetailAuditBox');
+    const auditBody = document.getElementById('smsDetailAuditMessage');
+    const sendBtn = document.getElementById('btnSmsDetailSend');
+    const followUpBtn = document.getElementById('btnSmsDetailFollowUp');
+    const cancelBtn = document.getElementById('btnSmsDetailCancel');
+    const nativeLink = document.getElementById('smsDetailNativeLink');
+
+    if (recipientWrap) recipientWrap.style.display = 'none';
+    if (guardianNote) guardianNote.style.display = 'none';
+    if (missingBanner) missingBanner.style.display = 'none';
+    if (composerWrap) composerWrap.style.display = 'none';
+    if (auditBox) auditBox.style.display = 'flex';
+    if (auditRow) auditRow.style.display = 'flex';
+    if (sendBtn) sendBtn.style.display = 'none';
+    if (cancelBtn) cancelBtn.textContent = 'Close';
+    if (followUpBtn) {
+      followUpBtn.style.display = (matchingAppt && matchingAppt.mobile_number) ? 'inline-flex' : 'none';
+    }
+
+    setElText('smsDetailTo', `${lg.recipient_name || 'Patient'} (${lg.mobile_number || '—'})`);
+    setElText('smsDetailDeptSched', `${lg.department || 'Outpatient'} · ${lg.appointment_date_formatted || '—'}${lg.time_slot ? ' · ' + lg.time_slot : ''}`);
+    setElText('smsDetailRef', lg.reference_no || lg.patient_id || '—');
+    setElText('smsDetailAudit', `${lg.sent_at_label || lg.sent_at || '—'} · By ${lg.sent_by_name || 'Staff'} · ${lg.gateway_mode || 'SIMULATION'}${lg.gateway_response ? ' (' + lg.gateway_response + ')' : ''}`);
+    if (auditBody) auditBody.textContent = lg.message_body || '';
+
+    if (statusPill) {
+      const stLower = String(lg.status || '').toLowerCase();
+      statusPill.className = 'sms-status-pill ' + (stLower.includes('fail') ? 'is-failed' : (stLower.includes('queue') ? 'is-pending' : 'is-sent'));
+      statusPill.textContent = lg.status || 'Sent';
+    }
+    if (nativeLink) {
+      if (lg.mobile_number) {
+        nativeLink.href = buildSmsUri(lg.mobile_number, lg.message_body || '');
+        nativeLink.style.display = 'inline-flex';
+      } else {
+        nativeLink.style.display = 'none';
+      }
+    }
+    renderSmsMailbox();
+  };
+
+  window.switchSentLogToFollowUpComposer = function () {
+    if (!smsDetailState || !smsDetailState.item) return;
+    const item = smsDetailState.item;
+    smsDetailState = { mode: 'appointment', appointmentId: Number(item.appointment_id), item, dirty: false };
+    populateSmsDetailForAppointment(item, false);
+    renderSmsMailbox();
+  };
+
+  window.resetSmsDetailTemplate = function () {
+    if (!smsDetailState || !smsDetailState.item) return;
+    const ta = document.getElementById('smsDetailMessageBody');
+    if (ta) ta.value = smsDetailState.item.default_message || '';
+    smsDetailState.dirty = false;
+    syncSmsDetailCharCount();
+  };
+
+  window.closeSmsDetailPane = function () {
+    smsDetailState = null;
+    renderSmsMailbox();
+  };
+
+  window.sendSmsFromDetailPane = async function () {
+    if (!smsDetailState || !smsDetailState.item) return;
+    const apptId = Number(smsDetailState.item.appointment_id || 0);
+    const msg = (document.getElementById('smsDetailMessageBody')?.value || '').trim();
+    if (!apptId) return;
+    if (!msg) {
+      showToast('Please enter a reminder message before sending.', 3000, 'error');
+      return;
+    }
+    const btn = document.getElementById('btnSmsDetailSend');
+    const ok = await window.sendSingleSmsReminder(apptId, msg, btn);
+    if (ok) {
+      smsSelectedIds.delete(apptId);
+      smsDetailState = null;
+      renderSmsMailbox();
+    }
+  };
+
+  window.sendSelectedSmsReminders = async function () {
+    const ids = Array.from(smsSelectedIds);
+    if (!ids.length) {
+      showToast('Select at least one confirmed appointment first.', 2800, 'error');
+      return;
+    }
+    const accepted = await showConfirm({
+      title: 'Send Selected SMS Reminders',
+      message: `Dispatch standardized MMWGH SMS reminders to ${ids.length} selected confirmed patient${ids.length === 1 ? '' : 's'}?`,
+      confirmText: `Send ${ids.length} Reminder${ids.length === 1 ? '' : 's'}`,
+      cancelText: 'Cancel',
+      danger: false
+    });
+    if (!accepted) return;
+
+    const btn = document.getElementById('btnSendSelectedSms');
+    setButtonLoading(btn, true, 'Sending...');
+    try {
+      const res = await fetch('/sdn/api/sms-reminder.php', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'send_selected', appointment_ids: ids })
+      }).then(r => r.json());
+      if (!res || !res.success) {
+        showToast((res && res.message) || 'Could not dispatch selected SMS reminders.', 3400, 'error');
+        return;
+      }
+      smsSelectedIds.clear();
+      showToast(res.message || 'Selected SMS reminders dispatched.');
+      await loadSmsRemindersView(false);
+      schedulePatientsSync();
+    } catch (e) {
+      showToast('Network error dispatching selected reminders.', 3200, 'error');
+    } finally {
+      setButtonLoading(btn, false);
+    }
   };
 
   async function loadSmsRemindersView(showFeedback = false) {
@@ -11034,8 +11430,12 @@ document.addEventListener('DOMContentLoaded', () => {
         logs: Array.isArray(res.logs) ? res.logs : []
       };
       syncSmsHeaderAndKpis();
-      renderSmsRemindersTables();
-      renderSmsHistoryLogTable();
+      // Preserve in-progress inline compose/reading view during 5s background polling
+      if (smsDetailState && smsDetailState.appointmentId) {
+        const refreshed = smsReminderData.appointments.find(a => Number(a.appointment_id) === Number(smsDetailState.appointmentId));
+        if (refreshed) smsDetailState.item = refreshed;
+      }
+      renderSmsMailbox();
       if (showFeedback) showToast('SMS reminders refreshed.');
       return smsReminderData;
     } catch (e) {
