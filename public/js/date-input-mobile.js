@@ -1,8 +1,7 @@
 /**
  * public/js/date-input-mobile.js
- * Enhances all <input type="date"> fields with a clean mm/dd/yyyy format hint
- * and right-aligned calendar icon so mobile browsers (iOS Safari, Android Chrome/Brave)
- * never render empty date inputs as blank white boxes.
+ * Enhances <input type="date"> fields with a mobile mm/dd/yyyy placeholder
+ * and a right-edge calendar picker button without blocking direct keyboard typing.
  */
 (function () {
   'use strict';
@@ -24,14 +23,22 @@
     return Boolean(input.closest('.date-filter-field, .records-date-range, .agov-toolbar, .agov-filters'));
   }
 
-  function syncDateState(input) {
+  function syncDateState(input, opts) {
     if (!input) return;
-    const isEmpty = !input.value;
-    const val = isEmpty ? 'true' : 'false';
-    input.setAttribute('data-empty', val);
+    const hasBadInput = Boolean(input.validity && input.validity.badInput);
+    const isEmpty = !input.value && !hasBadInput;
+    const isFocused = (opts && typeof opts.focused === 'boolean')
+      ? opts.focused
+      : (document.activeElement === input);
+    const emptyVal = isEmpty ? 'true' : 'false';
+    const focusVal = isFocused ? 'true' : 'false';
+
+    input.setAttribute('data-empty', emptyVal);
+    input.setAttribute('data-focused', focusVal);
     const wrap = input.parentElement;
     if (wrap && wrap.classList && wrap.classList.contains('lk-date-wrap')) {
-      wrap.setAttribute('data-empty', val);
+      wrap.setAttribute('data-empty', emptyVal);
+      wrap.setAttribute('data-focused', focusVal);
     }
   }
 
@@ -61,11 +68,28 @@
     ph.textContent = input.getAttribute('data-placeholder') || input.getAttribute('placeholder') || 'mm/dd/yyyy';
     wrap.appendChild(ph);
 
-    const ico = document.createElement('span');
-    ico.className = 'lk-date-ico';
-    ico.setAttribute('aria-hidden', 'true');
+    const supportsShowPicker = typeof input.showPicker === 'function';
+    const ico = document.createElement('button');
+    ico.type = 'button';
+    ico.className = 'lk-date-ico' + (supportsShowPicker ? '' : ' is-passthrough');
+    ico.tabIndex = -1;
+    ico.setAttribute('aria-label', 'Open calendar picker');
     ico.innerHTML = CALENDAR_SVG;
     wrap.appendChild(ico);
+
+    // Trigger native calendar picker ONLY when the right-edge calendar icon button is clicked
+    ico.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (input.disabled || input.readOnly) return;
+      if (typeof input.showPicker === 'function') {
+        try {
+          input.showPicker();
+          return;
+        } catch (_) {}
+      }
+      input.focus();
+    });
 
     // Sync immediately whenever JS assigns input.value programmatically
     if (nativeValueDesc && nativeValueDesc.get && nativeValueDesc.set) {
@@ -83,16 +107,11 @@
       } catch (_) {}
     }
 
-    ['input', 'change', 'blur', 'focus'].forEach((ev) => {
-      input.addEventListener(ev, () => syncDateState(input));
-    });
-
-    input.addEventListener('click', (e) => {
-      if (e.target !== input || input.disabled || input.readOnly) return;
-      if (typeof input.showPicker === 'function') {
-        try { input.showPicker(); } catch (_) {}
-      }
-    });
+    input.addEventListener('focus', () => syncDateState(input, { focused: true }));
+    input.addEventListener('keydown', () => syncDateState(input, { focused: true }));
+    input.addEventListener('input', () => syncDateState(input));
+    input.addEventListener('change', () => syncDateState(input));
+    input.addEventListener('blur', () => syncDateState(input, { focused: false }));
 
     syncDateState(input);
   }
@@ -110,7 +129,7 @@
       const form = e.target;
       setTimeout(() => {
         if (form && typeof form.querySelectorAll === 'function') {
-          form.querySelectorAll('input[type="date"]').forEach(syncDateState);
+          form.querySelectorAll('input[type="date"]').forEach((el) => syncDateState(el));
         }
       }, 0);
     }, true);

@@ -2277,7 +2277,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const sk = (item.status_key || 'open').toLowerCase();
       if (inquiryStatus === 'open' && sk !== 'open') return false;
       if (inquiryStatus === 'answered' && sk !== 'answered') return false;
-      if (inquiryStatus === 'closed' && sk !== 'closed') return false;
+      if (inquiryStatus === 'closed' && sk !== 'closed' && sk !== 'resolved') return false;
       if (q) {
         const hay = `${item.patient_name || ''} ${item.reference_no || ''} ${item.department || ''} ${item.subject || ''} ${item.last_message_preview || ''} ${item.patient_contact || ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
@@ -7234,13 +7234,19 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (subjEl) subjEl.textContent = inq.subject || 'Patient Inquiry';
     if (metaEl) {
-      const stCls = inq.status_key === 'answered' ? 'completed' : (inq.status_key === 'closed' ? 'cancelled' : 'pending');
+      const isResolved = inq.status_key === 'closed' || inq.status_key === 'resolved';
+      const stCls = inq.status_key === 'answered' ? 'completed' : (isResolved ? 'cancelled' : 'pending');
+      const stLabel = isResolved ? 'Resolved' : (inq.status || 'Open');
       metaEl.innerHTML = `
         <span class="inq-meta-ref">${escapeHtml(inq.reference_no)}</span>
         <span class="inq-meta-sep" aria-hidden="true">&middot;</span>
         <span class="inq-meta-dept">${escapeHtml(inq.department)}</span>
-        <span class="status-pill ${stCls}">${escapeHtml(inq.status)}</span>
+        <span class="status-pill ${stCls}">${escapeHtml(stLabel)}</span>
       `;
+    }
+    const resolveBtn = document.getElementById('stqMarkClosedBtn');
+    if (resolveBtn) {
+      resolveBtn.disabled = (inq.status_key === 'closed' || inq.status_key === 'resolved');
     }
     if (briefEl) {
       briefEl.innerHTML = `
@@ -7377,13 +7383,24 @@ document.addEventListener('DOMContentLoaded', () => {
     renderInquiries();
   };
 
+  async function confirmResolveInquiry(actionLabel = 'Resolve Inquiry') {
+    return showConfirm({
+      title: actionLabel,
+      message: 'End and resolve this inquiry conversation? Once resolved, the patient can no longer reply to this thread.',
+      confirmText: actionLabel,
+      cancelText: 'Cancel',
+      danger: true
+    });
+  }
+
   window.submitStaffInquiryReply = async function (targetStatus = 'answered') {
     if (!activeStaffInqId) return;
     const txt = document.getElementById('stqReplyText');
     const recDept = document.getElementById('stqRecDeptSelect')?.value || '';
     const message = (txt?.value || '').trim();
+    const isResolving = targetStatus === 'closed' || targetStatus === 'resolved';
     if (!message) {
-      if (targetStatus === 'closed') {
+      if (isResolving) {
         await window.updateStaffInquiryStatus('closed');
         return;
       }
@@ -7391,11 +7408,15 @@ document.addEventListener('DOMContentLoaded', () => {
       txt?.focus();
       return;
     }
+    if (isResolving) {
+      const ok = await confirmResolveInquiry('Send & Resolve');
+      if (!ok) return;
+    }
     const sendBtn = document.getElementById('stqSendReplyBtn');
     const closeBtn = document.getElementById('stqSendCloseBtn');
-    if (targetStatus === 'closed') {
+    if (isResolving) {
       if (sendBtn) sendBtn.disabled = true;
-      setButtonLoading(closeBtn, true, 'Sending...');
+      setButtonLoading(closeBtn, true, 'Resolving...');
     } else {
       setButtonLoading(sendBtn, true, 'Sending...');
       if (closeBtn) closeBtn.disabled = true;
@@ -7465,12 +7486,17 @@ document.addEventListener('DOMContentLoaded', () => {
 
   window.updateStaffInquiryStatus = async function (nextStatus) {
     if (!activeStaffInqId) return;
+    const normalizedNext = nextStatus === 'resolved' ? 'closed' : nextStatus;
+    if (normalizedNext === 'closed') {
+      const ok = await confirmResolveInquiry('Resolve Inquiry');
+      if (!ok) return;
+    }
     try {
       const res = await fetch('/sdn/api/inquiries.php', {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'update_status', inquiry_id: activeStaffInqId, status: nextStatus })
+        body: JSON.stringify({ action: 'update_status', inquiry_id: activeStaffInqId, status: normalizedNext })
       }).then(r => r.json());
       if (!res || !res.success) {
         showToast((res && res.message) || 'Could not update inquiry status.', 3200, 'error');
@@ -7485,12 +7511,17 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   window.quickUpdateStaffInquiryStatus = async function (inquiryId, nextStatus) {
+    const normalizedNext = nextStatus === 'resolved' ? 'closed' : nextStatus;
+    if (normalizedNext === 'closed') {
+      const ok = await confirmResolveInquiry('Resolve Inquiry');
+      if (!ok) return;
+    }
     try {
       const res = await fetch('/sdn/api/inquiries.php', {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'update_status', inquiry_id: Number(inquiryId), status: nextStatus })
+        body: JSON.stringify({ action: 'update_status', inquiry_id: Number(inquiryId), status: normalizedNext })
       }).then(r => r.json());
       if (!res || !res.success) {
         showToast((res && res.message) || 'Could not update status.', 3200, 'error');
@@ -7501,41 +7532,6 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch (e) {
       showToast('Network error updating status.', 3200, 'error');
     }
-  };
-
-  window.convertStaffInquiryToAppointment = function () {
-    const inq = activeStaffInqData;
-    const snap = activeStaffInqSnapshot || {};
-    if (!inq) return;
-
-    let firstName = (snap.first_name || '').trim();
-    let lastName = (snap.last_name || '').trim();
-    let middleInitial = (snap.middle_initial || '').trim();
-    if (!firstName && !lastName && inq.patient_name) {
-      const parts = String(inq.patient_name).trim().split(/\s+/);
-      if (parts.length === 1) firstName = parts[0];
-      else if (parts.length === 2) { firstName = parts[0]; lastName = parts[1]; }
-      else { firstName = parts[0]; middleInitial = parts[1].replace(/\./g, '').slice(0, 2); lastName = parts[parts.length - 1]; }
-    }
-
-    const complaintPrefill = [
-      inq.subject ? `[${inq.reference_no}] ${inq.subject}` : '',
-      inq.last_message_preview && inq.last_message_preview !== inq.subject ? inq.last_message_preview : ''
-    ].filter(Boolean).join(' — ');
-
-    closeStaffInquiryThreadModal();
-    openWalkinModal({
-      department: inq.recommended_department || inq.department || '',
-      first_name: firstName,
-      last_name: lastName,
-      middle_initial: middleInitial,
-      gender: snap.gender || '',
-      birthdate: snap.birthdate || '',
-      contact_number: snap.contact_number || inq.patient_contact || '',
-      address: snap.address || '',
-      chief_complaints: complaintPrefill
-    });
-    showToast(`Pre-filled appointment form from ${inq.reference_no}.`);
   };
 
   // ── 12. OPD Walk-in 3-Step Workflow & Digital Queue Slip ──

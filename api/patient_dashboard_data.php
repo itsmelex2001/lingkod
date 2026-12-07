@@ -572,18 +572,24 @@ try {
         }
     }
 
-    $hasFollowUpModeCol = false;
-    $hasInquiryOnlyCol  = false;
-    $hasModeOfInqCol    = false;
+    $hasFollowUpModeCol      = false;
+    $hasInquiryOnlyCol       = false;
+    $hasModeOfInqCol         = false;
+    $hasFollowUpIdCol        = false;
+    $hasParentAppointmentCol = false;
     try {
         $pColsCheck = dbTableColumns($pdo, 'patients');
-        $hasFollowUpModeCol = in_array('follow_up_mode', $pColsCheck, true);
-        $hasInquiryOnlyCol  = in_array('inquiry_only', $pColsCheck, true);
-        $hasModeOfInqCol    = in_array('mode_of_inquiry', $pColsCheck, true);
+        $hasFollowUpModeCol      = in_array('follow_up_mode', $pColsCheck, true);
+        $hasInquiryOnlyCol       = in_array('inquiry_only', $pColsCheck, true);
+        $hasModeOfInqCol         = in_array('mode_of_inquiry', $pColsCheck, true);
+        $hasFollowUpIdCol        = in_array('follow_up_id', $pColsCheck, true);
+        $hasParentAppointmentCol = in_array('parent_appointment_id', $pColsCheck, true);
     } catch (Throwable $ignoreFu) {}
-    $fuModeColSql  = $hasFollowUpModeCol ? 'follow_up_mode,' : 'NULL AS follow_up_mode,';
-    $inqOnlyColSql = $hasInquiryOnlyCol ? 'inquiry_only,' : '0 AS inquiry_only,';
-    $modeInqColSql = $hasModeOfInqCol ? 'mode_of_inquiry,' : 'NULL AS mode_of_inquiry,';
+    $fuModeColSql     = $hasFollowUpModeCol ? 'follow_up_mode,' : 'NULL AS follow_up_mode,';
+    $inqOnlyColSql    = $hasInquiryOnlyCol ? 'inquiry_only,' : '0 AS inquiry_only,';
+    $modeInqColSql    = $hasModeOfInqCol ? 'mode_of_inquiry,' : 'NULL AS mode_of_inquiry,';
+    $fuIdColSql       = $hasFollowUpIdCol ? 'follow_up_id,' : 'NULL AS follow_up_id,';
+    $parentApptColSql = $hasParentAppointmentCol ? 'parent_appointment_id,' : 'NULL AS parent_appointment_id,';
 
     $apptSql = !empty($apptClauses) ? implode(' OR ', $apptClauses) : "1=0";
     $stmtAppts = $pdo->prepare("
@@ -624,6 +630,8 @@ try {
             medical_history_recorded_by,
             next_visit_date,
             {$fuModeColSql}
+            {$fuIdColSql}
+            {$parentApptColSql}
             follow_up_notes,
             rescheduled_by_staff,
             rescheduled_from_date,
@@ -932,6 +940,8 @@ try {
             'next_visit_day'            => !empty($appt['next_visit_date']) ? date('j', strtotime($appt['next_visit_date'])) : null,
             'follow_up_mode'            => !empty($appt['follow_up_mode']) ? trim((string)$appt['follow_up_mode']) : null,
             'follow_up_notes'           => !empty($appt['follow_up_notes']) ? trim((string)$appt['follow_up_notes']) : null,
+            'follow_up_id'              => !empty($appt['follow_up_id']) ? (int)$appt['follow_up_id'] : null,
+            'parent_appointment_id'     => !empty($appt['parent_appointment_id']) ? (int)$appt['parent_appointment_id'] : null,
             'previous_appointment_date' => $appt['_prev_date'] ?? null,
             'previous_appointment_time' => $appt['_prev_time'] ?? null,
             'previous_department'       => $appt['_prev_dept'] ?? null,
@@ -944,6 +954,7 @@ try {
             'moved_by_staff'            => $isMovedByStaff,
             'rescheduled_by_staff'      => $isForceRescheduled,
             'rescheduled_from_date'     => $reschedFromFormatted,
+            'rescheduled_from_date_raw' => !empty($appt['rescheduled_from_date']) ? substr(trim((string)$appt['rescheduled_from_date']), 0, 10) : null,
             'can_reschedule'            => (!$isPast && !$isExplicitCancelled && $displayStatus === 'For approval'),
             'can_cancel'                => (!$isPast && !$isExplicitCancelled && in_array($statusLower, ['pending', 'for_approval', 'for approval', 'for_processing', 'approved', 'confirmed', 'scheduled', 'rescheduled'], true))
         ];
@@ -1108,6 +1119,122 @@ try {
             }
         }
     }
+
+    // Deduplicate upcoming follow-up visits and merge linked encoded follow-up slips into one unified record
+    $fuPersonDeptKey = static function(array $rec): string {
+        $pName = strtolower(trim((string)($rec['patient_name'] ?? '')));
+        $other = !empty($rec['is_other_patient']) ? '1' : '0';
+        $dept  = strtolower(trim((string)($rec['department'] ?? '')));
+        return "{$pName}|{$other}|{$dept}";
+    };
+    $mergeSlipIntoFollowUp = static function(array &$target, array $slip): void {
+        if (empty($target['parent_appointment_id'])) {
+            $target['parent_appointment_id'] = (int)$slip['id'];
+        }
+        if (empty($target['follow_up_id'])) {
+            $target['follow_up_id'] = (int)$slip['id'];
+        }
+        if (empty($target['next_visit_date'])) {
+            $target['next_visit_date']           = $target['date_raw'] ?? ($slip['next_visit_date'] ?? null);
+            $target['next_visit_date_formatted'] = $target['date'] ?? ($slip['next_visit_date_formatted'] ?? null);
+            $target['next_visit_month']          = $target['month'] ?? ($slip['next_visit_month'] ?? null);
+            $target['next_visit_day']            = $target['day'] ?? ($slip['next_visit_day'] ?? null);
+        }
+        if (empty($target['follow_up_mode']) && !empty($slip['follow_up_mode'])) {
+            $target['follow_up_mode'] = $slip['follow_up_mode'];
+        }
+        if (empty($target['follow_up_notes']) && !empty($slip['follow_up_notes'])) {
+            $target['follow_up_notes'] = $slip['follow_up_notes'];
+        }
+        if (!empty($slip['encoded_by']) && strcasecmp((string)$slip['encoded_by'], 'Online Portal') !== 0) {
+            $target['encoded_by'] = $slip['encoded_by'];
+        }
+        if (!empty($slip['encoded_date'])) {
+            $target['encoded_date'] = $slip['encoded_date'];
+        }
+        if (!empty($slip['encoded_date_raw'])) {
+            $target['encoded_date_raw'] = $slip['encoded_date_raw'];
+        }
+        if (!empty($slip['attended_date'])) {
+            $target['attended_date'] = $slip['attended_date'];
+        }
+        $target['merged_follow_up_slip'] = true;
+    };
+
+    // Collapse any duplicate upcoming follow-up appointments for the same (patient, department, date)
+    $dedupedUpcoming = [];
+    $upcomingFuIndexByKey = [];
+    foreach ($upcoming as $uItem) {
+        if (!empty($uItem['is_follow_up'])) {
+            $uDateKey = substr(trim((string)($uItem['date_raw'] ?? '')), 0, 10);
+            $uComposite = $uDateKey !== '' ? ($fuPersonDeptKey($uItem) . '|' . $uDateKey) : '';
+            if ($uComposite !== '' && isset($upcomingFuIndexByKey[$uComposite])) {
+                $keepIdx = $upcomingFuIndexByKey[$uComposite];
+                $keepIsPending = ($dedupedUpcoming[$keepIdx]['status'] ?? '') === 'For approval';
+                $candIsPending = ($uItem['status'] ?? '') === 'For approval';
+                // Prefer confirmed/newer row and carry over any missing notes
+                if (($keepIsPending && !$candIsPending) || ($keepIsPending === $candIsPending && (int)$uItem['id'] > (int)$dedupedUpcoming[$keepIdx]['id'])) {
+                    $prev = $dedupedUpcoming[$keepIdx];
+                    $dedupedUpcoming[$keepIdx] = $uItem;
+                    if (empty($dedupedUpcoming[$keepIdx]['follow_up_notes']) && !empty($prev['follow_up_notes'])) {
+                        $dedupedUpcoming[$keepIdx]['follow_up_notes'] = $prev['follow_up_notes'];
+                    }
+                } elseif (empty($dedupedUpcoming[$keepIdx]['follow_up_notes']) && !empty($uItem['follow_up_notes'])) {
+                    $dedupedUpcoming[$keepIdx]['follow_up_notes'] = $uItem['follow_up_notes'];
+                }
+                continue;
+            }
+            if ($uComposite !== '') {
+                $upcomingFuIndexByKey[$uComposite] = count($dedupedUpcoming);
+            }
+            if (empty($uItem['next_visit_date']) && !empty($uItem['date_raw'])) {
+                $uItem['next_visit_date']           = $uItem['date_raw'];
+                $uItem['next_visit_date_formatted'] = $uItem['date'];
+                $uItem['next_visit_month']          = $uItem['month'];
+                $uItem['next_visit_day']            = $uItem['day'];
+            }
+        }
+        $dedupedUpcoming[] = $uItem;
+    }
+    $upcoming = $dedupedUpcoming;
+
+    // Merge encoded follow-up slips into their corresponding confirmed/upcoming follow-up appointment
+    $remainingFollowUps = [];
+    foreach ($followUps as $slip) {
+        $slipId   = (int)$slip['id'];
+        $slipFuId = !empty($slip['follow_up_id']) ? (int)$slip['follow_up_id'] : 0;
+        $slipDate = substr(trim((string)($slip['next_visit_date'] ?? '')), 0, 10);
+        $slipKey  = $fuPersonDeptKey($slip);
+        $matchedIdx = null;
+
+        foreach ($upcoming as $uIdx => $uItem) {
+            if (empty($uItem['is_follow_up'])) continue;
+            $uId = (int)$uItem['id'];
+            $directLink = ($uId === $slipId)
+                || ($slipFuId > 0 && $uId === $slipFuId)
+                || (!empty($uItem['parent_appointment_id']) && (int)$uItem['parent_appointment_id'] === $slipId)
+                || (!empty($uItem['follow_up_id']) && (int)$uItem['follow_up_id'] === $slipId);
+            if ($directLink) {
+                $matchedIdx = $uIdx;
+                break;
+            }
+            if ($slipDate !== '' && $fuPersonDeptKey($uItem) === $slipKey) {
+                $uDate = substr(trim((string)($uItem['date_raw'] ?? '')), 0, 10);
+                $uFrom = substr(trim((string)($uItem['rescheduled_from_date_raw'] ?? '')), 0, 10);
+                if ($uDate === $slipDate || ($uFrom !== '' && $uFrom === $slipDate)) {
+                    $matchedIdx = $uIdx;
+                    break;
+                }
+            }
+        }
+
+        if ($matchedIdx !== null) {
+            $mergeSlipIntoFollowUp($upcoming[$matchedIdx], $slip);
+        } else {
+            $remainingFollowUps[] = $slip;
+        }
+    }
+    $followUps = $remainingFollowUps;
 
     // Sort upcoming so nearest future visit is at index 0 (Next Appointment)
     usort($upcoming, function($a, $b) {

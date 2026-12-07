@@ -1,4 +1,4 @@
-/* Shared cross-browser & mobile <input type="date"> format hint (mm/dd/yyyy) + calendar icon */
+/* Shared cross-browser & mobile <input type="date"> format hint (mm/dd/yyyy) + right-edge calendar icon */
 .lk-date-wrap {
   position: relative;
   display: inline-flex;
@@ -18,44 +18,53 @@
   position: relative;
   width: 100%;
   min-width: 0;
-  padding-right: 36px !important;
+  padding-right: 38px !important;
   background-color: #ffffff;
   color: #0f172a;
+  caret-color: auto;
+  user-select: text;
+  -webkit-user-select: text;
   -webkit-appearance: none;
   appearance: none;
   box-sizing: border-box;
-  cursor: pointer;
+  cursor: text;
 }
 
+.lk-date-wrap.is-compact > input[type="date"] {
+  padding-right: 34px !important;
+}
+
+.lk-date-wrap > input[type="date"][data-empty="true"]:not(:focus) {
+  color: #94a3b8;
+}
+
+.lk-date-wrap > input[type="date"]:focus,
 .lk-date-wrap > input[type="date"][data-empty="false"] {
   color: #0f172a;
 }
 
-/* Mask native empty segments so desktop never renders double mm/dd/yyyy while mobile never renders blank */
-.lk-date-wrap > input[type="date"][data-empty="true"],
-.lk-date-wrap > input[type="date"][data-empty="true"]::-webkit-datetime-edit,
-.lk-date-wrap > input[type="date"][data-empty="true"]::-webkit-datetime-edit-fields-wrapper,
-.lk-date-wrap > input[type="date"][data-empty="true"]::-webkit-datetime-edit-text,
-.lk-date-wrap > input[type="date"][data-empty="true"]::-webkit-datetime-edit-month-field,
-.lk-date-wrap > input[type="date"][data-empty="true"]::-webkit-datetime-edit-day-field,
-.lk-date-wrap > input[type="date"][data-empty="true"]::-webkit-datetime-edit-year-field,
-.lk-date-wrap > input[type="date"][data-empty="true"]::-webkit-date-and-time-value {
-  color: transparent !important;
-}
-
-/* Stretch native picker indicator across the full box so tapping anywhere opens the OS date picker */
+/* Confine native calendar picker indicator strictly to the right-edge icon button */
 .lk-date-wrap > input[type="date"]::-webkit-calendar-picker-indicator {
-  opacity: 0 !important;
   position: absolute;
-  inset: 0;
-  width: 100%;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: 38px;
   height: 100%;
   margin: 0;
   padding: 0;
+  opacity: 0 !important;
   cursor: pointer;
+  z-index: 2;
 }
 
+.lk-date-wrap.is-compact > input[type="date"]::-webkit-calendar-picker-indicator {
+  width: 34px;
+}
+
+/* Visual mm/dd/yyyy overlay: hidden on desktop (native segments show directly), visible on mobile/touch when empty & blurred */
 .lk-date-ph {
+  display: none;
   position: absolute;
   left: 12px;
   top: 50%;
@@ -65,7 +74,7 @@
   font-weight: 400;
   line-height: 1;
   letter-spacing: 0.01em;
-  pointer-events: none;
+  pointer-events: none !important;
   user-select: none;
   -webkit-user-select: none;
   white-space: nowrap;
@@ -77,54 +86,52 @@
   font-size: 0.8rem;
 }
 
-.lk-date-wrap[data-empty="false"] .lk-date-ph {
-  display: none;
+.lk-date-wrap[data-empty="false"] .lk-date-ph,
+.lk-date-wrap[data-focused="true"] .lk-date-ph,
+.lk-date-wrap > input[type="date"]:focus ~ .lk-date-ph {
+  display: none !important;
 }
 
 .lk-date-ico {
   position: absolute;
-  right: 11px;
-  top: 50%;
-  transform: translateY(-50%);
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: 38px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   color: #64748b;
-  pointer-events: none;
-  z-index: 2;
+  cursor: pointer;
+  z-index: 3;
+  transition: color 0.15s ease;
 }
 
 .lk-date-wrap.is-compact .lk-date-ico {
-  right: 7px;
+  width: 34px;
 }
 
+.lk-date-ico:hover,
 .lk-date-wrap > input[type="date"]:focus ~ .lk-date-ico {
   color: #15803d;
+}
+
+.lk-date-ico.is-passthrough {
+  pointer-events: none;
 }
 
 .lk-date-wrap > input[type="date"]:disabled ~ .lk-date-ico,
 .lk-date-wrap > input[type="date"]:disabled ~ .lk-date-ph {
   opacity: 0.55;
+  pointer-events: none;
+  cursor: not-allowed;
 }
 
-/* Desktop fine-pointer: show native segments while focused so manual keyboard entry remains visible */
-@media (hover: hover) and (pointer: fine) {
-  .lk-date-wrap > input[type="date"][data-empty="true"]:focus,
-  .lk-date-wrap > input[type="date"][data-empty="true"]:focus::-webkit-datetime-edit,
-  .lk-date-wrap > input[type="date"][data-empty="true"]:focus::-webkit-datetime-edit-fields-wrapper,
-  .lk-date-wrap > input[type="date"][data-empty="true"]:focus::-webkit-datetime-edit-text,
-  .lk-date-wrap > input[type="date"][data-empty="true"]:focus::-webkit-datetime-edit-month-field,
-  .lk-date-wrap > input[type="date"][data-empty="true"]:focus::-webkit-datetime-edit-day-field,
-  .lk-date-wrap > input[type="date"][data-empty="true"]:focus::-webkit-datetime-edit-year-field {
-    color: #0f172a !important;
-  }
-
-  .lk-date-wrap > input[type="date"][data-empty="true"]:focus ~ .lk-date-ph {
-    display: none;
-  }
-}
-
-/* Mobile / touch viewports: 44px touch target, crisp white background, visible format hint & icon */
+/* Mobile / touch viewports: 44px touch target + mm/dd/yyyy placeholder when empty & unfocused */
 @media (hover: none), (pointer: coarse), (max-width: 768px) {
   .lk-date-wrap > input[type="date"] {
     min-height: 44px !important;
@@ -141,6 +148,32 @@
     margin: 0;
   }
 
+  .lk-date-wrap[data-empty="true"]:not([data-focused="true"]) .lk-date-ph {
+    display: block;
+  }
+
+  /* Mask native empty segments only while blurred and empty so mobile never shows blank or double mm/dd/yyyy */
+  .lk-date-wrap[data-empty="true"]:not([data-focused="true"]) > input[type="date"]:not(:focus),
+  .lk-date-wrap[data-empty="true"]:not([data-focused="true"]) > input[type="date"]:not(:focus)::-webkit-datetime-edit,
+  .lk-date-wrap[data-empty="true"]:not([data-focused="true"]) > input[type="date"]:not(:focus)::-webkit-datetime-edit-fields-wrapper,
+  .lk-date-wrap[data-empty="true"]:not([data-focused="true"]) > input[type="date"]:not(:focus)::-webkit-datetime-edit-text,
+  .lk-date-wrap[data-empty="true"]:not([data-focused="true"]) > input[type="date"]:not(:focus)::-webkit-datetime-edit-month-field,
+  .lk-date-wrap[data-empty="true"]:not([data-focused="true"]) > input[type="date"]:not(:focus)::-webkit-datetime-edit-day-field,
+  .lk-date-wrap[data-empty="true"]:not([data-focused="true"]) > input[type="date"]:not(:focus)::-webkit-datetime-edit-year-field,
+  .lk-date-wrap[data-empty="true"]:not([data-focused="true"]) > input[type="date"]:not(:focus)::-webkit-date-and-time-value {
+    color: transparent !important;
+  }
+
+  .lk-date-wrap > input[type="date"]:focus,
+  .lk-date-wrap > input[type="date"]:focus::-webkit-datetime-edit,
+  .lk-date-wrap > input[type="date"]:focus::-webkit-datetime-edit-fields-wrapper,
+  .lk-date-wrap > input[type="date"]:focus::-webkit-datetime-edit-text,
+  .lk-date-wrap > input[type="date"]:focus::-webkit-datetime-edit-month-field,
+  .lk-date-wrap > input[type="date"]:focus::-webkit-datetime-edit-day-field,
+  .lk-date-wrap > input[type="date"]:focus::-webkit-datetime-edit-year-field {
+    color: #0f172a !important;
+  }
+
   .lk-date-wrap.is-compact {
     width: 100%;
     min-width: 0;
@@ -150,7 +183,7 @@
     min-height: 44px !important;
     height: 44px !important;
     padding-left: 10px !important;
-    padding-right: 34px !important;
+    padding-right: 36px !important;
   }
 
   .lk-date-wrap.is-compact .lk-date-ph {
@@ -158,7 +191,8 @@
     font-size: 0.85rem;
   }
 
-  .lk-date-wrap.is-compact .lk-date-ico {
-    right: 10px;
+  .lk-date-wrap.is-compact .lk-date-ico,
+  .lk-date-wrap.is-compact > input[type="date"]::-webkit-calendar-picker-indicator {
+    width: 36px;
   }
 }

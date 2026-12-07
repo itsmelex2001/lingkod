@@ -1921,11 +1921,13 @@ $initials  = count($nameParts) >= 2
       }
 
       .appt-status-col {
-        display: flex;
+        display: inline-flex;
         align-items: center;
         justify-content: flex-end;
-        gap: 8px;
+        gap: 6px;
         flex-wrap: nowrap;
+        white-space: nowrap;
+        flex-shrink: 0;
       }
 
       .row-actions-btn {
@@ -2392,7 +2394,7 @@ $initials  = count($nameParts) >= 2
         font-family: inherit;
         outline: none;
         padding: 0;
-        cursor: pointer;
+        cursor: text;
       }
 
       #view-appointments .date-range-sep {
@@ -2522,16 +2524,7 @@ $initials  = count($nameParts) >= 2
         font-family: inherit;
         outline: none;
         padding: 3px 2px;
-        cursor: pointer;
-      }
-      .date-filter-field input[type="date"]::-webkit-calendar-picker-indicator {
-        cursor: pointer;
-        opacity: 0.6;
-        padding: 0;
-        margin-left: 2px;
-      }
-      .date-filter-field input[type="date"]::-webkit-calendar-picker-indicator:hover {
-        opacity: 1;
+        cursor: text;
       }
       .date-range-sep {
         font-size: 0.8rem;
@@ -3011,6 +3004,16 @@ $initials  = count($nameParts) >= 2
         color: #64748b;
       }
       @media (max-width: 720px) {
+        #followUpsPageList .item-row,
+        #dashFollowUpsList .item-row {
+          flex-direction: column;
+          align-items: stretch;
+          gap: 10px;
+        }
+        #followUpsPageList .appt-status-col,
+        #dashFollowUpsList .appt-status-col {
+          justify-content: flex-end;
+        }
         .inquiry-row {
           flex-direction: column;
           gap: 10px;
@@ -4296,7 +4299,7 @@ $initials  = count($nameParts) >= 2
                     <button type="button" role="tab" aria-selected="true" class="filter-pill active" id="btnInqAll" onclick="filterInquiryTab('all', this)">All (0)</button>
                     <button type="button" role="tab" aria-selected="false" class="filter-pill" id="btnInqOpen" onclick="filterInquiryTab('open', this)">Open (0)</button>
                     <button type="button" role="tab" aria-selected="false" class="filter-pill" id="btnInqAnswered" onclick="filterInquiryTab('answered', this)">Answered (0)</button>
-                    <button type="button" role="tab" aria-selected="false" class="filter-pill" id="btnInqClosed" onclick="filterInquiryTab('closed', this)">Closed (0)</button>
+                    <button type="button" role="tab" aria-selected="false" class="filter-pill" id="btnInqClosed" onclick="filterInquiryTab('closed', this)">Resolved (0)</button>
                   </div>
                   <span class="appt-count-meta" id="inquiryResultMeta">0 inquiries</span>
                 </div>
@@ -4666,7 +4669,7 @@ $initials  = count($nameParts) >= 2
         </div>
 
         <div class="inq-closed-bar" id="inqClosedNotice" style="display:none;">
-          This inquiry is closed and no longer accepts new replies.
+          This inquiry has been marked as resolved by the clinic team. Start a new inquiry if you have additional questions.
         </div>
       </div>
     </div>
@@ -4838,7 +4841,7 @@ $initials  = count($nameParts) >= 2
           inq_tab_all: "All",
           inq_tab_open: "Open",
           inq_tab_answered: "Answered",
-          inq_tab_closed: "Closed",
+          inq_tab_closed: "Resolved",
           settings_title: "Account Settings",
           settings_sub: "Manage your patient profile, language preferences, and account security",
           settings_profile: "Patient Profile",
@@ -4891,7 +4894,7 @@ $initials  = count($nameParts) >= 2
           inq_tab_all: "Lahat",
           inq_tab_open: "Bukas",
           inq_tab_answered: "Nasagot Na",
-          inq_tab_closed: "Sarado",
+          inq_tab_closed: "Nalutas",
           settings_title: "Mga Setting ng Account",
           settings_sub: "Pamahalaan ang iyong profile, wika, at seguridad ng account",
           settings_profile: "Profile ng Pasyente",
@@ -4964,7 +4967,7 @@ $initials  = count($nameParts) >= 2
           const inqAll = patientInquiries || [];
           const inqOpen = inqAll.filter(i => i.status_key === 'open').length;
           const inqAns = inqAll.filter(i => i.status_key === 'answered').length;
-          const inqClosed = inqAll.filter(i => i.status_key === 'closed').length;
+          const inqClosed = inqAll.filter(i => i.status_key === 'closed' || i.status_key === 'resolved').length;
           const btnInqAll = document.getElementById('btnInqAll');
           const btnInqOpen = document.getElementById('btnInqOpen');
           const btnInqAns = document.getElementById('btnInqAnswered');
@@ -4972,7 +4975,7 @@ $initials  = count($nameParts) >= 2
           if (btnInqAll) btnInqAll.textContent = `${t.inq_tab_all || 'All'} (${inqAll.length})`;
           if (btnInqOpen) btnInqOpen.textContent = `${t.inq_tab_open || 'Open'} (${inqOpen})`;
           if (btnInqAns) btnInqAns.textContent = `${t.inq_tab_answered || 'Answered'} (${inqAns})`;
-          if (btnInqClosed) btnInqClosed.textContent = `${t.inq_tab_closed || 'Closed'} (${inqClosed})`;
+          if (btnInqClosed) btnInqClosed.textContent = `${t.inq_tab_closed || 'Resolved'} (${inqClosed})`;
         }
       }
 
@@ -5145,6 +5148,13 @@ $initials  = count($nameParts) >= 2
         return (portalData.upcoming || []).filter(item => !isFollowUpAppointment(item));
       }
 
+      function followUpPersonDeptKey(item) {
+        const pName = String(item?.patient_name || '').trim().toLowerCase();
+        const other = item?.is_other_patient ? '1' : '0';
+        const dept = String(item?.department || '').trim().toLowerCase();
+        return `${pName}|${other}|${dept}`;
+      }
+
       function partitionFollowUps() {
         const now = new Date();
         const todayYmd = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
@@ -5152,27 +5162,77 @@ $initials  = count($nameParts) >= 2
         const completedVisits = lists.completed || [];
         const upcomingVisits = portalData.upcoming || [];
 
-        const rawSlips = (portalData.follow_ups && portalData.follow_ups.length)
+        const rawSlips = Array.isArray(portalData.follow_ups)
           ? portalData.follow_ups
           : completedVisits.filter(r => String(r.status_raw || r.status || '').toLowerCase() === 'completed' && (r.next_visit_date || r.follow_up_notes));
 
         const active = [];
         const completed = [];
         const seenActiveIds = new Set();
+        const activeByPersonDeptDate = new Map();
 
-        // 1. Upcoming booked follow-up appointments
+        // 1. Upcoming booked follow-up appointments (deduplicated by patient + department + date)
         upcomingVisits.forEach(item => {
           if (!isFollowUpAppointment(item)) return;
-          seenActiveIds.add(Number(item.id));
-          active.push(Object.assign({ _fuKind: 'appointment' }, item));
+          const idNum = Number(item.id);
+          const dateYmd = String(item.date_raw || item.date_iso || '').slice(0, 10);
+          const compositeKey = dateYmd ? `${followUpPersonDeptKey(item)}|${dateYmd}` : '';
+
+          if (compositeKey && activeByPersonDeptDate.has(compositeKey)) {
+            const existing = activeByPersonDeptDate.get(compositeKey);
+            if (!existing.follow_up_notes && item.follow_up_notes) existing.follow_up_notes = item.follow_up_notes;
+            seenActiveIds.add(idNum);
+            return;
+          }
+
+          const unified = Object.assign({ _fuKind: 'appointment' }, item);
+          if (!unified.next_visit_date && dateYmd) {
+            unified.next_visit_date = dateYmd;
+            unified.next_visit_date_formatted = unified.date || dateYmd;
+            unified.next_visit_month = unified.month || '';
+            unified.next_visit_day = unified.day || '';
+          }
+          seenActiveIds.add(idNum);
+          if (unified.parent_appointment_id) seenActiveIds.add(Number(unified.parent_appointment_id));
+          if (unified.follow_up_id) seenActiveIds.add(Number(unified.follow_up_id));
+          if (compositeKey) activeByPersonDeptDate.set(compositeKey, unified);
+          active.push(unified);
         });
 
-        // 2. Staff-encoded follow-up slips (active until return visit is completed or date passes)
+        // 2. Staff-encoded follow-up slips (merge into matching confirmed follow-up visit if present)
         rawSlips.forEach(item => {
           const idNum = Number(item.id);
           const deptNorm = String(item.department || '').trim().toLowerCase();
           const nextDate = String(item.next_visit_date || '').slice(0, 10);
           const originDate = String(item.date_raw || item.date_iso || '').slice(0, 10);
+          const slipKey = followUpPersonDeptKey(item);
+
+          const matchedActive = active.find(a => {
+            if (a._fuKind !== 'appointment') return false;
+            const aId = Number(a.id);
+            if (aId === idNum) return true;
+            if (a.parent_appointment_id && Number(a.parent_appointment_id) === idNum) return true;
+            if (a.follow_up_id && Number(a.follow_up_id) === idNum) return true;
+            if (item.follow_up_id && Number(item.follow_up_id) === aId) return true;
+            if (nextDate && followUpPersonDeptKey(a) === slipKey) {
+              const aDate = String(a.date_raw || a.date_iso || '').slice(0, 10);
+              const aFrom = String(a.rescheduled_from_date_raw || '').slice(0, 10);
+              return aDate === nextDate || (aFrom && aFrom === nextDate);
+            }
+            return false;
+          });
+
+          if (matchedActive) {
+            seenActiveIds.add(idNum);
+            if (!matchedActive.parent_appointment_id) matchedActive.parent_appointment_id = idNum;
+            if (!matchedActive.follow_up_notes && item.follow_up_notes) matchedActive.follow_up_notes = item.follow_up_notes;
+            if (item.encoded_by && item.encoded_by !== 'Online Portal') matchedActive.encoded_by = item.encoded_by;
+            if (item.encoded_date) matchedActive.encoded_date = item.encoded_date;
+            if (item.encoded_date_raw) matchedActive.encoded_date_raw = item.encoded_date_raw;
+            if (item.attended_date) matchedActive.attended_date = item.attended_date;
+            matchedActive.merged_follow_up_slip = true;
+            return;
+          }
 
           const fulfilledByLaterVisit = completedVisits.some(other => {
             if (Number(other.id) === idNum) return false;
@@ -5191,12 +5251,14 @@ $initials  = count($nameParts) >= 2
           }
         });
 
-        // 3. Booked follow-up visits already marked Completed (live in Appointments -> Completed)
+        // 3. Booked follow-up visits already marked Completed (exclude origin visits of active follow-ups)
         completedVisits.forEach(item => {
           const idNum = Number(item.id);
           if (seenActiveIds.has(idNum)) return;
           const alreadyListed = completed.some(c => Number(c.id) === idNum);
           if (alreadyListed) return;
+          const nextDate = String(item.next_visit_date || '').slice(0, 10);
+          if (nextDate && activeByPersonDeptDate.has(`${followUpPersonDeptKey(item)}|${nextDate}`)) return;
           if (isFollowUpAppointment(item)) {
             completed.push(item);
           }
@@ -5215,15 +5277,19 @@ $initials  = count($nameParts) >= 2
         const fuModeLabel = isBookedAppt
           ? (item.mode ? ` · ${item.mode}` : '')
           : (item.follow_up_mode ? ` · ${item.follow_up_mode}` : '');
-        const encodedInfo = isBookedAppt
-          ? (item.doctor ? `Physician: ${escapeHtml(item.doctor)}` : '')
-          : (item.encoded_date ? `Encoded ${escapeHtml(item.encoded_date)}` : '');
+        const physicianLine = (isBookedAppt && item.doctor)
+          ? `<span class="appt-sched-sub">Physician: ${escapeHtml(item.doctor)}</span>`
+          : '';
+        const showEncodedMeta = (!isBookedAppt && item.encoded_date)
+          || (isBookedAppt && item.encoded_date && (item.merged_follow_up_slip || item.encoded_date_raw));
+        const encodedLine = showEncodedMeta
+          ? `<span class="appt-sched-sub">Encoded ${escapeHtml(item.encoded_date)}${item.encoded_by ? ' &middot; ' + escapeHtml(item.encoded_by) : ''}</span>`
+          : '';
         const notesInfo = item.follow_up_notes ? `<span class="teleconsult-session-note">Instructions: ${escapeHtml(item.follow_up_notes)}</span>` : '';
-        const pillHtml = isBookedAppt
-          ? `<div class="status-pill ${getStatusBadgeClass(item.status)}"><span class="status-dot" aria-hidden="true"></span><span>${escapeHtml(item.status || 'Confirmed')}</span></div>`
-          : `<button type="button" class="followup-slip-btn" title="View Follow-Up Slip" aria-label="View Follow-Up Slip" onclick="openPatientSlipById(${Number(item.id)}, 'followUp')">
-               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
-             </button>`;
+        const docIcon = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>';
+        const rightControlsHtml = isBookedAppt
+          ? `<div class="status-pill ${getStatusBadgeClass(item.status)}"><span class="status-dot" aria-hidden="true"></span><span>${escapeHtml(item.status || 'Confirmed')}</span></div>${renderRowInlineActions(item)}`
+          : `<button type="button" class="btn-row-act is-emerald" title="View Follow-Up Slip" aria-label="View Follow-Up Slip" onclick="event.stopPropagation(); openPatientSlipById(${Number(item.id)}, 'followUp')">${docIcon}<span>Follow-Up Slip</span></button>`;
 
         return `<div class="item-row" style="cursor:default;">
           <div class="appt-info-left">
@@ -5235,6 +5301,7 @@ $initials  = count($nameParts) >= 2
               <div class="appt-title-row">
                 <span class="appt-title">${escapeHtml(item.department)} Follow-Up</span>
                 <span class="appt-visit-badge is-followup">${isBookedAppt ? 'Follow-Up Visit' : 'Follow-Up Slip'}</span>
+                ${renderRescheduledBadge(item, isBookedAppt)}
               </div>
               <div class="appt-meta-row">
                 <span class="appt-code-tag">${escapeHtml(item.patient_code)}</span>
@@ -5248,11 +5315,11 @@ $initials  = count($nameParts) >= 2
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
               <span>Follow-Up: ${escapeHtml(fuDateLabel)}${escapeHtml(fuModeLabel)}</span>
             </span>
-            ${encodedInfo ? `<span class="appt-sched-sub">${encodedInfo}${!isBookedAppt && item.encoded_by ? ' &middot; ' + escapeHtml(item.encoded_by) : ''}</span>` : ''}
+            ${physicianLine}
+            ${encodedLine}
           </div>
-          <div class="appt-status-col" style="display:flex; align-items:center; flex-wrap:wrap; justify-content:flex-end; gap:6px;">
-            ${pillHtml}
-            ${isBookedAppt ? renderRowInlineActions(item) : ''}
+          <div class="appt-status-col">
+            ${rightControlsHtml}
           </div>
         </div>`;
       }
@@ -5465,7 +5532,7 @@ $initials  = count($nameParts) >= 2
             quotaBanner.style.display = 'flex';
             quotaBanner.classList.toggle('is-full', atLimit);
             quotaBanner.innerHTML = atLimit
-              ? `<span><strong>Active inquiry limit reached (${openCount}/${patientInqMaxOpen} Open).</strong> Wait for clinic staff to answer or close an existing inquiry before opening a new one.</span>`
+              ? `<span><strong>Active inquiry limit reached (${openCount}/${patientInqMaxOpen} Open).</strong> Wait for clinic staff to answer or resolve an existing inquiry before opening a new one.</span>`
               : `<span>Active open inquiries: <strong>${openCount} of ${patientInqMaxOpen}</strong> &middot; Standard response time is 24&ndash;48 business hours.</span>`;
           } else {
             quotaBanner.style.display = 'none';
@@ -5566,10 +5633,12 @@ $initials  = count($nameParts) >= 2
 
         if (subjEl) subjEl.textContent = inq.subject || 'Inquiry Thread';
         if (metaEl) {
+          const isResolved = inq.status_key === 'closed' || inq.status_key === 'resolved';
+          const statusLabel = isResolved ? 'Resolved' : (inq.status || 'Open');
           metaEl.innerHTML = `
             <span class="appt-code-tag">${escapeHtml(inq.reference_no)}</span>
             <span class="inquiry-dept-pill">${escapeHtml(inq.department)}</span>
-            <span class="status-pill ${getInquiryStatusClass(inq)}"><span class="status-dot" aria-hidden="true"></span><span>${escapeHtml(inq.status)}</span></span>
+            <span class="status-pill ${getInquiryStatusClass(inq)}"><span class="status-dot" aria-hidden="true"></span><span>${escapeHtml(statusLabel)}</span></span>
           `;
         }
         if (msgBox) {
@@ -5601,7 +5670,7 @@ $initials  = count($nameParts) >= 2
           ctaBar.style.display = 'none';
         }
 
-        const isClosed = inq.status_key === 'closed';
+        const isClosed = inq.status_key === 'closed' || inq.status_key === 'resolved';
         if (replyBox) replyBox.style.display = isClosed ? 'none' : 'flex';
         if (closedBox) closedBox.style.display = isClosed ? 'block' : 'none';
       }
@@ -5721,7 +5790,7 @@ $initials  = count($nameParts) >= 2
 
       function getInquiryStatusClass(item) {
         if (item?.status_key === 'answered') return 'status-completed';
-        if (item?.status_key === 'closed') return 'status-cancelled';
+        if (item?.status_key === 'closed' || item?.status_key === 'resolved') return 'status-cancelled';
         return 'status-waiting';
       }
 
@@ -5737,7 +5806,7 @@ $initials  = count($nameParts) >= 2
         } else if (currentInquiryTab === 'answered') {
           rows = rows.filter(i => i.status_key === 'answered');
         } else if (currentInquiryTab === 'closed') {
-          rows = rows.filter(i => i.status_key === 'closed');
+          rows = rows.filter(i => i.status_key === 'closed' || i.status_key === 'resolved');
         }
         if (q) {
           rows = rows.filter(i =>
@@ -5769,7 +5838,7 @@ $initials  = count($nameParts) >= 2
             ? 'No Open Inquiries'
             : (currentInquiryTab === 'answered'
               ? 'No Answered Inquiries'
-              : (currentInquiryTab === 'closed' ? 'No Closed Inquiries' : 'No Inquiries Yet'));
+              : (currentInquiryTab === 'closed' ? 'No Resolved Inquiries' : 'No Inquiries Yet'));
           const emptyDesc = currentInquiryTab === 'all'
             ? 'Have a pre-screening question for a department? Submit an inquiry and receive a reply within 24–48 business hours.'
             : 'No inquiries in this category yet.';
@@ -5814,7 +5883,7 @@ $initials  = count($nameParts) >= 2
             <div class="inquiry-side">
               <div class="status-pill ${stClass}">
                 <span class="status-dot" aria-hidden="true"></span>
-                <span>${escapeHtml(item.status || 'Open')}</span>
+                <span>${escapeHtml((item.status_key === 'closed' || item.status_key === 'resolved') ? 'Resolved' : (item.status || 'Open'))}</span>
               </div>
               <span class="inquiry-sub-meta">${escapeHtml(item.last_activity_date || item.submitted_date || '')} &middot; Open thread &rarr;</span>
             </div>
@@ -5881,7 +5950,9 @@ $initials  = count($nameParts) >= 2
             btns.push(`<button type="button" class="btn-row-act is-rose" onclick="event.stopPropagation(); openCancelModal(${id})"><span>Cancel</span></button>`);
           }
         } else if (isConfirmedLike) {
-          if (isResched && window.PatientSlip && window.PatientSlip.canGenerateSlip(item, 'rescheduled')) {
+          if (isFollowUpAppointment(item) && window.PatientSlip && window.PatientSlip.canGenerateSlip(item, 'followUp')) {
+            btns.push(`<button type="button" class="btn-row-act is-emerald" title="View Follow-Up Slip" onclick="event.stopPropagation(); openPatientSlipById(${id}, 'followUp')">${docIcon}<span>Follow-Up Slip</span></button>`);
+          } else if (isResched && window.PatientSlip && window.PatientSlip.canGenerateSlip(item, 'rescheduled')) {
             btns.push(`<button type="button" class="btn-row-act is-emerald" title="View Rescheduled Slip" onclick="event.stopPropagation(); openPatientSlipById(${id}, 'rescheduled')">${docIcon}<span>Rescheduled Slip</span></button>`);
           } else if (window.PatientSlip && window.PatientSlip.canGenerateSlip(item, 'appointment')) {
             btns.push(`<button type="button" class="btn-row-act is-emerald" title="View Appointment Slip" onclick="event.stopPropagation(); openPatientSlipById(${id}, 'appointment')">${docIcon}<span>Appointment Slip</span></button>`);
@@ -7241,24 +7312,33 @@ $initials  = count($nameParts) >= 2
 
       function openPatientSlipById(id, forcedType) {
         if (!window.PatientSlip) return;
+        const activeFollowUps = partitionFollowUps().active || [];
         const pool = []
+          .concat(forcedType === 'followUp' ? activeFollowUps : [])
           .concat(portalData.upcoming || [])
+          .concat(portalData.follow_ups || [])
           .concat(portalData.rescheduled || [])
           .concat(portalData.past || [])
           .concat(portalData.cancelled || []);
         const item = pool.find(a => Number(a.id) === Number(id));
-        if (!item || !window.PatientSlip.canGenerateSlip(item, forcedType)) return;
-        const slipType = forcedType || window.PatientSlip.resolveSlipType(item);
+        if (!item) return;
+        const effectiveForced = forcedType || (isFollowUpAppointment(item) ? 'followUp' : undefined);
+        if (!window.PatientSlip.canGenerateSlip(item, effectiveForced)) return;
+        const slipType = effectiveForced || window.PatientSlip.resolveSlipType(item);
+        const isSelf = !item.is_other_patient;
         window.PatientSlip.openModal({
           slipType,
           status: item.status || '',
           status_raw: item.status_raw || '',
           patientId: item.patient_id || item.patient_code || portalData.profile?.patient_id || '',
           patientName: item.patient_name || portalData.profile?.full_name || '',
+          patientGender: isSelf ? (portalData.profile?.gender || '') : '',
+          patientAddress: isSelf ? (portalData.profile?.address || '') : '',
           patientType: item.patient_type || 'New',
           appointmentDate: item.date_raw || item.date || '',
           appointmentTime: item.time_label || item.time || '',
           specialty: item.department || '',
+          attendingDoctor: item.doctor || '',
           consultType: item.consult_type || item.mode || '',
           consultationMode: (slipType === 'followUp' && item.follow_up_mode) ? item.follow_up_mode : (item.mode || item.consult_mode || 'Face-to-Face'),
           teleconsultPlatform: item.teleconsult_platform || '',
@@ -7268,7 +7348,7 @@ $initials  = count($nameParts) >= 2
           encodedBy: item.encoded_by || 'Online Portal',
           encodedDate: item.encoded_date || item.attended_date || '',
           attendedDate: item.attended_date || item.date || '',
-          nextVisitDate: item.next_visit_date || '',
+          nextVisitDate: item.next_visit_date || (slipType === 'followUp' ? (item.date_raw || item.date || '') : ''),
           followUpNotes: item.follow_up_notes || ''
         });
       }
@@ -7671,7 +7751,7 @@ $initials  = count($nameParts) >= 2
 
       function buildPatientDashSignature(data) {
         if (!data || !window.LingkodLiveSync) return '';
-        const slimAppt = (a) => [a.id, a.status, a.date_raw, a.time_label, a.doctor, a.mode, a.teleconsult_link, a.next_visit_date, a.follow_up_notes];
+        const slimAppt = (a) => [a.id, a.status, a.date_raw, a.time_label, a.doctor, a.mode, a.teleconsult_link, a.next_visit_date, a.follow_up_notes, a.encoded_date_raw, a.parent_appointment_id, a.follow_up_id];
         return window.LingkodLiveSync.signature({
           stats: data.stats || {},
           upcoming: (data.upcoming || []).map(slimAppt),

@@ -85,15 +85,15 @@ $csrfToken = $_SESSION['csrf_token'];
             user-select: none;
             -webkit-user-select: none;
         }
-        input:not([type="date"]):not([type="checkbox"]):not([type="radio"]),
+        input:not([type="checkbox"]):not([type="radio"]),
         textarea {
             caret-color: auto;
             user-select: text;
             -webkit-user-select: text;
         }
         input[type="date"] {
-            caret-color: transparent;
-            cursor: pointer;
+            caret-color: auto;
+            cursor: text;
         }
     </style>
     <link rel="stylesheet" href="<?= assetUrl('/sdn/public/css/date-input-mobile.css') ?>">

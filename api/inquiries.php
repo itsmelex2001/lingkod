@@ -66,7 +66,8 @@ function inqFormatRow(array $r): array
     $createdTs = strtotime((string)($r['created_at'] ?? '')) ?: time();
     $lastTs    = strtotime((string)($r['last_message_at'] ?? $r['created_at'] ?? '')) ?: $createdTs;
     $st        = strtolower(trim((string)($r['status'] ?? 'open')));
-    $stLabel   = $st === 'answered' ? 'Answered' : ($st === 'closed' ? 'Closed' : 'Open');
+    if ($st === 'resolved') $st = 'closed';
+    $stLabel   = $st === 'answered' ? 'Answered' : ($st === 'closed' ? 'Resolved' : 'Open');
     $dept      = trim((string)($r['department'] ?? 'General Inquiry'));
     $recDept   = trim((string)($r['recommended_department'] ?? ''));
     if ($recDept === '' && in_array($dept, INQ_CLINICAL_DEPTS, true)) {
@@ -341,7 +342,7 @@ try {
                 http_response_code(429);
                 echo json_encode([
                     'success' => false,
-                    'message' => 'You already have 2 active (Open) inquiries. Please wait for clinic staff to answer or close an existing inquiry before submitting another.'
+                    'message' => 'You already have 2 active (Open) inquiries. Please wait for clinic staff to answer or resolve an existing inquiry before submitting another.'
                 ]);
                 exit;
             }
@@ -421,9 +422,9 @@ try {
                 echo json_encode(['success' => false, 'message' => 'Inquiry not found.']);
                 exit;
             }
-            if (strtolower((string)$row['status']) === 'closed') {
+            if (in_array(strtolower((string)$row['status']), ['closed', 'resolved'], true)) {
                 http_response_code(409);
-                echo json_encode(['success' => false, 'message' => 'This inquiry is closed and can no longer receive replies.']);
+                echo json_encode(['success' => false, 'message' => 'This inquiry has been marked as resolved and can no longer receive replies.']);
                 exit;
             }
 
@@ -500,6 +501,7 @@ try {
                     exit;
                 }
                 $nextStatus = strtolower(trim((string)($body['status'] ?? 'answered')));
+                if ($nextStatus === 'resolved') $nextStatus = 'closed';
                 if (!in_array($nextStatus, ['answered', 'closed'], true)) {
                     $nextStatus = 'answered';
                 }
@@ -534,7 +536,7 @@ try {
 
                 // Flush JSON response immediately before non-blocking Inquiry Reply Alert email
                 respondOkAndContinue([
-                    'message'  => $nextStatus === 'closed' ? 'Reply posted and inquiry closed.' : 'Reply sent to patient.',
+                    'message'  => $nextStatus === 'closed' ? 'Reply posted and inquiry resolved.' : 'Reply sent to patient.',
                     'inquiry'  => inqFormatRow($rowStmt->fetch(PDO::FETCH_ASSOC)),
                     'messages' => array_map('inqFormatMessage', $mStmt->fetchAll(PDO::FETCH_ASSOC)),
                 ]);
@@ -606,19 +608,20 @@ try {
 
             if ($action === 'update_status') {
                 $nextStatus = strtolower(trim((string)($body['status'] ?? '')));
+                if ($nextStatus === 'resolved') $nextStatus = 'closed';
                 if (!in_array($nextStatus, ['open', 'answered', 'closed'], true)) {
                     http_response_code(422);
-                    echo json_encode(['success' => false, 'message' => 'Status must be open, answered, or closed.']);
+                    echo json_encode(['success' => false, 'message' => 'Status must be open, answered, or resolved.']);
                     exit;
                 }
 
+                $statusLabel = $nextStatus === 'closed' ? 'Resolved' : ucfirst($nextStatus);
                 $pdo->beginTransaction();
                 if ($nextStatus !== strtolower((string)$row['status'])) {
-                    $label = ucfirst($nextStatus);
                     $pdo->prepare("
                         INSERT INTO online_inquiry_messages (inquiry_id, sender_role, sender_name, message, created_at)
                         VALUES (?, 'system', ?, ?, ?)
-                    ")->execute([$inqId, $staff['name'], "Status updated to {$label} by {$staff['name']}.", $nowStr]);
+                    ")->execute([$inqId, $staff['name'], "Status updated to {$statusLabel} by {$staff['name']}.", $nowStr]);
                 }
                 $pdo->prepare("
                     UPDATE online_inquiries
@@ -637,7 +640,7 @@ try {
 
                 echo json_encode([
                     'success'  => true,
-                    'message'  => 'Inquiry marked as ' . ucfirst($nextStatus) . '.',
+                    'message'  => 'Inquiry marked as ' . $statusLabel . '.',
                     'inquiry'  => inqFormatRow($rowStmt->fetch(PDO::FETCH_ASSOC)),
                     'messages' => array_map('inqFormatMessage', $mStmt->fetchAll(PDO::FETCH_ASSOC)),
                 ]);

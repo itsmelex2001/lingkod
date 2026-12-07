@@ -626,7 +626,7 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                                     Answered <span id="inqCountAnswered" aria-live="polite" aria-atomic="true">0</span>
                                 </button>
                                 <button type="button" class="inq-tab-btn inquiry-pill-filter" data-inquiry-status="closed">
-                                    Closed <span id="inqCountClosed" aria-live="polite" aria-atomic="true">0</span>
+                                    Resolved <span id="inqCountClosed" aria-live="polite" aria-atomic="true">0</span>
                                 </button>
                             </div>
 
@@ -658,8 +658,10 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                                     </div>
                                     <div class="inq-thread-head-actions" id="stqTicketActionsBar">
                                         <button type="button" id="stqMarkAnsweredBtn" class="btn-clean outline sm" onclick="updateStaffInquiryStatus('answered')">Mark Answered</button>
-                                        <button type="button" id="stqMarkClosedBtn" class="btn-clean outline sm" onclick="updateStaffInquiryStatus('closed')">Close</button>
-                                        <button type="button" id="stqConvertApptBtn" class="btn-clean outline sm" onclick="convertStaffInquiryToAppointment()">Convert to Appt</button>
+                                        <button type="button" id="stqMarkClosedBtn" class="btn-clean danger-outline sm" style="display:inline-flex;align-items:center;gap:5px;white-space:nowrap;" onclick="updateStaffInquiryStatus('closed')">
+                                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+                                            <span>Resolve Inquiry</span>
+                                        </button>
                                     </div>
                                 </div>
 
@@ -694,7 +696,7 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                                     </div>
                                     <textarea id="stqReplyText" class="inq-reply-textarea" rows="3" maxlength="2500" placeholder="Write pre-screening guidance, preparation instructions, or next steps..."></textarea>
                                     <div class="inq-composer-actions">
-                                        <button type="button" id="stqSendCloseBtn" class="btn-clean outline sm" onclick="submitStaffInquiryReply('closed')">Send &amp; Close</button>
+                                        <button type="button" id="stqSendCloseBtn" class="btn-clean danger-outline sm" onclick="submitStaffInquiryReply('closed')">Send &amp; Resolve</button>
                                         <button type="button" id="stqSendReplyBtn" class="btn-clean primary sm" onclick="submitStaffInquiryReply('answered')">Send Reply</button>
                                     </div>
                                 </div>
