@@ -2565,12 +2565,9 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  // ── 7. Records View Renderer (Grouped by Unique Patient, With Search & Sorting) ──
-  function renderRecords() {
-    const tbody = document.getElementById('recordsTableBody');
-    if (!tbody) return;
-
-    const completedRows = allPatients.filter(p => {
+  // ── 7. Records View Shared Selector & Renderer (Grouped by Unique Patient, With Search & Sorting) ──
+  function getFilteredUniquePatientRecords() {
+    const completedRows = (allPatients || []).filter(p => {
       if ((p.status || '').toLowerCase() !== 'completed') return false;
       if (recordsDateFrom || recordsDateTo) {
         const dStr = String(p.appointment_date || p.created_at || '').split(' ')[0];
@@ -2681,6 +2678,15 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       return 0;
     });
+
+    return filtered;
+  }
+
+  function renderRecords() {
+    const tbody = document.getElementById('recordsTableBody');
+    if (!tbody) return;
+
+    const filtered = getFilteredUniquePatientRecords();
 
     if (!filtered.length) {
       tbody.innerHTML = `
@@ -9028,24 +9034,17 @@ document.addEventListener('DOMContentLoaded', () => {
       { label: 'Gender', align: 'Center', minWidth: 74, maxWidth: 96 },
       { label: 'Contact Number', align: 'Center', minWidth: 122, maxWidth: 155 },
       { label: 'Department', align: 'Left', minWidth: 124, maxWidth: 175 },
-      { label: 'Visit Date', align: 'Center', minWidth: 108, maxWidth: 140 },
+      { label: 'Completed Visits', align: 'Center', minWidth: 108, maxWidth: 132 },
+      { label: 'Latest Visit Date', align: 'Center', minWidth: 114, maxWidth: 145 },
       { label: 'Time / Slot', align: 'Center', minWidth: 145, maxWidth: 210 },
       { label: 'Attending Physician', align: 'Left', minWidth: 155, maxWidth: 230 },
       { label: 'Status', align: 'Center', minWidth: 108, maxWidth: 140 }
     ];
 
-    const rowsToExport = allPatients.filter(p => {
-      if (recordsDateFrom || recordsDateTo) {
-        const dStr = String(p.appointment_date || p.created_at || '').split(' ')[0];
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(dStr)) return false;
-        if (recordsDateFrom && dStr < recordsDateFrom) return false;
-        if (recordsDateTo && dStr > recordsDateTo) return false;
-      }
-      return true;
-    });
+    const rowsToExport = getFilteredUniquePatientRecords();
 
     if (!rowsToExport.length) {
-      showToast('No records match the selected date filter.');
+      showToast('No patient records match the current filters.');
       return;
     }
 
@@ -9062,12 +9061,13 @@ document.addEventListener('DOMContentLoaded', () => {
         : (rawDoc && rawDoc !== 'None' ? (rawDoc.startsWith('Dr.') ? rawDoc : `Dr. ${rawDoc}`) : 'Unassigned');
 
       return [
-        p.patient_id || '—',
+        p._displayPatientId || p.patient_id || '—',
         p.reference_no || p.patient_id || '—',
         p.full_name || 'Patient',
         p.gender || '—',
         p.contact_number || '—',
         formatDeptLabel(p.department),
+        String(p._completedCount || 1),
         dateFmt,
         timeFmt,
         docFmt,
