@@ -84,7 +84,7 @@
             </div>
 
             <!-- Google Maps Style Navigation Floating Card / HUD -->
-            <div id="map-nav-hud" class="absolute top-3 left-3 bg-white/95 backdrop-blur-md rounded-xl p-3 shadow-xl border border-gray-200 transition-all duration-300 pointer-events-auto" style="z-index: 500; display: none; width: 280px; max-width: calc(100% - 6.5rem); right: auto;">
+            <div id="map-nav-hud" class="absolute top-3 left-3 bg-white/95 backdrop-blur-md rounded-xl p-3 shadow-xl border border-gray-200 transition-all duration-300 pointer-events-auto" style="z-index: 550; display: none;">
               <div class="flex items-start justify-between gap-2.5">
                 <div class="flex items-start gap-2.5">
                   <div class="w-9 h-9 rounded-full bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-md">
@@ -127,7 +127,7 @@
             </div>
 
             <!-- Reopen Walking Route Pill (shown after dismissing HUD while route stays active) -->
-            <button id="btn-reopen-route" type="button" class="absolute top-3 left-3 items-center gap-2 bg-white/95 backdrop-blur-md rounded-full pl-2 pr-3.5 py-1.5 shadow-lg border border-blue-200 text-xs font-semibold text-blue-700 hover:bg-blue-50 transition-all cursor-pointer pointer-events-auto" style="z-index: 500; display: none;" aria-label="Show walking route details">
+            <button id="btn-reopen-route" type="button" class="absolute top-3 left-3 items-center gap-2 bg-white/95 backdrop-blur-md rounded-full pl-2 pr-3.5 py-1.5 shadow-lg border border-blue-200 text-xs font-semibold text-blue-700 hover:bg-blue-50 transition-all cursor-pointer pointer-events-auto" style="z-index: 550; display: none;" aria-label="Show walking route details">
               <span class="w-6 h-6 rounded-full bg-blue-600 text-white inline-flex items-center justify-center shrink-0">
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M13 7a2 2 0 11-4 0 2 2 0 014 0zM9 13a4 4 0 00-4 4v4h3v-3.5l1.5-1.5 2 3H15v-4.5l-2-2.5 1-2.5 2 1.5V11h2V9l-3-2.5-2.5 1.5L9.5 9A4 4 0 009 13z" />
@@ -140,28 +140,13 @@
             <div id="inline-map-container" class="absolute inset-0" style="z-index: 1;"></div>
           </div>
 
-          <!-- Destination picker: shown only while the map modal is open -->
-          <div id="modal-dest-panel" class="sitemap-modal-dest-panel flex-col min-h-0">
-            <div class="shrink-0 flex items-center justify-between gap-2 pb-2">
-              <p class="text-sm font-semibold text-gray-800">Choose a destination</p>
-              <span class="text-[11px] text-gray-400">Updates the route above</span>
-            </div>
-            <div class="shrink-0 flex items-center gap-2 pb-2">
-              <input
-                type="search"
-                id="modal-dest-search"
-                placeholder="Search buildings"
-                autocomplete="off"
-                data-no-retain="1"
-                readonly
-                onfocus="this.removeAttribute('readonly')"
-                data-i18n-ph="map_search"
-                class="min-w-0 flex-1 text-sm bg-gray-50 border border-gray-200 rounded-full px-3 py-1.5 text-gray-700 placeholder:text-gray-400 focus:outline-none focus:border-green-600"
-              />
-              <button type="button" id="btn-modal-show-all" class="sitemap-pill-btn sitemap-pill-active">All</button>
-              <button type="button" id="btn-modal-show-visited" class="sitemap-pill-btn sitemap-pill-inactive">Visited</button>
-            </div>
-            <div id="modal-directory-list" role="list" class="overflow-y-auto flex-1 min-h-0 p-1 space-y-1.5 overscroll-contain"></div>
+          <!-- Map interaction hint strip: shown only while the map modal is open -->
+          <div id="modal-map-hint" class="sitemap-modal-hint-bar bg-slate-50 border-t border-slate-200 px-4 py-2.5 text-xs sm:text-[13px] text-slate-600 items-center justify-center gap-2 text-center" role="note">
+            <svg class="w-4 h-4 shrink-0 text-[#15803d]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
+            <span>Click or tap any numbered building pin on the map to view its walking route and estimated distance.</span>
           </div>
         </div>
       </div>
@@ -170,8 +155,8 @@
   </div>
 </section>
 
-<!-- Pop-up Map Modal Backdrop (Outside data-aos section so position:fixed covers viewport below Navbar) -->
-<div id="sitemap-modal-backdrop" class="sitemap-modal-backdrop-inline" aria-hidden="true">
+<!-- Pop-up Map Modal Backdrop (teleported directly under document.body to cover and blur navbar) -->
+<div id="sitemap-modal-backdrop" class="sitemap-modal-backdrop-inline z-[99999]" style="z-index: 99999;" aria-hidden="true">
   <div id="sitemap-modal-holder" class="sitemap-modal-holder-inline flex flex-col min-h-0"></div>
 </div>
 
@@ -359,13 +344,13 @@
   /* Close Button inside Expanded Map Modal */
   .sitemap-modal-close-btn {
     position: absolute;
-    top: 22px;
-    right: 22px;
+    top: 16px;
+    right: 16px;
     width: 36px;
     height: 36px;
     border-radius: 50%;
-    border: none;
-    background: #f1f5f9;
+    border: 1px solid #e2e8f0;
+    background: rgba(255, 255, 255, 0.96);
     color: #334155;
     font-size: 1.45rem;
     line-height: 1;
@@ -374,7 +359,7 @@
     justify-content: center;
     cursor: pointer;
     z-index: 650;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.14);
     transition: background-color 0.2s, color 0.2s, transform 0.2s;
   }
 
@@ -384,31 +369,31 @@
     transform: scale(1.06);
   }
 
-  /* Pop-up Map Modal Backdrop (Same Concept as Steps/Guide UI) */
+  /* Pop-up Map Modal Backdrop (mounted directly under document.body above navbar) */
   body.sitemap-modal-lock {
     overflow: hidden !important;
   }
 
-  body.sitemap-modal-lock #location-new {
-    filter: blur(3px);
+  body.sitemap-modal-lock #navbar,
+  body.sitemap-modal-lock #main-content {
     pointer-events: none;
     user-select: none;
   }
 
   .sitemap-modal-backdrop-inline {
     position: fixed;
-    top: 86px;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 950;
-    background: rgba(0, 0, 0, 0.72);
-    backdrop-filter: blur(4px);
-    -webkit-backdrop-filter: blur(4px);
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    z-index: 99999;
+    background-color: rgba(15, 23, 42, 0.58);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 1.5rem;
+    padding: 2.5rem 1.5rem;
     box-sizing: border-box;
     opacity: 0;
     visibility: hidden;
@@ -423,12 +408,11 @@
   }
 
   .sitemap-modal-holder-inline {
-    width: min(94vw, 1020px);
-    height: calc(100vh - 110px);
-    max-height: 820px;
+    width: min(94vw, 1040px);
+    height: min(calc(100vh - 5rem), 800px);
+    min-height: min(560px, calc(100vh - 5rem));
     display: flex;
     flex-direction: column;
-    min-height: 0;
     transform: translateY(14px) scale(0.98);
     transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
   }
@@ -439,8 +423,8 @@
 
   .sitemap-modal-holder-inline .sitemap-card-frame-inline {
     cursor: default;
-    padding: 12px;
-    border-radius: 26px;
+    padding: 0;
+    border-radius: 20px;
     box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
     height: 100%;
     max-height: 100%;
@@ -450,56 +434,31 @@
     flex-direction: column;
   }
 
-  .sitemap-modal-dest-panel {
+  .sitemap-modal-hint-bar {
     display: none;
   }
 
   .sitemap-modal-holder-inline .sitemap-canvas-wrapper-inline {
-    flex: 0 0 56%;
-    height: 56%;
-    min-height: 0;
-  }
-
-  .sitemap-modal-holder-inline .sitemap-modal-dest-panel {
-    display: flex;
-    flex-direction: column;
     flex: 1 1 auto;
+    height: auto;
     min-height: 0;
-    margin-top: 8px;
-    padding-top: 8px;
-    border-top: 1px solid #e5e7eb;
+    width: 100%;
+    border-radius: 0;
   }
 
-  .sitemap-modal-dest-panel .sitemap-pill-btn {
-    padding: 0.35rem 0.75rem;
-    min-width: 0;
-    font-size: 0.7rem;
-  }
-
-  .modal-dest-btn.modal-dest-active {
-    background-color: #f0fdf4;
-    border-color: #16a34a;
-    box-shadow: 0 0 0 1px #16a34a;
-  }
-
-  .sitemap-modal-dest-panel .overflow-y-auto::-webkit-scrollbar { width: 6px; }
-  .sitemap-modal-dest-panel .overflow-y-auto::-webkit-scrollbar-track { background: transparent; }
-  .sitemap-modal-dest-panel .overflow-y-auto::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
-
-  @media (max-width: 767px) {
-    .sitemap-modal-backdrop-inline {
-      padding: 0.5rem;
-      align-items: stretch;
-    }
-    .sitemap-modal-holder-inline {
-      width: 100%;
-      height: 100%;
-      max-height: none;
-    }
-    .sitemap-modal-holder-inline .sitemap-canvas-wrapper-inline {
-      flex-basis: 52%;
-      height: 52%;
-    }
+  .sitemap-modal-holder-inline .sitemap-modal-hint-bar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    flex-shrink: 0;
+    background-color: #f8fafc;
+    border-top: 1px solid #e2e8f0;
+    padding: 0.625rem 1rem;
+    font-size: 13px;
+    line-height: 1.4;
+    color: #475569;
+    text-align: center;
   }
 
   .sitemap-modal-holder-inline .sitemap-modal-close-btn {
@@ -507,15 +466,22 @@
   }
 
   .sitemap-modal-holder-inline .sitemap-fixed-compass-inline {
-    top: 56px;
+    top: 64px;
+    right: 16px;
   }
 
   .sitemap-modal-holder-inline #map-nav-hud {
-    left: 10px;
-    top: 10px;
+    left: 16px;
+    top: 16px;
     right: auto !important;
-    width: 260px;
-    max-width: calc(100% - 6rem);
+    width: 300px;
+    max-width: min(320px, calc(100% - 76px));
+  }
+
+  .sitemap-modal-holder-inline #btn-reopen-route {
+    left: 16px;
+    top: 16px;
+    max-width: calc(100% - 76px);
   }
 
   .sitemap-modal-holder-inline #map-nav-hud .nav-hud-footer {
@@ -527,7 +493,7 @@
 
   .sitemap-modal-holder-inline #select-route-start {
     width: auto;
-    max-width: 9rem;
+    max-width: 9.5rem;
   }
 
   .sitemap-modal-holder-inline #btn-fit-route {
@@ -536,11 +502,18 @@
 
   /* Glassmorphism Walking Route HUD (all viewports) */
   #map-nav-hud {
-    background: rgba(255, 255, 255, 0.62) !important;
+    width: 280px;
+    max-width: calc(100% - 104px);
+    right: auto;
+    background: rgba(255, 255, 255, 0.72) !important;
     backdrop-filter: blur(14px) saturate(140%) !important;
     -webkit-backdrop-filter: blur(14px) saturate(140%) !important;
     border: 1px solid rgba(255, 255, 255, 0.7) !important;
     box-shadow: 0 10px 28px rgba(15, 23, 42, 0.12) !important;
+  }
+
+  #btn-reopen-route {
+    max-width: calc(100% - 104px);
   }
 
   #map-nav-hud .nav-hud-footer {
@@ -552,22 +525,104 @@
     border-color: rgba(15, 23, 42, 0.14) !important;
   }
 
-  /* Compact Glassmorphism Walking Route HUD on Mobile */
-  @media (max-width: 768px) {
+  /* Bottom-right Leaflet zoom stack: never collides with top-left WALKING ROUTE card or top-right close/compass */
+  #inline-map-container .leaflet-bottom.leaflet-right {
+    bottom: 14px;
+    right: 14px;
+    z-index: 520;
+  }
+
+  #inline-map-container .leaflet-bottom.leaflet-right .leaflet-control-zoom {
+    margin: 0;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.14);
+  }
+
+  #inline-map-container .leaflet-control-zoom a {
+    width: 34px;
+    height: 34px;
+    line-height: 34px;
+    font-size: 18px;
+    font-weight: 600;
+    color: #1e293b;
+    background-color: rgba(255, 255, 255, 0.96);
+  }
+
+  #inline-map-container .leaflet-control-zoom a:hover {
+    background-color: #f1f5f9;
+    color: #15803d;
+  }
+
+  /* Mobile Modal & Compact Walking Route HUD */
+  @media (max-width: 767px) {
+    .sitemap-modal-backdrop-inline {
+      padding: 1.75rem 0.75rem 1rem;
+      align-items: stretch;
+    }
+
+    .sitemap-modal-holder-inline {
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      max-height: none;
+    }
+
+    .sitemap-modal-holder-inline .sitemap-card-frame-inline {
+      border-radius: 16px;
+    }
+
+    .sitemap-modal-holder-inline .sitemap-modal-close-btn {
+      top: 12px;
+      right: 12px;
+    }
+
+    .sitemap-card-frame-inline .sitemap-fixed-compass-inline {
+      top: 12px;
+      right: 12px;
+      width: 52px;
+      height: 52px;
+    }
+
+    .sitemap-modal-holder-inline .sitemap-fixed-compass-inline {
+      top: 56px;
+      right: 12px;
+      width: 52px;
+      height: 52px;
+    }
+
+    .sitemap-modal-holder-inline .sitemap-modal-hint-bar {
+      padding: 0.6rem 0.85rem;
+      font-size: 12px;
+    }
+
     #map-nav-hud,
     .sitemap-modal-holder-inline #map-nav-hud {
-      top: 8px !important;
-      left: 8px !important;
+      top: 12px !important;
+      left: 12px !important;
       right: auto !important;
-      width: 214px !important;
-      max-width: calc(100% - 5.25rem) !important;
+      width: 224px !important;
+      max-width: calc(100% - 72px) !important;
       padding: 7px 9px !important;
       border-radius: 12px !important;
-      background: rgba(255, 255, 255, 0.58) !important;
+      background: rgba(255, 255, 255, 0.72) !important;
       backdrop-filter: blur(12px) saturate(140%) !important;
       -webkit-backdrop-filter: blur(12px) saturate(140%) !important;
       border: 1px solid rgba(255, 255, 255, 0.7) !important;
       box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12) !important;
+    }
+
+    #btn-reopen-route,
+    .sitemap-modal-holder-inline #btn-reopen-route {
+      top: 12px !important;
+      left: 12px !important;
+      max-width: calc(100% - 72px) !important;
+    }
+
+    #inline-map-container .leaflet-bottom.leaflet-right {
+      bottom: 12px;
+      right: 12px;
     }
 
     #map-nav-hud > .flex {
@@ -786,6 +841,11 @@
 
 <script>
   document.addEventListener('DOMContentLoaded', () => {
+    const initialModalBackdrop = document.getElementById('sitemap-modal-backdrop');
+    if (initialModalBackdrop && initialModalBackdrop.parentElement !== document.body) {
+      document.body.appendChild(initialModalBackdrop);
+    }
+
     ensureLeafletLoaded();
 
     function ensureLeafletLoaded() {
@@ -804,7 +864,7 @@
       const map = L.map('inline-map-container', {
           crs: L.CRS.Simple,
           attributionControl: false,
-          zoomControl: true,
+          zoomControl: false,
           scrollWheelZoom: true,
           zoomSnap: 0.05,
           zoomDelta: 0.25,
@@ -813,6 +873,8 @@
           maxBoundsViscosity: 0.9,
           maxZoom: 3
       });
+
+      L.control.zoom({ position: 'bottomright' }).addTo(map);
 
       const mapImage = L.imageOverlay('/sdn/public/assets/MMWGH-site-map-clean.png?v=<?= @filemtime(__DIR__ . '/public/assets/MMWGH-site-map-clean.png') ?: '1' ?>', imageBounds).addTo(map);
       
@@ -1217,22 +1279,17 @@
           document.getElementById('map-nav-hud').style.display = 'none';
           const reopenBtn = document.getElementById('btn-reopen-route');
           if (reopenBtn) reopenBtn.style.display = 'none';
-          document.querySelectorAll('#inline-directory-list li, #modal-directory-list [data-loc-id]').forEach(el => {
-              el.classList.remove('active-dir-item', 'modal-dest-active');
+          document.querySelectorAll('#inline-directory-list li').forEach(el => {
+              el.classList.remove('active-dir-item');
           });
           fitWholeSiteMap(true);
       }
 
       function highlightSidebarItem(id) {
-          document.querySelectorAll('#inline-directory-list li, #modal-directory-list [data-loc-id]').forEach(el => {
+          document.querySelectorAll('#inline-directory-list li').forEach(el => {
               const match = parseInt(el.dataset.locId, 10) === id;
-              const inModalList = !!el.closest('#modal-directory-list');
-              el.classList.toggle('active-dir-item', match && !inModalList);
-              el.classList.toggle('modal-dest-active', match && inModalList);
-              if (!match) return;
-              if (inModalList && isSitemapModalOpen) {
-                  el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-              } else if (!inModalList && !isSitemapModalOpen) {
+              el.classList.toggle('active-dir-item', match);
+              if (match && !isSitemapModalOpen) {
                   el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
               }
           });
@@ -1315,13 +1372,11 @@
 
       function renderSidebar(data) {
           const listEl = document.getElementById('inline-directory-list');
-          const modalListEl = document.getElementById('modal-directory-list');
+          if (!listEl) return;
           listEl.innerHTML = '';
-          modalListEl.innerHTML = '';
 
           if (data.length === 0) {
               listEl.innerHTML = '<li class="p-4 text-center text-sm text-gray-400">No locations found.</li>';
-              modalListEl.innerHTML = '<p class="p-3 text-center text-sm text-gray-400">No locations found.</p>';
               return;
           }
           
@@ -1349,27 +1404,6 @@
                   drawRouteTo(loc);
               });
               listEl.appendChild(li);
-
-              const btn = document.createElement('button');
-              btn.type = 'button';
-              btn.dataset.locId = loc.id;
-              btn.setAttribute('role', 'listitem');
-              btn.className = 'modal-dest-btn w-full text-left rounded-xl border border-gray-200 bg-white px-3 py-2.5 flex items-center gap-2.5 transition-colors hover:bg-green-50 hover:border-green-400';
-              if (activeDestinationId === loc.id) {
-                  btn.classList.add('modal-dest-active');
-              }
-              btn.innerHTML = `
-                  <span class="bg-gray-100 text-green-800 font-bold rounded-full w-7 h-7 flex items-center justify-center shrink-0 text-xs">${idLabel}</span>
-                  <span class="min-w-0 flex-1">
-                      <span class="block text-sm font-semibold text-gray-800 leading-tight truncate">${safeName}</span>
-                      <span class="block text-[11px] text-gray-400 mt-0.5">Walking route</span>
-                  </span>
-                  <svg class="w-4 h-4 text-blue-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>`;
-              btn.addEventListener('click', (e) => {
-                  e.stopPropagation();
-                  drawRouteTo(loc);
-              });
-              modalListEl.appendChild(btn);
           });
       }
 
@@ -1384,27 +1418,12 @@
           renderSidebar(filtered);
       }
 
-      function syncSearchInputs(source) {
-          const inlineSearch = document.getElementById('inline-search');
-          const modalSearch = document.getElementById('modal-dest-search');
-          if (!inlineSearch || !modalSearch || !source) return;
-          if (source === inlineSearch) modalSearch.value = inlineSearch.value;
-          if (source === modalSearch) inlineSearch.value = modalSearch.value;
-      }
-
       function paintFilterPills() {
           const allActive = currentFilter !== 'VISITED';
-          [
-              ['btn-show-all', 'btn-modal-show-all'],
-              ['btn-show-visited', 'btn-modal-show-visited']
-          ].forEach(([pageId, modalId], index) => {
-              const active = index === 0 ? allActive : !allActive;
-              [pageId, modalId].forEach(id => {
-                  const btn = document.getElementById(id);
-                  if (!btn) return;
-                  btn.className = 'sitemap-pill-btn ' + (active ? 'sitemap-pill-active' : 'sitemap-pill-inactive');
-              });
-          });
+          const allBtn = document.getElementById('btn-show-all');
+          const visitedBtn = document.getElementById('btn-show-visited');
+          if (allBtn) allBtn.className = 'sitemap-pill-btn ' + (allActive ? 'sitemap-pill-active' : 'sitemap-pill-inactive');
+          if (visitedBtn) visitedBtn.className = 'sitemap-pill-btn ' + (!allActive ? 'sitemap-pill-active' : 'sitemap-pill-inactive');
       }
 
       function setDirectoryFilter(mode) {
@@ -1415,29 +1434,15 @@
       }
 
       document.getElementById('inline-search').addEventListener('input', (e) => {
-          syncSearchInputs(e.target);
-          applyDirectoryFilter(e.target.value);
-      });
-
-      document.getElementById('modal-dest-search').addEventListener('input', (e) => {
-          e.stopPropagation();
-          syncSearchInputs(e.target);
           applyDirectoryFilter(e.target.value);
       });
 
       document.getElementById('btn-show-all').addEventListener('click', () => setDirectoryFilter('ALL'));
-      document.getElementById('btn-modal-show-all').addEventListener('click', (e) => {
-          e.stopPropagation();
-          setDirectoryFilter('ALL');
-      });
       document.getElementById('btn-show-visited').addEventListener('click', () => setDirectoryFilter('VISITED'));
-      document.getElementById('btn-modal-show-visited').addEventListener('click', (e) => {
-          e.stopPropagation();
-          setDirectoryFilter('VISITED');
-      });
 
-      // --- CLICKABLE MAP POP-UP MODAL (Same Concept as Steps/Guide UI) ---
+      // --- CLICKABLE MAP POP-UP MODAL (Mounted directly under document.body above Navbar) ---
       let isSitemapModalOpen = false;
+      let prevBodyOverflow = '';
       const rightCol = document.getElementById('sitemap-right-col');
       const cardFrame = document.getElementById('sitemap-card-frame');
       const modalBackdrop = document.getElementById('sitemap-modal-backdrop');
@@ -1446,8 +1451,8 @@
 
       function preventPageScrollOnSitemapModal(e) {
           if (!isSitemapModalOpen) return;
-          // Allow map zoom and destination-list scrolling; block the page behind the modal
-          if (e.target && e.target.closest && e.target.closest('#inline-map-container, #modal-dest-panel')) {
+          // Allow map zoom/pan; block background page scrolling behind the modal
+          if (e.target && e.target.closest && e.target.closest('#inline-map-container')) {
               return;
           }
           e.preventDefault();
@@ -1456,8 +1461,13 @@
       function openSitemapModal() {
           if (isSitemapModalOpen) return;
           isSitemapModalOpen = true;
+          if (modalBackdrop.parentElement !== document.body) {
+              document.body.appendChild(modalBackdrop);
+          }
           modalHolder.appendChild(cardFrame);
           cardFrame.removeAttribute('title');
+          prevBodyOverflow = document.body.style.overflow;
+          document.body.style.overflow = 'hidden';
           modalBackdrop.classList.add('open');
           modalBackdrop.setAttribute('aria-hidden', 'false');
           document.body.classList.add('sitemap-modal-lock');
@@ -1480,6 +1490,7 @@
           rightCol.appendChild(cardFrame);
           cardFrame.setAttribute('title', 'Click to expand map');
           document.body.classList.remove('sitemap-modal-lock');
+          document.body.style.overflow = prevBodyOverflow;
           window.removeEventListener('wheel', preventPageScrollOnSitemapModal);
           window.removeEventListener('touchmove', preventPageScrollOnSitemapModal);
           setTimeout(() => {
@@ -1490,7 +1501,7 @@
       cardFrame.addEventListener('click', (e) => {
           if (isSitemapModalOpen) return;
           // Don't trigger modal open if clicking HUD clear/fit buttons or zoom controls directly
-          if (e.target && e.target.closest && e.target.closest('#map-nav-hud, #btn-reopen-route, .leaflet-control-zoom, #btn-close-sitemap-modal, #modal-dest-panel')) {
+          if (e.target && e.target.closest && e.target.closest('#map-nav-hud, #btn-reopen-route, .leaflet-control-zoom, #btn-close-sitemap-modal, #modal-map-hint')) {
               return;
           }
           openSitemapModal();
@@ -1505,7 +1516,11 @@
 
       document.addEventListener('keydown', (e) => {
           if (!isSitemapModalOpen) return;
-          if (e.target && e.target.closest && e.target.closest('#modal-dest-panel, #map-nav-hud')) return;
+          if (e.key === 'Escape') {
+              closeSitemapModal(e);
+              return;
+          }
+          if (e.target && e.target.closest && e.target.closest('#map-nav-hud')) return;
           if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(e.key)) {
               e.preventDefault();
           }
