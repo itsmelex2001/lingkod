@@ -570,6 +570,8 @@ $birthdate = '';
 $age = null;
 $contactNumber = '';
 $address = '';
+$guardianName = null;
+$guardianRelationship = null;
 $generatedUsername = null;
 
 if (!$isNewPatient) {
@@ -600,6 +602,8 @@ if (!$isNewPatient) {
     $birthdate     = (!empty($existing['birthdate']) && $existing['birthdate'] !== '0000-00-00') ? (string)$existing['birthdate'] : '';
     $contactNumber = trim((string)($body['contact_number'] ?? '')) ?: trim((string)($existing['contact_number'] ?? ''));
     $address       = trim((string)($body['address'] ?? '')) ?: trim((string)($existing['address'] ?? ''));
+    $guardianName  = !empty($existing['guardian_name']) ? trim((string)$existing['guardian_name']) : null;
+    $guardianRelationship = !empty($existing['relationship_to_patient']) ? trim((string)$existing['relationship_to_patient']) : null;
 
     // Generate username for legacy existing record that never had one so online booking works later
     if ($username === null || $username === '') {
@@ -615,6 +619,8 @@ if (!$isNewPatient) {
     $birthdate     = trim((string)($body['birthdate'] ?? ''));
     $contactNumber = trim((string)($body['contact_number'] ?? ''));
     $address       = trim((string)($body['address'] ?? ''));
+    $rawGuardianName = trim((string)($body['guardian_name'] ?? ''));
+    $rawGuardianRel  = trim((string)($body['guardian_relationship'] ?? ($body['relationship_to_patient'] ?? '')));
 
     if ($firstName === '' || $lastName === '') {
         walkinJson(['success' => false, 'message' => 'First name and surname are required for new walk-in patients.'], 422);
@@ -622,8 +628,24 @@ if (!$isNewPatient) {
     if (!in_array($gender, ['Male', 'Female', 'Other'], true)) {
         walkinJson(['success' => false, 'message' => 'Please select a valid sex/gender.'], 422);
     }
-    if ($birthdate === '' || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $birthdate) || $birthdate > $today) {
+    $tz = new DateTimeZone('Asia/Manila');
+    $bDateObj = ($birthdate !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $birthdate))
+        ? DateTimeImmutable::createFromFormat('!Y-m-d', $birthdate, $tz)
+        : false;
+    $todayObj = new DateTimeImmutable('today', $tz);
+    if (!$bDateObj || $bDateObj->format('Y-m-d') !== $birthdate || $bDateObj > $todayObj) {
         walkinJson(['success' => false, 'message' => 'Please enter a valid birth date (not in the future).'], 422);
+    }
+    $age = (int)$bDateObj->diff($todayObj)->y;
+    if ($age < 18) {
+        if ($rawGuardianName === '') {
+            walkinJson(['success' => false, 'message' => 'Parent or legal guardian full name is required for walk-in patients under 18 years old.'], 422);
+        }
+        if ($rawGuardianRel === '') {
+            walkinJson(['success' => false, 'message' => 'Relationship to patient is required for walk-in patients under 18 years old.'], 422);
+        }
+        $guardianName = mb_substr($rawGuardianName, 0, 120);
+        $guardianRelationship = mb_substr($rawGuardianRel, 0, 50);
     }
     if ($contactNumber === '') {
         walkinJson(['success' => false, 'message' => 'Contact number is required for new walk-in patients.'], 422);
@@ -691,6 +713,12 @@ try {
 
     $hasPriorityCol = in_array('priority_category', $pCols, true);
     $hasAssignedDateCol = in_array('assigned_date', $pCols, true);
+    $hasGuardianNameCol = in_array('guardian_name', $pCols, true);
+    $hasRelationshipCol = in_array('relationship_to_patient', $pCols, true);
+    $hasWithCompanionCol = in_array('with_companion', $pCols, true);
+    $guardianNoteSuffix = $guardianName !== null
+        ? ' Guardian: ' . $guardianName . ($guardianRelationship ? " ({$guardianRelationship})" : '') . '.'
+        : '';
 
     $cols = [
         'patient_id', 'user_id', 'department', 'full_name', 'first_name', 'last_name', 'middle_initial',
@@ -717,6 +745,18 @@ try {
         $cols[] = 'assigned_date';
         $vals[] = $today;
     }
+    if ($hasGuardianNameCol && $guardianName !== null) {
+        $cols[] = 'guardian_name';
+        $vals[] = $guardianName;
+    }
+    if ($hasRelationshipCol && $guardianRelationship !== null) {
+        $cols[] = 'relationship_to_patient';
+        $vals[] = $guardianRelationship;
+    }
+    if ($hasWithCompanionCol && $age !== null && $age < 18 && $guardianName !== null) {
+        $cols[] = 'with_companion';
+        $vals[] = 1;
+    }
 
     $colSql = implode(', ', $cols);
     $phSql = implode(', ', array_fill(0, count($cols), '?'));
@@ -741,7 +781,7 @@ try {
             $block['start_time'],
             $block['end_time'],
             $targetStatus === 'arrived' ? 'arrived' : 'confirmed',
-            "OPD Walk-in ({$priorityCategory}) encoded by {$staffUser}. Attending: {$assignedDoctor}.",
+            "OPD Walk-in ({$priorityCategory}) encoded by {$staffUser}. Attending: {$assignedDoctor}.{$guardianNoteSuffix}",
             $block['label'],
             $referenceNo,
         ]);
@@ -756,7 +796,7 @@ try {
                 $today,
                 $block['start_time'],
                 $block['end_time'],
-                "OPD Walk-in ({$priorityCategory}) encoded by {$staffUser}.",
+                "OPD Walk-in ({$priorityCategory}) encoded by {$staffUser}.{$guardianNoteSuffix}",
             ]);
         } catch (Throwable $ignore) {}
     }
@@ -764,7 +804,7 @@ try {
     // Initial triage progress note
     try {
         $statusLabel = $targetStatus === 'arrived' ? 'In Clinic' : 'Confirmed';
-        $note = "OPD Walk-in Admitted ({$canonicalDept} • {$block['label']}, Priority: {$priorityCategory}, Attending: {$assignedDoctor}, Ref: {$referenceNo}). Status: {$statusLabel}.";
+        $note = "OPD Walk-in Admitted ({$canonicalDept} • {$block['label']}, Priority: {$priorityCategory}, Attending: {$assignedDoctor}, Ref: {$referenceNo}). Status: {$statusLabel}.{$guardianNoteSuffix}";
         $pdo->prepare("INSERT INTO progress_notes (patient_id, note, noted_by, created_at) VALUES (?, ?, ?, NOW())")
             ->execute([$newPatientId, $note, $staffUser]);
     } catch (Throwable $ignore) {}
@@ -800,6 +840,8 @@ try {
             'priority_category'  => $priorityCategory,
             'status'             => $targetStatus,
             'chief_complaints'   => $chiefComplaints,
+            'guardian_name'      => $guardianName,
+            'guardian_relationship' => $guardianRelationship,
             'admitted_by'        => $staffUser,
             'admitted_at'        => date('Y-m-d h:i A'),
         ],

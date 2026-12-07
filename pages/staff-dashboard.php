@@ -1480,6 +1480,33 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                                 </div>
                             </div>
 
+                            <!-- Conditional Guardian Details (shown automatically when walk-in patient is under 18) -->
+                            <div id="walkinGuardianSection" class="wk-guardian-box" hidden>
+                                <div class="wk-guardian-head">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+                                    <span>Minor patient (<span id="walkinMinorAgeLabel">under 18</span>) &mdash; Parent or legal guardian details required (RA 10173).</span>
+                                </div>
+                                <div class="settings-grid-2col">
+                                    <div class="form-group-clean">
+                                        <label for="walkinGuardianName">Parent / Legal Guardian Full Name <span class="walkin-req" aria-hidden="true">*</span></label>
+                                        <input type="text" id="walkinGuardianName" class="form-control-clean" name="guardian_name" placeholder="e.g., Maria Dela Cruz" aria-describedby="walkinGuardianNameError">
+                                        <p class="walkin-error" id="walkinGuardianNameError"></p>
+                                    </div>
+                                    <div class="form-group-clean">
+                                        <label for="walkinGuardianRelationship">Relationship to Patient <span class="walkin-req" aria-hidden="true">*</span></label>
+                                        <select id="walkinGuardianRelationship" class="form-control-clean" name="guardian_relationship" aria-describedby="walkinGuardianRelationshipError">
+                                            <option value="">Select relationship</option>
+                                            <option value="Parent">Parent</option>
+                                            <option value="Legal Guardian">Legal Guardian</option>
+                                            <option value="Grandparent">Grandparent</option>
+                                            <option value="Sibling (18+)">Sibling (18+)</option>
+                                            <option value="Authorized Relative">Authorized Relative</option>
+                                        </select>
+                                        <p class="walkin-error" id="walkinGuardianRelationshipError"></p>
+                                    </div>
+                                </div>
+                            </div>
+
                             <div class="form-group-clean">
                                 <label for="walkinContact">Contact number <span class="walkin-req" aria-hidden="true">*</span></label>
                                 <div class="walkin-phone" id="walkinPhoneWrap">

@@ -7538,8 +7538,44 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const walkinErrorFields = [
     'walkinLastName', 'walkinFirstName', 'walkinBirthdate', 'walkinGender',
+    'walkinGuardianName', 'walkinGuardianRelationship',
     'walkinContact', 'walkinAddress', 'walkinDoctor', 'walkinComplaint'
   ];
+
+  function getWalkinExactAge(dateStr) {
+    if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return null;
+    const [y, m, d] = dateStr.split('-').map(Number);
+    const b = new Date(y, m - 1, d);
+    if (b.getFullYear() !== y || b.getMonth() !== m - 1 || b.getDate() !== d) return null;
+    const todayStr = getManilaTodayStr();
+    const [ty, tm, td] = todayStr.split('-').map(Number);
+    const today = new Date(ty, tm - 1, td);
+    if (b > today) return null;
+    let age = ty - y;
+    const md = tm - m;
+    if (md < 0 || (md === 0 && td < d)) age--;
+    return age;
+  }
+
+  function updateWalkinGuardianVisibility() {
+    const section = document.getElementById('walkinGuardianSection');
+    const ageLabel = document.getElementById('walkinMinorAgeLabel');
+    const gName = document.getElementById('walkinGuardianName');
+    const gRel = document.getElementById('walkinGuardianRelationship');
+    if (!section) return;
+    const dob = (document.getElementById('walkinBirthdate')?.value || '').trim();
+    const age = getWalkinExactAge(dob);
+    const isMinor = age !== null && age < 18;
+    section.hidden = !isMinor;
+    if (gName) gName.required = isMinor;
+    if (gRel) gRel.required = isMinor;
+    if (isMinor) {
+      if (ageLabel) ageLabel.textContent = age === 0 ? 'under 1 yr old' : `${age} yrs old`;
+    } else {
+      setWalkinFieldError('walkinGuardianName', '');
+      setWalkinFieldError('walkinGuardianRelationship', '');
+    }
+  }
 
   function walkinDigits(raw) {
     let digits = String(raw || '').replace(/\D/g, '');
@@ -7615,10 +7651,15 @@ document.addEventListener('DOMContentLoaded', () => {
     const first = (document.getElementById('walkinFirstName')?.value || '').replace(/\s+/g, ' ').trim();
     const mi = (document.getElementById('walkinMiddleInitial')?.value || '').replace(/[^A-Za-z]/g, '').slice(0, 2).toUpperCase();
     const fullName = [first, mi ? `${mi}.` : '', last].filter(Boolean).join(' ').trim();
+    const dob = document.getElementById('walkinBirthdate')?.value || '';
+    const age = getWalkinExactAge(dob);
+    const isMinor = age !== null && age < 18;
     return {
       full_name: fullName || 'New Walk-in Patient',
-      birthdate: document.getElementById('walkinBirthdate')?.value || '',
+      birthdate: dob,
       gender: document.getElementById('walkinGender')?.value || '',
+      guardian_name: isMinor ? (document.getElementById('walkinGuardianName')?.value || '').trim() : '',
+      guardian_relationship: isMinor ? (document.getElementById('walkinGuardianRelationship')?.value || '').trim() : '',
       username: '',
       hrn: '',
       user_id: '',
@@ -8065,8 +8106,16 @@ document.addEventListener('DOMContentLoaded', () => {
     const problems = [];
     if (!lastName) { setWalkinFieldError('walkinLastName', 'Enter surname.'); problems.push('walkinLastName'); }
     if (!firstName) { setWalkinFieldError('walkinFirstName', 'Enter first name.'); problems.push('walkinFirstName'); }
-    if (!birthdate || birthdate > todayStr) { setWalkinFieldError('walkinBirthdate', 'Enter a valid birth date.'); problems.push('walkinBirthdate'); }
+    const exactAge = getWalkinExactAge(birthdate);
+    if (!birthdate || birthdate > todayStr || exactAge === null) { setWalkinFieldError('walkinBirthdate', 'Enter a valid birth date.'); problems.push('walkinBirthdate'); }
     if (!gender) { setWalkinFieldError('walkinGender', 'Select sex.'); problems.push('walkinGender'); }
+    if (exactAge !== null && exactAge < 18) {
+      updateWalkinGuardianVisibility();
+      const guardianName = (document.getElementById('walkinGuardianName')?.value || '').trim();
+      const guardianRel = (document.getElementById('walkinGuardianRelationship')?.value || '').trim();
+      if (!guardianName) { setWalkinFieldError('walkinGuardianName', 'Enter parent or legal guardian full name.'); problems.push('walkinGuardianName'); }
+      if (!guardianRel) { setWalkinFieldError('walkinGuardianRelationship', 'Select relationship to patient.'); problems.push('walkinGuardianRelationship'); }
+    }
     if (phoneDigits.length !== 10) { setWalkinFieldError('walkinContact', 'Enter all 10 digits after +63.'); problems.push('walkinContact'); }
     if (!address) { setWalkinFieldError('walkinAddress', 'Enter home address.'); problems.push('walkinAddress'); }
 
@@ -8082,8 +8131,11 @@ document.addEventListener('DOMContentLoaded', () => {
     const summary = getWalkinCurrentPatientSummary();
     const strip = document.getElementById('wkStep2PatientSummary');
     if (strip) {
+      const guardianNote = summary.guardian_name
+        ? ` · Guardian: ${escapeHtml(summary.guardian_name)}${summary.guardian_relationship ? ` (${escapeHtml(summary.guardian_relationship)})` : ''}`
+        : '';
       strip.innerHTML = `
-        <span><strong>${escapeHtml(summary.full_name)}</strong>${summary.birthdate ? ` · DOB ${escapeHtml(summary.birthdate)}` : ''}${summary.gender ? ` · ${escapeHtml(summary.gender)}` : ''}</span>
+        <span><strong>${escapeHtml(summary.full_name)}</strong>${summary.birthdate ? ` · DOB ${escapeHtml(summary.birthdate)}` : ''}${summary.gender ? ` · ${escapeHtml(summary.gender)}` : ''}${guardianNote}</span>
         <span class="aq-tag is-walkin">${escapeHtml(summary.tag)}</span>
       `;
     }
@@ -8187,14 +8239,16 @@ document.addEventListener('DOMContentLoaded', () => {
         if (phone.getAttribute('aria-invalid') === 'true' && digits.length === 10) setWalkinFieldError('walkinContact', '');
       });
     }
-    ['walkinBirthdate', 'walkinGender', 'walkinAddress', 'walkinDoctor', 'walkinComplaint'].forEach((id) => {
+    ['walkinBirthdate', 'walkinGender', 'walkinGuardianName', 'walkinGuardianRelationship', 'walkinAddress', 'walkinDoctor', 'walkinComplaint'].forEach((id) => {
       const el = document.getElementById(id);
       if (!el) return;
       el.addEventListener('input', () => {
         if (el.getAttribute('aria-invalid') === 'true' && String(el.value || '').trim()) setWalkinFieldError(id, '');
+        if (id === 'walkinBirthdate') updateWalkinGuardianVisibility();
       });
       el.addEventListener('change', () => {
         if (el.getAttribute('aria-invalid') === 'true' && String(el.value || '').trim()) setWalkinFieldError(id, '');
+        if (id === 'walkinBirthdate') updateWalkinGuardianVisibility();
       });
     });
   }
@@ -8246,6 +8300,7 @@ document.addEventListener('DOMContentLoaded', () => {
       setVal('walkinAddress', prefill.address);
       setVal('walkinComplaint', prefill.chief_complaints);
       refreshWalkinNamePreview();
+      updateWalkinGuardianVisibility();
 
       const fullQuery = [prefill.first_name, prefill.last_name].filter(Boolean).join(' ').trim();
       if (fullQuery.length >= 2) {
@@ -8257,6 +8312,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     } else {
       refreshWalkinNamePreview();
+      updateWalkinGuardianVisibility();
       setWalkinPatientMode('existing');
     }
 
@@ -8466,6 +8522,12 @@ document.addEventListener('DOMContentLoaded', () => {
       payload.birthdate = document.getElementById('walkinBirthdate')?.value || '';
       payload.contact_number = phoneDigits ? `+63${phoneDigits}` : '';
       payload.address = (document.getElementById('walkinAddress')?.value || '').trim();
+      const newAge = getWalkinExactAge(payload.birthdate);
+      if (newAge !== null && newAge < 18) {
+        payload.guardian_name = (document.getElementById('walkinGuardianName')?.value || '').trim();
+        payload.guardian_relationship = (document.getElementById('walkinGuardianRelationship')?.value || '').trim();
+        payload.relationship_to_patient = payload.guardian_relationship;
+      }
     }
 
     walkinSubmitting = true;

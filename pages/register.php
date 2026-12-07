@@ -19,6 +19,7 @@ $regUserAllowedLabel = match ($regUserPattern) {
     'alphanumeric_underscore' => 'letters, numbers, dots (.), and underscores (_) only',
     default                   => 'letters, numbers, dots (.), underscores (_), and hyphens (-) only',
 };
+$maxBirthdate18 = (new DateTimeImmutable('today', new DateTimeZone('Asia/Manila')))->modify('-18 years')->format('Y-m-d');
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -480,24 +481,24 @@ $regUserAllowedLabel = match ($regUserPattern) {
       font-family: inherit;
     }
 
-    /* Guardian Banner */
-    .guardian-box {
+    /* Under-18 Age Restriction Notice (RA 10173) */
+    .minor-age-notice {
       display: none;
-      background: var(--amber-soft);
-      border: 1px solid var(--amber-border);
+      align-items: flex-start;
+      gap: 10px;
+      background: var(--danger-soft);
+      border: 1px solid var(--danger-border);
       border-radius: var(--radius-md);
-      padding: 14px 16px;
+      padding: 12px 14px;
+      font-size: 0.8125rem;
+      font-weight: 500;
+      color: #991b1b;
+      line-height: 1.45;
     }
 
-    .guardian-head {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 0.8rem;
-      font-weight: 600;
-      color: #92400e;
-      margin-bottom: 10px;
-      line-height: 1.35;
+    .minor-age-notice svg {
+      flex-shrink: 0;
+      margin-top: 1px;
     }
 
     /* Radio Group */
@@ -1269,7 +1270,7 @@ $regUserAllowedLabel = match ($regUserPattern) {
 
                 <div class="field-group">
                   <label for="birthdate">Birthdate <span class="req-star" aria-hidden="true">*</span></label>
-                  <input type="date" id="birthdate" class="input-ctrl" required aria-describedby="errBirthdate" onchange="calculateAge()" />
+                  <input type="date" id="birthdate" class="input-ctrl" max="<?= htmlspecialchars($maxBirthdate18, ENT_QUOTES, 'UTF-8') ?>" required aria-describedby="errBirthdate minorAgeNotice" oninput="calculateAge()" onchange="calculateAge()" />
                   <span id="errBirthdate" class="error-msg" role="alert">A valid birthdate is required.</span>
                 </div>
 
@@ -1279,31 +1280,14 @@ $regUserAllowedLabel = match ($regUserPattern) {
                 </div>
               </div>
 
-              <!-- Minor / Guardian Fields -->
-              <div id="guardianSection" class="guardian-box">
-                <div class="guardian-head">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="2.2" aria-hidden="true">
-                    <circle cx="12" cy="12" r="10"></circle>
-                    <line x1="12" y1="8" x2="12" y2="12"></line>
-                    <line x1="12" y1="16" x2="12.01" y2="16"></line>
-                  </svg>
-                  <span>Minors must be accompanied by a parent or guardian during the hospital visit.</span>
-                </div>
-                <div class="grid-contact">
-                  <div class="field-group">
-                    <label for="guardianName">Parent / Guardian Full Name <span class="req-star" aria-hidden="true">*</span></label>
-                    <input type="text" id="guardianName" class="input-ctrl" placeholder="e.g., Maria Santos" aria-describedby="errGuardianName" />
-                    <span id="errGuardianName" class="error-msg" role="alert">Parent or guardian name is required.</span>
-                  </div>
-                  <div class="field-group">
-                    <label for="guardianContactNumber">Guardian Contact Number <span class="req-star" aria-hidden="true">*</span></label>
-                    <div id="guardianContactWrap" class="contact-wrapper">
-                      <span class="prefix-badge">+63</span>
-                      <input type="tel" id="guardianContactNumber" inputmode="numeric" placeholder="9XXXXXXXXX" maxlength="11" aria-describedby="errGuardianContact" />
-                    </div>
-                    <span id="errGuardianContact" class="error-msg" role="alert">Enter a valid 10-digit mobile number.</span>
-                  </div>
-                </div>
+              <!-- Under-18 Eligibility Notice (RA 10173 / Minor Consent Policy) -->
+              <div id="minorAgeNotice" class="minor-age-notice" role="alert" aria-live="polite">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <line x1="12" y1="8" x2="12" y2="12"></line>
+                  <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                </svg>
+                <span>Patients under 18 years old cannot create an independent online account. Please ask a parent or legal guardian (18+) to register an account and book your appointment using the 'Other Patient / Dependent' option.</span>
               </div>
 
               <div class="grid-contact">
@@ -1498,10 +1482,6 @@ $regUserAllowedLabel = match ($regUserPattern) {
                     <span class="summary-label">Home Address</span>
                     <span id="revAddress" class="summary-val"></span>
                   </div>
-                  <div class="summary-item" id="revGuardianRow" style="display: none;">
-                    <span class="summary-label">Parent / Guardian</span>
-                    <span id="revGuardian" class="summary-val"></span>
-                  </div>
                 </div>
               </div>
 
@@ -1619,8 +1599,17 @@ $regUserAllowedLabel = match ($regUserPattern) {
     const SVG_DOT = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle></svg>`;
     const SVG_TICK = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
 
-    // Prevent future dates in native date picker
-    document.getElementById('birthdate').max = new Date().toISOString().split('T')[0];
+    // Dynamically restrict date picker max to today minus 18 years (local calendar date)
+    (function setBirthdateMax18() {
+      const now = new Date();
+      const targetYear = now.getFullYear() - 18;
+      const targetMonth = now.getMonth() + 1;
+      const maxDayInMonth = new Date(targetYear, targetMonth, 0).getDate();
+      const targetDay = Math.min(now.getDate(), maxDayInMonth);
+      const mm = String(targetMonth).padStart(2, '0');
+      const dd = String(targetDay).padStart(2, '0');
+      document.getElementById('birthdate').max = `${targetYear}-${mm}-${dd}`;
+    })();
 
     function setFieldError(inputId, errId, show, wrapId) {
       const inp = document.getElementById(inputId);
@@ -1635,30 +1624,54 @@ $regUserAllowedLabel = match ($regUserPattern) {
       const scope = document.getElementById(phaseId);
       if (!scope) return;
       scope.querySelectorAll('.error-msg').forEach(el => el.style.display = 'none');
+      scope.querySelectorAll('.minor-age-notice').forEach(el => el.style.display = 'none');
       scope.querySelectorAll('.invalid').forEach(el => el.classList.remove('invalid'));
       scope.querySelectorAll('[aria-invalid="true"]').forEach(el => el.setAttribute('aria-invalid', 'false'));
     }
 
+    function getExactAgeFromBirthdate(dateStr) {
+      if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return null;
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const b = new Date(y, m - 1, d);
+      if (b.getFullYear() !== y || b.getMonth() !== m - 1 || b.getDate() !== d) return null;
+      const now = new Date();
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      if (b > today) return null;
+      let age = today.getFullYear() - y;
+      const monthDiff = (today.getMonth() + 1) - m;
+      if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < d)) age--;
+      return age;
+    }
+
+    function setMinorNoticeVisible(show) {
+      const notice = document.getElementById('minorAgeNotice');
+      const bdInput = document.getElementById('birthdate');
+      if (notice) notice.style.display = show ? 'flex' : 'none';
+      if (bdInput) {
+        bdInput.classList.toggle('invalid', show);
+        bdInput.setAttribute('aria-invalid', show ? 'true' : 'false');
+      }
+    }
+
     function calculateAge() {
       const bInput = document.getElementById('birthdate').value;
-      const gSec = document.getElementById('guardianSection');
+      const ageEl = document.getElementById('age');
       if (!bInput) {
-        document.getElementById('age').value = '';
-        gSec.style.display = 'none';
+        ageEl.value = '';
+        setMinorNoticeVisible(false);
+        setFieldError('birthdate', 'errBirthdate', false);
         return;
       }
-      const b = new Date(bInput + 'T00:00:00');
-      const today = new Date();
-      if (!isNaN(b.getTime()) && b <= today) {
-        let age = today.getFullYear() - b.getFullYear();
-        const m = today.getMonth() - b.getMonth();
-        if (m < 0 || (m === 0 && today.getDate() < b.getDate())) age--;
-        document.getElementById('age').value = age >= 0 ? age : '';
-        gSec.style.display = (age >= 0 && age < 18) ? 'block' : 'none';
-      } else {
-        document.getElementById('age').value = '';
-        gSec.style.display = 'none';
+      const age = getExactAgeFromBirthdate(bInput);
+      if (age === null) {
+        ageEl.value = '';
+        setMinorNoticeVisible(false);
+        setFieldError('birthdate', 'errBirthdate', true);
+        return;
       }
+      ageEl.value = age;
+      setFieldError('birthdate', 'errBirthdate', false);
+      setMinorNoticeVisible(age < 18);
     }
 
     function togglePassVisibility(inputId, btn) {
@@ -1739,18 +1752,18 @@ $regUserAllowedLabel = match ($regUserPattern) {
       if (!ln) fail('lastName', 'errLastName');
       if (mi && !/^[A-Za-z]{1,2}$/.test(mi)) fail('middleInitial', 'errMiddleInitial');
       if (!gender) fail('gender', 'errGender');
-      if (!bd || new Date(bd + 'T00:00:00') > new Date()) fail('birthdate', 'errBirthdate');
+
+      const exactAge = getExactAgeFromBirthdate(bd);
+      if (!bd || exactAge === null) {
+        fail('birthdate', 'errBirthdate');
+      } else if (exactAge < 18) {
+        setMinorNoticeVisible(true);
+        if (!firstInvalid) firstInvalid = document.getElementById('birthdate');
+      }
+
       if (contact.length < 9 || contact.length > 11) fail('contactNumber', 'errContact', 'contactWrap');
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fail('email', 'errEmail');
       if (!addr) fail('address', 'errAddress');
-
-      const ageVal = parseInt(document.getElementById('age').value, 10);
-      if (!isNaN(ageVal) && ageVal < 18) {
-        const gn = document.getElementById('guardianName').value.trim();
-        const gc = document.getElementById('guardianContactNumber').value.replace(/\D/g, '');
-        if (!gn) fail('guardianName', 'errGuardianName');
-        if (gc.length < 9 || gc.length > 11) fail('guardianContactNumber', 'errGuardianContact', 'guardianContactWrap');
-      }
 
       if (firstInvalid) {
         firstInvalid.focus();
@@ -1811,17 +1824,6 @@ $regUserAllowedLabel = match ($regUserPattern) {
       document.getElementById('revNoticeEmail').textContent = rawEmail;
       document.getElementById('revAddress').textContent = document.getElementById('address').value.trim();
       document.getElementById('revUsername').textContent = chosenUsername;
-
-      const ageVal = parseInt(document.getElementById('age').value, 10);
-      const revGuardRow = document.getElementById('revGuardianRow');
-      if (!isNaN(ageVal) && ageVal < 18) {
-        revGuardRow.style.display = 'flex';
-        const gn = document.getElementById('guardianName').value.trim();
-        const gc = document.getElementById('guardianContactNumber').value.trim().replace(/^0/, '');
-        document.getElementById('revGuardian').textContent = `${gn} (+63 ${gc})`;
-      } else {
-        revGuardRow.style.display = 'none';
-      }
     }
 
     function updateWizardUI() {
@@ -1925,6 +1927,14 @@ $regUserAllowedLabel = match ($regUserPattern) {
         return;
       }
 
+      const bdVal = document.getElementById('birthdate').value;
+      const exactAge = getExactAgeFromBirthdate(bdVal);
+      if (exactAge === null || exactAge < 18) {
+        goToStep(1);
+        validatePhase1();
+        return;
+      }
+
       const submitBtn = document.getElementById('btnSubmit');
       const backBtn = document.getElementById('btnBack');
       const errBanner = document.getElementById('submitErrorBanner');
@@ -1935,10 +1945,6 @@ $regUserAllowedLabel = match ($regUserPattern) {
       backBtn.disabled = true;
       submitBtn.innerHTML = `<svg class="spinner" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke-opacity="0.25"></circle><path d="M12 2a10 10 0 0 1 10 10" stroke-linecap="round"></path></svg> Submitting…`;
 
-      const subAge = parseInt(document.getElementById('age').value, 10) || 0;
-      const isSubMinor = subAge < 18;
-      const subGuardName = document.getElementById('guardianName').value.trim();
-      const subGuardContact = document.getElementById('guardianContactNumber').value.trim();
       const rawMi = document.getElementById('middleInitial').value.replace(/[^a-zA-Z]/g, '').toUpperCase().slice(0, 2);
       const suffixVal = (document.getElementById('nameSuffix')?.value || '').trim();
 
@@ -1948,11 +1954,11 @@ $regUserAllowedLabel = match ($regUserPattern) {
         middle_initial: rawMi ? `${rawMi}.` : '',
         suffix: suffixVal,
         gender: document.getElementById('gender').value,
-        birthdate: document.getElementById('birthdate').value,
-        age: subAge,
+        birthdate: bdVal,
+        age: exactAge,
         contact_number: '+63 ' + document.getElementById('contactNumber').value.trim().replace(/^0/, ''),
-        guardian_name: isSubMinor ? subGuardName : null,
-        guardian_contact_number: isSubMinor && subGuardContact ? '+63 ' + subGuardContact.replace(/^0/, '') : null,
+        guardian_name: null,
+        guardian_contact_number: null,
         email: document.getElementById('email').value.trim(),
         address: document.getElementById('address').value.trim(),
         username: document.getElementById('regUsername').value.trim(),
@@ -1998,6 +2004,16 @@ $regUserAllowedLabel = match ($regUserPattern) {
               document.getElementById('regUsername').focus();
             };
             errBanner.appendChild(jumpBtn);
+          } else if (data.code === 'UNDERAGE_REGISTRATION') {
+            const jumpBtn = document.createElement('button');
+            jumpBtn.type = 'button';
+            jumpBtn.className = 'error-banner-link';
+            jumpBtn.textContent = 'Edit birthdate';
+            jumpBtn.onclick = () => {
+              goToStep(1);
+              validatePhase1();
+            };
+            errBanner.appendChild(jumpBtn);
           }
           errBanner.style.display = 'block';
         }
@@ -2014,7 +2030,7 @@ $regUserAllowedLabel = match ($regUserPattern) {
     const REG_DRAFT_KEY = 'sdn_patient_register_draft_v1';
     const REG_DRAFT_FIELDS = [
       'firstName', 'lastName', 'middleInitial', 'nameSuffix',
-      'gender', 'birthdate', 'guardianName', 'guardianContactNumber',
+      'gender', 'birthdate',
       'contactNumber', 'email', 'address', 'regUsername'
     ];
 
@@ -2060,8 +2076,9 @@ $regUserAllowedLabel = match ($regUserPattern) {
         if (fields.birthdate) calculateAge();
         const chk = document.getElementById('chkTerms');
         if (chk && draft.chkTerms) chk.checked = true;
-        // Passwords are never persisted for security, so restore at most to Step 2
-        const targetStep = Number(draft.step) >= 2 ? 2 : 1;
+        // Passwords are never persisted for security, so restore at most to Step 2 (and stay on Step 1 if underage)
+        const restoredAge = fields.birthdate ? getExactAgeFromBirthdate(fields.birthdate) : null;
+        const targetStep = (Number(draft.step) >= 2 && (restoredAge === null || restoredAge >= 18)) ? 2 : 1;
         if (targetStep === 2) {
           const emailVal = document.getElementById('email')?.value.trim() || '';
           const refEl = document.getElementById('accountRefEmail');

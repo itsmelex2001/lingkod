@@ -3119,6 +3119,30 @@ body {
   color: #15803d;
 }
 
+.wk-guardian-box {
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  margin-bottom: 12px;
+}
+
+.wk-guardian-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #92400e;
+  margin-bottom: 10px;
+  line-height: 1.35;
+}
+
+.wk-guardian-head svg {
+  flex-shrink: 0;
+  color: #b45309;
+}
+
 .wk-patient-strip {
   display: flex;
   align-items: center;

@@ -104,25 +104,27 @@ if ($gender === '' || !in_array($gender, ['Male', 'Female', 'Other'], true)) {
     $errors[] = 'Please select a valid gender.';
 }
 
+const UNDERAGE_REGISTRATION_MSG = "Patients under 18 years old cannot create an independent online account. Please ask a parent or legal guardian (18+) to register an account and book your appointment using the 'Other Patient / Dependent' option.";
+
+$isUnderage = false;
 if ($birthdate === '' || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $birthdate)) {
     $errors[] = 'A valid birthdate (YYYY-MM-DD) is required.';
 } else {
-    $bDate = new DateTime($birthdate);
-    $today = new DateTime();
-    if ($bDate > $today) {
+    $tz = new DateTimeZone('Asia/Manila');
+    $bDate = DateTimeImmutable::createFromFormat('!Y-m-d', $birthdate, $tz);
+    $today = new DateTimeImmutable('today', $tz);
+    if (!$bDate || $bDate->format('Y-m-d') !== $birthdate) {
+        $errors[] = 'A valid birthdate (YYYY-MM-DD) is required.';
+    } elseif ($bDate > $today) {
         $errors[] = 'Birthdate cannot be in the future.';
     } else {
-        $calculatedAge = $today->diff($bDate)->y;
+        $calculatedAge = (int)$bDate->diff($today)->y;
         $age = $calculatedAge;
 
-        // Minor / Guardian Validation: Minors (<18) must provide Guardian details
+        // RA 10173 & hospital minor-consent policy: independent accounts require age 18+
         if ($age < 18) {
-            if ($guardianName === '') {
-                $errors[] = 'Guardian name is required for patients under 18 years old.';
-            }
-            if ($guardianContactNumber === '') {
-                $errors[] = 'Guardian contact number is required for patients under 18 years old.';
-            }
+            $isUnderage = true;
+            $errors[] = UNDERAGE_REGISTRATION_MSG;
         }
     }
 }
@@ -162,11 +164,15 @@ if ($password === '') {
 
 if (!empty($errors)) {
     http_response_code(422);
-    echo json_encode([
+    $errPayload = [
         'success' => false,
-        'message' => implode(' ', $errors),
+        'message' => $isUnderage ? UNDERAGE_REGISTRATION_MSG : implode(' ', $errors),
         'errors'  => $errors
-    ]);
+    ];
+    if ($isUnderage) {
+        $errPayload['code'] = 'UNDERAGE_REGISTRATION';
+    }
+    echo json_encode($errPayload);
     exit;
 }
 
@@ -267,8 +273,8 @@ try {
     ], static fn($v) => $v !== '');
     $fullName = trim(implode(' ', $nameParts));
 
-    $cleanGuardianName    = ($age < 18 && $guardianName !== '') ? $guardianName : null;
-    $cleanGuardianContact = ($age < 18 && $guardianContactNumber !== '') ? $guardianContactNumber : null;
+    $cleanGuardianName    = null;
+    $cleanGuardianContact = null;
 
     if ($existingId) {
         $updateStmt = $pdo->prepare("
