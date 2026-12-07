@@ -2062,38 +2062,38 @@ document.addEventListener('DOMContentLoaded', () => {
       const statusPill = renderStatusPill(statusNorm);
       const isForApproval = inApprovalStatus(statusNorm);
 
-      let primaryAction = '';
-      let menuItems = '';
+      const safeActionPid = escapeHtml(p.patient_id);
+      const transferIcon = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="17 1 21 5 17 9"></polyline><path d="M3 11V9a4 4 0 0 1 4-4h14"></path><polyline points="7 23 3 19 7 15"></polyline><path d="M21 13v2a4 4 0 0 1-4 4H3"></path></svg>';
+      const cancelIcon = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>';
+      const viewIcon = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>';
+      const linkIcon = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>';
+
+      let actionButtons = '';
       const isLockedDoc = statusNorm === 'completed' || statusNorm === 'transferred' || isCancelledStatus(statusNorm);
 
       if (isInquiry && !isLockedDoc) {
-        primaryAction = `<button type="button" class="btn-clean primary sm" onclick="openResolveInquiryModal('${escapeHtml(p.patient_id)}', '${escapeHtml(p.full_name)}')">Resolve</button>`;
-        menuItems = `<button type="button" class="row-menu-item danger" onclick="handleReject('${escapeHtml(p.patient_id)}')">${isForApproval ? 'Decline' : 'Cancel'}</button>`;
+        actionButtons =
+          `<button type="button" class="btn-clean primary sm" onclick="openResolveInquiryModal('${safeActionPid}', '${escapeHtml(p.full_name)}')">Resolve</button>` +
+          `<button type="button" class="aq-icon-btn is-cancel" title="${isForApproval ? 'Decline Request' : 'Cancel Appointment'}" aria-label="${isForApproval ? 'Decline Request' : 'Cancel Appointment'}" onclick="handleReject('${safeActionPid}')">${cancelIcon}</button>`;
       } else if (isForApproval) {
-        primaryAction = `<button type="button" class="btn-clean primary sm" onclick="handleApprove('${escapeHtml(p.patient_id)}', this)">Approve</button>`;
-        menuItems = `<button type="button" class="row-menu-item danger" onclick="handleReject('${escapeHtml(p.patient_id)}')">Decline</button>`;
+        actionButtons =
+          `<button type="button" class="btn-clean primary sm" onclick="handleApprove('${safeActionPid}', this)">Approve</button>` +
+          `<button type="button" class="aq-icon-btn is-transfer" title="Transfer Department" aria-label="Transfer Department" onclick="openTransferModal('${safeActionPid}')">${transferIcon}</button>` +
+          `<button type="button" class="aq-icon-btn is-cancel" title="Cancel Appointment" aria-label="Cancel Appointment" onclick="handleReject('${safeActionPid}')">${cancelIcon}</button>`;
       } else if (statusNorm === 'approved' || statusNorm === 'confirmed') {
-        primaryAction = `<button type="button" class="btn-clean primary sm" onclick="handleCheckIn('${escapeHtml(p.patient_id)}', this)">Check in</button>`
-          + `<button type="button" class="btn-clean outline sm" title="Preview &amp; Send SMS Reminder" onclick="openSmsPreviewForPatient('${escapeHtml(p.patient_id)}', ${Number(p.id) || 0})">Send SMS</button>`;
-        menuItems = `<button type="button" class="row-menu-item danger" onclick="handleReject('${escapeHtml(p.patient_id)}')">Cancel</button>`;
+        actionButtons =
+          `<button type="button" class="btn-clean primary sm" onclick="handleCheckIn('${safeActionPid}', this)">Check in</button>` +
+          (isTeleconsult ? `<button type="button" class="aq-icon-btn is-neutral" title="Edit Teleconsult Link" aria-label="Edit Teleconsult Link" onclick="openScheduleAssistModal('${safeActionPid}')">${linkIcon}</button>` : '') +
+          `<button type="button" class="aq-icon-btn is-transfer" title="Transfer Department" aria-label="Transfer Department" onclick="openTransferModal('${safeActionPid}')">${transferIcon}</button>` +
+          `<button type="button" class="aq-icon-btn is-cancel" title="Cancel Appointment" aria-label="Cancel Appointment" onclick="handleReject('${safeActionPid}')">${cancelIcon}</button>`;
       } else if (statusNorm === 'arrived' || statusNorm === 'ongoing') {
-        menuItems = `<button type="button" class="row-menu-item" onclick="openConsultationWorkspace('${escapeHtml(p.patient_id)}')">Open in Consultation</button>`
-          + `<button type="button" class="row-menu-item danger" onclick="handleReject('${escapeHtml(p.patient_id)}')">Cancel</button>`;
+        actionButtons =
+          `<button type="button" class="btn-clean primary sm" onclick="openConsultationWorkspace('${safeActionPid}')">Consult</button>` +
+          `<button type="button" class="aq-icon-btn is-cancel" title="Cancel Appointment" aria-label="Cancel Appointment" onclick="handleReject('${safeActionPid}')">${cancelIcon}</button>`;
+      } else {
+        actionButtons =
+          `<button type="button" class="aq-icon-btn is-neutral" title="View Record" aria-label="View Record" onclick="openPatientDetailsModal('${safeActionPid}')">${viewIcon}</button>`;
       }
-      if (!isLockedDoc) {
-        if (!isInquiry && (isForApproval || isTeleconsult)) {
-          menuItems += `<button type="button" class="row-menu-item" onclick="openScheduleAssistModal('${escapeHtml(p.patient_id)}')">${isTeleconsult && !isForApproval ? 'Edit Teleconsult Link' : 'Call &amp; Reschedule'}</button>`;
-        }
-        if (!isInClinicStatus(statusNorm)) {
-          menuItems += `<button type="button" class="row-menu-item" onclick="openTransferModal('${escapeHtml(p.patient_id)}')">Transfer Department</button>`;
-        }
-      }
-      if (!isOnline && !isInquiry) {
-        menuItems += `<button type="button" class="row-menu-item" onclick="openWalkinSlipForRecord('${escapeHtml(p.patient_id)}')">Digital Queue Slip</button>`;
-      }
-      menuItems += isForApproval
-        ? `<button type="button" class="row-menu-item" onclick="openAppointmentReviewModal('${escapeHtml(p.patient_id)}')">Review Request</button>`
-        : `<button type="button" class="row-menu-item" onclick="openPatientDetailsModal('${escapeHtml(p.patient_id)}')">View Record</button>`;
 
       const deptLabel = formatDeptLabel(p.department);
 
@@ -2150,15 +2150,9 @@ document.addEventListener('DOMContentLoaded', () => {
           </td>
           <td>${docCellHtml}</td>
           <td>${statusPill}</td>
-          <td>
-            <div class="row-actions">
-              ${primaryAction}
-              <div class="row-menu">
-                <button type="button" class="row-menu-btn" aria-label="More actions" onclick="toggleRowMenu(event, this)">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg>
-                </button>
-                <div class="row-menu-pop">${menuItems}</div>
-              </div>
+          <td style="text-align:right; white-space:nowrap;">
+            <div class="row-actions aq-actions-cell inline-flex items-center justify-end gap-1.5 whitespace-nowrap">
+              ${actionButtons}
             </div>
           </td>
         </tr>

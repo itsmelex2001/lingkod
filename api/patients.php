@@ -77,6 +77,63 @@ function ensureCancellationAuditColumns(PDO $pdo): void
     }
 }
 
+/**
+ * Automatically dispatch a standardized "Appointment Confirmed" SMS via sendViaGateway()
+ * and record it in sms_logs when a Pending appointment is approved.
+ */
+function dispatchAutomatedApprovalSms(
+    PDO $pdo,
+    array $patient,
+    string $dateFormatted,
+    string $timeFormatted,
+    string $consultMode,
+    string $actor
+): bool {
+    $mobile = trim((string)($patient['contact_number'] ?? ''));
+    if ($mobile === '') return false;
+
+    if (!defined('SMS_REMINDER_LIBRARY_ONLY')) {
+        define('SMS_REMINDER_LIBRARY_ONLY', true);
+    }
+    require_once __DIR__ . '/sms-reminder.php';
+
+    $ref = trim((string)($patient['reference_no'] ?? '')) ?: (string)($patient['patient_id'] ?? '');
+    $dept = trim((string)($patient['department'] ?? 'OPD')) ?: 'OPD';
+    $modeLabel = (strcasecmp($consultMode, 'Teleconsultation') === 0) ? 'Teleconsultation' : 'Face-to-Face';
+    $message = "MMWGH LINGKOD: Your {$dept} ({$modeLabel}) appointment (Ref: {$ref}) on {$dateFormatted}, {$timeFormatted} is CONFIRMED. Please arrive 15 mins early with valid ID. Do not reply.";
+
+    $dispatch = sendViaGateway($mobile, $message);
+    try {
+        smsEnsureLogsTable($pdo);
+        $e164 = normalizePhMobileToE164($mobile) ?: $mobile;
+        $pdo->prepare(
+            "INSERT INTO sms_logs (
+                appointment_id, patient_id, reference_no, recipient_name, mobile_number,
+                department, appointment_date, time_slot, message_body,
+                gateway_mode, status, gateway_response, sent_by_staff_id, sent_by_name, sent_at
+             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+        )->execute([
+            (int)($patient['id'] ?? 0) ?: null,
+            (string)($patient['patient_id'] ?? ''),
+            $ref,
+            trim((string)($patient['full_name'] ?? 'Patient')) ?: 'Patient',
+            $e164,
+            $dept,
+            !empty($patient['appointment_date']) ? substr((string)$patient['appointment_date'], 0, 10) : null,
+            trim((string)($patient['preferred_time_slot'] ?? '')) ?: $timeFormatted,
+            $message,
+            $dispatch['gateway_mode'],
+            $dispatch['status'],
+            $dispatch['gateway_response'],
+            $actor,
+            $actor . ' (Auto-Confirm)',
+            date('Y-m-d H:i:s'),
+        ]);
+    } catch (Throwable $ignoreLog) {}
+
+    return !empty($dispatch['ok']);
+}
+
 $method = $_SERVER['REQUEST_METHOD'];
 
 // ── GET ─────────────────────────────────────────────────────────────────────
@@ -1188,14 +1245,7 @@ if (!in_array($action, $unrestrictedStaffActions, true)) {
 
         if (!empty($patient['contact_number'])) {
             try {
-                require_once __DIR__ . '/services/SmsService.php';
-                SmsService::sendConfirmationSms(
-                    $patient['contact_number'],
-                    $dateFormatted,
-                    $timeFormatted,
-                    $patientId,
-                    $consultMode
-                );
+                dispatchAutomatedApprovalSms($pdo, $patient, $dateFormatted, $timeFormatted, $consultMode, $actor);
             } catch (\Throwable $e) {
                 error_log("[patients.php approve] SMS error: " . $e->getMessage());
             }
@@ -1242,14 +1292,7 @@ if (!in_array($action, $unrestrictedStaffActions, true)) {
         }
         if (!empty($patient['contact_number'])) {
             try {
-                require_once __DIR__ . '/services/SmsService.php';
-                $smsSent = SmsService::sendConfirmationSms(
-                    $patient['contact_number'],
-                    $dateFormatted,
-                    $timeFormatted,
-                    $patientId,
-                    $consultMode
-                );
+                $smsSent = dispatchAutomatedApprovalSms($pdo, $patient, $dateFormatted, $timeFormatted, $consultMode, $actor);
             } catch (\Throwable $e) {
                 error_log("[patients.php send_approval_notice] SMS error: " . $e->getMessage());
             }

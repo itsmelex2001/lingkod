@@ -1765,6 +1765,78 @@ body {
   box-shadow: none;
 }
 
+.aq-actions-cell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.aq-icon-btn {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #475569;
+  cursor: pointer;
+  flex-shrink: 0;
+  box-shadow: none;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.aq-icon-btn svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.aq-icon-btn.is-transfer {
+  color: #475569;
+  border-color: #e2e8f0;
+  background: #ffffff;
+}
+
+.aq-icon-btn.is-transfer:hover {
+  color: #2563eb;
+  background: #eff6ff;
+  border-color: #bfdbfe;
+}
+
+.aq-icon-btn.is-cancel {
+  color: #f43f5e;
+  border-color: #ffe4e6;
+  background: #ffffff;
+}
+
+.aq-icon-btn.is-cancel:hover {
+  color: #e11d48;
+  background: #fff1f2;
+  border-color: #fecdd3;
+}
+
+.aq-icon-btn.is-neutral {
+  color: #475569;
+  border-color: #e2e8f0;
+  background: #ffffff;
+}
+
+.aq-icon-btn.is-neutral:hover {
+  color: #0f172a;
+  background: #f8fafc;
+  border-color: #cbd5e1;
+}
+
+.aq-icon-btn:focus-visible {
+  outline: 2px solid #15803d;
+  outline-offset: 1px;
+}
+
 .walkin-cancel-modal-box {
   max-width: 460px;
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);

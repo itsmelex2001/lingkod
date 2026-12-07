@@ -391,7 +391,7 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
 
                         <div class="ov-kpi-card">
                             <div class="ov-kpi-content">
-                                <div class="ov-kpi-label">COMPLETED PATIENTS</div>
+                                <div class="ov-kpi-label">COMPLETED APPOINTMENTS</div>
                                 <div class="ov-kpi-value" id="kpiCompleted">0</div>
                             </div>
                         </div>

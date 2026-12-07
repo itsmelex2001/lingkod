@@ -531,6 +531,10 @@ function smsRecordAndSend(PDO $pdo, array $row, array $guardianLookup, array $ac
     ];
 }
 
+if (defined('SMS_REMINDER_LIBRARY_ONLY') && SMS_REMINDER_LIBRARY_ONLY === true) {
+    return;
+}
+
 try {
     $actor = smsResolveActorContext($pdo);
     smsEnsureLogsTable($pdo);
