@@ -2663,12 +2663,17 @@ $initials  = count($nameParts) >= 2
         line-height: 1.25;
         color: #0f172a;
       }
+      .view-header > div:first-child {
+        flex: 1 1 320px;
+        min-width: 0;
+      }
       .view-header p {
         font-size: 0.9375rem;
         color: #475569;
         margin-top: 4px;
         line-height: 1.5;
-        max-width: 62ch;
+        max-width: 56rem;
+        text-wrap: pretty;
       }
       .btn-primary-action {
         display: inline-flex;
