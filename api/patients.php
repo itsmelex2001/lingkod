@@ -486,10 +486,13 @@ if ($method === 'GET') {
 
         try {
             $notePid = $patient['patient_id'] ?? $id;
-            $noteStmt = $pdo->prepare("SELECT note, noted_by, created_at FROM progress_notes WHERE patient_id = ? ORDER BY created_at DESC LIMIT 1");
+            $noteStmt = $pdo->prepare("SELECT note, noted_by, created_at FROM progress_notes WHERE patient_id = ? ORDER BY created_at DESC LIMIT 50");
             $noteStmt->execute([$notePid]);
-            $patient['latest_progress_note'] = $noteStmt->fetch() ?: null;
+            $allNotes = $noteStmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+            $patient['progress_notes'] = $allNotes;
+            $patient['latest_progress_note'] = $allNotes[0] ?? null;
         } catch (Throwable $e) {
+            $patient['progress_notes'] = [];
             $patient['latest_progress_note'] = null;
         }
 

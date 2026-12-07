@@ -973,23 +973,31 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                                 </nav>
                             </div>
                             <div class="rec-ehr-topbar-right">
-                                <div class="rec-ehr-print-group">
+                                <div class="rec-ehr-print-group" role="group" aria-label="Documents and Print">
+                                    <button type="button" id="inlineRecRxBtn" class="rec-ehr-doc-btn is-primary" style="display:none;" onclick="triggerInlinePrintAction('rx', this)">
+                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
+                                        <span>Prescription (Rx)</span>
+                                    </button>
                                     <button type="button" id="inlineRecConsultFormBtn" class="rec-ehr-doc-btn" style="display:none;" onclick="triggerInlinePrintAction('consult', this)">
                                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
                                         <span>Consultation Form</span>
                                     </button>
-                                    <button type="button" id="inlineRecSlipBtn" class="rec-ehr-doc-btn" style="display:none;" onclick="triggerInlinePrintAction('slip', this)">
-                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
-                                        <span id="inlineRecSlipBtnLabel">Follow-Up Slip</span>
-                                    </button>
-                                    <button type="button" id="inlineRecMedCertBtn" class="rec-ehr-doc-btn" style="display:none;" onclick="triggerInlinePrintAction('medcert', this)">
-                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
-                                        <span>Medical Certificate</span>
-                                    </button>
-                                    <button type="button" id="inlineRecRxBtn" class="rec-ehr-doc-btn" style="display:none;" onclick="triggerInlinePrintAction('rx', this)">
-                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
-                                        <span>Prescription (Rx)</span>
-                                    </button>
+                                    <div class="rec-ehr-more-wrap" id="inlineRecMoreFormsWrap" style="display:none;">
+                                        <button type="button" id="inlineRecMoreFormsBtn" class="rec-ehr-doc-btn" aria-expanded="false" aria-haspopup="menu" onclick="toggleInlineMoreFormsMenu(event)">
+                                            <span>More Forms</span>
+                                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                        </button>
+                                        <div id="inlineRecMoreFormsMenu" class="rec-ehr-more-menu" role="menu" aria-label="Additional clinical forms" hidden>
+                                            <button type="button" id="inlineRecSlipBtn" class="rec-ehr-more-item" role="menuitem" style="display:none;" onclick="closeInlineMoreFormsMenu(); triggerInlinePrintAction('slip', this)">
+                                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+                                                <span id="inlineRecSlipBtnLabel">Follow-Up Slip</span>
+                                            </button>
+                                            <button type="button" id="inlineRecMedCertBtn" class="rec-ehr-more-item" role="menuitem" style="display:none;" onclick="closeInlineMoreFormsMenu(); triggerInlinePrintAction('medcert', this)">
+                                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
+                                                <span>Medical Certificate</span>
+                                            </button>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                         </div>
