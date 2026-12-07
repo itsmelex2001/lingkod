@@ -4285,6 +4285,7 @@ $initials  = count($nameParts) >= 2
               <div>
                 <h1 data-i18n="inquiries_title">My Inquiries</h1>
                 <p data-i18n="inquiries_sub">Send asynchronous clinic questions, view staff replies, and book recommended visits</p>
+                <p style="margin-top:4px; font-size:0.78rem; color:#64748b; line-height:1.45;">Clinic team typically responds within 24 hours (Mon&ndash;Sat, 8:00 AM &ndash; 5:00 PM). Answered inquiries automatically close after 72 hours of inactivity.</p>
               </div>
               <div class="appt-book-slot">
                 <button type="button" id="btnOpenNewInquiry" class="btn-primary-action" onclick="openCreateInquiryModal()">
@@ -5537,7 +5538,7 @@ $initials  = count($nameParts) >= 2
             quotaBanner.classList.toggle('is-full', atLimit);
             quotaBanner.innerHTML = atLimit
               ? `<span><strong>Active inquiry limit reached (${openCount}/${patientInqMaxOpen} Open).</strong> Wait for clinic staff to answer or resolve an existing inquiry before opening a new one.</span>`
-              : `<span>Active open inquiries: <strong>${openCount} of ${patientInqMaxOpen}</strong> &middot; Standard response time is 24&ndash;48 business hours.</span>`;
+              : `<span>Active open inquiries: <strong>${openCount} of ${patientInqMaxOpen}</strong> &middot; Clinic team typically responds within 24 hours (Mon&ndash;Sat, 8:00 AM &ndash; 5:00 PM).</span>`;
           } else {
             quotaBanner.style.display = 'none';
           }

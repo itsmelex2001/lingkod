@@ -616,8 +616,12 @@ function renderAdminExecOverview(res) {
     setVal('admKpiTodaySub', `${ts.waiting} waiting \u2022 ${ts.ongoing} ongoing \u2022 ${ts.completed} done`);
 
     const pendingTotal = Number(res.pending_actions || 0);
+    const overdueInq = Number(res.overdue_inquiries || 0);
     setVal('admKpiPending', pendingTotal);
-    setVal('admKpiPendingSub', `${res.pending_appointments || 0} appointments \u2022 ${res.pending_inquiries || 0} inquiries`);
+    setVal(
+        'admKpiPendingSub',
+        `${res.pending_appointments || 0} appointments \u2022 ${res.pending_inquiries || 0} inquiries${overdueInq > 0 ? ` (${overdueInq} >24h SLA)` : ''}`
+    );
     const pendingCard = document.getElementById('admKpiPendingCard');
     if (pendingCard) pendingCard.classList.toggle('has-attention', pendingTotal > 0);
 
@@ -1219,8 +1223,12 @@ async function loadDashboardTable() {
                 if (p.status === 'transferred') badge = 'badge-purple';
 
                 const isInquiry = p.inquiry_only == 1 || p.inquiry_only === true || p.inquiry_only === '1';
+                const inqAgeMs = p.created_at ? (Date.now() - new Date(String(p.created_at).replace(' ', 'T')).getTime()) : 0;
+                const isOpenInqOverdue = isInquiry
+                    && ['pending', 'for_approval', 'for_processing', 'for approval', 'open'].includes(String(p.status || '').toLowerCase().trim())
+                    && Number.isFinite(inqAgeMs) && inqAgeMs >= 86400000;
                 const inquiryTag = isInquiry
-                    ? `<span class="badge badge-yellow" style="margin-left:6px;">Inquiry</span>`
+                    ? `<span class="badge badge-yellow" style="margin-left:6px;">Inquiry</span>${isOpenInqOverdue ? '<span class="inq-sla-badge" style="margin-left:6px;" title="Open inquiry older than 24 hours">Needs Reply &middot; &gt;24h</span>' : ''}`
                     : '';
 
                 let safeId = escapeHtml(p.patient_id || p.id || '');
@@ -2417,8 +2425,12 @@ function filterPMITable() {
         }
 
         const isInquiry = rowInquiry == 1 || rowInquiry === true || rowInquiry === '1';
+        const pmiInqAgeMs = p.created_at ? (Date.now() - new Date(String(p.created_at).replace(' ', 'T')).getTime()) : 0;
+        const isPmiInqOverdue = isInquiry
+            && ['pending', 'for_approval', 'for_processing', 'for approval', 'open'].includes(String(rowStatus || '').toLowerCase().trim())
+            && Number.isFinite(pmiInqAgeMs) && pmiInqAgeMs >= 86400000;
         const inquiryTag = isInquiry
-            ? `<span class="badge badge-yellow" style="margin-left:6px;">Inquiry</span>`
+            ? `<span class="badge badge-yellow" style="margin-left:6px;">Inquiry</span>${isPmiInqOverdue ? '<span class="inq-sla-badge" style="margin-left:6px;" title="Open inquiry older than 24 hours">Needs Reply &middot; &gt;24h</span>' : ''}`
             : '';
         const isOtherPatient = ['other patient', 'someone else / dependent'].includes(
             String(p.appointment_recipient || '').trim().toLowerCase()
@@ -2713,7 +2725,13 @@ function renderAdminPatientDetails(p, body, actions) {
                             </div>
                             <div class="pv-kv">
                                 <span class="pv-kv-label">Submitted</span>
-                                <span class="pv-kv-val">${escapeHtml(p.created_at || 'Today')}</span>
+                                <span class="pv-kv-val">${escapeHtml(p.created_at || 'Today')}${(() => {
+                                    const stLow = String(p.status || '').toLowerCase().trim();
+                                    const ageMs = p.created_at ? (Date.now() - new Date(String(p.created_at).replace(' ', 'T')).getTime()) : 0;
+                                    return ['pending', 'for_approval', 'for_processing', 'for approval', 'open'].includes(stLow) && Number.isFinite(ageMs) && ageMs >= 86400000
+                                        ? ' <span class="inq-sla-badge" style="margin-left:6px;">Needs Reply &middot; &gt;24h</span>'
+                                        : '';
+                                })()}</span>
                             </div>
                             <div class="pv-kv pv-kv-full">
                                 <span class="pv-kv-label">Existing Medical Conditions</span>
@@ -3625,12 +3643,15 @@ function updateAdminNotifications(statsRes) {
         });
     }
 
+    const overdueInq = Number(statsRes.overdue_inquiries || 0);
     if (pendingInq > 0) {
         items.push({
-            id: `pending-inq-${pendingInq}`,
-            title: `${pendingInq} Unresolved Patient Inquir${pendingInq > 1 ? 'ies' : 'y'}`,
-            desc: 'Patient inquiries waiting for clinical staff coordination.',
-            time: 'Inquiry Queue',
+            id: `pending-inq-${pendingInq}-${overdueInq}`,
+            title: `${pendingInq} Unresolved Patient Inquir${pendingInq > 1 ? 'ies' : 'y'}${overdueInq > 0 ? ` (${overdueInq} >24h SLA)` : ''}`,
+            desc: overdueInq > 0
+                ? `${overdueInq} open inquiry${overdueInq > 1 ? ' threads have' : ' thread has'} been waiting over 24 hours without a staff reply.`
+                : 'Patient inquiries waiting for clinical staff coordination.',
+            time: overdueInq > 0 ? 'Needs Reply · >24h' : 'Inquiry Queue',
             view: 'pmi',
             type: 'warning'
         });

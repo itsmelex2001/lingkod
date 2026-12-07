@@ -63,6 +63,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     $pendingInqStmt = $pdo->query("SELECT COUNT(*) FROM patients WHERE $pendingStatusSql AND COALESCE(inquiry_only, 0) = 1");
     $pendingInquiries = (int)($pendingInqStmt->fetchColumn() ?? 0);
 
+    $overdueInquiries = 0;
+    try {
+        require_once __DIR__ . '/config/inquiry_helper.php';
+        ensureOnlineInquiryTables($pdo);
+        inqAutoResolveInactiveAnswered($pdo);
+
+        $cutoff24h = date('Y-m-d H:i:s', time() - (INQ_SLA_OPEN_HOURS * 3600));
+        $openOnlineStmt = $pdo->query("SELECT id, created_at, last_message_at FROM online_inquiries WHERE LOWER(TRIM(status)) = 'open'");
+        $openOnlineRows = $openOnlineStmt ? ($openOnlineStmt->fetchAll(PDO::FETCH_ASSOC) ?: []) : [];
+        if (!empty($openOnlineRows)) {
+            $pendingInquiries += count($openOnlineRows);
+            $pendingActions += count($openOnlineRows);
+            $pMsgMap = inqLatestPatientMessageMap($pdo, array_column($openOnlineRows, 'id'));
+            $cutoff24Ts = strtotime($cutoff24h) ?: (time() - 86400);
+            foreach ($openOnlineRows as $orow) {
+                $waitRaw = $pMsgMap[(int)$orow['id']] ?? (string)($orow['last_message_at'] ?? $orow['created_at'] ?? '');
+                $waitTs = strtotime($waitRaw) ?: time();
+                if ($waitTs <= $cutoff24Ts) {
+                    $overdueInquiries++;
+                }
+            }
+        }
+
+        $legacyOverdueStmt = $pdo->prepare("SELECT COUNT(*) FROM patients WHERE $pendingStatusSql AND COALESCE(inquiry_only, 0) = 1 AND created_at <= ?");
+        $legacyOverdueStmt->execute([$cutoff24h]);
+        $overdueInquiries += (int)($legacyOverdueStmt->fetchColumn() ?? 0);
+    } catch (Throwable $ignore) {}
+
     $unassignedStmt = $pdo->query("SELECT COUNT(*) FROM patients WHERE COALESCE(inquiry_only, 0) = 0 AND $realBookingSql AND LOWER(TRIM(COALESCE(status, ''))) NOT IN ('completed', 'cancelled', 'rejected', 'no-show', 'transferred', 'registered') AND (assigned_doctor IS NULL OR TRIM(assigned_doctor) = '' OR LOWER(TRIM(assigned_doctor)) = 'none')");
     $unassignedUpcoming = (int)($unassignedStmt->fetchColumn() ?? 0);
 
@@ -297,6 +325,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         'pending_actions' => $pendingActions,
         'pending_appointments' => $pendingAppointments,
         'pending_inquiries' => $pendingInquiries,
+        'overdue_inquiries' => $overdueInquiries,
         'unassigned_upcoming' => $unassignedUpcoming,
         'patients_week' => $thisWeek,
         'patients_month' => $thisMonth,

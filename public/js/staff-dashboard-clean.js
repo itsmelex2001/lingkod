@@ -1080,26 +1080,28 @@ document.addEventListener('DOMContentLoaded', () => {
 
     openOnlineInquiries.forEach(inq => {
       const dept = formatDeptLabel(inq.department);
+      const sla = getInquirySlaInfo(inq);
       items.push({
         id: `inq-${inq.id}`,
         kind: 'inquiry',
         ref: String(inq.id),
-        title: formatStaffNotifTitle('PATIENT_INQUIRY_SUBMITTED'),
+        title: sla.overdue ? 'Patient Inquiry · Needs Reply (>24h)' : formatStaffNotifTitle('PATIENT_INQUIRY_SUBMITTED'),
         summary: `${inq.patient_name || 'Patient'} (${dept}): ${inq.subject || inq.last_message_preview || 'New online inquiry.'}`,
-        time: formatStaffNotifRelativeTime(inq.last_message_at || inq.created_at),
-        sortTs: new Date(String(inq.last_message_at || inq.created_at || '').replace(' ', 'T')).getTime() || 0
+        time: sla.relativeTime || formatStaffNotifRelativeTime(inq.latest_patient_message_at || inq.last_message_at || inq.created_at),
+        sortTs: new Date(String(inq.latest_patient_message_at || inq.last_message_at || inq.created_at || '').replace(' ', 'T')).getTime() || 0
       });
     });
 
     legacyPendingInq.forEach(p => {
       const dept = formatDeptLabel(p.department);
+      const sla = getInquirySlaInfo({ status_key: 'open', created_at: p.created_at || p.appointment_date });
       items.push({
         id: `linq-${p.id || p.patient_id}`,
         kind: 'inquiry',
         ref: String(p.patient_id || ''),
-        title: formatStaffNotifTitle('PATIENT_INQUIRY_SUBMITTED'),
+        title: sla.overdue ? 'Patient Inquiry · Needs Reply (>24h)' : formatStaffNotifTitle('PATIENT_INQUIRY_SUBMITTED'),
         summary: `${p.full_name || 'Patient'} (${dept}): ${p.chief_complaints || 'Online portal inquiry awaiting response.'}`,
-        time: formatStaffNotifRelativeTime(p.created_at || p.appointment_date),
+        time: sla.relativeTime || formatStaffNotifRelativeTime(p.created_at || p.appointment_date),
         sortTs: new Date(String(p.created_at || p.appointment_date || '').replace(' ', 'T')).getTime() || 0
       });
     });
@@ -2314,6 +2316,29 @@ document.addEventListener('DOMContentLoaded', () => {
   // ── 6C. Dedicated Inquiries View Renderer (Minimal Two-Pane Split Inbox) ──
   let activeStaffInqKey = null; // 'ticket:<id>' | 'legacy:<patient_id>'
 
+  function formatInqRelativeElapsed(sec) {
+    const s = Math.max(0, Math.floor(Number(sec) || 0));
+    if (s < 60) return 'Just now';
+    const mins = Math.floor(s / 60);
+    if (mins < 60) return `${mins}m ago`;
+    const hours = Math.floor(s / 3600);
+    if (hours < 24) return `${hours}h ago`;
+    const days = Math.floor(hours / 24);
+    const remH = hours % 24;
+    return remH > 0 ? `${days}d ${remH}h ago` : `${days}d ago`;
+  }
+
+  function getInquirySlaInfo(inq) {
+    const stKey = String((inq && inq.status_key) || 'open').toLowerCase();
+    const refRaw = (inq && (inq.latest_patient_message_at || inq.last_message_at || inq.created_at)) || '';
+    const refMs = refRaw ? new Date(String(refRaw).replace(' ', 'T')).getTime() : NaN;
+    const elapsedSec = Number.isFinite(refMs) ? Math.max(0, Math.floor((Date.now() - refMs) / 1000)) : 0;
+    const isOpen = stKey === 'open';
+    const overdue = isOpen && (Boolean(inq && inq.sla_overdue) || (Number.isFinite(refMs) && elapsedSec >= 86400));
+    const relativeTime = (inq && inq.relative_time) || (Number.isFinite(refMs) ? formatInqRelativeElapsed(elapsedSec) : '');
+    return { isOpen, overdue, relativeTime };
+  }
+
   function renderInquiries() {
     const listEl = document.getElementById('inquiriesTableBody');
     if (!listEl) return;
@@ -2362,6 +2387,11 @@ document.addEventListener('DOMContentLoaded', () => {
       const snippet = inq.subject || inq.last_message_preview || 'General inquiry';
       const ts = inq.last_activity_date || inq.submitted_date || '';
       const tm = inq.last_activity_time || inq.submitted_time || '';
+      const sla = getInquirySlaInfo(inq);
+      const topTimeLabel = sla.isOpen && sla.relativeTime ? sla.relativeTime : ts;
+      const midRightHtml = sla.overdue
+        ? '<span class="inq-sla-badge" title="Unanswered for more than 24 hours">Needs Reply &middot; &gt;24h</span>'
+        : (tm ? `<span class="inq-item-subtime">${escapeHtml(tm)}</span>` : '');
       return `
         <button type="button" class="inq-list-item${isSelected ? ' is-active' : ''}${inq.staff_unread ? ' is-unread' : ''}" role="option" aria-selected="${isSelected ? 'true' : 'false'}" onclick="openStaffInquiryThreadModal(${Number(inq.id)})">
           <div class="inq-item-top">
@@ -2369,11 +2399,11 @@ document.addEventListener('DOMContentLoaded', () => {
               <span class="inq-status-dot ${dotCls}" title="${escapeHtml(inq.status || 'Open')}" aria-hidden="true"></span>
               <span class="inq-item-name-text">${escapeHtml(inq.patient_name || 'Patient')}</span>
             </span>
-            <span class="inq-item-time">${escapeHtml(ts)}</span>
+            <span class="inq-item-time" title="${escapeHtml(`${ts} ${tm}`.trim())}">${escapeHtml(topTimeLabel)}</span>
           </div>
           <div class="inq-item-mid">
             <span class="inq-item-ref">${escapeHtml(inq.reference_no)}</span>
-            ${tm ? `<span class="inq-item-subtime">${escapeHtml(tm)}</span>` : ''}
+            ${midRightHtml}
           </div>
           <div class="inq-item-snippet">${escapeHtml(snippet)}</div>
         </button>
@@ -2388,6 +2418,11 @@ document.addEventListener('DOMContentLoaded', () => {
       const dotCls = isPending ? 'is-open' : 'is-closed';
       const dateParts = formatDateBadge(p.created_at || p.appointment_date);
       const safePid = escapeHtml(p.patient_id);
+      const sla = getInquirySlaInfo({ status_key: isPending ? 'open' : 'closed', created_at: p.created_at || p.appointment_date });
+      const topTimeLabel = isPending && sla.relativeTime ? sla.relativeTime : (dateParts.monthDay || '');
+      const midRightHtml = sla.overdue
+        ? '<span class="inq-sla-badge" title="Unanswered for more than 24 hours">Needs Reply &middot; &gt;24h</span>'
+        : '<span class="inq-item-subtime">Portal Inquiry</span>';
       return `
         <button type="button" class="inq-list-item${isSelected ? ' is-active' : ''}" role="option" aria-selected="${isSelected ? 'true' : 'false'}" onclick="openLegacyInquiryInSplitPane('${safePid}')">
           <div class="inq-item-top">
@@ -2395,11 +2430,11 @@ document.addEventListener('DOMContentLoaded', () => {
               <span class="inq-status-dot ${dotCls}" title="${escapeHtml(isPending ? 'For Approval' : 'Resolved')}" aria-hidden="true"></span>
               <span class="inq-item-name-text">${escapeHtml(p.full_name || 'Patient')}</span>
             </span>
-            <span class="inq-item-time">${escapeHtml(dateParts.monthDay || '')}</span>
+            <span class="inq-item-time" title="${escapeHtml(dateParts.full || '')}">${escapeHtml(topTimeLabel)}</span>
           </div>
           <div class="inq-item-mid">
             <span class="inq-item-ref">${escapeHtml(p.reference_no || p.patient_id)}</span>
-            <span class="inq-item-subtime">Portal Inquiry</span>
+            ${midRightHtml}
           </div>
           <div class="inq-item-snippet">${escapeHtml(p.chief_complaints || 'General clinic inquiry')}</div>
         </button>
@@ -7283,11 +7318,16 @@ document.addEventListener('DOMContentLoaded', () => {
       const isResolved = inq.status_key === 'closed' || inq.status_key === 'resolved';
       const stCls = inq.status_key === 'answered' ? 'completed' : (isResolved ? 'cancelled' : 'pending');
       const stLabel = isResolved ? 'Resolved' : (inq.status || 'Open');
+      const sla = getInquirySlaInfo(inq);
+      const slaHtml = sla.overdue
+        ? '<span class="inq-sla-badge" title="Unanswered patient inquiry older than 24 hours">Needs Reply &middot; &gt;24h</span>'
+        : (sla.isOpen && sla.relativeTime ? `<span class="inq-sla-wait">${escapeHtml(sla.relativeTime)}</span>` : '');
       metaEl.innerHTML = `
         <span class="inq-meta-ref">${escapeHtml(inq.reference_no)}</span>
         <span class="inq-meta-sep" aria-hidden="true">&middot;</span>
         <span class="inq-meta-dept">${escapeHtml(inq.department)}</span>
         <span class="status-pill ${stCls}">${escapeHtml(stLabel)}</span>
+        ${slaHtml}
       `;
     }
     const resolveBtn = document.getElementById('stqMarkClosedBtn');
@@ -7392,11 +7432,16 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (subjEl) subjEl.textContent = p.chief_complaints || 'Portal Inquiry';
     if (metaEl) {
+      const sla = getInquirySlaInfo({ status_key: isLocked ? 'closed' : 'open', created_at: p.created_at || p.appointment_date });
+      const slaHtml = sla.overdue
+        ? '<span class="inq-sla-badge" title="Unanswered patient inquiry older than 24 hours">Needs Reply &middot; &gt;24h</span>'
+        : (!isLocked && sla.relativeTime ? `<span class="inq-sla-wait">${escapeHtml(sla.relativeTime)}</span>` : '');
       metaEl.innerHTML = `
         <span class="inq-meta-ref">${escapeHtml(p.reference_no || p.patient_id)}</span>
         <span class="inq-meta-sep" aria-hidden="true">&middot;</span>
         <span class="inq-meta-dept">${escapeHtml(formatDeptLabel(p.department))}</span>
         ${renderStatusPill(statusNorm)}
+        ${slaHtml}
       `;
     }
     if (briefEl) {

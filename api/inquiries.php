@@ -64,9 +64,10 @@ function inqResolveStaffContext(PDO $pdo): ?array
     ];
 }
 
-function inqFormatRow(array $r): array
+function inqFormatRow(array $r, ?string $latestPatientMsgAt = null, ?int $nowTs = null): array
 {
-    $createdTs = strtotime((string)($r['created_at'] ?? '')) ?: time();
+    $now       = $nowTs ?? time();
+    $createdTs = strtotime((string)($r['created_at'] ?? '')) ?: $now;
     $lastTs    = strtotime((string)($r['last_message_at'] ?? $r['created_at'] ?? '')) ?: $createdTs;
     $st        = strtolower(trim((string)($r['status'] ?? 'open')));
     if ($st === 'resolved') $st = 'closed';
@@ -77,29 +78,41 @@ function inqFormatRow(array $r): array
         $recDept = $dept;
     }
 
+    $patientMsgRaw = ($latestPatientMsgAt !== null && trim($latestPatientMsgAt) !== '')
+        ? trim($latestPatientMsgAt)
+        : (string)($r['last_message_at'] ?? $r['created_at'] ?? '');
+    $patientMsgTs  = strtotime($patientMsgRaw) ?: $lastTs;
+    $refElapsedSec = max(0, $now - ($st === 'open' ? $patientMsgTs : $lastTs));
+    $slaOverdue    = ($st === 'open') && ($refElapsedSec >= (INQ_SLA_OPEN_HOURS * 3600));
+
     return [
-        'id'                     => (int)$r['id'],
-        'reference_no'           => (string)$r['reference_no'],
-        'patient_id'             => (string)($r['patient_id'] ?? ''),
-        'patient_name'           => (string)($r['patient_name'] ?? 'Patient'),
-        'patient_email'          => (string)($r['patient_email'] ?? ''),
-        'patient_contact'        => (string)($r['patient_contact'] ?? ''),
-        'department'             => $dept,
-        'recommended_department' => $recDept !== '' ? $recDept : null,
-        'subject'                => (string)($r['subject'] ?? ''),
-        'status'                 => $stLabel,
-        'status_key'             => $st,
-        'patient_unread'         => !empty($r['patient_unread']),
-        'staff_unread'           => !empty($r['staff_unread']),
-        'last_message_preview'   => (string)($r['last_message_preview'] ?? ''),
-        'created_at'             => (string)($r['created_at'] ?? ''),
-        'submitted_date'         => date('M j, Y', $createdTs),
-        'submitted_time'         => date('g:i A', $createdTs),
-        'month'                  => strtoupper(date('M', $createdTs)),
-        'day'                    => date('j', $createdTs),
-        'last_activity_date'     => date('M j, Y', $lastTs),
-        'last_activity_time'     => date('g:i A', $lastTs),
-        'last_message_at'        => (string)($r['last_message_at'] ?? $r['created_at'] ?? ''),
+        'id'                        => (int)$r['id'],
+        'reference_no'              => (string)$r['reference_no'],
+        'patient_id'                => (string)($r['patient_id'] ?? ''),
+        'patient_name'              => (string)($r['patient_name'] ?? 'Patient'),
+        'patient_email'             => (string)($r['patient_email'] ?? ''),
+        'patient_contact'           => (string)($r['patient_contact'] ?? ''),
+        'department'                => $dept,
+        'recommended_department'    => $recDept !== '' ? $recDept : null,
+        'subject'                   => (string)($r['subject'] ?? ''),
+        'status'                    => $stLabel,
+        'status_key'                => $st,
+        'patient_unread'            => !empty($r['patient_unread']),
+        'staff_unread'              => !empty($r['staff_unread']),
+        'last_message_preview'      => (string)($r['last_message_preview'] ?? ''),
+        'created_at'                => (string)($r['created_at'] ?? ''),
+        'submitted_date'            => date('M j, Y', $createdTs),
+        'submitted_time'            => date('g:i A', $createdTs),
+        'month'                     => strtoupper(date('M', $createdTs)),
+        'day'                       => date('j', $createdTs),
+        'last_activity_date'        => date('M j, Y', $lastTs),
+        'last_activity_time'        => date('g:i A', $lastTs),
+        'last_message_at'           => (string)($r['last_message_at'] ?? $r['created_at'] ?? ''),
+        'latest_patient_message_at' => $patientMsgRaw,
+        'elapsed_hours'             => round($refElapsedSec / 3600, 1),
+        'relative_time'             => inqFormatRelativeTime($refElapsedSec),
+        'sla_overdue'               => $slaOverdue,
+        'sla_label'                 => $slaOverdue ? 'Needs Reply · >24h' : null,
     ];
 }
 
@@ -146,6 +159,9 @@ try {
 
     // ── GET ─────────────────────────────────────────────────────────────────
     if ($method === 'GET') {
+        // Safely auto-resolve only Answered inquiries with >72h of patient inactivity after staff reply
+        inqAutoResolveInactiveAnswered($pdo);
+
         $scope = strtolower(trim((string)($_GET['scope'] ?? '')));
         $id    = isset($_GET['id']) ? (int)$_GET['id'] : 0;
 
@@ -184,12 +200,19 @@ try {
 
                 $mStmt = $pdo->prepare("SELECT * FROM online_inquiry_messages WHERE inquiry_id = ? ORDER BY id ASC");
                 $mStmt->execute([$id]);
-                $messages = array_map('inqFormatMessage', $mStmt->fetchAll(PDO::FETCH_ASSOC));
+                $rawMsgs = $mStmt->fetchAll(PDO::FETCH_ASSOC);
+                $messages = array_map('inqFormatMessage', $rawMsgs);
+                $latestPatientAt = null;
+                foreach ($rawMsgs as $rm) {
+                    if (strtolower(trim((string)($rm['sender_role'] ?? ''))) === 'patient') {
+                        $latestPatientAt = (string)($rm['created_at'] ?? '');
+                    }
+                }
                 $snapshot = inqFetchPatientSnapshot($pdo, $row);
 
                 echo json_encode([
                     'success'          => true,
-                    'inquiry'          => inqFormatRow($row),
+                    'inquiry'          => inqFormatRow($row, $latestPatientAt),
                     'messages'         => $messages,
                     'patient_snapshot' => $snapshot,
                 ]);
@@ -229,15 +252,21 @@ try {
                 ");
                 $rawRows = $stmt->fetchAll(PDO::FETCH_ASSOC);
             }
-            $rows = array_map('inqFormatRow', $rawRows);
-            $openCount   = count(array_filter($rows, static fn($x) => $x['status_key'] === 'open'));
-            $unreadCount = count(array_filter($rows, static fn($x) => $x['staff_unread']));
+            $patientMsgMap = inqLatestPatientMessageMap($pdo, array_column($rawRows, 'id'));
+            $rows = array_map(
+                static fn($r) => inqFormatRow($r, $patientMsgMap[(int)$r['id']] ?? null),
+                $rawRows
+            );
+            $openCount        = count(array_filter($rows, static fn($x) => $x['status_key'] === 'open'));
+            $overdueOpenCount = count(array_filter($rows, static fn($x) => !empty($x['sla_overdue'])));
+            $unreadCount      = count(array_filter($rows, static fn($x) => $x['staff_unread']));
 
             echo json_encode([
-                'success'      => true,
-                'inquiries'    => $rows,
-                'open_count'   => $openCount,
-                'unread_count' => $unreadCount,
+                'success'            => true,
+                'inquiries'          => $rows,
+                'open_count'         => $openCount,
+                'overdue_open_count' => $overdueOpenCount,
+                'unread_count'       => $unreadCount,
             ]);
             exit;
         }
@@ -267,11 +296,18 @@ try {
             }
             $mStmt = $pdo->prepare("SELECT * FROM online_inquiry_messages WHERE inquiry_id = ? ORDER BY id ASC");
             $mStmt->execute([$id]);
-            $messages = array_map('inqFormatMessage', $mStmt->fetchAll(PDO::FETCH_ASSOC));
+            $rawMsgs = $mStmt->fetchAll(PDO::FETCH_ASSOC);
+            $messages = array_map('inqFormatMessage', $rawMsgs);
+            $latestPatientAt = null;
+            foreach ($rawMsgs as $rm) {
+                if (strtolower(trim((string)($rm['sender_role'] ?? ''))) === 'patient') {
+                    $latestPatientAt = (string)($rm['created_at'] ?? '');
+                }
+            }
 
             echo json_encode([
                 'success'  => true,
-                'inquiry'  => inqFormatRow($row),
+                'inquiry'  => inqFormatRow($row, $latestPatientAt),
                 'messages' => $messages,
             ]);
             exit;
@@ -283,7 +319,12 @@ try {
             ORDER BY last_message_at DESC, id DESC
         ");
         $stmt->execute($ownParams);
-        $rows = array_map('inqFormatRow', $stmt->fetchAll(PDO::FETCH_ASSOC));
+        $rawOwnRows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        $ownPatientMsgMap = inqLatestPatientMessageMap($pdo, array_column($rawOwnRows, 'id'));
+        $rows = array_map(
+            static fn($r) => inqFormatRow($r, $ownPatientMsgMap[(int)$r['id']] ?? null),
+            $rawOwnRows
+        );
         $activeOpenCount = count(array_filter($rows, static fn($x) => $x['status_key'] === 'open'));
         $unreadCount     = count(array_filter($rows, static fn($x) => $x['patient_unread']));
 

@@ -14,6 +14,15 @@ if (!defined('INQ_CLINICAL_DEPTS')) {
 if (!defined('INQ_MAX_ACTIVE_OPEN')) {
     define('INQ_MAX_ACTIVE_OPEN', 2);
 }
+if (!defined('INQ_SLA_OPEN_HOURS')) {
+    define('INQ_SLA_OPEN_HOURS', 24);
+}
+if (!defined('INQ_AUTO_RESOLVE_HOURS')) {
+    define('INQ_AUTO_RESOLVE_HOURS', 72);
+}
+if (!defined('INQ_AUTO_RESOLVE_NOTE')) {
+    define('INQ_AUTO_RESOLVE_NOTE', 'Auto-resolved after 72 hours of inactivity following staff response.');
+}
 
 if (!function_exists('inqNormalizeDept')) {
     function inqNormalizeDept(string $raw, bool $allowGeneralInquiry = true): ?string
@@ -409,5 +418,137 @@ if (!function_exists('inqInsertOnlineInquiry')) {
             'department'   => $dept,
             'status'       => 'open',
         ];
+    }
+}
+
+if (!function_exists('inqFormatRelativeTime')) {
+    function inqFormatRelativeTime(int $elapsedSeconds): string
+    {
+        $secs = max(0, $elapsedSeconds);
+        if ($secs < 60) return 'Just now';
+        $mins = (int)floor($secs / 60);
+        if ($mins < 60) return $mins . 'm ago';
+        $hours = (int)floor($secs / 3600);
+        if ($hours < 24) return $hours . 'h ago';
+        $days = (int)floor($hours / 24);
+        $remHours = $hours % 24;
+        return $remHours > 0 ? "{$days}d {$remHours}h ago" : "{$days}d ago";
+    }
+}
+
+if (!function_exists('inqLatestPatientMessageMap')) {
+    /**
+     * Fetch the latest patient-authored message timestamp for each inquiry ID.
+     *
+     * @param int[] $inquiryIds
+     * @return array<int, string>
+     */
+    function inqLatestPatientMessageMap(PDO $pdo, array $inquiryIds): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $inquiryIds), static fn($v) => $v > 0)));
+        if (empty($ids)) return [];
+        $map = [];
+        try {
+            $ph = implode(',', array_fill(0, count($ids), '?'));
+            $stmt = $pdo->prepare("
+                SELECT inquiry_id, MAX(created_at) AS latest_patient_at
+                FROM online_inquiry_messages
+                WHERE inquiry_id IN ({$ph})
+                  AND LOWER(TRIM(sender_role)) = 'patient'
+                GROUP BY inquiry_id
+            ");
+            $stmt->execute($ids);
+            foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $r) {
+                $id = (int)($r['inquiry_id'] ?? 0);
+                $ts = trim((string)($r['latest_patient_at'] ?? ''));
+                if ($id > 0 && $ts !== '') {
+                    $map[$id] = $ts;
+                }
+            }
+        } catch (Throwable $ignore) {}
+        return $map;
+    }
+}
+
+if (!function_exists('inqAutoResolveInactiveAnswered')) {
+    /**
+     * Auto-resolve ONLY 'answered' inquiries where the latest non-system message
+     * was sent by 'staff' more than 72 hours ago with no patient follow-up.
+     * Never expires or closes 'open' (unanswered) patient inquiries.
+     */
+    function inqAutoResolveInactiveAnswered(PDO $pdo, ?int $nowTs = null): int
+    {
+        $now = $nowTs ?? time();
+        $cutoffTs = $now - (INQ_AUTO_RESOLVE_HOURS * 3600);
+        $cutoffStr = date('Y-m-d H:i:s', $cutoffTs);
+        $nowStr = date('Y-m-d H:i:s', $now);
+        $resolvedCount = 0;
+
+        try {
+            $candStmt = $pdo->prepare("
+                SELECT id, last_message_at
+                FROM online_inquiries
+                WHERE LOWER(TRIM(status)) = 'answered'
+                  AND last_message_at <= ?
+                ORDER BY id ASC
+                LIMIT 100
+            ");
+            $candStmt->execute([$cutoffStr]);
+            $candidates = $candStmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+            if (empty($candidates)) return 0;
+
+            $lastMsgStmt = $pdo->prepare("
+                SELECT sender_role, created_at
+                FROM online_inquiry_messages
+                WHERE inquiry_id = ?
+                  AND LOWER(TRIM(sender_role)) <> 'system'
+                ORDER BY id DESC
+                LIMIT 1
+            ");
+            $updStmt = $pdo->prepare("
+                UPDATE online_inquiries
+                SET status = 'closed',
+                    patient_unread = 1,
+                    staff_unread = 0,
+                    last_message_preview = ?,
+                    updated_at = ?
+                WHERE id = ?
+                  AND LOWER(TRIM(status)) = 'answered'
+            ");
+            $insSysStmt = $pdo->prepare("
+                INSERT INTO online_inquiry_messages (inquiry_id, sender_role, sender_name, message, created_at)
+                VALUES (?, 'system', 'System', ?, ?)
+            ");
+
+            foreach ($candidates as $cand) {
+                $inqId = (int)$cand['id'];
+                if ($inqId <= 0) continue;
+
+                $lastMsgStmt->execute([$inqId]);
+                $lastMsg = $lastMsgStmt->fetch(PDO::FETCH_ASSOC);
+                if (!$lastMsg) continue;
+
+                $lastRole = strtolower(trim((string)($lastMsg['sender_role'] ?? '')));
+                $lastMsgTs = strtotime((string)($lastMsg['created_at'] ?? '')) ?: 0;
+                if ($lastRole !== 'staff' || $lastMsgTs <= 0 || $lastMsgTs > $cutoffTs) {
+                    continue;
+                }
+
+                $ownTx = !$pdo->inTransaction();
+                if ($ownTx) $pdo->beginTransaction();
+                try {
+                    $updStmt->execute([INQ_AUTO_RESOLVE_NOTE, $nowStr, $inqId]);
+                    if ($updStmt->rowCount() > 0) {
+                        $insSysStmt->execute([$inqId, INQ_AUTO_RESOLVE_NOTE, $nowStr]);
+                        $resolvedCount++;
+                    }
+                    if ($ownTx) $pdo->commit();
+                } catch (Throwable $txErr) {
+                    if ($ownTx && $pdo->inTransaction()) $pdo->rollBack();
+                }
+            }
+        } catch (Throwable $ignore) {}
+
+        return $resolvedCount;
     }
 }
