@@ -19,20 +19,36 @@ function adminDebounce(fn, delay = 250) {
 const debouncedFilterAllAppointments = adminDebounce(() => filterAllAppointments(), 250);
 const debouncedFilterDoctorsTable = adminDebounce(() => filterDoctorsTable(), 250);
 const debouncedFilterPMITable = adminDebounce(() => filterPMITable(), 250);
-const debouncedFilterFormularyTable = adminDebounce(() => filterFormularyTable(), 250);
 const debouncedFilterAuditTable = adminDebounce(() => filterAndSortAuditTable(true), 250);
 
 document.addEventListener('DOMContentLoaded', () => {
+    // Normalize legacy/removed URL hash or query params (e.g. #formulary / ?view=formulary) safely to overview
+    try {
+        const params = new URLSearchParams(window.location.search || '');
+        const reqView = (params.get('view') || (window.location.hash || '').replace(/^#/, '')).trim().toLowerCase();
+        if (reqView === 'formulary' || (reqView && !document.getElementById('view-' + reqView))) {
+            if (window.location.hash) {
+                history.replaceState(null, '', window.location.pathname + window.location.search);
+            }
+            const ovLink = document.querySelector('.sidebar-nav .nav-link[data-view="dashboard"], .sidebar-nav .nav-link[data-view="overview"]');
+            if (ovLink) ovLink.classList.add('active');
+            const ovSection = document.getElementById('view-dashboard') || document.getElementById('view-overview');
+            if (ovSection) ovSection.classList.add('active');
+        }
+    } catch (_) {}
+
     // Navigation setup
     document.querySelectorAll('.sidebar-nav .nav-link').forEach(link => {
         link.addEventListener('click', e => {
-            const targetView = e.currentTarget.dataset.view;
-            if (!targetView) return;
+            const rawTarget = e.currentTarget.dataset.view;
+            if (!rawTarget) return;
             e.preventDefault();
+            const targetView = document.getElementById('view-' + rawTarget) ? rawTarget : 'dashboard';
             document.querySelectorAll('.sidebar-nav .nav-link').forEach(l => l.classList.remove('active'));
             document.querySelectorAll('.view-section').forEach(v => v.classList.remove('active'));
-            e.currentTarget.classList.add('active');
-            document.getElementById('view-' + targetView).classList.add('active');
+            const activeLink = document.querySelector(`.sidebar-nav .nav-link[data-view="${targetView}"]`) || e.currentTarget;
+            activeLink.classList.add('active');
+            document.getElementById('view-' + targetView)?.classList.add('active');
             syncTableScrollbars();
 
             const adminSearchWrap = document.querySelector('.admin-search-wrap');
@@ -46,8 +62,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 loadAudit();
             } else if (targetView === 'appointments') {
                 loadAllAppointments();
-            } else if (targetView === 'formulary') {
-                loadFormulary();
             } else if (targetView === 'pmi') {
                 const statusEl = document.getElementById('pmiStatusFilter');
                 if (statusEl && statusEl.value !== 'all') {
@@ -103,10 +117,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 const el = document.getElementById('apptSearchInput');
                 if (el) el.value = val;
                 filterAllAppointments();
-            } else if (activeId === 'view-formulary') {
-                const el = document.getElementById('formSearchInput');
-                if (el) el.value = val;
-                filterFormularyTable();
             } else if (activeId === 'view-pmi') {
                 const el = document.getElementById('pmiSearchInput');
                 if (el) el.value = val;
@@ -3603,7 +3613,7 @@ function resolveAdminNotifRoute(logRow) {
     if (raw.includes('book') || raw.includes('appointment') || raw.includes('cancel') || raw.includes('walkin') || raw.includes('resched') || raw.includes('override')) {
         return 'appointments';
     }
-    if (raw.includes('formulary')) return 'formulary';
+    if (raw.includes('formulary')) return 'audit';
     const cat = classifyAuditCategory(logRow);
     if (cat.key === 'patient') return 'appointments';
     if (cat.key === 'doctor') return 'doctors';
@@ -5509,9 +5519,6 @@ window.printCategoryReport = printCategoryReport;
         if (e.key === 'Escape' && document.getElementById('apptOverrideModal')?.classList.contains('show')) {
             closeApptOverrideModal();
         }
-        if (e.key === 'Escape' && document.getElementById('formularyModal')?.classList.contains('show')) {
-            closeFormularyModal();
-        }
     });
 
     // ── MODULE 1: MASTER APPOINTMENTS & QUEUE MONITOR ────────────────────────
@@ -5829,225 +5836,6 @@ window.printCategoryReport = printCategoryReport;
 
     document.getElementById('apptOverrideModal')?.addEventListener('click', (e) => {
         if (e.target && e.target.id === 'apptOverrideModal') closeApptOverrideModal();
-    });
-
-    // ── MODULE 2: HOSPITAL FORMULARY / MEDICINE MASTERLIST ───────────────────
-    let hospitalFormularyCache = [];
-
-    async function loadFormulary(silent = false) {
-        const tbody = document.getElementById('formulary-tbody');
-        if (!tbody) return;
-        if (!silent && !hospitalFormularyCache.length) {
-            tbody.innerHTML = '<tr><td colspan="6" class="agov-empty">Loading hospital formulary...</td></tr>';
-        }
-        try {
-            const res = await fetch('/sdn/api/formulary.php').then(r => r.json());
-            if (!res.success || !Array.isArray(res.data)) {
-                if (!silent) tbody.innerHTML = '<tr><td colspan="6" class="agov-empty">Failed to load hospital formulary.</td></tr>';
-                return;
-            }
-            hospitalFormularyCache = res.data;
-            filterFormularyTable();
-        } catch (err) {
-            console.error('loadFormulary error:', err);
-            if (!silent) tbody.innerHTML = '<tr><td colspan="6" class="agov-empty">Network error loading formulary.</td></tr>';
-        }
-    }
-
-    function filterFormularyTable() {
-        const tbody = document.getElementById('formulary-tbody');
-        const countEl = document.getElementById('formularyTableCount');
-        if (!tbody) return;
-
-        const q = (document.getElementById('formSearchInput')?.value || '').trim().toLowerCase();
-        const deptF = document.getElementById('formDeptFilter')?.value || 'all';
-        const availF = document.getElementById('formAvailFilter')?.value || 'all';
-
-        const filtered = hospitalFormularyCache.filter(m => {
-            if (deptF !== 'all' && m.department !== deptF) return false;
-            if (availF !== 'all' && m.availability !== availF) return false;
-            if (q) {
-                const hay = [m.generic_name, m.brand_name, m.dosage_form, m.default_sig, m.department].join(' ').toLowerCase();
-                if (!hay.includes(q)) return false;
-            }
-            return true;
-        });
-
-        if (countEl) {
-            const availCount = filtered.filter(m => m.availability === 'available').length;
-            countEl.textContent = `Showing ${filtered.length} of ${hospitalFormularyCache.length} medicines (${availCount} available)`;
-        }
-
-        if (!filtered.length) {
-            tbody.innerHTML = '<tr><td colspan="6" class="agov-empty">No medicines match the current filters.</td></tr>';
-            return;
-        }
-
-        tbody.innerHTML = filtered.map(m => {
-            const isAvail = m.availability === 'available';
-            const pillCls = isAvail ? 'is-emerald' : 'is-amber';
-            const pillLbl = isAvail ? 'Available' : 'Out of Stock';
-            const toggleLbl = isAvail ? 'Mark Out of Stock' : 'Mark Available';
-            return `
-                <tr>
-                    <td>
-                        <div class="agov-cell-main">${escapeHtml(m.generic_name)}</div>
-                        ${m.brand_name ? `<div class="agov-cell-sub">Brand: ${escapeHtml(m.brand_name)}</div>` : ''}
-                    </td>
-                    <td>
-                        <div class="agov-cell-main" style="font-weight:500;">${escapeHtml(m.dosage_form)}</div>
-                        ${m.default_qty ? `<div class="agov-cell-sub">Default Qty: ${escapeHtml(m.default_qty)}</div>` : ''}
-                    </td>
-                    <td><span class="agov-dept-tag">${escapeHtml(m.department)}</span></td>
-                    <td><div class="agov-cell-sub" style="color:#334155;margin-top:0;">${escapeHtml(m.default_sig || '—')}</div></td>
-                    <td><span class="agov-pill ${pillCls}">${pillLbl}</span></td>
-                    <td class="agov-col-actions">
-                        <div class="agov-row-actions">
-                            <button type="button" class="agov-btn-row" onclick="openFormularyModal(${Number(m.id)})">Edit</button>
-                            <button type="button" class="agov-btn-row" onclick="toggleFormularyAvailability(${Number(m.id)})">${toggleLbl}</button>
-                            <button type="button" class="agov-btn-row is-danger" onclick="deleteFormularyMedicine(${Number(m.id)})">Delete</button>
-                        </div>
-                    </td>
-                </tr>
-            `;
-        }).join('');
-    }
-
-    function resetFormularyFilters() {
-        const s = document.getElementById('formSearchInput');
-        if (s) s.value = '';
-        const d = document.getElementById('formDeptFilter');
-        if (d) d.value = 'all';
-        const a = document.getElementById('formAvailFilter');
-        if (a) a.value = 'all';
-        filterFormularyTable();
-    }
-
-    function openFormularyModal(medId = null) {
-        const item = medId ? hospitalFormularyCache.find(m => Number(m.id) === Number(medId)) : null;
-        document.getElementById('formularyModalTitle').textContent = item ? 'Edit Medicine' : 'Add Medicine';
-        document.getElementById('formMedId').value = item ? String(item.id) : '';
-        document.getElementById('formGenericName').value = item ? (item.generic_name || '') : '';
-        document.getElementById('formBrandName').value = item ? (item.brand_name || '') : '';
-        document.getElementById('formDosageForm').value = item ? (item.dosage_form || '') : '';
-        document.getElementById('formDepartment').value = item ? (item.department || 'General Medical') : 'General Medical';
-        document.getElementById('formDefaultSig').value = item ? (item.default_sig || '') : '';
-        document.getElementById('formDefaultQty').value = item ? (item.default_qty || '') : '';
-        document.getElementById('formAvailability').value = item ? (item.availability || 'available') : 'available';
-        document.getElementById('formularyModal')?.classList.add('show');
-        document.getElementById('formGenericName')?.focus();
-    }
-
-    function closeFormularyModal() {
-        document.getElementById('formularyModal')?.classList.remove('show');
-    }
-
-    async function submitFormularyForm() {
-        const id = document.getElementById('formMedId')?.value || '';
-        const generic_name = (document.getElementById('formGenericName')?.value || '').trim();
-        const brand_name = (document.getElementById('formBrandName')?.value || '').trim();
-        const dosage_form = (document.getElementById('formDosageForm')?.value || '').trim();
-        const department = document.getElementById('formDepartment')?.value || 'General Medical';
-        const default_sig = (document.getElementById('formDefaultSig')?.value || '').trim();
-        const default_qty = (document.getElementById('formDefaultQty')?.value || '').trim();
-        const availability = document.getElementById('formAvailability')?.value || 'available';
-        const btn = document.getElementById('btnSubmitFormulary');
-
-        if (!generic_name || !dosage_form) {
-            showToast('Generic Name and Dosage & Form are required.', 'error');
-            return;
-        }
-        setButtonLoading(btn, true, 'Saving...');
-        try {
-            const payload = {
-                action: id ? 'update' : 'create',
-                generic_name,
-                brand_name,
-                dosage_form,
-                department,
-                default_sig,
-                default_qty,
-                availability
-            };
-            if (id) payload.id = Number(id);
-
-            const resp = await fetch('/sdn/api/formulary.php', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload)
-            });
-            const data = await resp.json().catch(() => ({}));
-            if (resp.ok && data.success) {
-                closeFormularyModal();
-                showToast(data.message || 'Formulary saved.', 'success');
-                await loadFormulary(true);
-                loadAudit();
-            } else {
-                showToast(data.message || 'Failed to save medicine.', 'error');
-            }
-        } catch (err) {
-            showToast('Network error saving medicine.', 'error');
-        } finally {
-            setButtonLoading(btn, false);
-        }
-    }
-
-    async function toggleFormularyAvailability(medId) {
-        try {
-            const resp = await fetch('/sdn/api/formulary.php', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ action: 'toggle_availability', id: Number(medId) })
-            });
-            const data = await resp.json().catch(() => ({}));
-            if (resp.ok && data.success) {
-                showToast(data.message || 'Availability updated.', 'success');
-                await loadFormulary(true);
-                loadAudit();
-            } else {
-                showToast(data.message || 'Could not update availability.', 'error');
-            }
-        } catch (err) {
-            showToast('Network error updating availability.', 'error');
-        }
-    }
-
-    async function deleteFormularyMedicine(medId) {
-        const item = hospitalFormularyCache.find(m => Number(m.id) === Number(medId));
-        if (!item) return;
-        const doDelete = async () => {
-            try {
-                const resp = await fetch('/sdn/api/formulary.php', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ action: 'delete', id: Number(medId) })
-                });
-                const data = await resp.json().catch(() => ({}));
-                if (resp.ok && data.success) {
-                    showToast(data.message || 'Medicine deleted.', 'success');
-                    await loadFormulary(true);
-                    loadAudit();
-                } else {
-                    showToast(data.message || 'Could not delete medicine.', 'error');
-                }
-            } catch (err) {
-                showToast('Network error deleting medicine.', 'error');
-            }
-        };
-
-        const confirmed = await window.showConfirmDialog({
-            title: 'Remove Formulary Medicine',
-            message: `Remove "${item.generic_name} ${item.dosage_form}" from the hospital formulary?`,
-            confirmText: 'Remove',
-            variant: 'danger'
-        });
-        if (confirmed) {
-            await doDelete();
-        }
-    }
-
-    document.getElementById('formularyModal')?.addEventListener('click', (e) => {
-        if (e.target && e.target.id === 'formularyModal') closeFormularyModal();
     });
 
     // ── BATCH DATE-RANGE DOCTOR SCHEDULE HELPERS & MANAGER (ADMIN) ───────────

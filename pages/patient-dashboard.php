@@ -7418,12 +7418,18 @@ $initials  = count($nameParts) >= 2
 
         let rxHtml = '';
         if (meds.length) {
-          rxHtml = `<div class="pux-rx-list">${meds.map(m => `
+          rxHtml = `<div class="pux-rx-list">${meds.map(m => {
+            const medTitle = String(m.name || m.medicine_name || 'Medication').trim();
+            const df = String(m.dosage_form || '').trim();
+            const fullMedTitle = df && !medTitle.toLowerCase().includes(df.toLowerCase()) ? `${medTitle} — ${df}` : medTitle;
+            const sigText = String(m.sig || m.instructions || m.dosage || m.schedule || 'As directed').trim();
+            return `
             <div class="pux-rx-item">
-              <div class="pux-rx-name">${escapeHtml(m.name || m.medicine_name || 'Medication')}</div>
-              <div class="pux-rx-dose">${escapeHtml(m.dosage || m.schedule || 'As directed')}${m.quantity ? ` &middot; Qty: ${escapeHtml(m.quantity)}` : ''}</div>
+              <div class="pux-rx-name">${escapeHtml(fullMedTitle)}</div>
+              <div class="pux-rx-dose">${escapeHtml(sigText)}${m.quantity ? ` &middot; Qty: ${escapeHtml(m.quantity)}` : ''}</div>
             </div>
-          `).join('')}</div>`;
+          `;
+          }).join('')}</div>`;
           if (rxText) {
             rxHtml += `<div class="pux-clinical-text" style="margin-top:8px; color:#475569;">${escapeHtml(rxText)}</div>`;
           }
@@ -7497,12 +7503,18 @@ $initials  = count($nameParts) >= 2
         const stamp = new Date().toLocaleString('en-US', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true });
 
         const medItemsHtml = meds.length
-          ? `<div class="rx-list">${meds.map((m, idx) => `
+          ? `<div class="rx-list">${meds.map((m, idx) => {
+              const medTitle = String(m.name || m.medicine_name || 'Medication').trim();
+              const df = String(m.dosage_form || '').trim();
+              const fullMedTitle = df && !medTitle.toLowerCase().includes(df.toLowerCase()) ? `${medTitle} — ${df}` : medTitle;
+              const sigText = String(m.sig || m.instructions || m.dosage || m.schedule || 'Take as directed by attending physician').trim();
+              return `
               <div class="rx-item">
-                <div class="rx-item-head">${idx + 1}. ${escapeHtml(m.name || m.medicine_name || 'Medication')}</div>
+                <div class="rx-item-head">${idx + 1}. ${escapeHtml(fullMedTitle)}</div>
                 ${m.quantity ? `<div class="rx-item-disp">Dispense: #${escapeHtml(m.quantity)}</div>` : ''}
-                <div class="rx-item-sig">Sig: ${escapeHtml(m.dosage || m.schedule || 'Take as directed by attending physician')}</div>
-              </div>`).join('')}${rxText ? `<div class="rx-item"><div class="rx-item-head" style="font-size:10px;color:#475569;text-transform:uppercase;">Additional Instructions</div><div class="rx-free-text" style="margin-top:3px;font-weight:500;">${escapeHtml(rxText)}</div></div>` : ''}</div>`
+                <div class="rx-item-sig">Sig: ${escapeHtml(sigText)}</div>
+              </div>`;
+            }).join('')}${rxText ? `<div class="rx-item"><div class="rx-item-head" style="font-size:10px;color:#475569;text-transform:uppercase;">Additional Instructions</div><div class="rx-free-text" style="margin-top:3px;font-weight:500;">${escapeHtml(rxText)}</div></div>` : ''}</div>`
           : (rxText ? `<div class="rx-list"><div class="rx-free-text">${escapeHtml(rxText)}</div></div>` : '<div class="rx-list"><div class="rx-free-text" style="color:#64748b;font-weight:400;">No prescription items recorded for this consultation.</div></div>');
 
         const demographicsTable = `

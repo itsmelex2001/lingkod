@@ -723,7 +723,7 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                     <div class="view-header">
                         <div>
                             <h1>Consultation</h1>
-                            <p>Record triage vitals, diagnosis, treatment plan, formulary prescription, and follow-up schedule.</p>
+                            <p>Record triage vitals, diagnosis, treatment plan, prescription, and follow-up schedule.</p>
                         </div>
                         <div class="view-header-actions">
                             <button type="button" class="btn-clean outline" onclick="switchView('consultation')">Appointment Queue</button>
@@ -829,37 +829,28 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                                     </div>
                                 </div>
 
-                                <!-- Section 3: Formulary Medicine & Prescription -->
+                                <!-- Section 3: Prescription (Rx) & Medications (Direct Manual Entry) -->
                                 <div class="cc-section-card">
                                     <div class="cc-section-head">
-                                        <span class="cc-section-title">Formulary Medicine &amp; Prescription</span>
+                                        <div>
+                                            <span class="cc-section-title">Prescription (Rx) &amp; Medications</span>
+                                            <span class="cc-followup-sub">Type medications directly from the attending physician's prescription slip.</span>
+                                        </div>
                                         <span class="cc-dept-tag" id="dohDeptNotice">General Medicine</span>
                                     </div>
-                                    <div id="noteSuggestedMedsWrap" class="cc-suggested-wrap" style="display:none;">
-                                        <div class="cc-suggested-label">Suggested Medicine(s) based on Diagnosis &amp; Treatment Plan</div>
-                                        <div id="noteSuggestedMedsList" class="cc-suggested-list"></div>
+
+                                    <div id="noteRxRowsList" class="rx-manual-list" aria-label="Prescribed medications"></div>
+
+                                    <div class="rx-manual-toolbar">
+                                        <button type="button" class="btn-clean outline sm rx-manual-add-btn" id="btnAddManualRxRow" onclick="addManualRxRow(null, true)">
+                                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                                            <span>Add Another Medicine</span>
+                                        </button>
                                     </div>
-                                    <div class="form-group-clean">
-                                        <label>Select Medicine(s) / Drug(s)</label>
-                                        <div id="noteMedicineCheckboxes" class="cc-med-list"></div>
-                                        <div class="cc-custom-med-row">
-                                            <input type="text" id="noteCustomMedicineInput" class="form-control-clean" placeholder="Not in the suggested list? Type specific medicine / drug name..." autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault(); addCustomMedicineItem();}">
-                                            <button type="button" class="btn-clean outline sm" id="btnAddCustomMedicine" onclick="addCustomMedicineItem()">+ Add Medicine</button>
-                                        </div>
-                                    </div>
-                                    <div class="settings-grid-2col">
-                                        <div class="form-group-clean">
-                                            <label for="noteDosage">Dosage / Instructions</label>
-                                            <input type="text" id="noteDosage" class="form-control-clean" placeholder="e.g. 500mg, 1 tab BID after meals">
-                                        </div>
-                                        <div class="form-group-clean">
-                                            <label for="noteQuantity">Quantity</label>
-                                            <input type="text" id="noteQuantity" class="form-control-clean" placeholder="e.g. 30 tabs / 1 bottle">
-                                        </div>
-                                    </div>
-                                    <div class="form-group-clean">
-                                        <label for="notePrescription">Full Prescription Text</label>
-                                        <textarea id="notePrescription" class="form-control-clean" rows="2" placeholder="Enter full prescription instructions"></textarea>
+
+                                    <div class="form-group-clean" style="margin-top:4px;">
+                                        <label for="notePrescription">Additional Rx Notes / Pharmacy Instructions (Optional)</label>
+                                        <textarea id="notePrescription" class="form-control-clean" rows="2" placeholder="Optional general dispensing notes or non-medication instructions"></textarea>
                                     </div>
                                 </div>
 

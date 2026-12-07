@@ -82,8 +82,10 @@ document.addEventListener('DOMContentLoaded', () => {
       return raw.map(item => {
         if (!item) return '';
         if (typeof item === 'string') return item;
-        const name = item.name || item.medicine || item.drug || '';
-        const dosage = item.dosage || item.instructions || '';
+        const baseName = String(item.medicine_name || item.name || item.medicine || item.drug || '').trim();
+        const form = String(item.dosage_form || '').trim();
+        const name = form && baseName && !baseName.toLowerCase().includes(form.toLowerCase()) ? `${baseName} — ${form}` : baseName;
+        const dosage = String(item.sig || item.instructions || item.dosage || '').trim();
         const qty = item.quantity ? ` (Qty: ${item.quantity})` : '';
         return [name, dosage].filter(Boolean).join(' — ') + qty;
       }).filter(Boolean).join('; ');
@@ -3733,923 +3735,108 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   };
 
-  // ── DOH DPRI 2026 Formulary Lists by Department ──
-  const DOH_MEDICINES = {
-    general: [
-      { name: "AMOXICILLIN 500 mg capsule (as trihydrate)", defaultDose: "1 cap TID x 7 days", defaultQty: "21 caps" },
-      { name: "CO-AMOXICLAV 500 mg amoxicillin + 125 mg potassium clavulanate tablet", defaultDose: "1 tab BID after meals x 7 days", defaultQty: "14 tabs" },
-      { name: "CEFALEXIN (CEPHALEXIN) 500 mg capsule (as monohydrate)", defaultDose: "1 cap QID x 7 days", defaultQty: "28 caps" },
-      { name: "CEFUROXIME 500 mg tablet (as axetil)", defaultDose: "1 tab BID x 7 days", defaultQty: "14 tabs" },
-      { name: "AZITHROMYCIN 500 mg tablet", defaultDose: "1 tab OD 1 hr before meals x 3-5 days", defaultQty: "3-5 tabs" },
-      { name: "CIPROFLOXACIN 500 mg tablet (as hydrochloride)", defaultDose: "1 tab BID x 7 days", defaultQty: "14 tabs" },
-      { name: "PARACETAMOL 500 mg tablet", defaultDose: "1-2 tabs q4-6h PRN for fever/pain", defaultQty: "20 tabs" },
-      { name: "IBUPROFEN 400 mg tablet", defaultDose: "1 tab TID after meals PRN pain", defaultQty: "15 tabs" },
-      { name: "MEFENAMIC ACID 500 mg capsule", defaultDose: "1 cap TID after meals PRN pain", defaultQty: "15 caps" },
-      { name: "TRAMADOL 50 mg capsule (as hydrochloride)", defaultDose: "1 cap BID-TID PRN moderate-severe pain", defaultQty: "10 caps" },
-      { name: "AMLODIPINE 5 mg tablet (as besilate / camsylate)", defaultDose: "1 tab OD in the morning", defaultQty: "30 tabs" },
-      { name: "AMLODIPINE 10 mg tablet (as besilate / camsylate)", defaultDose: "1 tab OD in the morning", defaultQty: "30 tabs" },
-      { name: "LOSARTAN 50 mg tablet (as potassium salt)", defaultDose: "1 tab OD in the morning", defaultQty: "30 tabs" },
-      { name: "LOSARTAN 100 mg tablet (as potassium salt)", defaultDose: "1 tab OD in the morning", defaultQty: "30 tabs" },
-      { name: "METFORMIN 500 mg tablet (as hydrochloride)", defaultDose: "1 tab BID with or after meals", defaultQty: "60 tabs" },
-      { name: "METFORMIN 850 mg tablet (as hydrochloride)", defaultDose: "1 tab OD-BID with meals", defaultQty: "30-60 tabs" },
-      { name: "GLICLAZIDE 30 mg MR tablet", defaultDose: "1-2 tabs OD with breakfast", defaultQty: "30 tabs" },
-      { name: "ATORVASTATIN 20 mg tablet (as calcium)", defaultDose: "1 tab OD at bedtime", defaultQty: "30 tabs" },
-      { name: "ROSUVASTATIN 10 mg tablet (as calcium salt)", defaultDose: "1 tab OD at bedtime", defaultQty: "30 tabs" },
-      { name: "OMEPRAZOLE 20 mg capsule", defaultDose: "1 cap OD 30 mins before breakfast", defaultQty: "14-30 caps" },
-      { name: "OMEPRAZOLE 40 mg capsule", defaultDose: "1 cap OD 30 mins before breakfast", defaultQty: "14-30 caps" },
-      { name: "PANTOPRAZOLE 40 mg Enteric coated tablet", defaultDose: "1 tab OD before breakfast", defaultQty: "14-30 tabs" },
-      { name: "SALBUTAMOL 2 mg/5 mL syrup, 60 mL", defaultDose: "5-10 mL TID-QID PRN", defaultQty: "1 bottle" },
-      { name: "SALBUTAMOL MDI: 100 mcg per dose x 200 doses", defaultDose: "1-2 puffs q4-6h PRN bronchospasm", defaultQty: "1 canister" },
-      { name: "CETIRIZINE 10 mg tablet (as dihydrochloride)", defaultDose: "1 tab OD at bedtime", defaultQty: "10-20 tabs" },
-      { name: "METOCLOPRAMIDE 10 mg tablet", defaultDose: "1 tab TID 30 mins before meals", defaultQty: "10 tabs" },
-      { name: "HYOSCINE 10 mg tablet", defaultDose: "1-2 tabs TID-QID PRN abdominal cramps", defaultQty: "12 tabs" },
-      { name: "ORAL REHYDRATION SALT (ORS 75) sachet", defaultDose: "Dissolve 1 sachet in 1L clean water, drink as needed", defaultQty: "5 sachets" },
-      { name: "ASCORBIC ACID (VITAMIN C) 500 mg tablet", defaultDose: "1 tab OD daily", defaultQty: "30 tabs" },
-      { name: "MULTIVITAMINS, Capsule", defaultDose: "1 cap OD after meals", defaultQty: "30 caps" }
-    ],
-    neurology: [
-      { name: "GABAPENTIN 100 mg capsule", defaultDose: "1 cap TID, titrate as directed", defaultQty: "30-60 caps" },
-      { name: "GABAPENTIN 300 mg capsule", defaultDose: "1 cap TID for neuropathic pain", defaultQty: "30-90 caps" },
-      { name: "PREGABALIN 75 mg capsule", defaultDose: "1 cap BID at bedtime", defaultQty: "30 caps" },
-      { name: "CARBAMAZEPINE 200 mg tablet", defaultDose: "1 tab BID, titrate as directed", defaultQty: "60 tabs" },
-      { name: "VALPROATE DISODIUM 500 mg tablet", defaultDose: "1 tab BID with meals", defaultQty: "60 tabs" },
-      { name: "VALPROATE DISODIUM 250 mg tablet", defaultDose: "1 tab BID with meals", defaultQty: "60 tabs" },
-      { name: "VALPROIC ACID 500 mg extended release tablet (as divalproex sodium)", defaultDose: "1 tab BID with meals", defaultQty: "60 tabs" },
-      { name: "LEVETIRACETAM 500 mg Film-coated tablet", defaultDose: "1 tab BID for seizure prophylaxis", defaultQty: "60 tabs" },
-      { name: "LEVETIRACETAM 1 g Film-coated tablet", defaultDose: "1 tab BID as directed", defaultQty: "60 tabs" },
-      { name: "LAMOTRIGINE 50 mg tablet", defaultDose: "1 tab OD-BID as titrated", defaultQty: "30-60 tabs" },
-      { name: "LAMOTRIGINE 100 mg tablet", defaultDose: "1 tab BID as directed", defaultQty: "60 tabs" },
-      { name: "PHENYTOIN 100 mg capsule (as sodium salt)", defaultDose: "1 cap TID or 300mg at bedtime", defaultQty: "90 caps" },
-      { name: "TOPIRAMATE 25 mg Tablet", defaultDose: "1 tab OD at bedtime x 1 week then BID", defaultQty: "30 tabs" },
-      { name: "TOPIRAMATE 50 mg Tablet", defaultDose: "1 tab BID as directed", defaultQty: "60 tabs" },
-      { name: "LEVODOPA + CARBIDOPA 100 mg / 25 mg tablet", defaultDose: "1 tab TID 30 mins before meals", defaultQty: "90 tabs" },
-      { name: "LEVODOPA + CARBIDOPA 250 mg / 25 mg tablet", defaultDose: "1 tab TID-QID as directed", defaultQty: "90 tabs" },
-      { name: "DONEPEZIL 5 mg Tablet", defaultDose: "1 tab OD at bedtime", defaultQty: "30 tabs" },
-      { name: "DONEPEZIL 10 mg Tablet", defaultDose: "1 tab OD at bedtime", defaultQty: "30 tabs" },
-      { name: "MEMANTINE 10 mg Film coated tablet", defaultDose: "1 tab BID with or without food", defaultQty: "60 tabs" },
-      { name: "BIPERIDEN 2 mg tablet (as hydrochloride)", defaultDose: "1 tab BID for extrapyramidal symptoms", defaultQty: "30-60 tabs" },
-      { name: "BETAHISTINE 16 mg Tablet", defaultDose: "1 tab TID with food", defaultQty: "30 tabs" },
-      { name: "BETAHISTINE 24 mg Tablet", defaultDose: "1 tab BID with meals", defaultQty: "30 tabs" },
-      { name: "CINNARIZINE 25 mg Tablet", defaultDose: "1 tab TID after meals for vertigo", defaultQty: "30 tabs" },
-      { name: "BACLOFEN 10 mg tablet", defaultDose: "1 tab TID with meals for spasticity", defaultQty: "30 tabs" },
-      { name: "EPERISONE 50 mg tablet (as hydrochloride)", defaultDose: "1 tab TID after meals", defaultQty: "21-30 tabs" },
-      { name: "CLONAZEPAM 2 mg tablet", defaultDose: "0.5mg-1mg at bedtime as directed", defaultQty: "30 tabs" },
-      { name: "CLOPIDOGREL 75 mg tablet", defaultDose: "1 tab OD daily after meals", defaultQty: "30 tabs" },
-      { name: "ASPIRIN 80 mg / 100 mg tablet", defaultDose: "1 tab OD after lunch", defaultQty: "30 tabs" },
-      { name: "CILOSTAZOL 100 mg tablet", defaultDose: "1 tab BID 30 mins before breakfast/dinner", defaultQty: "60 tabs" },
-      { name: "CITICOLINE 500 mg tablet", defaultDose: "1 tab BID after meals", defaultQty: "60 tabs" },
-      { name: "MECOBALAMIN 500 mcg tablet", defaultDose: "1 tab TID for peripheral neuropathy", defaultQty: "90 tabs" },
-      { name: "VITAMIN B1 B6 B12 tablet", defaultDose: "1 tab OD-BID daily", defaultQty: "30 tabs" }
-    ],
-    psychiatry: [
-      { name: "RISPERIDONE 1 mg tablet", defaultDose: "1 tab OD at bedtime, titrate as directed", defaultQty: "30 tabs" },
-      { name: "RISPERIDONE 2 mg tablet", defaultDose: "1 tab OD at bedtime or BID", defaultQty: "30-60 tabs" },
-      { name: "OLANZAPINE 5 mg tablet", defaultDose: "1 tab OD at bedtime", defaultQty: "30 tabs" },
-      { name: "OLANZAPINE 10 mg tablet", defaultDose: "1 tab OD at bedtime", defaultQty: "30 tabs" },
-      { name: "QUETIAPINE 25 mg tablet (as fumarate)", defaultDose: "1 tab at bedtime for sleep/anxiety", defaultQty: "30 tabs" },
-      { name: "QUETIAPINE 100 mg tablet (as fumarate)", defaultDose: "1 tab BID or at bedtime", defaultQty: "60 tabs" },
-      { name: "QUETIAPINE 200 mg tablet (as fumarate)", defaultDose: "1-2 tabs at bedtime as directed", defaultQty: "30-60 tabs" },
-      { name: "ARIPIPRAZOLE 10 mg tablet", defaultDose: "1 tab OD in the morning with food", defaultQty: "30 tabs" },
-      { name: "ARIPIPRAZOLE 15 mg tablet", defaultDose: "1 tab OD in the morning", defaultQty: "30 tabs" },
-      { name: "CLOZAPINE 25 mg tablet", defaultDose: "Initial 25-50mg at bedtime, titrate with CBC monitoring", defaultQty: "30 tabs" },
-      { name: "CLOZAPINE 100 mg tablet", defaultDose: "As directed, strict CBC monitoring", defaultQty: "60 tabs" },
-      { name: "HALOPERIDOL 5 mg tablet", defaultDose: "1 tab OD-BID as directed", defaultQty: "30-60 tabs" },
-      { name: "CHLORPROMAZINE 100 mg tablet (as hydrochloride)", defaultDose: "1 tab at bedtime or BID", defaultQty: "30-60 tabs" },
-      { name: "FLUOXETINE 20 mg dispersible capsule", defaultDose: "1 cap OD in the morning after breakfast", defaultQty: "30 caps" },
-      { name: "SERTRALINE 50 mg tablet (as Hydrochloride)", defaultDose: "1 tab OD in the morning or bedtime", defaultQty: "30 tabs" },
-      { name: "ESCITALOPRAM 10 mg tablet (as Oxalate)", defaultDose: "1 tab OD morning or bedtime", defaultQty: "30 tabs" },
-      { name: "LITHIUM CARBONATE 450 mg MR tablet", defaultDose: "1 tab BID with meals, monitor serum level", defaultQty: "60 tabs" },
-      { name: "VALPROATE DISODIUM 500 mg tablet", defaultDose: "1 tab BID with meals (bipolar / mood stabilization)", defaultQty: "60 tabs" },
-      { name: "VALPROATE DISODIUM 250 mg tablet", defaultDose: "1 tab BID with meals", defaultQty: "60 tabs" },
-      { name: "VALPROIC ACID 500 mg controlled release tablet", defaultDose: "1 tab BID with meals (bipolar stabilization)", defaultQty: "60 tabs" },
-      { name: "LAMOTRIGINE 50 mg tablet", defaultDose: "1 tab OD-BID (bipolar depression)", defaultQty: "30-60 tabs" },
-      { name: "CLONAZEPAM 2 mg tablet", defaultDose: "0.5mg-1mg at bedtime PRN panic/anxiety", defaultQty: "30 tabs" },
-      { name: "ALPRAZOLAM 250 mcg tablet", defaultDose: "1 tab BID-TID PRN acute anxiety", defaultQty: "20-30 tabs" },
-      { name: "ALPRAZOLAM 500 mcg tablet", defaultDose: "1 tab BID-TID PRN acute panic/anxiety", defaultQty: "20-30 tabs" },
-      { name: "DIAZEPAM 5 mg tablet", defaultDose: "1 tab OD at bedtime PRN acute agitation", defaultQty: "10-20 tabs" },
-      { name: "BIPERIDEN 2 mg tablet (as hydrochloride)", defaultDose: "1 tab BID for drug-induced parkinsonism", defaultQty: "30-60 tabs" },
-      { name: "DIPHENHYDRAMINE 50 mg capsule", defaultDose: "1 cap at bedtime PRN insomnia/EPS", defaultQty: "14 caps" },
-      { name: "ZOLPIDEM 10 mg tablet", defaultDose: "1 tab at bedtime PRN severe insomnia", defaultQty: "14 tabs" }
-    ]
-  };
-
-  const CLINICAL_DIAGNOSIS_GUIDELINES = [
-    // General Medical
-    {
-      diagnosis: 'Essential Hypertension',
-      department: 'General Medical',
-      treatment_plan: 'Low-sodium DASH diet, daily home blood pressure monitoring, stress reduction, regular aerobic exercise, and follow-up BP recheck after 2-4 weeks.',
-      medicine_name: 'LOSARTAN 50 mg tablet (as potassium salt)',
-      dosage_instructions: '1 tab OD in the morning',
-      default_quantity: '30 tabs',
-      suggested_medicines: [
-        { name: 'LOSARTAN 50 mg tablet (as potassium salt)', dosage: '1 tab OD in the morning', quantity: '30 tabs' },
-        { name: 'AMLODIPINE 5 mg tablet (as besilate / camsylate)', dosage: '1 tab OD in the morning', quantity: '30 tabs' },
-        { name: 'LOSARTAN 100 mg tablet (as potassium salt)', dosage: '1 tab OD in the morning', quantity: '30 tabs' }
-      ]
-    },
-    {
-      diagnosis: 'Stage 2 Hypertension',
-      department: 'General Medical',
-      treatment_plan: 'Strict low-salt diet, daily BP log, cardiovascular risk screening, and outpatient BP review after 2 weeks.',
-      medicine_name: 'AMLODIPINE 10 mg tablet (as besilate / camsylate)',
-      dosage_instructions: '1 tab OD in the morning',
-      default_quantity: '30 tabs',
-      suggested_medicines: [
-        { name: 'AMLODIPINE 10 mg tablet (as besilate / camsylate)', dosage: '1 tab OD in the morning', quantity: '30 tabs' },
-        { name: 'LOSARTAN 100 mg tablet (as potassium salt)', dosage: '1 tab OD in the morning', quantity: '30 tabs' },
-        { name: 'AMLODIPINE 5 mg tablet (as besilate / camsylate)', dosage: '1 tab OD in the morning', quantity: '30 tabs' }
-      ]
-    },
-    {
-      diagnosis: 'Type 2 Diabetes Mellitus',
-      department: 'General Medical',
-      treatment_plan: 'Medical nutrition therapy (low glycemic index diet), 150 mins/week moderate exercise, foot care education, and fasting blood sugar / HbA1c monitoring in 3 months.',
-      medicine_name: 'METFORMIN 500 mg tablet (as hydrochloride)',
-      dosage_instructions: '1 tab BID with or after meals',
-      default_quantity: '60 tabs',
-      suggested_medicines: [
-        { name: 'METFORMIN 500 mg tablet (as hydrochloride)', dosage: '1 tab BID with or after meals', quantity: '60 tabs' },
-        { name: 'METFORMIN 850 mg tablet (as hydrochloride)', dosage: '1 tab OD-BID with meals', quantity: '30-60 tabs' },
-        { name: 'GLICLAZIDE 30 mg MR tablet', dosage: '1-2 tabs OD with breakfast', quantity: '30 tabs' }
-      ]
-    },
-    {
-      diagnosis: 'Acute Upper Respiratory Tract Infection (URTI)',
-      department: 'General Medical',
-      treatment_plan: 'Adequate oral hydration, warm saline gargle, rest, fever/pain control, and return precautions for persistent fever >3 days or shortness of breath.',
-      medicine_name: 'PARACETAMOL 500 mg tablet',
-      dosage_instructions: '1-2 tabs q4-6h PRN for fever/pain',
-      default_quantity: '20 tabs',
-      suggested_medicines: [
-        { name: 'PARACETAMOL 500 mg tablet', dosage: '1-2 tabs q4-6h PRN for fever/pain', quantity: '20 tabs' },
-        { name: 'CETIRIZINE 10 mg tablet (as dihydrochloride)', dosage: '1 tab OD at bedtime', quantity: '10-20 tabs' },
-        { name: 'ASCORBIC ACID (VITAMIN C) 500 mg tablet', dosage: '1 tab OD daily', quantity: '30 tabs' }
-      ]
-    },
-    {
-      diagnosis: 'Community-Acquired Pneumonia (Mild-Moderate)',
-      department: 'General Medical',
-      treatment_plan: 'Complete full antibiotic course, increase oral fluid intake, rest, monitor temperature and respiratory status; return immediately for dyspnea.',
-      medicine_name: 'AMOXICILLIN 500 mg capsule (as trihydrate)',
-      dosage_instructions: '1 cap TID x 7 days',
-      default_quantity: '21 caps',
-      suggested_medicines: [
-        { name: 'AMOXICILLIN 500 mg capsule (as trihydrate)', dosage: '1 cap TID x 7 days', quantity: '21 caps' },
-        { name: 'CO-AMOXICLAV 500 mg amoxicillin + 125 mg potassium clavulanate tablet', dosage: '1 tab BID after meals x 7 days', quantity: '14 tabs' },
-        { name: 'AZITHROMYCIN 500 mg tablet', dosage: '1 tab OD 1 hr before meals x 3-5 days', quantity: '3-5 tabs' },
-        { name: 'PARACETAMOL 500 mg tablet', dosage: '1-2 tabs q4-6h PRN for fever/pain', quantity: '20 tabs' }
-      ]
-    },
-    {
-      diagnosis: 'Acute Bronchitis / Bronchial Asthma',
-      department: 'General Medical',
-      treatment_plan: 'Avoid airway triggers and smoke exposure, oral hydration, bronchodilator relief as needed, and return if wheezing worsens.',
-      medicine_name: 'SALBUTAMOL MDI: 100 mcg per dose x 200 doses',
-      dosage_instructions: '1-2 puffs q4-6h PRN bronchospasm',
-      default_quantity: '1 canister',
-      suggested_medicines: [
-        { name: 'SALBUTAMOL MDI: 100 mcg per dose x 200 doses', dosage: '1-2 puffs q4-6h PRN bronchospasm', quantity: '1 canister' },
-        { name: 'SALBUTAMOL 2 mg/5 mL syrup, 60 mL', dosage: '5-10 mL TID-QID PRN', quantity: '1 bottle' },
-        { name: 'CETIRIZINE 10 mg tablet (as dihydrochloride)', dosage: '1 tab OD at bedtime', quantity: '10-20 tabs' }
-      ]
-    },
-    {
-      diagnosis: 'Acute Gastroenteritis',
-      department: 'General Medical',
-      treatment_plan: 'Aggressive oral rehydration solution after every loose stool, bland BRAT diet, hand hygiene education, and red-flag precautions for dehydration.',
-      medicine_name: 'ORAL REHYDRATION SALT (ORS 75) sachet',
-      dosage_instructions: 'Dissolve 1 sachet in 1L clean water, drink as needed',
-      default_quantity: '5 sachets',
-      suggested_medicines: [
-        { name: 'ORAL REHYDRATION SALT (ORS 75) sachet', dosage: 'Dissolve 1 sachet in 1L clean water, drink as needed', quantity: '5 sachets' },
-        { name: 'HYOSCINE 10 mg tablet', dosage: '1-2 tabs TID-QID PRN abdominal cramps', quantity: '12 tabs' },
-        { name: 'METOCLOPRAMIDE 10 mg tablet', dosage: '1 tab TID 30 mins before meals', quantity: '10 tabs' }
-      ]
-    },
-    {
-      diagnosis: 'Uncomplicated Urinary Tract Infection (UTI)',
-      department: 'General Medical',
-      treatment_plan: 'Complete full antimicrobial regimen, increase water intake (2-3L/day), avoid holding urine, and follow-up if dysuria persists.',
-      medicine_name: 'CIPROFLOXACIN 500 mg tablet (as hydrochloride)',
-      dosage_instructions: '1 tab BID x 7 days',
-      default_quantity: '14 tabs',
-      suggested_medicines: [
-        { name: 'CIPROFLOXACIN 500 mg tablet (as hydrochloride)', dosage: '1 tab BID x 7 days', quantity: '14 tabs' },
-        { name: 'CEFUROXIME 500 mg tablet (as axetil)', dosage: '1 tab BID x 7 days', quantity: '14 tabs' },
-        { name: 'CEFALEXIN (CEPHALEXIN) 500 mg capsule (as monohydrate)', dosage: '1 cap QID x 7 days', quantity: '28 caps' }
-      ]
-    },
-    {
-      diagnosis: 'Gastroesophageal Reflux Disease (GERD) / Gastritis',
-      department: 'General Medical',
-      treatment_plan: 'Avoid spicy, fatty, acidic foods, coffee, and late-night meals; elevate head of bed and avoid lying down within 3 hours after eating.',
-      medicine_name: 'OMEPRAZOLE 20 mg capsule',
-      dosage_instructions: '1 cap OD 30 mins before breakfast',
-      default_quantity: '14-30 caps',
-      suggested_medicines: [
-        { name: 'OMEPRAZOLE 20 mg capsule', dosage: '1 cap OD 30 mins before breakfast', quantity: '14-30 caps' },
-        { name: 'OMEPRAZOLE 40 mg capsule', dosage: '1 cap OD 30 mins before breakfast', quantity: '14-30 caps' },
-        { name: 'PANTOPRAZOLE 40 mg Enteric coated tablet', dosage: '1 tab OD before breakfast', quantity: '14-30 tabs' }
-      ]
-    },
-    {
-      diagnosis: 'Allergic Rhinitis',
-      department: 'General Medical',
-      treatment_plan: 'Allergen and dust avoidance, saline nasal hygiene, adequate hydration, and bedtime antihistamine therapy.',
-      medicine_name: 'CETIRIZINE 10 mg tablet (as dihydrochloride)',
-      dosage_instructions: '1 tab OD at bedtime',
-      default_quantity: '10-20 tabs',
-      suggested_medicines: [
-        { name: 'CETIRIZINE 10 mg tablet (as dihydrochloride)', dosage: '1 tab OD at bedtime', quantity: '10-20 tabs' },
-        { name: 'ASCORBIC ACID (VITAMIN C) 500 mg tablet', dosage: '1 tab OD daily', quantity: '30 tabs' }
-      ]
-    },
-    {
-      diagnosis: 'Dyslipidemia',
-      department: 'General Medical',
-      treatment_plan: 'Low-saturated-fat high-fiber diet, regular aerobic exercise, tobacco cessation, and repeat lipid profile after 8-12 weeks.',
-      medicine_name: 'ATORVASTATIN 20 mg tablet (as calcium)',
-      dosage_instructions: '1 tab OD at bedtime',
-      default_quantity: '30 tabs',
-      suggested_medicines: [
-        { name: 'ATORVASTATIN 20 mg tablet (as calcium)', dosage: '1 tab OD at bedtime', quantity: '30 tabs' },
-        { name: 'ROSUVASTATIN 10 mg tablet (as calcium salt)', dosage: '1 tab OD at bedtime', quantity: '30 tabs' }
-      ]
-    },
-    {
-      diagnosis: 'Musculoskeletal Strain / Osteoarthritis',
-      department: 'General Medical',
-      treatment_plan: 'Rest affected joint/muscle, warm/cold compress therapy, gentle stretching, and short-term analgesic after meals.',
-      medicine_name: 'IBUPROFEN 400 mg tablet',
-      dosage_instructions: '1 tab TID after meals PRN pain',
-      default_quantity: '15 tabs',
-      suggested_medicines: [
-        { name: 'IBUPROFEN 400 mg tablet', dosage: '1 tab TID after meals PRN pain', quantity: '15 tabs' },
-        { name: 'MEFENAMIC ACID 500 mg capsule', dosage: '1 cap TID after meals PRN pain', quantity: '15 caps' },
-        { name: 'PARACETAMOL 500 mg tablet', dosage: '1-2 tabs q4-6h PRN for fever/pain', quantity: '20 tabs' }
-      ]
-    },
-
-    // Neurology
-    {
-      diagnosis: 'Migraine without Aura',
-      department: 'Neurology',
-      treatment_plan: 'Maintain headache diary, identify and avoid triggers (sleep deprivation, dehydration, bright glare), adequate hydration, and prophylactic/abortive regimen.',
-      medicine_name: 'TOPIRAMATE 25 mg Tablet',
-      dosage_instructions: '1 tab OD at bedtime x 1 week then BID',
-      default_quantity: '30 tabs',
-      suggested_medicines: [
-        { name: 'TOPIRAMATE 25 mg Tablet', dosage: '1 tab OD at bedtime x 1 week then BID', quantity: '30 tabs' },
-        { name: 'TOPIRAMATE 50 mg Tablet', dosage: '1 tab BID as directed', quantity: '60 tabs' },
-        { name: 'PARACETAMOL 500 mg tablet', dosage: '1-2 tabs q4-6h PRN for fever/pain', quantity: '20 tabs' }
-      ]
-    },
-    {
-      diagnosis: 'Tension-Type Headache',
-      department: 'Neurology',
-      treatment_plan: 'Stress management, ergonomic posture correction, adequate sleep hygiene, hydration, and non-narcotic acute pain relief.',
-      medicine_name: 'PARACETAMOL 500 mg tablet',
-      dosage_instructions: '1-2 tabs q4-6h PRN for fever/pain',
-      default_quantity: '20 tabs',
-      suggested_medicines: [
-        { name: 'PARACETAMOL 500 mg tablet', dosage: '1-2 tabs q4-6h PRN for fever/pain', quantity: '20 tabs' },
-        { name: 'IBUPROFEN 400 mg tablet', dosage: '1 tab TID after meals PRN pain', quantity: '15 tabs' },
-        { name: 'EPERISONE 50 mg tablet (as hydrochloride)', dosage: '1 tab TID after meals', quantity: '21-30 tabs' }
-      ]
-    },
-    {
-      diagnosis: 'Epilepsy / Seizure Disorder',
-      department: 'Neurology',
-      treatment_plan: 'Strict anti-epileptic medication adherence without missed doses, seizure precautions (avoid swimming alone/heights/driving), sleep hygiene, and neuro follow-up.',
-      medicine_name: 'LEVETIRACETAM 500 mg Film-coated tablet',
-      dosage_instructions: '1 tab BID for seizure prophylaxis',
-      default_quantity: '60 tabs',
-      suggested_medicines: [
-        { name: 'LEVETIRACETAM 500 mg Film-coated tablet', dosage: '1 tab BID for seizure prophylaxis', quantity: '60 tabs' },
-        { name: 'VALPROIC ACID 500 mg extended release tablet (as divalproex sodium)', dosage: '1 tab BID with meals', quantity: '60 tabs' },
-        { name: 'CARBAMAZEPINE 200 mg tablet', dosage: '1 tab BID, titrate as directed', quantity: '60 tabs' },
-        { name: 'LAMOTRIGINE 50 mg tablet', dosage: '1 tab OD-BID as titrated', quantity: '30-60 tabs' }
-      ]
-    },
-    {
-      diagnosis: 'Peripheral Neuropathy',
-      department: 'Neurology',
-      treatment_plan: 'Nerve protection care, glycemic/vitamin optimization, daily foot inspection for sensory loss, and neuropathic agent titration.',
-      medicine_name: 'GABAPENTIN 300 mg capsule',
-      dosage_instructions: '1 cap TID for neuropathic pain',
-      default_quantity: '30-90 caps',
-      suggested_medicines: [
-        { name: 'GABAPENTIN 300 mg capsule', dosage: '1 cap TID for neuropathic pain', quantity: '30-90 caps' },
-        { name: 'PREGABALIN 75 mg capsule', dosage: '1 cap BID at bedtime', quantity: '30 caps' },
-        { name: 'MECOBALAMIN 500 mcg tablet', dosage: '1 tab TID for peripheral neuropathy', quantity: '90 tabs' },
-        { name: 'VITAMIN B1 B6 B12 tablet', dosage: '1 tab OD-BID daily', quantity: '30 tabs' }
-      ]
-    },
-    {
-      diagnosis: 'Trigeminal / Neuropathic Neuralgia',
-      department: 'Neurology',
-      treatment_plan: 'Avoid facial cold/touch triggers, adhere strictly to neuropathic stabilizer schedule, and review liver/hematologic labs on follow-up.',
-      medicine_name: 'CARBAMAZEPINE 200 mg tablet',
-      dosage_instructions: '1 tab BID, titrate as directed',
-      default_quantity: '60 tabs',
-      suggested_medicines: [
-        { name: 'CARBAMAZEPINE 200 mg tablet', dosage: '1 tab BID, titrate as directed', quantity: '60 tabs' },
-        { name: 'GABAPENTIN 100 mg capsule', dosage: '1 cap TID, titrate as directed', quantity: '30-60 caps' },
-        { name: 'PREGABALIN 75 mg capsule', dosage: '1 cap BID at bedtime', quantity: '30 caps' }
-      ]
-    },
-    {
-      diagnosis: 'Post-Ischemic Stroke (CVA) Secondary Prevention',
-      department: 'Neurology',
-      treatment_plan: 'Strict blood pressure and lipid control, daily antiplatelet adherence, physical/occupational rehabilitation, and aspiration/fall precautions.',
-      medicine_name: 'CLOPIDOGREL 75 mg tablet',
-      dosage_instructions: '1 tab OD daily after meals',
-      default_quantity: '30 tabs',
-      suggested_medicines: [
-        { name: 'CLOPIDOGREL 75 mg tablet', dosage: '1 tab OD daily after meals', quantity: '30 tabs' },
-        { name: 'ASPIRIN 80 mg / 100 mg tablet', dosage: '1 tab OD after lunch', quantity: '30 tabs' },
-        { name: 'CITICOLINE 500 mg tablet', dosage: '1 tab BID after meals', quantity: '60 tabs' }
-      ]
-    },
-    {
-      diagnosis: 'Benign Paroxysmal Positional Vertigo (BPPV)',
-      department: 'Neurology',
-      treatment_plan: 'Slow head position changes, fall precautions, vestibular habituation (Brandt-Daroff/Epley maneuvers), and short-term vestibular suppressant.',
-      medicine_name: 'BETAHISTINE 16 mg Tablet',
-      dosage_instructions: '1 tab TID with food',
-      default_quantity: '30 tabs',
-      suggested_medicines: [
-        { name: 'BETAHISTINE 16 mg Tablet', dosage: '1 tab TID with food', quantity: '30 tabs' },
-        { name: 'BETAHISTINE 24 mg Tablet', dosage: '1 tab BID with meals', quantity: '30 tabs' },
-        { name: 'CINNARIZINE 25 mg Tablet', dosage: '1 tab TID after meals for vertigo', quantity: '30 tabs' }
-      ]
-    },
-    {
-      diagnosis: "Parkinson's Disease",
-      department: 'Neurology',
-      treatment_plan: 'Administer dopaminergic therapy 30 minutes before meals for optimal absorption, physical therapy gait/balance training, and fall prevention.',
-      medicine_name: 'LEVODOPA + CARBIDOPA 100 mg / 25 mg tablet',
-      dosage_instructions: '1 tab TID 30 mins before meals',
-      default_quantity: '90 tabs',
-      suggested_medicines: [
-        { name: 'LEVODOPA + CARBIDOPA 100 mg / 25 mg tablet', dosage: '1 tab TID 30 mins before meals', quantity: '90 tabs' },
-        { name: 'LEVODOPA + CARBIDOPA 250 mg / 25 mg tablet', dosage: '1 tab TID-QID as directed', quantity: '90 tabs' },
-        { name: 'BIPERIDEN 2 mg tablet (as hydrochloride)', dosage: '1 tab BID for extrapyramidal symptoms', quantity: '30-60 tabs' }
-      ]
-    },
-    {
-      diagnosis: "Alzheimer's Disease / Mild Cognitive Impairment",
-      department: 'Neurology',
-      treatment_plan: 'Structured daily cognitive routine, caregiver supervision for medications and safety, hydration, and neurocognitive follow-up.',
-      medicine_name: 'DONEPEZIL 5 mg Tablet',
-      dosage_instructions: '1 tab OD at bedtime',
-      default_quantity: '30 tabs',
-      suggested_medicines: [
-        { name: 'DONEPEZIL 5 mg Tablet', dosage: '1 tab OD at bedtime', quantity: '30 tabs' },
-        { name: 'DONEPEZIL 10 mg Tablet', dosage: '1 tab OD at bedtime', quantity: '30 tabs' },
-        { name: 'MEMANTINE 10 mg Film coated tablet', dosage: '1 tab BID with or without food', quantity: '60 tabs' }
-      ]
-    },
-
-    // OPU Psychiatry
-    {
-      diagnosis: 'Generalized Anxiety Disorder (GAD)',
-      department: 'Psychiatry',
-      treatment_plan: 'Cognitive behavioral coping techniques, structured sleep and breathing hygiene, caffeine reduction, and daily SSRI maintenance with 4-week reassessment.',
-      medicine_name: 'ESCITALOPRAM 10 mg tablet (as Oxalate)',
-      dosage_instructions: '1 tab OD morning or bedtime',
-      default_quantity: '30 tabs',
-      suggested_medicines: [
-        { name: 'ESCITALOPRAM 10 mg tablet (as Oxalate)', dosage: '1 tab OD morning or bedtime', quantity: '30 tabs' },
-        { name: 'SERTRALINE 50 mg tablet (as Hydrochloride)', dosage: '1 tab OD in the morning or bedtime', quantity: '30 tabs' },
-        { name: 'ALPRAZOLAM 250 mcg tablet', dosage: '1 tab BID-TID PRN acute anxiety', quantity: '20-30 tabs' }
-      ]
-    },
-    {
-      diagnosis: 'Major Depressive Disorder (MDD)',
-      department: 'Psychiatry',
-      treatment_plan: 'Supportive psychotherapy, behavioral activation and daily routine building, suicide safety check, and continuous SSRI adherence.',
-      medicine_name: 'SERTRALINE 50 mg tablet (as Hydrochloride)',
-      dosage_instructions: '1 tab OD in the morning or bedtime',
-      default_quantity: '30 tabs',
-      suggested_medicines: [
-        { name: 'SERTRALINE 50 mg tablet (as Hydrochloride)', dosage: '1 tab OD in the morning or bedtime', quantity: '30 tabs' },
-        { name: 'ESCITALOPRAM 10 mg tablet (as Oxalate)', dosage: '1 tab OD morning or bedtime', quantity: '30 tabs' },
-        { name: 'FLUOXETINE 20 mg dispersible capsule', dosage: '1 cap OD in the morning after breakfast', quantity: '30 caps' }
-      ]
-    },
-    {
-      diagnosis: 'Panic Disorder',
-      department: 'Psychiatry',
-      treatment_plan: 'Psychoeducation on panic cycle, diaphragmatic breathing during attacks, SSRI maintenance, and short-term PRN acute anxiolytic only if severe.',
-      medicine_name: 'FLUOXETINE 20 mg dispersible capsule',
-      dosage_instructions: '1 cap OD in the morning after breakfast',
-      default_quantity: '30 caps',
-      suggested_medicines: [
-        { name: 'FLUOXETINE 20 mg dispersible capsule', dosage: '1 cap OD in the morning after breakfast', quantity: '30 caps' },
-        { name: 'ALPRAZOLAM 250 mcg tablet', dosage: '1 tab BID-TID PRN acute anxiety', quantity: '20-30 tabs' },
-        { name: 'CLONAZEPAM 2 mg tablet', dosage: '0.5mg-1mg at bedtime PRN panic/anxiety', quantity: '30 tabs' }
-      ]
-    },
-    {
-      diagnosis: 'Schizophrenia / Psychotic Spectrum Disorder',
-      department: 'Psychiatry',
-      treatment_plan: 'Long-term antipsychotic adherence, family psychoeducation, metabolic/weight monitoring, and outpatient psychiatric follow-up in 2-4 weeks.',
-      medicine_name: 'RISPERIDONE 2 mg tablet',
-      dosage_instructions: '1 tab OD at bedtime or BID',
-      default_quantity: '30-60 tabs',
-      suggested_medicines: [
-        { name: 'RISPERIDONE 2 mg tablet', dosage: '1 tab OD at bedtime or BID', quantity: '30-60 tabs' },
-        { name: 'OLANZAPINE 5 mg tablet', dosage: '1 tab OD at bedtime', quantity: '30 tabs' },
-        { name: 'ARIPIPRAZOLE 10 mg tablet', dosage: '1 tab OD in the morning with food', quantity: '30 tabs' },
-        { name: 'VALPROATE DISODIUM 500 mg tablet', dosage: '1 tab BID with meals (adjunct mood stabilization)', quantity: '60 tabs' }
-      ]
-    },
-    {
-      diagnosis: 'Bipolar I / II Disorder',
-      department: 'Psychiatry',
-      treatment_plan: 'Mood charting, regular sleep-wake schedule, mood stabilizer adherence, and periodic serum level / renal-thyroid monitoring.',
-      medicine_name: 'VALPROATE DISODIUM 500 mg tablet',
-      dosage_instructions: '1 tab BID with meals (bipolar stabilization)',
-      default_quantity: '60 tabs',
-      suggested_medicines: [
-        { name: 'VALPROATE DISODIUM 500 mg tablet', dosage: '1 tab BID with meals (bipolar stabilization)', quantity: '60 tabs' },
-        { name: 'VALPROATE DISODIUM 250 mg tablet', dosage: '1 tab BID with meals', quantity: '60 tabs' },
-        { name: 'VALPROIC ACID 500 mg controlled release tablet', dosage: '1 tab BID with meals (bipolar stabilization)', quantity: '60 tabs' },
-        { name: 'LITHIUM CARBONATE 450 mg MR tablet', dosage: '1 tab BID with meals, monitor serum level', quantity: '60 tabs' },
-        { name: 'QUETIAPINE 100 mg tablet (as fumarate)', dosage: '1 tab BID or at bedtime', quantity: '60 tabs' }
-      ]
-    },
-    {
-      diagnosis: 'Insomnia Disorder',
-      department: 'Psychiatry',
-      treatment_plan: 'Strict sleep hygiene (fixed wake time, dark quiet bedroom, avoid screens/caffeine before bed) alongside short-term sleep-onset support.',
-      medicine_name: 'QUETIAPINE 25 mg tablet (as fumarate)',
-      dosage_instructions: '1 tab at bedtime for sleep/anxiety',
-      default_quantity: '30 tabs',
-      suggested_medicines: [
-        { name: 'QUETIAPINE 25 mg tablet (as fumarate)', dosage: '1 tab at bedtime for sleep/anxiety', quantity: '30 tabs' },
-        { name: 'ZOLPIDEM 10 mg tablet', dosage: '1 tab at bedtime PRN severe insomnia', quantity: '14 tabs' },
-        { name: 'DIPHENHYDRAMINE 50 mg capsule', dosage: '1 cap at bedtime PRN insomnia/EPS', quantity: '14 caps' }
-      ]
-    },
-    {
-      diagnosis: 'Drug-Induced Extrapyramidal Symptoms (EPS)',
-      department: 'Psychiatry',
-      treatment_plan: 'Administer anticholinergic therapy, review offending antipsychotic dose with psychiatrist, and monitor resolution of stiffness/tremor.',
-      medicine_name: 'BIPERIDEN 2 mg tablet (as hydrochloride)',
-      dosage_instructions: '1 tab BID for drug-induced parkinsonism',
-      default_quantity: '30-60 tabs',
-      suggested_medicines: [
-        { name: 'BIPERIDEN 2 mg tablet (as hydrochloride)', dosage: '1 tab BID for drug-induced parkinsonism', quantity: '30-60 tabs' },
-        { name: 'DIPHENHYDRAMINE 50 mg capsule', dosage: '1 cap at bedtime PRN insomnia/EPS', quantity: '14 caps' }
-      ]
-    }
-  ];
-
-  let activeSuggestedMedicines = [];
-  let formularyLastSyncedAt = 0;
-
-  async function syncHospitalFormularyFromApi(force = false) {
-    const now = Date.now();
-    if (!force && formularyLastSyncedAt && (now - formularyLastSyncedAt) < 60000) return;
-    formularyLastSyncedAt = now;
-    try {
-      const resp = await fetch('/sdn/api/formulary.php?available_only=1', { credentials: 'same-origin' });
-      const data = await resp.json().catch(() => ({}));
-      if (!resp.ok || !data.success || !Array.isArray(data.data) || !data.data.length) return;
-
-      const nextBuckets = { general: [], neurology: [], psychiatry: [] };
-      data.data.forEach(item => {
-        const key = item.dept_key && nextBuckets[item.dept_key] ? item.dept_key : getDepartmentDrugKey(item.department);
-        const name = item.display_name || `${item.generic_name || ''} ${item.dosage_form || ''}`.trim();
-        if (!name) return;
-        nextBuckets[key].push({
-          name,
-          defaultDose: item.default_sig || '',
-          defaultQty: item.default_qty || ''
-        });
-      });
-
-      if (nextBuckets.general.length) DOH_MEDICINES.general = nextBuckets.general;
-      if (nextBuckets.neurology.length) DOH_MEDICINES.neurology = nextBuckets.neurology;
-      if (nextBuckets.psychiatry.length) DOH_MEDICINES.psychiatry = nextBuckets.psychiatry;
-    } catch (e) {
-      // Keep built-in DOH_MEDICINES fallback intact if API is unavailable
-    }
-  }
-  syncHospitalFormularyFromApi(true);
-
-  function getDepartmentDrugKey(dept) {
+  // ── Direct Manual Prescription (Rx) Encoder ──
+  function formatManualRxDeptLabel(dept) {
     const d = (dept || window.STAFF_DEPT || '').toLowerCase();
-    if (d.includes('neuro')) return 'neurology';
-    if (d.includes('psych') || d.includes('opu')) return 'psychiatry';
-    return 'general';
+    if (d.includes('neuro')) return 'Neurology';
+    if (d.includes('psych') || d.includes('opu')) return 'Psychiatry & Mental Health';
+    return 'General Medicine';
   }
 
-  function findMedFromAllLists(medName) {
-    const target = String(medName || '').toLowerCase().trim();
-    if (!target) return null;
-    for (const bucket of Object.values(DOH_MEDICINES)) {
-      const exact = bucket.find(m => m.name.toLowerCase() === target);
-      if (exact) return exact;
-    }
-    for (const bucket of Object.values(DOH_MEDICINES)) {
-      const partial = bucket.find(m => m.name.toLowerCase().includes(target) || target.includes(m.name.toLowerCase()));
-      if (partial) return partial;
-    }
-    return null;
-  }
-
-  function renderSuggestedMedChips(meds) {
-    const wrap = document.getElementById('noteSuggestedMedsWrap');
-    const listEl = document.getElementById('noteSuggestedMedsList');
-    if (!wrap || !listEl) return;
-
-    if (!meds || !meds.length) {
-      wrap.style.display = 'none';
-      listEl.innerHTML = '';
-      return;
-    }
-
-    const checkedNames = new Set(
-      Array.from(document.querySelectorAll('#noteMedicineCheckboxes .note-med-checkbox:checked'))
-        .map(cb => String(cb.dataset.medName || '').toLowerCase().trim())
-    );
-
-    listEl.innerHTML = meds.map((m, idx) => {
-      const isSelected = checkedNames.has(String(m.name || '').toLowerCase().trim());
-      return `
-        <button type="button"
-                class="diag-med-chip${isSelected ? ' is-selected' : ''}"
-                data-sug-idx="${idx}"
-                aria-pressed="${isSelected ? 'true' : 'false'}"
-                style="display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;font-size:0.74rem;font-weight:600;cursor:pointer;border:1px solid ${isSelected ? '#15803d' : '#cbd5e1'};background:${isSelected ? '#15803d' : '#f8fafc'};color:${isSelected ? '#ffffff' : '#334155'};transition:all 0.14s ease;">
-          <span>${isSelected ? '✓ ' : '+ '}${escapeHtml(m.name)}</span>
-        </button>
-      `;
-    }).join('');
-
-    listEl.querySelectorAll('.diag-med-chip').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const idx = parseInt(btn.getAttribute('data-sug-idx'), 10);
-        const med = activeSuggestedMedicines[idx];
-        if (!med) return;
-        toggleSuggestedMedicineCheckbox(med);
-      });
+  function renumberManualRxRows() {
+    const list = document.getElementById('noteRxRowsList');
+    if (!list) return;
+    Array.from(list.querySelectorAll('.rx-manual-row')).forEach((row, idx) => {
+      const numEl = row.querySelector('.rx-manual-row-num');
+      if (numEl) numEl.textContent = `Medicine #${idx + 1}`;
     });
-
-    wrap.style.display = 'flex';
   }
 
-  function toggleSuggestedMedicineCheckbox(med) {
-    const cbWrap = document.getElementById('noteMedicineCheckboxes');
-    if (!cbWrap || !med || !med.name) return;
-    const targetLower = String(med.name).toLowerCase().trim();
-    let cb = Array.from(cbWrap.querySelectorAll('.note-med-checkbox')).find(
-      el => String(el.dataset.medName || '').toLowerCase().trim() === targetLower
-    );
-
-    if (!cb) {
-      const label = document.createElement('label');
-      label.style.cssText = 'display:flex; align-items:flex-start; gap:8px; font-size:0.8rem; color:#1e293b; cursor:pointer; padding:3px 2px;';
-      label.innerHTML = `
-        <input type="checkbox" class="note-med-checkbox" data-med-name="${escapeHtml(med.name)}" style="accent-color:#15803d; margin-top:2px; flex-shrink:0;" onchange="onMedicineCheckboxChange()" checked>
-        <span>
-          <strong style="font-weight:600;">${escapeHtml(med.name)}</strong>
-          <span style="margin-left:5px; font-size:0.68rem; font-weight:700; color:#15803d; background:#dcfce7; padding:1px 6px; border-radius:999px;">Suggested</span>
-        </span>
-      `;
-      cbWrap.prepend(label);
-    } else {
-      cb.checked = !cb.checked;
-    }
-
-    renderSuggestedMedChips(activeSuggestedMedicines);
-  }
-
-  window.onMedicineCheckboxChange = function () {
-    renderSuggestedMedChips(activeSuggestedMedicines);
-  };
-
-  function createCustomMedLabel(medName) {
-    const label = document.createElement('label');
-    label.dataset.customMed = '1';
-    label.style.cssText = 'display:flex; align-items:flex-start; gap:8px; font-size:0.8rem; color:#1e293b; cursor:pointer; padding:3px 2px;';
-    label.innerHTML = `
-      <input type="checkbox" class="note-med-checkbox" data-med-name="${escapeHtml(medName)}" data-custom-med="1" style="accent-color:#15803d; margin-top:2px; flex-shrink:0;" onchange="onMedicineCheckboxChange()" checked>
-      <span style="flex:1; min-width:0;">
-        <strong style="font-weight:600;">${escapeHtml(medName)}</strong>
-        <span style="margin-left:5px; font-size:0.68rem; font-weight:700; color:#166534; background:#dcfce7; padding:1px 6px; border-radius:999px;">Custom</span>
-      </span>
-      <button type="button" aria-label="Remove ${escapeHtml(medName)}" title="Remove" style="border:0;background:transparent;color:#94a3b8;cursor:pointer;font-size:0.9rem;line-height:1;padding:0 4px;" onclick="event.preventDefault(); this.closest('label').remove(); onMedicineCheckboxChange();">&times;</button>
+  window.addManualRxRow = function (initial = null, focusInput = false) {
+    const list = document.getElementById('noteRxRowsList');
+    if (!list) return;
+    const data = initial && typeof initial === 'object' ? initial : {};
+    const row = document.createElement('div');
+    row.className = 'rx-manual-row';
+    row.innerHTML = `
+      <div class="rx-manual-row-head">
+        <span class="rx-manual-row-num">Medicine</span>
+        <button type="button" class="rx-manual-remove" title="Remove medicine" aria-label="Remove medicine" onclick="removeManualRxRow(this)">&times;</button>
+      </div>
+      <div class="rx-manual-grid">
+        <div class="rx-manual-field">
+          <label>Generic / Brand Name</label>
+          <input type="text" class="form-control-clean rx-in-name" placeholder="e.g., Paracetamol 500mg Tablet" autocomplete="off" value="${escapeHtml(data.medicine_name || data.name || '')}">
+        </div>
+        <div class="rx-manual-field">
+          <label>Dosage &amp; Form</label>
+          <input type="text" class="form-control-clean rx-in-form" placeholder="e.g., 500 mg tablet" autocomplete="off" value="${escapeHtml(data.dosage_form || '')}">
+        </div>
+        <div class="rx-manual-field">
+          <label>Quantity</label>
+          <input type="text" class="form-control-clean rx-in-qty" placeholder="e.g., 20 tabs" autocomplete="off" value="${escapeHtml(data.quantity || '')}">
+        </div>
+        <div class="rx-manual-field is-full">
+          <label>Sig / Instructions</label>
+          <input type="text" class="form-control-clean rx-in-sig" placeholder="e.g., 1 tab every 6 hours as needed for fever" autocomplete="off" value="${escapeHtml(data.sig || data.instructions || data.dosage || '')}">
+        </div>
+      </div>
     `;
-    return label;
-  }
-
-  window.addCustomMedicineItem = function () {
-    const input = document.getElementById('noteCustomMedicineInput');
-    const cbWrap = document.getElementById('noteMedicineCheckboxes');
-    if (!input || !cbWrap) return;
-    const raw = input.value.trim();
-    if (!raw) {
-      input.focus();
-      return;
+    list.appendChild(row);
+    renumberManualRxRows();
+    if (focusInput) {
+      row.querySelector('.rx-in-name')?.focus();
     }
-
-    const entries = raw.split(/[,;]+/).map(s => s.trim()).filter(Boolean);
-    if (!entries.length) return;
-
-    if (cbWrap.dataset.populated !== '1' && !cbWrap.querySelector('.note-med-checkbox')) {
-      cbWrap.innerHTML = '';
-    }
-
-    entries.forEach(medName => {
-      const targetLower = medName.toLowerCase();
-      const existing = Array.from(cbWrap.querySelectorAll('.note-med-checkbox')).find(
-        el => String(el.dataset.medName || '').toLowerCase().trim() === targetLower
-      );
-      if (existing) {
-        existing.checked = true;
-      } else {
-        cbWrap.prepend(createCustomMedLabel(medName));
-      }
-    });
-
-    input.value = '';
-    input.focus();
-    renderSuggestedMedChips(activeSuggestedMedicines);
   };
 
-  function renderMedicinePlaceholder(cbWrap) {
-    if (!cbWrap) return;
-    if (cbWrap.querySelector('.note-med-checkbox[data-custom-med="1"]')) return;
-    cbWrap.dataset.populated = '0';
-    cbWrap.innerHTML = '<div style="font-size:0.78rem; color:#64748b; padding:10px 6px; text-align:center;">Enter a Diagnosis and Treatment Plan above to view suggested formulary medicines, or add a specific medicine below.</div>';
-  }
+  window.removeManualRxRow = function (btn) {
+    const list = document.getElementById('noteRxRowsList');
+    const row = btn && btn.closest ? btn.closest('.rx-manual-row') : null;
+    if (!list || !row) return;
+    const rows = list.querySelectorAll('.rx-manual-row');
+    if (rows.length <= 1) {
+      row.querySelectorAll('input').forEach(inp => { inp.value = ''; });
+      row.querySelector('.rx-in-name')?.focus();
+      return;
+    }
+    row.remove();
+    renumberManualRxRows();
+  };
 
-  function populateMedicineDropdown(dept, forcePopulate = false) {
-    syncHospitalFormularyFromApi(false);
-    const key = getDepartmentDrugKey(dept);
-    const list = DOH_MEDICINES[key] || DOH_MEDICINES.general;
-
+  function resetManualRxRows(dept) {
     const noticeEl = document.getElementById('dohDeptNotice');
-    if (noticeEl) {
-      const labels = { general: 'General Medicine', neurology: 'Neurology', psychiatry: 'Psychiatry & Mental Health' };
-      noticeEl.textContent = labels[key] || 'General Medicine';
-    }
-
-    const cbWrap = document.getElementById('noteMedicineCheckboxes');
-    if (!cbWrap) return;
-
-    const diagText = (document.getElementById('noteDiagnosis')?.value || '').trim();
-    const treatText = (document.getElementById('noteTreatment')?.value || '').trim();
-    if (!forcePopulate && (!diagText || !treatText)) {
-      renderMedicinePlaceholder(cbWrap);
-      return;
-    }
-
-    // Preserve already-checked medicines (including custom entries) when refreshing while typing
-    const prevChecked = new Set();
-    const prevCustomNames = [];
-    Array.from(cbWrap.querySelectorAll('.note-med-checkbox:checked')).forEach(cb => {
-      const n = String(cb.dataset.medName || '').trim();
-      if (!n) return;
-      prevChecked.add(n.toLowerCase());
-      if (cb.dataset.customMed === '1') prevCustomNames.push(n);
-    });
-
-    const seen = new Set();
-    const combined = [];
-    list.forEach(m => {
-      const n = String(m.name || '').trim();
-      if (n && !seen.has(n.toLowerCase())) {
-        seen.add(n.toLowerCase());
-        combined.push({ name: n, dose: m.defaultDose || '', qty: m.defaultQty || '' });
-      }
-    });
-
-    cbWrap.dataset.populated = '1';
-    cbWrap.innerHTML = combined.map(m => {
-      const isChecked = prevChecked.has(m.name.toLowerCase()) ? ' checked' : '';
-      return `
-        <label style="display:flex; align-items:flex-start; gap:8px; font-size:0.8rem; color:#1e293b; cursor:pointer; padding:3px 2px;">
-          <input type="checkbox" class="note-med-checkbox" data-med-name="${escapeHtml(m.name)}" style="accent-color:#15803d; margin-top:2px; flex-shrink:0;" onchange="onMedicineCheckboxChange()"${isChecked}>
-          <span>
-            <strong style="font-weight:600;">${escapeHtml(m.name)}</strong>
-            ${m.dose ? `<div style="font-size:0.72rem; color:#64748b;">${escapeHtml(m.dose)}${m.qty ? ' · #' + escapeHtml(m.qty) : ''}</div>` : ''}
-          </span>
-        </label>
-      `;
-    }).join('');
-
-    prevCustomNames.forEach(customName => {
-      if (!seen.has(customName.toLowerCase())) {
-        cbWrap.prepend(createCustomMedLabel(customName));
-      }
-    });
+    if (noticeEl) noticeEl.textContent = formatManualRxDeptLabel(dept);
+    const list = document.getElementById('noteRxRowsList');
+    if (!list) return;
+    list.innerHTML = '';
+    window.addManualRxRow(null, false);
   }
 
-  function getCheckedMedicines() {
-    const dose = (document.getElementById('noteDosage')?.value || '').trim();
-    const qty = (document.getElementById('noteQuantity')?.value || '').trim();
-    const selected = Array.from(document.querySelectorAll('#noteMedicineCheckboxes .note-med-checkbox:checked')).map(cb => ({
-      medicine_name: cb.dataset.medName || '',
-      dosage: dose,
-      quantity: qty
-    })).filter(m => m.medicine_name);
-
-    const seen = new Set(selected.map(m => m.medicine_name.toLowerCase().trim()));
-    const pendingCustom = (document.getElementById('noteCustomMedicineInput')?.value || '').trim();
-    if (pendingCustom) {
-      pendingCustom.split(/[,;]+/).map(s => s.trim()).filter(Boolean).forEach(name => {
-        if (!seen.has(name.toLowerCase())) {
-          seen.add(name.toLowerCase());
-          selected.push({ medicine_name: name, dosage: dose, quantity: qty });
-        }
-      });
-    }
-    return selected;
-  }
-
-  // ── 9.9 Live Medicine Suggestions from Diagnosis & Treatment Plan (No Auto-Fill) ──
-  const diagInput = document.getElementById('noteDiagnosis');
-  const treatInputEl = document.getElementById('noteTreatment');
-  let medSuggestTimer = null;
-
-  function buildRecordedDiagnosesFromPatients() {
-    const recorded = [];
-    const seen = new Set();
-    (allPatients || []).forEach(p => {
-      const diag = String(p.medical_history_diagnosis || '').trim();
-      if (!diag) return;
-      const key = diag.toLowerCase();
-      if (seen.has(key)) return;
-      seen.add(key);
-
-      let medName = '';
-      if (p.active_medications) {
-        try {
-          const parsed = typeof p.active_medications === 'string'
-            ? JSON.parse(p.active_medications)
-            : p.active_medications;
-          if (Array.isArray(parsed) && parsed[0]) {
-            medName = parsed[0].medicine_name || '';
-          } else if (parsed && parsed.medicine_name) {
-            medName = parsed.medicine_name;
-          }
-        } catch (e) { }
+  function collectManualRxRows() {
+    const list = document.getElementById('noteRxRowsList');
+    if (!list) return { meds: [], incompleteRowIndex: -1 };
+    const meds = [];
+    let incompleteRowIndex = -1;
+    Array.from(list.querySelectorAll('.rx-manual-row')).forEach((row, idx) => {
+      const medicine_name = (row.querySelector('.rx-in-name')?.value || '').trim();
+      const dosage_form = (row.querySelector('.rx-in-form')?.value || '').trim();
+      const quantity = (row.querySelector('.rx-in-qty')?.value || '').trim();
+      const sig = (row.querySelector('.rx-in-sig')?.value || '').trim();
+      if (!medicine_name && !dosage_form && !quantity && !sig) return;
+      if (!medicine_name) {
+        if (incompleteRowIndex < 0) incompleteRowIndex = idx + 1;
+        return;
       }
-      if (!medName && p.medical_history_prescription) {
-        const firstLine = String(p.medical_history_prescription).split('\n')[0] || '';
-        medName = firstLine.replace(/^Rx:\s*/i, '').split('#')[0].trim();
-      }
-      const catalogMed = medName ? findMedFromAllLists(medName) : null;
-      const resolvedName = catalogMed ? catalogMed.name : medName;
-
-      recorded.push({
-        diagnosis: diag,
-        department: formatDeptLabel(p.department),
-        treatment_plan: String(p.medical_history_treatment || '').trim(),
-        medicine_name: resolvedName,
-        suggested_medicines: resolvedName ? [{ name: resolvedName }] : [],
-        source: 'recorded'
+      meds.push({
+        medicine_name,
+        dosage_form,
+        quantity,
+        sig,
+        dosage: sig || dosage_form || 'Take as directed by attending physician'
       });
     });
-    return recorded;
+    return { meds, incompleteRowIndex };
   }
-
-  function normalizeGuidelineEntry(g) {
-    const baseName = String(g.medicine_name || '').trim();
-    let meds = Array.isArray(g.suggested_medicines) && g.suggested_medicines.length
-      ? g.suggested_medicines.map(m => ({ ...m }))
-      : [];
-
-    if (!meds.length && g.diagnosis) {
-      const localMatch = CLINICAL_DIAGNOSIS_GUIDELINES.find(item =>
-        item.diagnosis.toLowerCase() === String(g.diagnosis).toLowerCase().trim()
-      );
-      if (localMatch && Array.isArray(localMatch.suggested_medicines)) {
-        meds = localMatch.suggested_medicines.map(m => ({ ...m }));
-      }
-    }
-
-    if (!meds.length && baseName) {
-      const cat = findMedFromAllLists(baseName);
-      meds = [{ name: cat ? cat.name : baseName }];
-    }
-
-    return { ...g, suggested_medicines: meds };
-  }
-
-  const MED_SUGGEST_STOPWORDS = new Set([
-    'and', 'for', 'the', 'with', 'from', 'that', 'this', 'take', 'daily', 'twice',
-    'once', 'after', 'before', 'meals', 'days', 'week', 'weeks', 'oral', 'rest',
-    'care', 'plan', 'follow', 'patient', 'mild', 'acute', 'chronic', 'pain', 'give'
-  ]);
-
-  function extractClinicalTokens(text) {
-    return Array.from(new Set(
-      String(text || '')
-        .toLowerCase()
-        .replace(/[^a-z0-9\s/-]+/g, ' ')
-        .split(/[\s/]+/)
-        .map(t => t.trim())
-        .filter(t => t.length >= 3 && !MED_SUGGEST_STOPWORDS.has(t))
-    ));
-  }
-
-  function getSuggestedMedicinesFromClinicalText(diagText, treatText, dept) {
-    const diagLower = String(diagText || '').toLowerCase().trim();
-    const treatLower = String(treatText || '').toLowerCase().trim();
-    if (!diagLower && !treatLower) return [];
-
-    const combinedLower = `${diagLower} ${treatLower}`.trim();
-    const tokens = extractClinicalTokens(combinedLower);
-    const deptKey = getDepartmentDrugKey(dept);
-    const medScores = new Map();
-
-    const addMed = (name, score) => {
-      const clean = String(name || '').trim();
-      if (!clean) return;
-      const k = clean.toLowerCase();
-      const prev = medScores.get(k);
-      if (!prev || score > prev.score) {
-        medScores.set(k, { name: clean, score });
-      }
-    };
-
-    const pool = [...CLINICAL_DIAGNOSIS_GUIDELINES, ...buildRecordedDiagnosesFromPatients()];
-    pool.forEach(raw => {
-      const g = normalizeGuidelineEntry(raw);
-      if (!g.suggested_medicines.length) return;
-      const dLow = String(g.diagnosis || '').toLowerCase();
-      const pLow = String(g.treatment_plan || '').toLowerCase();
-      const itemDept = getDepartmentDrugKey(g.department);
-
-      let score = 0;
-      if (diagLower && dLow && (dLow.includes(diagLower) || diagLower.includes(dLow))) {
-        score += 12;
-      }
-      if (treatLower && pLow && (pLow.includes(treatLower) || treatLower.includes(pLow))) {
-        score += 8;
-      }
-      tokens.forEach(tok => {
-        if (dLow.includes(tok)) score += 4;
-        if (pLow.includes(tok)) score += 2;
-      });
-
-      if (score > 0) {
-        if (itemDept === deptKey) score += 2;
-        g.suggested_medicines.forEach((m, idx) => addMed(m.name, score - idx * 0.2));
-      }
-    });
-
-    // Also suggest formulary medicines directly mentioned in diagnosis or treatment plan
-    Object.entries(DOH_MEDICINES).forEach(([bucketKey, list]) => {
-      list.forEach(m => {
-        const mLow = m.name.toLowerCase();
-        const firstWord = mLow.split(/[\s(]+/)[0];
-        if ((firstWord.length >= 4 && combinedLower.includes(firstWord)) || tokens.some(tok => tok.length >= 4 && mLow.includes(tok))) {
-          addMed(m.name, bucketKey === deptKey ? 10 : 6);
-        }
-      });
-    });
-
-    return Array.from(medScores.values())
-      .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name))
-      .slice(0, 8)
-      .map(item => ({ name: item.name }));
-  }
-
-  function refreshSuggestedMedicines() {
-    const diagText = diagInput ? diagInput.value.trim() : '';
-    const treatText = treatInputEl ? treatInputEl.value.trim() : '';
-    const dept = window.activeConcludePatientDept || window.STAFF_DEPT || '';
-    const cbWrap = document.getElementById('noteMedicineCheckboxes');
-
-    if (!diagText || !treatText) {
-      activeSuggestedMedicines = [];
-      renderSuggestedMedChips([]);
-      renderMedicinePlaceholder(cbWrap);
-      return;
-    }
-
-    if (cbWrap && cbWrap.dataset.populated !== '1') {
-      populateMedicineDropdown(dept, true);
-    }
-    activeSuggestedMedicines = getSuggestedMedicinesFromClinicalText(diagText, treatText, dept);
-    renderSuggestedMedChips(activeSuggestedMedicines);
-  }
-
-  function scheduleMedicineSuggestionRefresh() {
-    if (medSuggestTimer) clearTimeout(medSuggestTimer);
-    medSuggestTimer = setTimeout(refreshSuggestedMedicines, 180);
-  }
-
-  if (diagInput) diagInput.addEventListener('input', scheduleMedicineSuggestionRefresh);
-  if (treatInputEl) treatInputEl.addEventListener('input', scheduleMedicineSuggestionRefresh);
 
   window.toggleFollowUpRequired = function () {
     const cb = document.getElementById('noteFollowUpRequired');
@@ -4817,9 +4004,6 @@ document.addEventListener('DOMContentLoaded', () => {
       document.getElementById('noteDiagnosis').value = '';
       document.getElementById('noteTreatment').value = '';
       document.getElementById('notePrescription').value = '';
-      if (document.getElementById('noteCustomMedicineInput')) document.getElementById('noteCustomMedicineInput').value = '';
-      if (document.getElementById('noteDosage')) document.getElementById('noteDosage').value = '';
-      if (document.getElementById('noteQuantity')) document.getElementById('noteQuantity').value = '';
 
       let hasExistingFollowUp = false;
       if (document.getElementById('noteFollowUpDate')) {
@@ -4855,9 +4039,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (el) el.value = existingVitals[key] || '';
       });
 
-      activeSuggestedMedicines = [];
-      renderSuggestedMedChips([]);
-      populateMedicineDropdown(window.activeConcludePatientDept);
+      resetManualRxRows(window.activeConcludePatientDept);
     }
 
     renderConsultationWorkspaceList();
@@ -4894,12 +4076,16 @@ document.addEventListener('DOMContentLoaded', () => {
     const treatment = document.getElementById('noteTreatment').value.trim();
     const prescription = document.getElementById('notePrescription').value.trim();
 
-    const doseInput = document.getElementById('noteDosage');
-    const qtyInput = document.getElementById('noteQuantity');
-    const checkedMeds = getCheckedMedicines();
-    const medicineName = checkedMeds.length ? checkedMeds[0].medicine_name : '';
-    const dosage = doseInput ? doseInput.value.trim() : '';
-    const quantity = qtyInput ? qtyInput.value.trim() : '';
+    const { meds: manualMeds, incompleteRowIndex } = collectManualRxRows();
+    if (incompleteRowIndex > 0) {
+      showToast(`Please enter the Generic / Brand Name for Medicine #${incompleteRowIndex} or remove the empty row.`, 3400, 'error');
+      const rowEl = document.querySelectorAll('#noteRxRowsList .rx-manual-row')[incompleteRowIndex - 1];
+      rowEl?.querySelector('.rx-in-name')?.focus();
+      return;
+    }
+    const medicineName = manualMeds.length ? manualMeds[0].medicine_name : '';
+    const dosage = manualMeds.length ? (manualMeds[0].sig || manualMeds[0].dosage || '') : '';
+    const quantity = manualMeds.length ? (manualMeds[0].quantity || '') : '';
     const followUpRequired = !!(document.getElementById('noteFollowUpRequired')?.checked);
     const nextVisitDate = followUpRequired && document.getElementById('noteFollowUpDate') ? document.getElementById('noteFollowUpDate').value.trim() : '';
     const followUpMode = followUpRequired && document.getElementById('noteFollowUpMode') ? document.getElementById('noteFollowUpMode').value.trim() : '';
@@ -4979,7 +4165,7 @@ document.addEventListener('DOMContentLoaded', () => {
           medicine_name: medicineName,
           dosage,
           quantity,
-          medicines: checkedMeds,
+          medicines: manualMeds,
           next_visit_date: nextVisitDate,
           follow_up_mode: followUpMode,
           follow_up_notes: followUpNotes,
@@ -5023,7 +4209,7 @@ document.addEventListener('DOMContentLoaded', () => {
           followUpNotes: exactFollowUpNotes,
           encodedBy: savedMeta.medical_history_recorded_by || completedP?.medical_history_recorded_by || window.STAFF_FIRST_NAME || 'Medical Staff'
         });
-      } else if (prescription) {
+      } else if (prescription || manualMeds.length) {
         printPrescriptionSlip(patientId, {
           diagnosis,
           treatment,
@@ -5413,18 +4599,30 @@ document.addEventListener('DOMContentLoaded', () => {
     let meds = [];
     if (Array.isArray(p.active_medications)) {
       meds = p.active_medications;
-    } else if (typeof p.active_medications === 'string' && p.active_medications.trim().startsWith('[')) {
-      try {
-        const parsed = JSON.parse(p.active_medications);
-        if (Array.isArray(parsed)) meds = parsed;
-      } catch (_) {}
+    } else if (p.active_medications && typeof p.active_medications === 'object') {
+      meds = [p.active_medications];
+    } else if (typeof p.active_medications === 'string') {
+      const trimmed = p.active_medications.trim();
+      if (trimmed.startsWith('[') || trimmed.startsWith('{')) {
+        try {
+          const parsed = JSON.parse(trimmed);
+          if (Array.isArray(parsed)) meds = parsed;
+          else if (parsed && typeof parsed === 'object') meds = [parsed];
+        } catch (_) {}
+      }
     }
-    const items = meds.filter(m => m && (m.name || m.medicine_name)).map((m, i) => `
+    const items = meds.filter(m => m && (m.name || m.medicine_name)).map((m, i) => {
+      const baseName = String(m.name || m.medicine_name || '').trim();
+      const df = String(m.dosage_form || '').trim();
+      const fullMedName = df && !baseName.toLowerCase().includes(df.toLowerCase()) ? `${baseName} — ${df}` : baseName;
+      const sigText = String(m.sig || m.instructions || m.dosage || m.schedule || 'Take as directed by attending physician').trim();
+      return `
       <div class="rx-item">
-        <div class="rx-item-head">${i + 1}. ${escapeHtml(m.name || m.medicine_name)}</div>
+        <div class="rx-item-head">${i + 1}. ${escapeHtml(fullMedName)}</div>
         ${m.quantity ? `<div class="rx-item-disp">Dispense: #${escapeHtml(m.quantity)}</div>` : ''}
-        <div class="rx-item-sig">Sig: ${escapeHtml(m.dosage || m.schedule || 'Take as directed by attending physician')}</div>
-      </div>`).join('');
+        <div class="rx-item-sig">Sig: ${escapeHtml(sigText)}</div>
+      </div>`;
+    }).join('');
     const free = String(rawPrescriptionText || '').trim();
     if (items) {
       return `<div class="rx-list">${items}${free && free !== 'None prescribed.' ? `<div class="rx-item"><div class="rx-item-head" style="font-size:10.5px;color:#475569;text-transform:uppercase;">Additional Instructions</div><div class="rx-free-text" style="margin-top:3px;font-weight:500;">${escapeHtml(free)}</div></div>` : ''}</div>`;
@@ -6054,10 +5252,12 @@ document.addEventListener('DOMContentLoaded', () => {
             rows.push({ med: m.trim(), sig: 'As directed by physician', qty: '—' });
           } else if (m && typeof m === 'object') {
             const medName = String(m.medicine_name || m.name || m.medicine || '').trim();
+            const df = String(m.dosage_form || '').trim();
             if (medName && medName.toLowerCase() !== 'none') {
+              const fullMed = df && !medName.toLowerCase().includes(df.toLowerCase()) ? `${medName} — ${df}` : medName;
               rows.push({
-                med: medName,
-                sig: String(m.dosage || m.sig || '').trim() || 'As directed by physician',
+                med: fullMed,
+                sig: String(m.sig || m.instructions || m.dosage || '').trim() || 'As directed by physician',
                 qty: String(m.quantity || m.qty || '').trim() || '—'
               });
             }
@@ -6227,7 +5427,7 @@ document.addEventListener('DOMContentLoaded', () => {
       ? `<img src="${escapeHtml(detailPhoto)}" alt="" onerror="this.style.display='none';if(this.nextElementSibling){this.nextElementSibling.style.display='inline-flex';}"><span class="pdr-avatar-fallback" style="display:none;">${escapeHtml(initials)}</span>`
       : `<span class="pdr-avatar-fallback">${escapeHtml(initials)}</span>`;
 
-    const hasClinical = Boolean(p.medical_history_diagnosis || p.medical_history_treatment || p.medical_history_prescription);
+    const hasClinical = Boolean(p.medical_history_diagnosis || p.medical_history_treatment || p.medical_history_prescription || formatMedicationsReadable(p.active_medications));
     const hasFollowUp = Boolean(p.next_visit_date || p.follow_up_notes);
 
     syncStaffDetailsHistoryHeader(p);
@@ -6442,10 +5642,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 <div class="pdr-clinical-row-val">${escapeHtml(p.medical_history_treatment)}</div>
               </div>` : ''}
             </div>` : ''}
-            ${p.medical_history_prescription ? `
+            ${(p.medical_history_prescription || formatMedicationsReadable(p.active_medications)) ? `
             <div class="pdr-rx-section">
               <div class="pdr-micro-label">Prescribed Medications (Rx)</div>
-              ${renderStructuredPrescriptionHtml(p.medical_history_prescription)}
+              ${renderStructuredPrescriptionTableHtml(p.medical_history_prescription, p.active_medications)}
             </div>` : ''}
           </div>` : ''}
 
@@ -6711,7 +5911,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const hasDiagnosis = Boolean((p.medical_history_diagnosis || '').trim());
     const hasTreatment = Boolean((p.medical_history_treatment || '').trim());
-    const hasPrescription = Boolean((p.medical_history_prescription || '').trim());
+    const hasPrescription = Boolean((p.medical_history_prescription || '').trim() || formatMedicationsReadable(p.active_medications));
     const hasClinical = hasDiagnosis || hasTreatment || hasPrescription;
     const hasFollowUp = Boolean(p.next_visit_date || p.follow_up_notes);
 

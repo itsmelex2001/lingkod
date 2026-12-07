@@ -411,13 +411,13 @@ $maxBirthdate18 = (new DateTimeImmutable('today', new DateTimeZone('Asia/Manila'
 
     .input-ctrl.invalid,
     .contact-wrapper.invalid {
-      border-color: var(--danger) !important;
+      border-color: #f43f5e !important;
       background-color: #fffafa;
     }
 
     .input-ctrl.invalid:focus,
     .contact-wrapper.invalid:focus-within {
-      box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.14);
+      box-shadow: 0 0 0 3px rgba(244, 63, 94, 0.16);
     }
 
     .field-hint {
@@ -1735,6 +1735,11 @@ $maxBirthdate18 = (new DateTimeImmutable('today', new DateTimeZone('Asia/Manila'
 
     function validatePhase1() {
       clearPhaseErrors('phase1');
+      const errContactEl = document.getElementById('errContact');
+      const errEmailEl = document.getElementById('errEmail');
+      if (errContactEl) errContactEl.textContent = DEFAULT_CONTACT_ERR;
+      if (errEmailEl) errEmailEl.textContent = DEFAULT_EMAIL_ERR;
+
       let firstInvalid = null;
       const fail = (id, errId, wrapId) => {
         setFieldError(id, errId, true, wrapId);
@@ -1773,6 +1778,179 @@ $maxBirthdate18 = (new DateTimeImmutable('today', new DateTimeZone('Asia/Manila'
       }
       return true;
     }
+
+    // ── Step 1 Immediate Duplicate Email & Contact Number Validation ──
+    const DEFAULT_CONTACT_ERR = 'Enter a valid 10-digit mobile number.';
+    const DEFAULT_EMAIL_ERR = 'Enter a valid email address.';
+    const DUP_PHONE_ERR = 'This mobile number is already registered to an existing patient account. Please sign in or use a different number.';
+    const DUP_EMAIL_ERR = 'This email address is already registered. Please sign in or use a different email address.';
+
+    const regAvailState = {
+      phone: { key: '', taken: false, seq: 0, timer: null },
+      email: { key: '', taken: false, seq: 0, timer: null }
+    };
+    let isCheckingStep1Avail = false;
+
+    function normalizeStep1PhoneForCheck(raw) {
+      let digits = String(raw || '').replace(/\D+/g, '');
+      if (!digits) return '';
+      if (digits.startsWith('63') && digits.length >= 12) digits = digits.slice(2);
+      else if (digits.startsWith('0') && digits.length >= 11) digits = digits.slice(1);
+      if (digits.length < 10) return '';
+      return '+63' + digits;
+    }
+
+    function normalizeStep1EmailForCheck(raw) {
+      const val = String(raw || '').trim().toLowerCase();
+      return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val) ? val : '';
+    }
+
+    function applyStep1DuplicateError(field, isTaken) {
+      if (field === 'phone') {
+        const errEl = document.getElementById('errContact');
+        if (isTaken) {
+          if (errEl) errEl.textContent = DUP_PHONE_ERR;
+          setFieldError('contactNumber', 'errContact', true, 'contactWrap');
+        } else if (errEl && errEl.textContent === DUP_PHONE_ERR) {
+          errEl.textContent = DEFAULT_CONTACT_ERR;
+          setFieldError('contactNumber', 'errContact', false, 'contactWrap');
+        }
+      } else if (field === 'email') {
+        const errEl = document.getElementById('errEmail');
+        if (isTaken) {
+          if (errEl) errEl.textContent = DUP_EMAIL_ERR;
+          setFieldError('email', 'errEmail', true);
+        } else if (errEl && errEl.textContent === DUP_EMAIL_ERR) {
+          errEl.textContent = DEFAULT_EMAIL_ERR;
+          setFieldError('email', 'errEmail', false);
+        }
+      }
+    }
+
+    async function checkStep1Availability({ checkPhone = false, checkEmail = false, force = false } = {}) {
+      const phoneKey = checkPhone ? normalizeStep1PhoneForCheck(document.getElementById('contactNumber')?.value) : '';
+      const emailKey = checkEmail ? normalizeStep1EmailForCheck(document.getElementById('email')?.value) : '';
+
+      const payload = {};
+      let phoneSeq = 0;
+      let emailSeq = 0;
+
+      if (checkPhone && phoneKey) {
+        if (!force && regAvailState.phone.key === phoneKey) {
+          applyStep1DuplicateError('phone', regAvailState.phone.taken);
+        } else {
+          payload.contact_number = phoneKey;
+          phoneSeq = ++regAvailState.phone.seq;
+        }
+      }
+      if (checkEmail && emailKey) {
+        if (!force && regAvailState.email.key === emailKey) {
+          applyStep1DuplicateError('email', regAvailState.email.taken);
+        } else {
+          payload.email = emailKey;
+          emailSeq = ++regAvailState.email.seq;
+        }
+      }
+
+      if (!payload.contact_number && !payload.email) {
+        return {
+          phone_taken: checkPhone && phoneKey ? regAvailState.phone.taken : false,
+          email_taken: checkEmail && emailKey ? regAvailState.email.taken : false
+        };
+      }
+
+      try {
+        const resp = await fetch('/sdn/api/check-registration-availability.php', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          cache: 'no-store',
+          body: JSON.stringify(payload)
+        });
+        const data = await resp.json().catch(() => null);
+        if (!resp.ok || !data || !data.success) {
+          return {
+            phone_taken: regAvailState.phone.key === phoneKey ? regAvailState.phone.taken : false,
+            email_taken: regAvailState.email.key === emailKey ? regAvailState.email.taken : false
+          };
+        }
+
+        if (payload.contact_number && phoneSeq === regAvailState.phone.seq) {
+          const curPhoneKey = normalizeStep1PhoneForCheck(document.getElementById('contactNumber')?.value);
+          if (curPhoneKey === phoneKey) {
+            regAvailState.phone.key = phoneKey;
+            regAvailState.phone.taken = Boolean(data.phone_taken);
+            applyStep1DuplicateError('phone', regAvailState.phone.taken);
+          }
+        }
+        if (payload.email && emailSeq === regAvailState.email.seq) {
+          const curEmailKey = normalizeStep1EmailForCheck(document.getElementById('email')?.value);
+          if (curEmailKey === emailKey) {
+            regAvailState.email.key = emailKey;
+            regAvailState.email.taken = Boolean(data.email_taken);
+            applyStep1DuplicateError('email', regAvailState.email.taken);
+          }
+        }
+
+        return {
+          phone_taken: payload.contact_number ? Boolean(data.phone_taken) : (regAvailState.phone.key === phoneKey && regAvailState.phone.taken),
+          email_taken: payload.email ? Boolean(data.email_taken) : (regAvailState.email.key === emailKey && regAvailState.email.taken)
+        };
+      } catch (_) {
+        return { phone_taken: false, email_taken: false };
+      }
+    }
+
+    function wireStep1AvailabilityListeners() {
+      const contactEl = document.getElementById('contactNumber');
+      const emailEl = document.getElementById('email');
+
+      if (contactEl) {
+        contactEl.addEventListener('input', () => {
+          const curKey = normalizeStep1PhoneForCheck(contactEl.value);
+          if (curKey !== regAvailState.phone.key) {
+            regAvailState.phone.key = '';
+            regAvailState.phone.taken = false;
+            applyStep1DuplicateError('phone', false);
+          }
+          clearTimeout(regAvailState.phone.timer);
+          if (curKey) {
+            regAvailState.phone.timer = setTimeout(() => {
+              checkStep1Availability({ checkPhone: true });
+            }, 500);
+          }
+        });
+        contactEl.addEventListener('blur', () => {
+          clearTimeout(regAvailState.phone.timer);
+          if (normalizeStep1PhoneForCheck(contactEl.value)) {
+            checkStep1Availability({ checkPhone: true });
+          }
+        });
+      }
+
+      if (emailEl) {
+        emailEl.addEventListener('input', () => {
+          const curKey = normalizeStep1EmailForCheck(emailEl.value);
+          if (curKey !== regAvailState.email.key) {
+            regAvailState.email.key = '';
+            regAvailState.email.taken = false;
+            applyStep1DuplicateError('email', false);
+          }
+          clearTimeout(regAvailState.email.timer);
+          if (curKey) {
+            regAvailState.email.timer = setTimeout(() => {
+              checkStep1Availability({ checkEmail: true });
+            }, 500);
+          }
+        });
+        emailEl.addEventListener('blur', () => {
+          clearTimeout(regAvailState.email.timer);
+          if (normalizeStep1EmailForCheck(emailEl.value)) {
+            checkStep1Availability({ checkEmail: true });
+          }
+        });
+      }
+    }
+    wireStep1AvailabilityListeners();
 
     function validatePhase2() {
       clearPhaseErrors('phase2');
@@ -1871,9 +2049,43 @@ $maxBirthdate18 = (new DateTimeImmutable('today', new DateTimeZone('Asia/Manila'
       }
     }
 
-    function handleNextStep() {
+    async function handleNextStep() {
       if (currentStep === 1) {
+        if (isCheckingStep1Avail) return;
         if (!validatePhase1()) return;
+
+        clearTimeout(regAvailState.phone.timer);
+        clearTimeout(regAvailState.email.timer);
+
+        const nextBtn = document.getElementById('btnNext');
+        const origHtml = nextBtn ? nextBtn.innerHTML : '';
+        isCheckingStep1Avail = true;
+        if (nextBtn) {
+          nextBtn.disabled = true;
+          nextBtn.innerHTML = `<svg class="spinner" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke-opacity="0.25"></circle><path d="M12 2a10 10 0 0 1 10 10" stroke-linecap="round"></path></svg> Checking…`;
+        }
+
+        let avail = { phone_taken: false, email_taken: false };
+        try {
+          avail = await checkStep1Availability({ checkPhone: true, checkEmail: true, force: true });
+        } finally {
+          isCheckingStep1Avail = false;
+          if (nextBtn) {
+            nextBtn.disabled = false;
+            nextBtn.innerHTML = origHtml;
+          }
+        }
+
+        if (avail.phone_taken || avail.email_taken) {
+          if (avail.phone_taken) applyStep1DuplicateError('phone', true);
+          if (avail.email_taken) applyStep1DuplicateError('email', true);
+          const focusEl = avail.phone_taken
+            ? document.getElementById('contactNumber')
+            : document.getElementById('email');
+          focusEl?.focus();
+          return;
+        }
+
         currentStep = 2;
         updateWizardUI();
         document.getElementById('regUsername').focus();
@@ -2006,6 +2218,16 @@ $maxBirthdate18 = (new DateTimeImmutable('today', new DateTimeZone('Asia/Manila'
               document.getElementById('regUsername').focus();
             };
             errBanner.appendChild(jumpBtn);
+          } else if (data.code === 'ALREADY_EXISTS') {
+            const jumpBtn = document.createElement('button');
+            jumpBtn.type = 'button';
+            jumpBtn.className = 'error-banner-link';
+            jumpBtn.textContent = 'Edit email / mobile';
+            jumpBtn.onclick = () => {
+              goToStep(1);
+              checkStep1Availability({ checkPhone: true, checkEmail: true, force: true });
+            };
+            errBanner.appendChild(jumpBtn);
           } else if (data.code === 'UNDERAGE_REGISTRATION') {
             const jumpBtn = document.createElement('button');
             jumpBtn.type = 'button';
@@ -2111,6 +2333,18 @@ $maxBirthdate18 = (new DateTimeImmutable('today', new DateTimeZone('Asia/Manila'
     restoreRegisterDraft();
     regDraftReady = true;
     updateWizardUI();
+    {
+      const hasPhone = Boolean(normalizeStep1PhoneForCheck(document.getElementById('contactNumber')?.value));
+      const hasEmail = Boolean(normalizeStep1EmailForCheck(document.getElementById('email')?.value));
+      if (hasPhone || hasEmail) {
+        checkStep1Availability({ checkPhone: hasPhone, checkEmail: hasEmail, force: true }).then((avail) => {
+          if (currentStep > 1 && (avail.phone_taken || avail.email_taken)) {
+            currentStep = 1;
+            updateWizardUI();
+          }
+        });
+      }
+    }
   </script>
 </body>
 </html>

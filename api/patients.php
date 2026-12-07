@@ -1716,7 +1716,7 @@ if (!in_array($action, $unrestrictedStaffActions, true)) {
             }
         }
 
-        // Build structured active_medications JSON (supports multi-select medicines array or single medicine)
+        // Build structured active_medications JSON (supports multi-drug manual Rx array or single medicine)
         $activeMedsJson = null;
         if (!empty($medicinesArr)) {
             $cleanMeds = [];
@@ -1724,17 +1724,22 @@ if (!in_array($action, $unrestrictedStaffActions, true)) {
                 if (!is_array($mItem)) continue;
                 $mn = trim((string)($mItem['medicine_name'] ?? ($mItem['name'] ?? '')));
                 if ($mn === '') continue;
+                $df  = trim((string)($mItem['dosage_form'] ?? ''));
+                $sig = trim((string)($mItem['sig'] ?? ($mItem['instructions'] ?? ($mItem['dosage'] ?? ''))));
+                $qty = trim((string)($mItem['quantity'] ?? ''));
                 $cleanMeds[] = [
                     'medicine_name' => $mn,
-                    'dosage'        => trim((string)($mItem['dosage'] ?? '')) ?: 'Take as directed by physician',
-                    'quantity'      => trim((string)($mItem['quantity'] ?? '')) ?: 'Prescribed supply',
+                    'dosage_form'   => $df,
+                    'quantity'      => $qty,
+                    'sig'           => $sig ?: 'Take as directed by physician',
+                    'dosage'        => $sig ?: ($df ?: 'Take as directed by physician'),
                     'diagnosis'     => $diag ?: 'Clinical Consultation',
                     'recorded_by'   => $actor,
                     'prescribed_at' => date('Y-m-d H:i:s')
                 ];
             }
             if (!empty($cleanMeds)) {
-                $activeMedsJson = json_encode(count($cleanMeds) === 1 ? $cleanMeds[0] : $cleanMeds, JSON_UNESCAPED_UNICODE);
+                $activeMedsJson = json_encode($cleanMeds, JSON_UNESCAPED_UNICODE);
             }
         } elseif ($medName !== '' || $rx !== '') {
             $parsedName = $medName;
