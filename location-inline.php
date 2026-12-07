@@ -64,89 +64,82 @@
         </div>
       </div>
 
-      <!-- Right Column: Rounded White Map Frame with Soft Shadow -->
+      <!-- Right Column: Clean Map Frame -->
       <div id="sitemap-right-col" class="sitemap-right-col-inline">
         <div id="sitemap-card-frame" class="sitemap-card-frame-inline" title="Click to expand map">
-          <!-- Close Button (Visible only when Map Modal is Open) -->
-          <button
-            type="button"
-            id="btn-close-sitemap-modal"
-            class="sitemap-modal-close-btn"
-            aria-label="Close expanded map"
-            title="Close map"
-          >&times;</button>
+          <!-- Left Column inside Expanded Modal: Scrollable Building Directory -->
+          <aside id="modal-directory-sidebar" class="sitemap-modal-dir-sidebar bg-white border-b md:border-b-0 md:border-r border-slate-200 flex-col shrink-0" aria-label="Building Directory">
+            <div class="sitemap-modal-dir-header px-3.5 py-3 border-b border-slate-200 bg-white">
+              <div class="flex items-center justify-between gap-2 mb-2">
+                <h3 class="text-sm font-semibold text-slate-900 tracking-tight m-0">Building Directory</h3>
+                <span id="modal-dir-count" class="text-[11px] font-medium text-slate-500">0</span>
+              </div>
+              <input
+                type="search"
+                id="modal-dir-search"
+                placeholder="Search building or dept..."
+                autocomplete="off"
+                data-no-retain="1"
+                readonly
+                onfocus="this.removeAttribute('readonly')"
+                class="sitemap-modal-dir-search w-full h-8 px-2.5 text-xs text-slate-800 bg-[#f8fafc] border border-slate-200 rounded-md focus:outline-none focus:border-[#15803d] focus:bg-white"
+              />
+            </div>
+            <div id="modal-directory-scroll" class="sitemap-modal-dir-list overflow-y-auto flex-1">
+              <ul id="modal-directory-list" class="m-0 p-1.5 list-none">
+                <li class="px-3 py-4 text-center text-xs text-slate-400">Loading directory...</li>
+              </ul>
+            </div>
+          </aside>
 
-          <div class="sitemap-canvas-wrapper-inline">
-            
-            <!-- Fixed Compass Icon on Top Right of Map Box (Image 2) -->
+          <!-- Right Column: Interactive Map Canvas -->
+          <div class="sitemap-canvas-wrapper-inline flex-1 relative bg-[#f8fafc] overflow-hidden">
+            <!-- Close Button (Visible only when Map Modal is Open) -->
+            <button
+              type="button"
+              id="btn-close-sitemap-modal"
+              class="sitemap-modal-close-btn"
+              aria-label="Close expanded map"
+              title="Close map"
+            >&times;</button>
+
+            <!-- Fixed Compass Icon on Top-Left of Map Box (clear of upper-right route card & close button) -->
             <div class="sitemap-fixed-compass-inline" aria-hidden="true">
               <img src="/sdn/public/assets/map_compass.png?v=<?= @filemtime(__DIR__ . '/public/assets/map_compass.png') ?: '1' ?>" alt="Map Compass" loading="lazy" decoding="async" />
             </div>
 
-            <!-- Google Maps Style Navigation Floating Card / HUD -->
-            <div id="map-nav-hud" class="absolute top-3 left-3 bg-white/95 backdrop-blur-md rounded-xl p-3 shadow-xl border border-gray-200 transition-all duration-300 pointer-events-auto" style="z-index: 550; display: none;">
-              <div class="flex items-start justify-between gap-2.5">
-                <div class="flex items-start gap-2.5">
-                  <div class="w-9 h-9 rounded-full bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-md">
-                    <!-- Walking Person Icon -->
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M13 7a2 2 0 11-4 0 2 2 0 014 0zM9 13a4 4 0 00-4 4v4h3v-3.5l1.5-1.5 2 3H15v-4.5l-2-2.5 1-2.5 2 1.5V11h2V9l-3-2.5-2.5 1.5L9.5 9A4 4 0 009 13z" />
-                    </svg>
-                  </div>
-                  <div>
-                    <div class="flex items-center gap-1.5 flex-wrap">
-                      <span class="text-[10px] font-extrabold uppercase tracking-wider text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-100">Walking Route</span>
-                      <span id="nav-badge" class="text-[10px] font-bold text-gray-600 bg-gray-100 px-1.5 py-0.5 rounded">Bldg</span>
-                    </div>
-                    <h4 id="nav-destination-title" class="font-bold text-gray-900 text-[13px] leading-tight mt-1">Destination</h4>
-                    <div class="text-xs text-gray-600 mt-1 flex items-center gap-1.5 flex-wrap">
-                      <span class="text-emerald-700 font-bold" id="nav-time">~2 min</span>
-                      <span class="text-gray-300">•</span>
-                      <span class="font-medium text-gray-700" id="nav-dist">120 m</span>
-                      <span class="text-gray-300">•</span>
-                      <span class="text-gray-500 text-[11px]">Via Walkway</span>
-                    </div>
+            <!-- Upper-Right Floating Walking Route Info Panel (visible only when a building is selected) -->
+            <div id="map-nav-hud" class="sitemap-route-hud absolute top-4 right-4 md:right-16 bg-white border border-slate-200 rounded-lg p-3 shadow-sm pointer-events-auto w-64" style="z-index: 550; display: none;" role="region" aria-label="Selected building walking route">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="text-[10px] font-semibold uppercase tracking-wider text-[#15803d]">Walking Route</div>
+                  <h4 id="nav-destination-title" class="font-semibold text-slate-900 text-[13px] leading-snug mt-0.5 break-words">Destination</h4>
+                  <div class="text-xs text-slate-600 mt-1 flex items-center gap-1.5 flex-wrap">
+                    <span class="font-medium text-slate-800" id="nav-dist">0 meters</span>
+                    <span class="text-slate-300" aria-hidden="true">&middot;</span>
+                    <span class="font-semibold text-[#15803d]" id="nav-time">1 min walk</span>
                   </div>
                 </div>
-                <button id="btn-clear-route" class="text-gray-400 hover:text-gray-700 hover:bg-gray-100 p-1.5 rounded-lg transition-colors shrink-0" title="Hide route card" aria-label="Hide route card">
-                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"/></svg>
+                <button type="button" id="btn-clear-route" class="text-slate-400 hover:text-slate-700 hover:bg-slate-100 p-1 rounded border border-transparent hover:border-slate-200 transition-colors shrink-0" title="Clear route selection" aria-label="Clear route selection">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
                 </button>
               </div>
 
-              <!-- Quick Start Point Selector -->
-              <div class="nav-hud-footer mt-2.5 pt-2 border-t border-gray-100 flex items-center justify-between gap-2 text-[11px]">
-                <div class="flex items-center gap-1 text-gray-500 min-w-0">
-                  <span class="text-gray-400 shrink-0">From:</span>
-                  <select id="select-route-start" class="min-w-0 max-w-[9.5rem] bg-gray-50 border border-gray-200 rounded px-2 py-0.5 text-gray-700 font-medium text-[11px] focus:outline-none focus:border-blue-500 cursor-pointer">
-                    <option value="you_are_here">📍 You Are Here (Campus Path)</option>
-                    <option value="gate">🚪 Main Entrance (Gate 2)</option>
+              <!-- Compact Start Point Selector & Fit Action -->
+              <div class="nav-hud-footer mt-2.5 pt-2 border-t border-slate-200 flex items-center justify-between gap-2 text-[11px]">
+                <div class="flex items-center gap-1 text-slate-500 min-w-0">
+                  <span class="text-slate-400 shrink-0">From:</span>
+                  <select id="select-route-start" class="min-w-0 max-w-[8.75rem] bg-[#f8fafc] border border-slate-200 rounded px-1.5 py-0.5 text-slate-700 font-medium text-[11px] focus:outline-none focus:border-[#15803d] cursor-pointer">
+                    <option value="you_are_here">You Are Here</option>
+                    <option value="gate">Main Entrance (Gate 2)</option>
                   </select>
                 </div>
-                <button id="btn-fit-route" class="shrink-0 whitespace-nowrap text-[11px] text-blue-600 font-semibold hover:text-blue-800 transition-colors">Fit Route</button>
+                <button type="button" id="btn-fit-route" class="shrink-0 whitespace-nowrap text-[11px] text-[#15803d] font-semibold hover:underline cursor-pointer">Fit Route</button>
               </div>
             </div>
 
-            <!-- Reopen Walking Route Pill (shown after dismissing HUD while route stays active) -->
-            <button id="btn-reopen-route" type="button" class="absolute top-3 left-3 items-center gap-2 bg-white/95 backdrop-blur-md rounded-full pl-2 pr-3.5 py-1.5 shadow-lg border border-blue-200 text-xs font-semibold text-blue-700 hover:bg-blue-50 transition-all cursor-pointer pointer-events-auto" style="z-index: 550; display: none;" aria-label="Show walking route details">
-              <span class="w-6 h-6 rounded-full bg-blue-600 text-white inline-flex items-center justify-center shrink-0">
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M13 7a2 2 0 11-4 0 2 2 0 014 0zM9 13a4 4 0 00-4 4v4h3v-3.5l1.5-1.5 2 3H15v-4.5l-2-2.5 1-2.5 2 1.5V11h2V9l-3-2.5-2.5 1.5L9.5 9A4 4 0 009 13z" />
-                </svg>
-              </span>
-              <span id="reopen-route-label" class="max-w-[170px] truncate">Show Walking Route</span>
-            </button>
-
             <!-- Leaflet Map Container -->
             <div id="inline-map-container" class="absolute inset-0" style="z-index: 1;"></div>
-          </div>
-
-          <!-- Map interaction hint strip: shown only while the map modal is open -->
-          <div id="modal-map-hint" class="sitemap-modal-hint-bar bg-slate-50 border-t border-slate-200 px-4 py-2.5 text-xs sm:text-[13px] text-slate-600 items-center justify-center gap-2 text-center" role="note">
-            <svg class="w-4 h-4 shrink-0 text-[#15803d]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-            </svg>
-            <span>Click or tap any numbered building pin on the map to view its walking route and estimated distance.</span>
           </div>
         </div>
       </div>
@@ -348,25 +341,29 @@
     right: 16px;
     width: 36px;
     height: 36px;
-    border-radius: 50%;
+    border-radius: 8px;
     border: 1px solid #e2e8f0;
-    background: rgba(255, 255, 255, 0.96);
+    background: #ffffff;
     color: #334155;
-    font-size: 1.45rem;
+    font-size: 1.35rem;
     line-height: 1;
     display: none;
     align-items: center;
     justify-content: center;
     cursor: pointer;
     z-index: 650;
-    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.14);
-    transition: background-color 0.2s, color 0.2s, transform 0.2s;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
   }
 
   .sitemap-modal-close-btn:hover {
-    background: #e2e8f0;
+    background: #f8fafc;
+    border-color: #cbd5e1;
     color: #0f172a;
-    transform: scale(1.06);
+  }
+
+  /* Modal-only Building Directory Sidebar (hidden in inline preview, shown inside modal) */
+  .sitemap-modal-dir-sidebar {
+    display: none;
   }
 
   /* Pop-up Map Modal Backdrop (mounted directly under document.body above navbar) */
@@ -387,18 +384,16 @@
     height: 100vh;
     height: 100dvh;
     z-index: 99999;
-    background-color: rgba(15, 23, 42, 0.58);
-    backdrop-filter: blur(6px);
-    -webkit-backdrop-filter: blur(6px);
+    background-color: rgba(15, 23, 42, 0.52);
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 2.5rem 1.5rem;
+    padding: 2rem 1.5rem;
     box-sizing: border-box;
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
-    transition: opacity 0.28s ease, visibility 0.28s ease;
+    transition: opacity 0.2s ease, visibility 0.2s ease;
   }
 
   .sitemap-modal-backdrop-inline.open {
@@ -408,124 +403,131 @@
   }
 
   .sitemap-modal-holder-inline {
-    width: min(94vw, 1040px);
-    height: min(calc(100vh - 5rem), 800px);
-    min-height: min(560px, calc(100vh - 5rem));
+    width: min(94vw, 1140px);
+    height: 70vh;
+    min-height: min(500px, calc(100vh - 4rem));
+    max-height: min(800px, calc(100vh - 4rem));
     display: flex;
     flex-direction: column;
-    transform: translateY(14px) scale(0.98);
-    transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+    transform: translateY(8px);
+    transition: transform 0.2s ease;
   }
 
   .sitemap-modal-backdrop-inline.open .sitemap-modal-holder-inline {
-    transform: translateY(0) scale(1);
+    transform: translateY(0);
   }
 
   .sitemap-modal-holder-inline .sitemap-card-frame-inline {
     cursor: default;
     padding: 0;
-    border-radius: 20px;
-    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+    border-radius: 12px;
+    border: 1px solid #e2e8f0;
+    background-color: #ffffff;
+    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.12);
     height: 100%;
     max-height: 100%;
     min-height: 0;
     overflow: hidden;
     display: flex;
-    flex-direction: column;
+    flex-direction: row;
   }
 
-  .sitemap-modal-hint-bar {
-    display: none;
+  .sitemap-modal-holder-inline .sitemap-modal-dir-sidebar {
+    display: flex;
+    width: 18rem;
+    min-width: 18rem;
+    height: 100%;
+    min-height: 0;
+    background-color: #ffffff;
+    border-right: 1px solid #e2e8f0;
+  }
+
+  .sitemap-modal-dir-item-btn {
+    width: 100%;
+    text-align: left;
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.5rem 0.625rem;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: #1e293b;
+    font-size: 0.8rem;
+    line-height: 1.3;
+    cursor: pointer;
+    transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+  }
+
+  .sitemap-modal-dir-item-btn:hover {
+    background-color: #f8fafc;
+    border-color: #e2e8f0;
+  }
+
+  .sitemap-modal-dir-item-btn.is-active {
+    background-color: #f0fdf4;
+    border-color: #bbf7d0;
+    color: #15803d;
+    font-weight: 600;
+  }
+
+  .sitemap-modal-dir-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.6rem;
+    height: 1.5rem;
+    padding: 0 0.3rem;
+    border-radius: 4px;
+    background-color: #f8fafc;
+    border: 1px solid #e2e8f0;
+    color: #475569;
+    font-size: 0.7rem;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+
+  .sitemap-modal-dir-item-btn.is-active .sitemap-modal-dir-num {
+    background-color: #15803d;
+    border-color: #15803d;
+    color: #ffffff;
   }
 
   .sitemap-modal-holder-inline .sitemap-canvas-wrapper-inline {
     flex: 1 1 auto;
-    height: auto;
+    height: 100%;
     min-height: 0;
-    width: 100%;
+    min-width: 0;
     border-radius: 0;
-  }
-
-  .sitemap-modal-holder-inline .sitemap-modal-hint-bar {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.5rem;
-    flex-shrink: 0;
     background-color: #f8fafc;
-    border-top: 1px solid #e2e8f0;
-    padding: 0.625rem 1rem;
-    font-size: 13px;
-    line-height: 1.4;
-    color: #475569;
-    text-align: center;
   }
 
   .sitemap-modal-holder-inline .sitemap-modal-close-btn {
     display: flex;
   }
 
-  .sitemap-modal-holder-inline .sitemap-fixed-compass-inline {
-    top: 64px;
+  /* Upper-Right Floating Walking Route Info Panel (flat institutional white card) */
+  #map-nav-hud {
+    top: 16px;
     right: 16px;
+    left: auto;
+    width: 16rem;
+    max-width: calc(100% - 92px);
+    background-color: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
   }
 
   .sitemap-modal-holder-inline #map-nav-hud {
-    left: 16px;
     top: 16px;
-    right: auto !important;
-    width: 300px;
-    max-width: min(320px, calc(100% - 76px));
+    right: 64px;
+    left: auto;
+    width: 16rem;
+    max-width: calc(100% - 140px);
   }
 
-  .sitemap-modal-holder-inline #btn-reopen-route {
-    left: 16px;
-    top: 16px;
-    max-width: calc(100% - 76px);
-  }
-
-  .sitemap-modal-holder-inline #map-nav-hud .nav-hud-footer {
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.4rem;
-  }
-
-  .sitemap-modal-holder-inline #select-route-start {
-    width: auto;
-    max-width: 9.5rem;
-  }
-
-  .sitemap-modal-holder-inline #btn-fit-route {
-    align-self: center;
-  }
-
-  /* Glassmorphism Walking Route HUD (all viewports) */
-  #map-nav-hud {
-    width: 280px;
-    max-width: calc(100% - 104px);
-    right: auto;
-    background: rgba(255, 255, 255, 0.72) !important;
-    backdrop-filter: blur(14px) saturate(140%) !important;
-    -webkit-backdrop-filter: blur(14px) saturate(140%) !important;
-    border: 1px solid rgba(255, 255, 255, 0.7) !important;
-    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.12) !important;
-  }
-
-  #btn-reopen-route {
-    max-width: calc(100% - 104px);
-  }
-
-  #map-nav-hud .nav-hud-footer {
-    border-top-color: rgba(15, 23, 42, 0.08) !important;
-  }
-
-  #map-nav-hud #select-route-start {
-    background: rgba(255, 255, 255, 0.65) !important;
-    border-color: rgba(15, 23, 42, 0.14) !important;
-  }
-
-  /* Bottom-right Leaflet zoom stack: never collides with top-left WALKING ROUTE card or top-right close/compass */
+  /* Bottom-right Leaflet zoom stack: flat institutional style, clear of upper-right route card & top-left compass */
   #inline-map-container .leaflet-bottom.leaflet-right {
     bottom: 14px;
     right: 14px;
@@ -534,31 +536,32 @@
 
   #inline-map-container .leaflet-bottom.leaflet-right .leaflet-control-zoom {
     margin: 0;
-    border: 1px solid #cbd5e1;
-    border-radius: 10px;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
     overflow: hidden;
-    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.14);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
   }
 
   #inline-map-container .leaflet-control-zoom a {
     width: 34px;
     height: 34px;
     line-height: 34px;
-    font-size: 18px;
+    font-size: 17px;
     font-weight: 600;
     color: #1e293b;
-    background-color: rgba(255, 255, 255, 0.96);
+    background-color: #ffffff;
+    border-bottom-color: #e2e8f0;
   }
 
   #inline-map-container .leaflet-control-zoom a:hover {
-    background-color: #f1f5f9;
+    background-color: #f8fafc;
     color: #15803d;
   }
 
-  /* Mobile Modal & Compact Walking Route HUD */
+  /* Responsive Mobile Modal (< 768px): Horizontal scrollable building pill bar above map */
   @media (max-width: 767px) {
     .sitemap-modal-backdrop-inline {
-      padding: 1.75rem 0.75rem 1rem;
+      padding: 0.75rem;
       align-items: stretch;
     }
 
@@ -570,141 +573,92 @@
     }
 
     .sitemap-modal-holder-inline .sitemap-card-frame-inline {
-      border-radius: 16px;
+      flex-direction: column;
+      border-radius: 10px;
+    }
+
+    .sitemap-modal-holder-inline .sitemap-modal-dir-sidebar {
+      width: 100%;
+      min-width: 0;
+      height: auto;
+      max-height: 122px;
+      border-right: none;
+      border-bottom: 1px solid #e2e8f0;
+    }
+
+    .sitemap-modal-holder-inline .sitemap-modal-dir-header {
+      padding: 0.5rem 0.75rem 0.45rem;
+      border-bottom: none;
+    }
+
+    .sitemap-modal-holder-inline .sitemap-modal-dir-header > div {
+      margin-bottom: 0.35rem;
+    }
+
+    .sitemap-modal-holder-inline .sitemap-modal-dir-list {
+      overflow-x: auto;
+      overflow-y: hidden;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .sitemap-modal-holder-inline #modal-directory-list {
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0 0.75rem 0.55rem;
+      width: max-content;
+    }
+
+    .sitemap-modal-holder-inline #modal-directory-list li {
+      flex-shrink: 0;
+    }
+
+    .sitemap-modal-holder-inline .sitemap-modal-dir-item-btn {
+      width: auto;
+      white-space: nowrap;
+      padding: 0.32rem 0.6rem;
+      border: 1px solid #e2e8f0;
+      background-color: #f8fafc;
+      font-size: 0.75rem;
     }
 
     .sitemap-modal-holder-inline .sitemap-modal-close-btn {
-      top: 12px;
-      right: 12px;
+      top: 10px;
+      right: 10px;
+      width: 32px;
+      height: 32px;
+      font-size: 1.2rem;
     }
 
-    .sitemap-card-frame-inline .sitemap-fixed-compass-inline {
-      top: 12px;
-      right: 12px;
-      width: 52px;
-      height: 52px;
-    }
-
+    .sitemap-card-frame-inline .sitemap-fixed-compass-inline,
     .sitemap-modal-holder-inline .sitemap-fixed-compass-inline {
-      top: 56px;
-      right: 12px;
-      width: 52px;
-      height: 52px;
+      top: 10px;
+      left: 10px;
+      right: auto;
+      width: 44px;
+      height: 44px;
     }
 
-    .sitemap-modal-holder-inline .sitemap-modal-hint-bar {
-      padding: 0.6rem 0.85rem;
-      font-size: 12px;
+    #map-nav-hud {
+      top: 10px;
+      right: 10px;
+      width: 215px;
+      max-width: calc(100% - 68px);
+      padding: 0.55rem 0.65rem;
     }
 
-    #map-nav-hud,
     .sitemap-modal-holder-inline #map-nav-hud {
-      top: 12px !important;
-      left: 12px !important;
-      right: auto !important;
-      width: 224px !important;
-      max-width: calc(100% - 72px) !important;
-      padding: 7px 9px !important;
-      border-radius: 12px !important;
-      background: rgba(255, 255, 255, 0.72) !important;
-      backdrop-filter: blur(12px) saturate(140%) !important;
-      -webkit-backdrop-filter: blur(12px) saturate(140%) !important;
-      border: 1px solid rgba(255, 255, 255, 0.7) !important;
-      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12) !important;
-    }
-
-    #btn-reopen-route,
-    .sitemap-modal-holder-inline #btn-reopen-route {
-      top: 12px !important;
-      left: 12px !important;
-      max-width: calc(100% - 72px) !important;
+      top: 10px;
+      right: 50px;
+      width: 215px;
+      max-width: calc(100% - 108px);
+      padding: 0.55rem 0.65rem;
     }
 
     #inline-map-container .leaflet-bottom.leaflet-right {
-      bottom: 12px;
-      right: 12px;
-    }
-
-    #map-nav-hud > .flex {
-      gap: 6px !important;
-    }
-
-    #map-nav-hud > .flex > .flex {
-      gap: 7px !important;
-      min-width: 0;
-    }
-
-    #map-nav-hud .w-9.h-9 {
-      width: 24px !important;
-      height: 24px !important;
-      box-shadow: none !important;
-    }
-
-    #map-nav-hud .w-9.h-9 svg {
-      width: 14px !important;
-      height: 14px !important;
-    }
-
-    #map-nav-hud .text-\[10px\] {
-      font-size: 8.5px !important;
-      padding: 1px 5px !important;
-      line-height: 1.2 !important;
-    }
-
-    #map-nav-hud #nav-destination-title {
-      font-size: 11.5px !important;
-      margin-top: 2px !important;
-      line-height: 1.2 !important;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      max-width: 132px;
-    }
-
-    #map-nav-hud .text-xs {
-      font-size: 10px !important;
-      margin-top: 2px !important;
-      gap: 4px !important;
-      flex-wrap: nowrap !important;
-    }
-
-    #map-nav-hud .text-xs > span:nth-child(4),
-    #map-nav-hud .text-xs > span:nth-child(5) {
-      display: none !important;
-    }
-
-    #map-nav-hud #btn-clear-route {
-      padding: 3px !important;
-    }
-
-    #map-nav-hud #btn-clear-route svg {
-      width: 13px !important;
-      height: 13px !important;
-    }
-
-    #map-nav-hud .nav-hud-footer {
-      margin-top: 6px !important;
-      padding-top: 5px !important;
-      gap: 4px !important;
-      border-top-color: rgba(15, 23, 42, 0.08) !important;
-      font-size: 10px !important;
-    }
-
-    #map-nav-hud .nav-hud-footer > div > span {
-      display: none;
-    }
-
-    #map-nav-hud #select-route-start,
-    .sitemap-modal-holder-inline #select-route-start {
-      max-width: 7.4rem !important;
-      font-size: 10px !important;
-      padding: 2px 4px !important;
-      background: rgba(255, 255, 255, 0.65) !important;
-      border-color: rgba(15, 23, 42, 0.14) !important;
-    }
-
-    #map-nav-hud #btn-fit-route {
-      font-size: 10px !important;
+      bottom: 10px;
+      right: 10px;
     }
   }
 
@@ -715,16 +669,16 @@
     height: 100%;
     border-radius: 10px;
     overflow: hidden;
-    background-color: #ebf2ed;
+    background-color: #f8fafc;
   }
 
-  /* Fixed Compass on Top-Right of Map Box */
+  /* Fixed Compass on Top-Left of Map Box (clear of upper-right route card & close button) */
   .sitemap-fixed-compass-inline {
     position: absolute;
-    top: 16px;
-    right: 16px;
-    width: 78px;
-    height: 78px;
+    top: 14px;
+    left: 14px;
+    width: 60px;
+    height: 60px;
     z-index: 450;
     pointer-events: none;
     user-select: none;
@@ -1257,37 +1211,33 @@
           }).addTo(map);
 
           // 5. Destination Pin
+          const pinLabel = `${loc.id > 99 ? '' : loc.id + ' - '}${loc.name.length > 22 ? loc.name.substring(0, 20) + '...' : loc.name}`;
           currentDestMarker = L.marker([loc.y_coordinate, loc.x_coordinate], {
               icon: L.divIcon({
                   className: 'custom-dest-pin',
                   html: `
                     <div class="dest-pin-marker">
-                      <div style="background:#15803d; color:white; font-size:11px; font-weight:800; padding:3px 8px; border-radius:12px; box-shadow:0 3px 8px rgba(0,0,0,0.3); white-space:nowrap; border:1.5px solid #ffffff; display:flex; align-items:center; gap:3px;">
-                        <span>📍</span>
-                        <span>${loc.id > 99 ? '' : loc.id + ' • '}${loc.name.length > 22 ? loc.name.substring(0, 20) + '...' : loc.name}</span>
+                      <div style="background:#15803d; color:#ffffff; font-size:11px; font-weight:700; padding:3px 8px; border-radius:6px; white-space:nowrap; border:1.5px solid #ffffff; display:flex; align-items:center;">
+                        <span>${escapeHtml(pinLabel)}</span>
                       </div>
                       <div style="width:0; height:0; border-left:5px solid transparent; border-right:5px solid transparent; border-top:6px solid #15803d; margin-top:-1px;"></div>
                     </div>
                   `,
-                  iconSize: [140, 36],
-                  iconAnchor: [70, 36]
+                  iconSize: [148, 34],
+                  iconAnchor: [74, 34]
               }),
               zIndexOffset: 1100
           }).addTo(map);
 
-          // 6. Update HUD Card
+          // 6. Update Upper-Right Floating Route Info Panel
           const hud = document.getElementById('map-nav-hud');
-          const reopenBtn = document.getElementById('btn-reopen-route');
-          const reopenLabel = document.getElementById('reopen-route-label');
-          document.getElementById('nav-badge').textContent = `Bldg ${loc.id > 99 ? '•' : loc.id}`;
-          document.getElementById('nav-destination-title').textContent = loc.name;
-          document.getElementById('nav-time').textContent = `~${minutes} min`;
+          const destTitle = `${loc.id > 99 ? '' : loc.id + ' - '}${loc.name}`;
+          document.getElementById('nav-destination-title').textContent = destTitle;
           document.getElementById('nav-dist').textContent = `${meters} meters`;
-          if (reopenLabel) reopenLabel.textContent = `${loc.name} · ~${minutes} min`;
-          if (reopenBtn) reopenBtn.style.display = 'none';
+          document.getElementById('nav-time').textContent = `${minutes} ${minutes === 1 ? 'min' : 'mins'} walk`;
           hud.style.display = 'block';
 
-          // 7. Highlight in Sidebar
+          // 7. Highlight in Sidebars (inline + modal directory)
           highlightSidebarItem(loc.id);
 
           // 8. Preserve current zoom when zoomed in and pan smoothly to center the clicked building; otherwise keep full map view
@@ -1306,10 +1256,12 @@
           clearRouteLayers();
           activeDestinationId = null;
           document.getElementById('map-nav-hud').style.display = 'none';
-          const reopenBtn = document.getElementById('btn-reopen-route');
-          if (reopenBtn) reopenBtn.style.display = 'none';
           document.querySelectorAll('#inline-directory-list li').forEach(el => {
               el.classList.remove('active-dir-item');
+          });
+          document.querySelectorAll('#modal-directory-list .sitemap-modal-dir-item-btn').forEach(el => {
+              el.classList.remove('is-active');
+              el.setAttribute('aria-pressed', 'false');
           });
           fitWholeSiteMap(true);
       }
@@ -1322,22 +1274,20 @@
                   el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
               }
           });
+          document.querySelectorAll('#modal-directory-list .sitemap-modal-dir-item-btn').forEach(el => {
+              const match = parseInt(el.dataset.locId, 10) === id;
+              el.classList.toggle('is-active', match);
+              el.setAttribute('aria-pressed', match ? 'true' : 'false');
+              if (match && isSitemapModalOpen) {
+                  el.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+              }
+          });
       }
 
       // HUD Button Events
       document.getElementById('btn-clear-route').addEventListener('click', (e) => {
           e.stopPropagation();
-          document.getElementById('map-nav-hud').style.display = 'none';
-          const reopenBtn = document.getElementById('btn-reopen-route');
-          if (reopenBtn && activeDestinationId) reopenBtn.style.display = 'inline-flex';
-      });
-      document.getElementById('btn-reopen-route')?.addEventListener('click', (e) => {
-          e.stopPropagation();
-          const reopenBtn = document.getElementById('btn-reopen-route');
-          if (reopenBtn) reopenBtn.style.display = 'none';
-          if (activeDestinationId) {
-              document.getElementById('map-nav-hud').style.display = 'block';
-          }
+          clearRoute();
       });
       document.getElementById('btn-fit-route').addEventListener('click', () => {
           if (currentRouteLayers.length > 1) {
@@ -1360,6 +1310,7 @@
               if (json.success && json.data) {
                   locationsData = json.data;
                   renderSidebar(locationsData);
+                  renderModalDirectory(locationsData);
                   plotMarkers(locationsData);
               }
           } catch (error) {
@@ -1436,6 +1387,53 @@
           });
       }
 
+      function renderModalDirectory(data) {
+          const listEl = document.getElementById('modal-directory-list');
+          const countEl = document.getElementById('modal-dir-count');
+          if (!listEl) return;
+          listEl.innerHTML = '';
+          if (countEl) countEl.textContent = String(data.length);
+
+          if (data.length === 0) {
+              listEl.innerHTML = '<li class="px-3 py-4 text-center text-xs text-slate-400">No buildings found.</li>';
+              return;
+          }
+
+          data.forEach(loc => {
+              const li = document.createElement('li');
+              const btn = document.createElement('button');
+              btn.type = 'button';
+              btn.dataset.locId = loc.id;
+              btn.className = 'sitemap-modal-dir-item-btn';
+              const isActive = activeDestinationId === loc.id;
+              if (isActive) btn.classList.add('is-active');
+              btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+
+              const idLabel = loc.id > 99 ? '•' : String(loc.id);
+              const safeName = escapeHtml(loc.name);
+              btn.innerHTML = `
+                  <span class="sitemap-modal-dir-num">${idLabel}</span>
+                  <span class="truncate">${safeName}</span>
+              `;
+              btn.addEventListener('click', (e) => {
+                  e.stopPropagation();
+                  drawRouteTo(loc);
+              });
+              li.appendChild(btn);
+              listEl.appendChild(li);
+          });
+      }
+
+      document.getElementById('modal-dir-search')?.addEventListener('input', (e) => {
+          const q = (e.target.value || '').toLowerCase().trim();
+          const filtered = locationsData.filter(loc =>
+              String(loc.id).includes(q)
+              || loc.name.toLowerCase().includes(q)
+              || (loc.description && loc.description.toLowerCase().includes(q))
+          );
+          renderModalDirectory(filtered);
+      });
+
       function applyDirectoryFilter(term) {
           const query = (term || '').toLowerCase();
           let filtered = locationsData.filter(loc =>
@@ -1480,8 +1478,8 @@
 
       function preventPageScrollOnSitemapModal(e) {
           if (!isSitemapModalOpen) return;
-          // Allow map zoom/pan; block background page scrolling behind the modal
-          if (e.target && e.target.closest && e.target.closest('#inline-map-container')) {
+          // Allow map zoom/pan and modal directory scrolling; block background page scroll
+          if (e.target && e.target.closest && e.target.closest('#inline-map-container, #modal-directory-sidebar')) {
               return;
           }
           e.preventDefault();
@@ -1531,8 +1529,8 @@
 
       cardFrame.addEventListener('click', (e) => {
           if (isSitemapModalOpen) return;
-          // Don't trigger modal open if clicking HUD clear/fit buttons, zoom controls, or pins while zoomed in
-          if (e.target && e.target.closest && e.target.closest('#map-nav-hud, #btn-reopen-route, .leaflet-control-zoom, #btn-close-sitemap-modal, #modal-map-hint')) {
+          // Don't trigger modal open if clicking HUD clear/fit buttons, zoom controls, directory, or pins while zoomed in
+          if (e.target && e.target.closest && e.target.closest('#map-nav-hud, #modal-directory-sidebar, .leaflet-control-zoom, #btn-close-sitemap-modal')) {
               return;
           }
           if (isZoomedIn() && e.target && e.target.closest && e.target.closest('.custom-number-marker')) {
@@ -1554,7 +1552,7 @@
               closeSitemapModal(e);
               return;
           }
-          if (e.target && e.target.closest && e.target.closest('#map-nav-hud')) return;
+          if (e.target && e.target.closest && e.target.closest('#map-nav-hud, #modal-directory-sidebar')) return;
           if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(e.key)) {
               e.preventDefault();
           }

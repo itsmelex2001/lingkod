@@ -46,6 +46,37 @@ function isNoPhotoPatientRow(array $r): bool
     return false;
 }
 
+/**
+ * Ensure soft-delete cancellation audit columns exist on patients and appointments.
+ */
+function ensureCancellationAuditColumns(PDO $pdo): void
+{
+    static $checked = false;
+    if ($checked) return;
+    $checked = true;
+
+    $isPg = dbIsPgsql();
+    $tsType = $isPg ? 'TIMESTAMPTZ' : 'DATETIME';
+    foreach (['patients', 'appointments'] as $tbl) {
+        try {
+            $cols = dbTableColumns($pdo, $tbl);
+            if (empty($cols)) continue;
+            if (!in_array('cancelled_at', $cols, true)) {
+                $sql = $isPg
+                    ? "ALTER TABLE {$tbl} ADD COLUMN IF NOT EXISTS cancelled_at {$tsType} NULL"
+                    : "ALTER TABLE {$tbl} ADD COLUMN cancelled_at {$tsType} NULL";
+                try { $pdo->exec($sql); } catch (Throwable $ignore) {}
+            }
+            if (!in_array('cancellation_reason', $cols, true)) {
+                $sql = $isPg
+                    ? "ALTER TABLE {$tbl} ADD COLUMN IF NOT EXISTS cancellation_reason VARCHAR(255) NULL"
+                    : "ALTER TABLE {$tbl} ADD COLUMN cancellation_reason VARCHAR(255) NULL";
+                try { $pdo->exec($sql); } catch (Throwable $ignore) {}
+            }
+        } catch (Throwable $ignoreTbl) {}
+    }
+}
+
 $method = $_SERVER['REQUEST_METHOD'];
 
 // ── GET ─────────────────────────────────────────────────────────────────────
@@ -583,16 +614,29 @@ if ($method === 'GET') {
             'img'       => (!empty($pCols) && in_array('profile_image', $pCols, true)) ? 'p.profile_image,' : 'NULL AS profile_image,',
             'prio'      => (!empty($pCols) && in_array('priority_category', $pCols, true)) ? 'p.priority_category,' : 'NULL AS priority_category,',
             'fu_mode'   => (!empty($pCols) && in_array('follow_up_mode', $pCols, true)) ? 'p.follow_up_mode,' : 'NULL AS follow_up_mode,',
-            'vitals'    => $pHas('vitals_json') ? 'p.vitals_json,' : 'NULL AS vitals_json,',
-            'fu_notes'  => $pHas('follow_up_notes') ? 'p.follow_up_notes,' : 'NULL AS follow_up_notes,',
-            'doc_title' => $dHas('title') ? 'd.title AS doctor_title,' : 'NULL AS doctor_title,',
-            'doc_lic'   => $dHas('license_number') ? 'd.license_number AS doctor_license' : 'NULL AS doctor_license',
+            'vitals'        => $pHas('vitals_json') ? 'p.vitals_json,' : 'NULL AS vitals_json,',
+            'fu_notes'      => $pHas('follow_up_notes') ? 'p.follow_up_notes,' : 'NULL AS follow_up_notes,',
+            'cancelled_at'  => (!empty($pCols) && in_array('cancelled_at', $pCols, true)) ? 'p.cancelled_at,' : 'NULL AS cancelled_at,',
+            'cancel_reason' => (!empty($pCols) && in_array('cancellation_reason', $pCols, true)) ? 'p.cancellation_reason,' : 'NULL AS cancellation_reason,',
+            'doc_title'     => $dHas('title') ? 'd.title AS doctor_title,' : 'NULL AS doctor_title,',
+            'doc_lic'       => $dHas('license_number') ? 'd.license_number AS doctor_license' : 'NULL AS doctor_license',
         ];
     };
+
+    $walkinQueueOnly = !empty($_GET['walkin_queue']);
+    $includeCancelledWalkins = !empty($_GET['include_cancelled']);
+    $walkinActiveQueueSql = "(COALESCE(p.unscheduled_walkin, 0) = 1 OR LOWER(COALESCE(p.appointment_type, '')) = 'walk-in')";
+    $excludeCancelledSql = "LOWER(COALESCE(p.status, '')) NOT IN ('cancelled', 'canceled', 'cancelled_by_patient', 'rejected', 'declined', 'no-show', 'no_show')";
 
     if (in_array(strtolower((string)$role), ['admin', 'superadmin'], true)) {
         $isPmiGlobal = !empty($_GET['deduplicate']);
         $filterSql = $isPmiGlobal ? '' : "AND $bookedOnlySql";
+        if ($walkinQueueOnly) {
+            $filterSql .= " AND {$walkinActiveQueueSql}";
+            if (!$includeCancelledWalkins) {
+                $filterSql .= " AND {$excludeCancelledSql}";
+            }
+        }
         if ($filter === 'week') {
             $filterSql .= " AND {$pCreatedDateExpr} BETWEEN '{$pWeekStart}' AND '{$pWeekEnd}'";
         } elseif ($filter === 'month') {
@@ -624,7 +668,7 @@ if ($method === 'GET') {
                         p.next_visit_date, {$opt['vitals']} {$opt['fu_notes']} {$opt['fu_mode']} {$opt['prio']}
                         p.rescheduled_by_staff, p.rescheduled_from_date, p.rescheduled_at,
                         p.teleconsult_platform, p.teleconsult_link, p.teleconsult_notes,
-                        p.reminder_status, p.reminder_sent_at, p.created_at,
+                        p.reminder_status, p.reminder_sent_at, {$opt['cancelled_at']} {$opt['cancel_reason']} p.created_at,
                         d.id AS doctor_id, d.status AS doctor_status, {$opt['doc_title']} {$opt['doc_lic']}
                  FROM patients p
                  LEFT JOIN doctors d ON (p.assigned_doctor = d.name OR p.assigned_doctor = CONCAT('Dr. ', d.name) OR REPLACE(p.assigned_doctor, 'Dr. ', '') = REPLACE(d.name, 'Dr. ', ''))
@@ -833,6 +877,13 @@ if ($method === 'GET') {
         }
     }
     
+    if ($walkinQueueOnly) {
+        $whereClauses[] = $walkinActiveQueueSql;
+        if (!$includeCancelledWalkins) {
+            $whereClauses[] = $excludeCancelledSql;
+        }
+    }
+
     if ($filter === 'week') {
         $whereClauses[] = "{$pCreatedDateExpr} BETWEEN '{$pWeekStart}' AND '{$pWeekEnd}'";
     } elseif ($filter === 'month') {
@@ -859,7 +910,7 @@ if ($method === 'GET') {
                     p.next_visit_date, {$opt['vitals']} {$opt['fu_notes']} {$opt['fu_mode']} {$opt['prio']}
                     p.rescheduled_by_staff, p.rescheduled_from_date, p.rescheduled_at,
                     p.teleconsult_platform, p.teleconsult_link, p.teleconsult_notes,
-                    p.reminder_status, p.reminder_sent_at, p.created_at,
+                    p.reminder_status, p.reminder_sent_at, {$opt['cancelled_at']} {$opt['cancel_reason']} p.created_at,
                     d.id AS doctor_id, d.status AS doctor_status, {$opt['doc_title']} {$opt['doc_lic']}
              FROM patients p
              LEFT JOIN doctors d ON (p.assigned_doctor = d.name OR p.assigned_doctor = CONCAT('Dr. ', d.name) OR REPLACE(p.assigned_doctor, 'Dr. ', '') = REPLACE(d.name, 'Dr. ', ''))
@@ -927,7 +978,7 @@ function isDeptMatch($d1, $d2): bool {
 $unrestrictedStaffActions = [
     'assign_department', 'update_department', 'assign', 'reschedule_assign',
     'approve', 'accept', 'send_approval_notice', 'completed', 'referral',
-    'ongoing', 'start_consultation', 'arrived', 'check_in', 'cancel', 'reject'
+    'ongoing', 'start_consultation', 'arrived', 'check_in', 'cancel', 'reject', 'cancel_walkin'
 ];
 if (!in_array($action, $unrestrictedStaffActions, true)) {
     if ($role !== 'admin' && !empty($staffDept) && !isDeptMatch($patient['department'], $staffDept)) {
@@ -1258,20 +1309,89 @@ if (!in_array($action, $unrestrictedStaffActions, true)) {
         respondOk(['message' => "Consultation for $name is now Ongoing."]);
     }
 
-    // ── 4. Reject / Cancel / Decline ──────────────────────────────────────
-    if ($action === 'reject' || $action === 'cancel') {
-        $currSt = strtolower(trim($patient['status'] ?? ''));
-        if (in_array($currSt, ['completed', 'rejected', 'cancelled', 'transferred'])) {
-            respondErr("Cannot decline or cancel patient in '{$patient['status']}' status.");
+    // ── 4. Reject / Cancel / Decline / Soft-Cancel Walk-in ────────────────
+    if ($action === 'reject' || $action === 'cancel' || $action === 'cancel_walkin') {
+        $currSt = strtolower(trim((string)($patient['status'] ?? '')));
+        if (in_array($currSt, ['completed', 'rejected', 'cancelled', 'canceled', 'cancelled_by_patient', 'declined', 'transferred'], true)) {
+            respondErr("Cannot decline or cancel patient in '{$patient['status']}' status.", 422);
         }
-        $upd = $pdo->prepare(
-            "UPDATE patients SET status = 'cancelled', updated_at = NOW() WHERE patient_id = ?"
-        );
-        $upd->execute([$patientId]);
 
-        addLog($pdo, 'info', 'Patient Cancelled/Declined', $actor,
-               "Patient $patientId ($name) appointment was declined/cancelled by staff.");
-        respondOk(['message' => "Appointment for $name has been cancelled/declined."]);
+        $isWalkinRow = !empty($patient['unscheduled_walkin'])
+            || strtolower(trim((string)($patient['appointment_type'] ?? ''))) === 'walk-in';
+        if ($action === 'cancel_walkin' && !$isWalkinRow) {
+            respondErr('Only walk-in visits can be cancelled through this action.', 422);
+        }
+
+        $reason = trim((string)($body['cancellation_reason'] ?? $body['reason'] ?? ''));
+        $reason = mb_substr($reason, 0, 255);
+        if ($action === 'cancel_walkin' && $reason === '') {
+            respondErr('Please select or enter a brief reason for cancelling this walk-in visit.', 422);
+        }
+
+        ensureCancellationAuditColumns($pdo);
+
+        $cancelledAt = date('Y-m-d H:i:s');
+        $upd = $pdo->prepare(
+            "UPDATE patients
+             SET status = 'Cancelled',
+                 cancelled_at = ?,
+                 cancellation_reason = ?,
+                 updated_at = NOW()
+             WHERE patient_id = ?"
+        );
+        $upd->execute([$cancelledAt, $reason !== '' ? $reason : null, $patientId]);
+
+        $refNo = trim((string)($patient['reference_no'] ?? ''));
+        try {
+            if ($refNo !== '') {
+                $pdo->prepare(
+                    "UPDATE appointments
+                     SET status = 'Cancelled',
+                         cancelled_at = ?,
+                         cancellation_reason = ?,
+                         updated_at = NOW()
+                     WHERE patient_id = ? OR reference_no = ?"
+                )->execute([$cancelledAt, $reason !== '' ? $reason : null, $patientId, $refNo]);
+            } else {
+                $pdo->prepare(
+                    "UPDATE appointments
+                     SET status = 'Cancelled',
+                         cancelled_at = ?,
+                         cancellation_reason = ?,
+                         updated_at = NOW()
+                     WHERE patient_id = ?"
+                )->execute([$cancelledAt, $reason !== '' ? $reason : null, $patientId]);
+            }
+        } catch (Throwable $ignoreApptCol) {
+            try {
+                if ($refNo !== '') {
+                    $pdo->prepare("UPDATE appointments SET status = 'Cancelled', updated_at = NOW() WHERE patient_id = ? OR reference_no = ?")
+                        ->execute([$patientId, $refNo]);
+                } else {
+                    $pdo->prepare("UPDATE appointments SET status = 'Cancelled', updated_at = NOW() WHERE patient_id = ?")
+                        ->execute([$patientId]);
+                }
+            } catch (Throwable $ignoreAppt) {}
+        }
+
+        $refLbl = $refNo !== '' ? $refNo : $patientId;
+        $reasonNote = $reason !== '' ? " Reason: {$reason}." : '';
+        addLog(
+            $pdo,
+            'info',
+            $action === 'cancel_walkin' ? 'Walk-in Visit Cancelled' : 'Patient Cancelled/Declined',
+            $actor,
+            "Visit {$refLbl} ({$name}) marked as Cancelled by staff.{$reasonNote}"
+        );
+        respondOk([
+            'message'             => $action === 'cancel_walkin'
+                ? "Walk-in visit {$refLbl} ({$name}) marked as Cancelled."
+                : "Appointment for {$name} has been cancelled/declined.",
+            'patient_id'          => $patientId,
+            'status'              => 'Cancelled',
+            'cancelled_at'        => $cancelledAt,
+            'cancellation_reason' => $reason !== '' ? $reason : null,
+        ]);
     }
 
     // ── 5. Assign Doctor ──────────────────────────────────────────────────
@@ -2352,68 +2472,9 @@ if (!in_array($action, $unrestrictedStaffActions, true)) {
         exit;
     }
 
-    // ── Remove Cancelled Walk-in Record (strictly limited to cancelled walk-ins) ──
+    // ── Hard deletion disabled per clinical data retention & audit trail policy ──
     if ($action === 'delete_cancelled_walkin') {
-        $isWalkinRow = !empty($patient['unscheduled_walkin'])
-            || strtolower(trim((string)($patient['appointment_type'] ?? ''))) === 'walk-in';
-        $stLower = strtolower(trim((string)($patient['status'] ?? '')));
-        $isCancelledRow = in_array($stLower, ['cancelled', 'canceled', 'cancelled_by_patient', 'rejected', 'declined', 'no-show', 'no_show'], true);
-
-        if (!$isWalkinRow) {
-            respondErr('Only walk-in entries can be removed here.', 422);
-        }
-        if (!$isCancelledRow) {
-            respondErr('Only cancelled walk-in entries can be removed. Active and completed records are preserved for audit history.', 422);
-        }
-
-        $rowId  = (int)($patient['id'] ?? 0);
-        $refNo  = trim((string)($patient['reference_no'] ?? ''));
-        $refLbl = $refNo !== '' ? $refNo : $patientId;
-
-        $pdo->beginTransaction();
-        try {
-            try {
-                if ($refNo !== '') {
-                    $pdo->prepare("DELETE FROM appointments WHERE patient_id = ? OR reference_no = ?")->execute([$patientId, $refNo]);
-                } else {
-                    $pdo->prepare("DELETE FROM appointments WHERE patient_id = ?")->execute([$patientId]);
-                }
-            } catch (Throwable $ignoreApptDel) {}
-            try {
-                $pdo->prepare("DELETE FROM progress_notes WHERE patient_id = ?")->execute([$patientId]);
-            } catch (Throwable $ignoreNotesDel) {}
-            try {
-                if ($rowId > 0) {
-                    $pdo->prepare("DELETE FROM sms_logs WHERE appointment_id = ? OR patient_id = ?")->execute([$rowId, $patientId]);
-                } else {
-                    $pdo->prepare("DELETE FROM sms_logs WHERE patient_id = ?")->execute([$patientId]);
-                }
-            } catch (Throwable $ignoreSmsDel) {}
-
-            if ($rowId > 0) {
-                $pdo->prepare("DELETE FROM patients WHERE id = ?")->execute([$rowId]);
-            } else {
-                $pdo->prepare("DELETE FROM patients WHERE patient_id = ?")->execute([$patientId]);
-            }
-            $pdo->commit();
-        } catch (Throwable $delErr) {
-            if ($pdo->inTransaction()) $pdo->rollBack();
-            error_log('[patients.php delete_cancelled_walkin] ' . $delErr->getMessage());
-            respondErr('Unable to remove cancelled walk-in entry.', 500);
-        }
-
-        addLog(
-            $pdo,
-            'warning',
-            'Cancelled Walk-in Removed',
-            $actor,
-            "Permanently removed cancelled walk-in {$refLbl} ({$name}) from Walk-in Patients."
-        );
-        respondOk([
-            'message'    => "Cancelled walk-in {$refLbl} ({$name}) removed.",
-            'patient_id' => $patientId,
-            'id'         => $rowId,
-        ]);
+        respondErr('Hard deletion of walk-in patient records is disabled to preserve medical audit trails. Use the Cancel Visit workflow instead.', 400);
     }
 
     // ── Hard deletion disabled per clinical data retention requirement ──

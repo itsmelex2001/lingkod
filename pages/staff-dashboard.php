@@ -300,6 +300,11 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                         <span class="staff-mobile-brand-dept"><?= htmlspecialchars(ucwords(strtolower($deptLabel))) ?></span>
                     </div>
                 </div>
+                <nav id="staffHeaderRecordBreadcrumb" class="staff-header-record-crumb" aria-label="Breadcrumb" hidden>
+                    <button type="button" class="rec-ehr-v3-crumb-back" onclick="closeInlinePatientRecord()">Patient Records</button>
+                    <span class="rec-ehr-v3-crumb-sep" aria-hidden="true">&rsaquo;</span>
+                    <span class="rec-ehr-v3-crumb-current" id="inlineRecBreadcrumbName">Patient Detail</span>
+                </nav>
                 <div class="header-right-meta">
                     <div class="staff-notif-wrap" id="staffNotifContainer">
                         <button type="button" class="staff-notif-btn" id="staffNotifBtn" aria-label="Notifications" aria-haspopup="true" aria-expanded="false">
@@ -561,7 +566,7 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                             <div class="toolbar-left">
                                 <div class="filter-pills-group mobile-scroll-x" role="group" aria-label="Filter walk-in patients by status">
                                     <button type="button" class="filter-pill-btn walkin-pill-filter active" data-walkin-status="all">
-                                        All <span id="walkinCountAll" aria-live="polite" aria-atomic="true">0</span>
+                                        Active <span id="walkinCountAll" aria-live="polite" aria-atomic="true">0</span>
                                     </button>
                                     <button type="button" class="filter-pill-btn walkin-pill-filter" data-walkin-status="confirmed">
                                         Confirmed <span id="walkinCountConfirmed" aria-live="polite" aria-atomic="true">0</span>
@@ -961,13 +966,6 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                     <!-- State B: Inline Patient Consultation Record View (Modern Tabbed EHR) -->
                     <div id="recordsDetailView" class="rec-ehr-view rec-ehr-v3" hidden>
                         <div class="rec-ehr-v3-header-shell">
-                            <!-- Breadcrumb Bar -->
-                            <nav class="rec-ehr-v3-crumbbar" aria-label="Breadcrumb">
-                                <button type="button" class="rec-ehr-v3-crumb-back" onclick="closeInlinePatientRecord()">Patient Records</button>
-                                <span class="rec-ehr-v3-crumb-sep" aria-hidden="true">&rsaquo;</span>
-                                <span class="rec-ehr-v3-crumb-current" id="inlineRecBreadcrumbName">Patient Detail</span>
-                            </nav>
-
                             <!-- Profile Header Row -->
                             <div class="rec-ehr-v3-profile-row">
                                 <div class="rec-ehr-v3-profile-left">
@@ -2206,6 +2204,47 @@ $firstName = explode(' ', trim($userFullName))[0] ?: 'Staff';
                 <button type="button" class="btn-clean outline" id="staffConfirmCancel">Keep visit</button>
                 <button type="button" class="btn-clean danger-outline" id="staffConfirmOk">Confirm</button>
             </div>
+        </div>
+    </div>
+
+    <!-- Walk-in Soft-Delete Cancellation Modal -->
+    <div id="walkinCancelModal" class="clean-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="walkinCancelTitle" onclick="if(event.target===this) closeCancelWalkinModal()">
+        <div class="clean-modal-box walkin-cancel-modal-box">
+            <div class="clean-modal-header">
+                <div>
+                    <h3 id="walkinCancelTitle">Cancel Walk-in Visit</h3>
+                    <p id="walkinCancelSubtitle" class="walkin-cancel-subtitle">Select or enter a brief reason before cancelling this visit.</p>
+                </div>
+                <button type="button" class="clean-modal-close" onclick="closeCancelWalkinModal()" aria-label="Close cancel visit modal">&times;</button>
+            </div>
+            <form id="walkinCancelForm" onsubmit="event.preventDefault(); submitCancelWalkinVisit();">
+                <div class="clean-modal-body" style="display:flex; flex-direction:column; gap:12px;">
+                    <input type="hidden" id="walkinCancelPatientId">
+                    <input type="hidden" id="walkinCancelRefLabel">
+                    <div class="form-group-clean">
+                        <label for="walkinCancelReasonSelect">Cancellation Reason <span style="color:#b91c1c;">*</span></label>
+                        <select id="walkinCancelReasonSelect" class="form-control-clean" onchange="syncWalkinCancelReasonUi()">
+                            <option value="">Select a reason...</option>
+                            <option value="Patient left before consultation">Patient left before consultation</option>
+                            <option value="Duplicate walk-in registration">Duplicate walk-in registration</option>
+                            <option value="Wrong department / re-routed">Wrong department / re-routed</option>
+                            <option value="Patient requested cancellation">Patient requested cancellation</option>
+                            <option value="Doctor unavailable / clinic closed">Doctor unavailable / clinic closed</option>
+                            <option value="Other">Other (specify below)</option>
+                        </select>
+                    </div>
+                    <div class="form-group-clean">
+                        <label for="walkinCancelReasonText" id="walkinCancelReasonTextLabel">Brief Details / Custom Reason</label>
+                        <textarea id="walkinCancelReasonText" class="form-control-clean" rows="2" maxlength="255" placeholder="Enter a brief reason for the audit log..." oninput="syncWalkinCancelReasonUi()"></textarea>
+                    </div>
+                    <p id="walkinCancelError" class="walkin-cancel-error" role="alert" style="display:none;"></p>
+                    <p class="walkin-cancel-audit-note">This visit will be marked as <strong>Cancelled</strong> with a timestamp and reason, and retained in historical logs and reports.</p>
+                </div>
+                <div class="clean-modal-footer">
+                    <button type="button" class="btn-clean outline" onclick="closeCancelWalkinModal()">Keep Visit</button>
+                    <button type="submit" class="btn-clean danger-outline btn-cancel-visit" id="btnConfirmWalkinCancel">Cancel Visit</button>
+                </div>
+            </form>
         </div>
     </div>
 

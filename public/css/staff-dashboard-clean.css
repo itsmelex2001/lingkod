@@ -1750,6 +1750,61 @@ body {
   border-color: #fda4af;
 }
 
+.btn-clean.danger-outline.btn-cancel-visit {
+  background: #ffffff;
+  border: 1px solid #e2c4c9;
+  color: #b91c1c;
+  box-shadow: none;
+  font-weight: 500;
+}
+
+.btn-clean.danger-outline.btn-cancel-visit:hover:not(:disabled) {
+  background: #fef2f2;
+  border-color: #dc2626;
+  color: #991b1b;
+  box-shadow: none;
+}
+
+.walkin-cancel-modal-box {
+  max-width: 460px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+  border: 1px solid #cbd5e1;
+}
+
+.walkin-cancel-subtitle {
+  font-size: 0.78rem;
+  color: #64748b;
+  margin: 2px 0 0;
+}
+
+.walkin-cancel-audit-note {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  color: #475569;
+  font-size: 0.76rem;
+  line-height: 1.4;
+}
+
+.walkin-cancel-error {
+  margin: 0;
+  color: #b91c1c;
+  font-size: 0.78rem;
+  font-weight: 500;
+}
+
+.walkin-cancel-meta {
+  margin-top: 4px;
+  font-size: 0.72rem;
+  color: #64748b;
+  max-width: 210px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .btn-clean.sm {
   padding: 0.34rem 0.72rem;
   font-size: 0.76rem;

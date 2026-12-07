@@ -833,7 +833,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function isCancelledStatus(st) {
     const s = (st || '').toLowerCase().trim();
-    return s === 'rejected' || s === 'cancelled' || s === 'no-show';
+    return s === 'rejected'
+      || s === 'cancelled'
+      || s === 'canceled'
+      || s === 'cancelled_by_patient'
+      || s === 'declined'
+      || s === 'no-show'
+      || s === 'no_show';
   }
 
   function isInquiryRecord(p) {
@@ -931,8 +937,9 @@ document.addEventListener('DOMContentLoaded', () => {
     setElText('pillCountTransferred', transferred);
     setElText('pillCountCancelled', cancelled);
 
-    // Walk-in Patients tab filter pills
-    setElText('walkinCountAll', walkinAppts.length);
+    // Walk-in Patients tab filter pills (default Active queue excludes Cancelled)
+    const walkinActive = walkinAppts.filter(p => !isCancelledStatus(p.status)).length;
+    setElText('walkinCountAll', walkinActive);
     setElText('walkinCountConfirmed', walkinConfirmed);
     setElText('walkinCountInClinic', walkinInClinic);
     setElText('walkinCountCompleted', walkinCompleted);
@@ -2171,8 +2178,10 @@ document.addEventListener('DOMContentLoaded', () => {
         const hay = `${p.full_name || ''} ${p.patient_id || ''} ${p.reference_no || ''} ${p.contact_number || ''} ${p.chief_complaints || ''} ${p.priority_category || ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
-      if (walkinStatus !== 'all') {
-        const s = (p.status || '').toLowerCase();
+      const s = (p.status || '').toLowerCase();
+      if (walkinStatus === 'all') {
+        if (isCancelledStatus(s)) return false;
+      } else {
         if (walkinStatus === 'confirmed' && !(isConfirmedStatus(s) || inApprovalStatus(s))) return false;
         if (walkinStatus === 'in_clinic' && !isInClinicStatus(s)) return false;
         if (walkinStatus === 'completed' && s !== 'completed') return false;
@@ -2221,21 +2230,28 @@ document.addEventListener('DOMContentLoaded', () => {
           `<button type="button" class="btn-clean primary sm" onclick="handleCheckIn('${safePid}', this)">Check in</button>` +
           `<button type="button" class="btn-clean outline sm" onclick="openWalkinSlipForRecord('${safePid}')">Queue Slip</button>` +
           `<button type="button" class="btn-clean outline sm" onclick="openPatientDetailsModal('${safePid}')">View</button>` +
-          `<button type="button" class="btn-clean danger-outline sm" onclick="handleReject('${safePid}')">Cancel</button>`;
+          `<button type="button" class="btn-clean danger-outline sm btn-cancel-visit" onclick="openCancelWalkinModal('${safePid}', '${safeRef}', this)">Cancel Visit</button>`;
       } else if (isInClinicStatus(statusNorm)) {
         inlineButtons =
           `<button type="button" class="btn-clean primary sm" onclick="openConsultationWorkspace('${safePid}')">Consult</button>` +
           `<button type="button" class="btn-clean outline sm" onclick="openWalkinSlipForRecord('${safePid}')">Queue Slip</button>` +
-          `<button type="button" class="btn-clean danger-outline sm" onclick="handleReject('${safePid}')">Cancel</button>`;
+          `<button type="button" class="btn-clean danger-outline sm btn-cancel-visit" onclick="openCancelWalkinModal('${safePid}', '${safeRef}', this)">Cancel Visit</button>`;
       } else if (isCancelled) {
         inlineButtons =
           `<button type="button" class="btn-clean outline sm" onclick="openWalkinSlipForRecord('${safePid}')">Queue Slip</button>` +
-          `<button type="button" class="btn-clean danger-outline sm px-2.5 py-1.5 text-xs font-medium text-rose-600 bg-white border border-rose-200 rounded-md hover:bg-rose-50" onclick="removeCancelledWalkin('${safePid}', '${safeRef}', this)">Remove</button>`;
+          `<button type="button" class="btn-clean outline sm" onclick="openPatientDetailsModal('${safePid}')">View Record</button>`;
       } else {
         inlineButtons =
           `<button type="button" class="btn-clean outline sm" onclick="openWalkinSlipForRecord('${safePid}')">Queue Slip</button>` +
           `<button type="button" class="btn-clean outline sm" onclick="openPatientDetailsModal('${safePid}')">View Record</button>`;
       }
+
+      const cancelReasonText = isCancelled && p.cancellation_reason
+        ? String(p.cancellation_reason).trim()
+        : '';
+      const cancelMetaHtml = cancelReasonText
+        ? `<div class="walkin-cancel-meta" title="${escapeHtml(cancelReasonText)}">${escapeHtml(cancelReasonText)}</div>`
+        : '';
 
       const complaintText = p.chief_complaints || 'OPD Walk-in consultation';
       return `
@@ -2268,7 +2284,7 @@ document.addEventListener('DOMContentLoaded', () => {
             </div>
           </td>
           <td><span class="aq-doc-name${hasDoc ? '' : ' is-muted'}" title="${escapeHtml(assignedName)}">${escapeHtml(assignedName)}</span></td>
-          <td>${statusPill}</td>
+          <td>${statusPill}${cancelMetaHtml}</td>
           <td style="text-align:right; white-space:nowrap;">
             <div class="row-actions inline-flex items-center justify-end gap-1.5 whitespace-nowrap" style="display:inline-flex; align-items:center; justify-content:flex-end; gap:6px; white-space:nowrap;">
               ${inlineButtons}
@@ -2279,39 +2295,138 @@ document.addEventListener('DOMContentLoaded', () => {
     }).join('');
   }
 
-  window.removeCancelledWalkin = async function (patientId, refLabel, triggerBtn) {
-    if (!patientId) return;
-    const accepted = await showConfirm({
-      title: 'Remove Cancelled Walk-in',
-      message: 'Permanently remove this cancelled walk-in entry from the Walk-in Patients list?',
-      confirmText: 'Remove',
-      cancelText: 'Cancel',
-      danger: true
-    });
-    if (!accepted) return;
+  let activeWalkinCancelTrigger = null;
 
-    if (triggerBtn) setButtonLoading(triggerBtn, true, 'Removing...');
+  function resolveWalkinCancelReason() {
+    const sel = document.getElementById('walkinCancelReasonSelect');
+    const txt = document.getElementById('walkinCancelReasonText');
+    const selected = sel ? String(sel.value || '').trim() : '';
+    const custom = txt ? String(txt.value || '').trim() : '';
+    if (selected === 'Other') {
+      return custom;
+    }
+    if (selected && custom) {
+      return `${selected} — ${custom}`.slice(0, 255);
+    }
+    return selected || custom;
+  }
+
+  window.syncWalkinCancelReasonUi = function () {
+    const sel = document.getElementById('walkinCancelReasonSelect');
+    const lbl = document.getElementById('walkinCancelReasonTextLabel');
+    const errEl = document.getElementById('walkinCancelError');
+    if (lbl && sel) {
+      lbl.innerHTML = sel.value === 'Other'
+        ? 'Specify Cancellation Reason <span style="color:#b91c1c;">*</span>'
+        : 'Brief Details / Custom Reason';
+    }
+    if (errEl && resolveWalkinCancelReason()) {
+      errEl.style.display = 'none';
+      errEl.textContent = '';
+    }
+  };
+
+  window.openCancelWalkinModal = function (patientId, refLabel, triggerBtn) {
+    if (!patientId) return;
+    const modal = document.getElementById('walkinCancelModal');
+    if (!modal) return;
+
+    const rec = (allPatients || []).find(item => String(item.patient_id) === String(patientId));
+    const displayName = (rec && rec.full_name) ? rec.full_name : 'Walk-in Patient';
+    const displayRef = refLabel || (rec && (rec.reference_no || rec.patient_id)) || patientId;
+
+    activeWalkinCancelTrigger = triggerBtn || null;
+    const pidEl = document.getElementById('walkinCancelPatientId');
+    const refEl = document.getElementById('walkinCancelRefLabel');
+    const subEl = document.getElementById('walkinCancelSubtitle');
+    const selEl = document.getElementById('walkinCancelReasonSelect');
+    const txtEl = document.getElementById('walkinCancelReasonText');
+    const errEl = document.getElementById('walkinCancelError');
+
+    if (pidEl) pidEl.value = patientId;
+    if (refEl) refEl.value = displayRef;
+    if (subEl) subEl.textContent = `${displayName} (${displayRef}) — record a brief reason to cancel this visit.`;
+    if (selEl) selEl.value = '';
+    if (txtEl) txtEl.value = '';
+    if (errEl) {
+      errEl.style.display = 'none';
+      errEl.textContent = '';
+    }
+    syncWalkinCancelReasonUi();
+    modal.classList.add('open');
+    if (selEl) selEl.focus();
+  };
+
+  window.closeCancelWalkinModal = function () {
+    const modal = document.getElementById('walkinCancelModal');
+    if (modal) modal.classList.remove('open');
+    activeWalkinCancelTrigger = null;
+  };
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && document.getElementById('walkinCancelModal')?.classList.contains('open')) {
+      closeCancelWalkinModal();
+    }
+  });
+
+  window.submitCancelWalkinVisit = async function () {
+    const pidEl = document.getElementById('walkinCancelPatientId');
+    const refEl = document.getElementById('walkinCancelRefLabel');
+    const errEl = document.getElementById('walkinCancelError');
+    const submitBtn = document.getElementById('btnConfirmWalkinCancel');
+
+    const patientId = pidEl ? String(pidEl.value || '').trim() : '';
+    const refLabel = refEl ? String(refEl.value || '').trim() : '';
+    if (!patientId) return;
+
+    const reason = resolveWalkinCancelReason();
+    if (!reason) {
+      if (errEl) {
+        errEl.textContent = 'Please select or enter a brief reason for cancelling this visit.';
+        errEl.style.display = 'block';
+      }
+      return;
+    }
+
+    if (submitBtn) setButtonLoading(submitBtn, true, 'Cancelling...');
     try {
       const res = await fetch('/sdn/api/patients.php', {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'delete_cancelled_walkin', patient_id: patientId })
+        body: JSON.stringify({
+          action: 'cancel_walkin',
+          patient_id: patientId,
+          cancellation_reason: reason
+        })
       }).then(r => r.json());
+
       if (!res || !res.success) {
-        showToast((res && res.message) || 'Could not remove cancelled walk-in entry.', 3200, 'error');
+        if (errEl) {
+          errEl.textContent = (res && res.message) || 'Could not cancel walk-in visit.';
+          errEl.style.display = 'block';
+        } else {
+          showToast((res && res.message) || 'Could not cancel walk-in visit.', 3200, 'error');
+        }
         return;
       }
-      allPatients = (allPatients || []).filter(p => String(p.patient_id) !== String(patientId));
+
+      const local = (allPatients || []).find(p => String(p.patient_id) === String(patientId));
+      if (local) {
+        local.status = res.status || 'Cancelled';
+        local.cancelled_at = res.cancelled_at || new Date().toISOString();
+        local.cancellation_reason = res.cancellation_reason || reason;
+      }
       patientDetailsCache.delete(patientId);
+      closeCancelWalkinModal();
       refreshActiveViews();
       syncStaffLiveBaseline();
-      showToast(res.message || `Cancelled walk-in ${refLabel || patientId} removed.`);
+      showToast(res.message || `Walk-in visit ${refLabel || patientId} marked as Cancelled.`);
       schedulePatientsSync();
     } catch (e) {
-      showToast('Network error removing walk-in entry.', 3200, 'error');
+      showToast('Network error cancelling walk-in visit.', 3200, 'error');
     } finally {
-      if (triggerBtn && triggerBtn.isConnected) setButtonLoading(triggerBtn, false);
+      if (submitBtn && submitBtn.isConnected) setButtonLoading(submitBtn, false);
     }
   };
 
@@ -6425,6 +6540,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     listView.hidden = true;
     detailView.hidden = false;
+    const headerCrumb = document.getElementById('staffHeaderRecordBreadcrumb');
+    if (headerCrumb) headerCrumb.hidden = false;
     scrollRecordsWorkspaceTop();
 
     const cachedEntry = patientDetailsCache.get(patientId);
@@ -6485,6 +6602,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const detailView = document.getElementById('recordsDetailView');
     if (detailView) detailView.hidden = true;
     if (listView) listView.hidden = false;
+    const headerCrumb = document.getElementById('staffHeaderRecordBreadcrumb');
+    if (headerCrumb) headerCrumb.hidden = true;
     if (!silent) scrollRecordsWorkspaceTop();
   };
 

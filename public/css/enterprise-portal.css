@@ -11048,6 +11048,44 @@ body.portal-layout.admin-portal-v2 input[type="search"]:focus-visible,
   font-weight: 600;
 }
 
+/* Top Header Bar Breadcrumb (shown when Patient Record detail view is active) */
+.staff-header-record-crumb {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  min-width: 0;
+  margin-right: auto;
+}
+
+.staff-header-record-crumb[hidden] {
+  display: none !important;
+}
+
+.staff-header-record-crumb .rec-ehr-v3-crumb-back {
+  font-size: 13px;
+}
+
+.staff-header-record-crumb .rec-ehr-v3-crumb-current {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (min-width: 1024px) {
+  #recordsDetailView .rec-ehr-tab-panel[data-rec-panel="info"] .rec-ehr-info-card,
+  #recordsDetailView .rec-ehr-tab-panel[data-rec-panel="history"] .rec-ehr-chart-card,
+  #recordsDetailView .rec-ehr-tab-panel[data-rec-panel="followup"] .rec-ehr-chart-card {
+    min-height: calc(100dvh - 252px);
+    display: flex;
+    flex-direction: column;
+  }
+
+  #recordsDetailView .rec-ehr-tab-panel[data-rec-panel="info"] .rec-ehr-info-grid {
+    flex: 1 1 auto;
+  }
+}
+
 /* ── Modern 4-Tab EHR & Vertical Clinical Timeline (v3) ── */
 .rec-ehr-v3 {
   gap: 16px;
