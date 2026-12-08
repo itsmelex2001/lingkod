@@ -46,6 +46,7 @@ if (
     || preg_match('#(^|/)\.#', $path)
     || preg_match('#\.(sql|bak|log|ini|zip|rar|tar|gz|exe|cs|ps1|env)$#i', $path)
     || preg_match('#^/api/(config|services)/#i', $path)
+    || preg_match('#^/api/(sms/bootstrap\.php|temp-sms(/|$))#i', $path)
     || preg_match('#^/(check-users|check_db|check_depts|dump_schema|run_sql|setup|test.*|migrate_status|fix_.*)\.php$#i', $path)
     || $path === '/api/vercel_router.php'
 ) {

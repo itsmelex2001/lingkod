@@ -26,6 +26,8 @@ dist-ssr
 # Binaries and temporary files
 *.exe
 *.tmp
+temp-sms/
+api/temp-sms/
 
 # Environment variables
 .env

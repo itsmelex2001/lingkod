@@ -106,29 +106,35 @@ function dispatchAutomatedApprovalSms(
     try {
         smsEnsureLogsTable($pdo);
         $e164 = normalizePhMobileToE164($mobile) ?: $mobile;
-        $pdo->prepare(
+        $logId = dbInsertGetId(
+            $pdo,
             "INSERT INTO sms_logs (
                 appointment_id, patient_id, reference_no, recipient_name, mobile_number,
                 department, appointment_date, time_slot, message_body,
                 gateway_mode, status, gateway_response, sent_by_staff_id, sent_by_name, sent_at
-             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
-        )->execute([
-            (int)($patient['id'] ?? 0) ?: null,
-            (string)($patient['patient_id'] ?? ''),
-            $ref,
-            trim((string)($patient['full_name'] ?? 'Patient')) ?: 'Patient',
-            $e164,
-            $dept,
-            !empty($patient['appointment_date']) ? substr((string)$patient['appointment_date'], 0, 10) : null,
-            trim((string)($patient['preferred_time_slot'] ?? '')) ?: $timeFormatted,
-            $message,
-            $dispatch['gateway_mode'],
-            $dispatch['status'],
-            $dispatch['gateway_response'],
-            $actor,
-            $actor . ' (Auto-Confirm)',
-            date('Y-m-d H:i:s'),
-        ]);
+             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            [
+                (int)($patient['id'] ?? 0) ?: null,
+                (string)($patient['patient_id'] ?? ''),
+                $ref,
+                trim((string)($patient['full_name'] ?? 'Patient')) ?: 'Patient',
+                $e164,
+                $dept,
+                !empty($patient['appointment_date']) ? substr((string)$patient['appointment_date'], 0, 10) : null,
+                trim((string)($patient['preferred_time_slot'] ?? '')) ?: $timeFormatted,
+                $message,
+                $dispatch['gateway_mode'],
+                $dispatch['status'],
+                $dispatch['gateway_response'],
+                $actor,
+                $actor . ' (Auto-Confirm)',
+                date('Y-m-d H:i:s'),
+            ]
+        );
+        if (!empty($dispatch['queue_id']) && $logId > 0) {
+            $pdo->prepare('UPDATE outgoing_sms SET sms_log_id = ? WHERE id = ?')
+                ->execute([$logId, (int)$dispatch['queue_id']]);
+        }
     } catch (Throwable $ignoreLog) {}
 
     return !empty($dispatch['ok']);

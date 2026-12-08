@@ -66,6 +66,18 @@ class SmsService
             }
         }
 
+        $gatewayMode = strtoupper(trim((string)($_ENV['SMS_GATEWAY_MODE'] ?? getenv('SMS_GATEWAY_MODE') ?: '')));
+        if ($gatewayMode === 'GSM_MODEM') {
+            try {
+                require_once __DIR__ . '/../sms/bootstrap.php';
+                sms_enqueue_outgoing(sms_db(), $cleanNumber, $message);
+                return true;
+            } catch (\Throwable $e) {
+                error_log('[SmsService] GSM queue insert failed: ' . $e->getMessage());
+                return false;
+            }
+        }
+
         $apiKey     = $_ENV['SMS_API_KEY'] ?? $_ENV['SEMAPHORE_API_KEY'] ?? getenv('SEMAPHORE_API_KEY') ?: '';
         $senderName = $_ENV['SMS_SENDER_NAME'] ?? $_ENV['SEMAPHORE_SENDER_NAME'] ?? getenv('SEMAPHORE_SENDER_NAME') ?: 'MMWGH';
         $apiUrl     = $_ENV['SMS_API_URL'] ?? self::SEMAPHORE_API_URL;

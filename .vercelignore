@@ -2,6 +2,8 @@
 vendor/
 backend/
 database/
+temp-sms/
+api/temp-sms/
 logs/
 tools/
 scripts/

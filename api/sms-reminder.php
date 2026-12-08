@@ -208,13 +208,25 @@ function sendViaGateway(string $number, string $message): array
     }
 
     if ($mode === 'GSM_MODEM') {
-        // shortcut: GSM AT-command serial transport not wired, attach COM/ttyUSB driver here when hardware arrives
-        return [
-            'ok'               => true,
-            'gateway_mode'     => 'GSM_MODEM',
-            'status'           => 'Queued',
-            'gateway_response' => 'GSM-QUEUE · Queued for USB GSM modem dispatch',
-        ];
+        try {
+            require_once __DIR__ . '/sms/bootstrap.php';
+            $queueId = sms_enqueue_outgoing(sms_db(), $e164, $message);
+            return [
+                'ok'               => true,
+                'queue_id'         => $queueId,
+                'gateway_mode'     => 'GSM_MODEM',
+                'status'           => 'Queued',
+                'gateway_response' => "GSM-Q#{$queueId} · Queued for USB GSM modem dispatch",
+            ];
+        } catch (Throwable $e) {
+            error_log('[api/sms-reminder.php] GSM queue insert failed: ' . $e->getMessage());
+            return [
+                'ok'               => false,
+                'gateway_mode'     => 'GSM_MODEM',
+                'status'           => 'Failed',
+                'gateway_response' => 'GSM-ERR · Failed to queue message in outgoing_sms',
+            ];
+        }
     }
 
     // Hardware-Ready Simulation / Outbox Mode
@@ -477,6 +489,13 @@ function smsRecordAndSend(PDO $pdo, array $row, array $guardianLookup, array $ac
             $nowStr,
         ]
     );
+
+    if (!empty($dispatch['queue_id']) && $logId > 0) {
+        try {
+            $pdo->prepare('UPDATE outgoing_sms SET sms_log_id = ? WHERE id = ?')
+                ->execute([$logId, (int)$dispatch['queue_id']]);
+        } catch (Throwable $ignoreLink) {}
+    }
 
     if ($dispatch['ok']) {
         try {
